@@ -5,6 +5,27 @@ snapshot through the Worker after verifying Cloudflare Access. Never commit task
 or graph snapshots or include them in public static assets. Preserve the company
 homepage on other hostnames. No ChatGPT sign-in is required for dashboard views.
 
+## Sales ownership and transition
+
+[TBD-APS/saley](https://github.com/TBD-APS/saley) owns new work on the
+private sales workspace, including research, customers, opportunities, quotes,
+campaigns and sales voice. Do not add a parallel implementation here. Until
+[SAS-684](https://linear.app/workslip/issue/SAS-684) has a verified production
+cutover, retain the legacy sales paths and data; limit changes to continuity,
+security or explicit migration work. Do not activate the legacy voice pilot.
+
+This repository still owns the company site, its public demo/pricing entry
+points and the Backoffice newsletter. [Filey](https://github.com/TBD-APS/filey)
+owns new work on the editorial YouTube workflow; Boney remains the shared
+YouTube integration. Keep legacy YouTube available until Filey has equivalent
+private access, draft handling and a verified handoff and data move. Track that
+move separately in [SAS-632](https://linear.app/workslip/issue/SAS-632).
+
+Preserve the existing public demo destinations, newsletter and access
+boundaries. Replace legacy Sales and YouTube navigation only after their
+respective destinations are verified; do not redirect the whole Backoffice or
+drop storage.
+
 ## Production completion
 
 When a feature passes the relevant production checks, deploy it through the approved product release path and verify the exact serving revision and risk-appropriate runtime smoke. Report merge, deployment and runtime verification separately. Stop for a concrete blocker and state exactly what is missing. Keep project-specific permissions and release approvals; this guidance grants no access.
