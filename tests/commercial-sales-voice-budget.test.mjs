@@ -4,6 +4,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { SalesVoiceBudget } from '../commercial/server/sales-voice.mjs';
+import standalone from '../commercial/sales-voice-ledger.mjs';
+
+test('standalone voice ledger has no public route and its migration stays isolated', async () => {
+  const root = new URL('../', import.meta.url);
+  const config = JSON.parse(await readFile(new URL('wrangler.sales-voice-ledger.jsonc', root)));
+  const app = JSON.parse(await readFile(new URL('wrangler.commercial.jsonc', root)));
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  assert.equal(config.routes, undefined);
+  assert.deepEqual(config.migrations, [{ tag: 'sales-voice-sqlite-v1', new_sqlite_classes: ['SalesVoiceBudget'] }]);
+  assert.equal(app.migrations, undefined);
+  assert.equal(standalone.fetch(new Request('https://public.example/session', { method: 'POST' })).status, 404);
+});
 
 test('sales voice uses the pinned, release-eligible Boney artifact', async () => {
   const base = new URL('../vendor/boney/', import.meta.url);
@@ -53,7 +66,11 @@ test('the SQLite ledger reserves before provider admission and stops at the revi
     }),
   };
   const ledger = new SalesVoiceBudget({ storage }, env);
-  const open = () => ledger.fetch(new Request('https://sales-voice.internal/session', { method: 'POST' }));
+  const open = (version = 'version_test') => ledger.fetch(new Request('https://sales-voice.internal/session', {
+    method: 'POST', headers: { 'x-sales-voice-agent': 'agent_test', 'x-sales-voice-version': version },
+  }));
+  assert.equal((await open('wrong-version')).status, 503);
+  assert.equal(calls, 0);
   const admitted = await open();
   assert.equal(admitted.status, 200);
   assert.deepEqual(Object.keys(await admitted.json()).sort(), ['maxSeconds', 'token']);

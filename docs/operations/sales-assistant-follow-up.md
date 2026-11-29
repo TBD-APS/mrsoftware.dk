@@ -54,3 +54,30 @@ Run the repository gates. Before live release, exercise clarification, reject,
 confirm, reload, the Today queue, and budget refusal in isolated data. Then verify
 one Danish microphone session with the real private agent and approved policy;
 do not use real customer data for the initial verification.
+
+## Isolated production ledger rollout
+
+The owner-protected commercial workflow supports a default-off `voice_mode`.
+The first `configured` update additionally selects `provision_voice_ledger` to
+create the route-less `mrsoftware-sales-voice-ledger` Worker and its SQLite
+namespace. Its credential comes from Key Vault's `elevenlabs-backoffice-api-key`.
+The commercial Worker gets only a cross-Worker Durable Object binding and the
+reviewed settings, not the provider key or a namespace migration. Its normal
+version rollback can therefore remove the capability without deleting ledger
+state. Do not retry provisioning after an uncertain result. Inspect the
+isolated Worker and use `configured` without provisioning after verifying it.
+
+Before selecting `configured`, set the agent and immutable version, plus a
+reviewed `SALES_VOICE_REVIEWED_POLICY` in the protected environment. It must use
+the actual opening spend and UTC period, and a verified all-in worst-case
+session cost under the approved USD 50 cap; model output and duration settings
+alone do not establish a billable USD bound. The initial deployment confirms
+the private Danish agent's 120-second limit and response limit using a GET; it
+does not mint a token. No fixture price or opening value is production evidence.
+Select `off` to publish without voice; it does not delete persisted holds.
+
+All callers use one durable ledger. The current pilot conservatively retains
+each full reservation, including unresolved holds across UTC month boundaries.
+Do not reset or discard pending calls; establish provider-cost reconciliation
+before routine use. Until then run only the approved synthetic acceptance,
+not customer conversations. Note the agreed click-to-confirm write behavior.

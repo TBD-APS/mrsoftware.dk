@@ -349,3 +349,43 @@ test('configured media releases still require successful ElevenLabs entitlement 
   } }), /did not authorize the video API read \(HTTP 402\)/);
   assert.deepEqual(checked, ['/v1/flows/image', '/v1/flows/video']);
 });
+
+test('configured voice requires the reviewed USD 50 policy and the private ledger with matching version and secret', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const env = {
+    ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update', COMMERCIAL_VOICE_MODE: 'configured',
+    SALES_VOICE_AGENT_ID: 'agent_synthetic', SALES_VOICE_AGENT_VERSION: 'agtvrsn_synthetic', SALES_VOICE_MONTHLY_USD: '50',
+    SALES_VOICE_REVIEWED_POLICY: JSON.stringify({
+      agentId: 'agent_synthetic', versionId: 'agtvrsn_synthetic', maxSessionUsd: '0.50',
+      openingBalanceUsd: '0', openingMonth: new Date().toISOString().slice(0, 7),
+      evidenceUrl: 'https://example.test/review', validUntil: new Date(Date.now() + 86_400_000).toISOString(),
+    }),
+  };
+  let requests = 0;
+  await assert.rejects(preflight({ ...env, SALES_VOICE_MONTHLY_USD: '51' }, { request: async () => { requests++; } }), /approved USD 50 cap/);
+  assert.equal(requests, 0);
+  const bindings = [
+    { name: 'DB', type: 'd1', id: databaseId },
+    { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
+    { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' },
+  ];
+  const ledger = [
+    { name: 'SALES_VOICE_BUDGET', type: 'durable_object_namespace', class_name: 'SalesVoiceBudget' },
+    { name: 'SALES_VOICE_API_KEY', type: 'secret_text' },
+    ...Object.entries(env).filter(([name]) => name.startsWith('SALES_VOICE_')).map(([name, text]) => ({ name, text, type: 'plain_text' })),
+    { name: 'SALES_ASSISTANT_ACTIONS_ENABLED', text: 'true', type: 'plain_text' },
+  ];
+  const attempt = readback => preflight(env, { request: async (url, options) => {
+    if (url.endsWith('/mrsoftware-commercial/settings')) return Response.json({ success: true, result: { bindings } });
+    if (url.endsWith('/mrsoftware-sales-voice-ledger/settings')) return Response.json({ success: true, result: { bindings: readback } });
+    if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [{ version_id: previous, percentage: 100 }] }] } });
+    return cloudflareRead(env)(url, options);
+  } });
+  await assert.rejects(attempt(ledger.filter(b => b.name !== 'SALES_VOICE_API_KEY')), /exact reviewed settings/);
+  await assert.rejects(attempt(ledger.map(b => b.name === 'SALES_VOICE_AGENT_VERSION' ? { ...b, text: 'agtvrsn_other' } : b)), /exact reviewed settings/);
+  const value = await attempt(ledger);
+  assert.deepEqual(value.config.durable_objects.bindings, [{ name: 'SALES_VOICE_BUDGET', class_name: 'SalesVoiceBudget', script_name: 'mrsoftware-sales-voice-ledger' }]);
+  assert.equal(value.config.vars.SALES_VOICE_MONTHLY_USD, '50');
+  assert.equal(value.config.vars.SALES_VOICE_API_KEY, undefined);
+  assert.equal(value.config.migrations, undefined);
+});

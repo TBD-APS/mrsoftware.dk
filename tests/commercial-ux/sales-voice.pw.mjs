@@ -17,7 +17,7 @@ test('signed-in sales voice proposes a date; approval updates Today, but rejecti
   const month = new Date().toISOString().slice(0, 7);
   Object.assign(app.env, {
     SALES_ASSISTANT_ACTIONS_ENABLED: 'true', SALES_VOICE_AGENT_ID: 'agent_test',
-    SALES_VOICE_AGENT_VERSION: 'version_test', SALES_VOICE_API_KEY: 'synthetic-test-key',
+    SALES_VOICE_AGENT_VERSION: 'version_test',
     SALES_VOICE_MONTHLY_USD: '1.00',
     SALES_VOICE_REVIEWED_POLICY: JSON.stringify({
       agentId: 'agent_test', versionId: 'version_test', maxSessionUsd: '0.10', openingBalanceUsd: '0',
