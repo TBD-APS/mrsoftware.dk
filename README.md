@@ -19,7 +19,9 @@ The public demos and the sales workspace are a separate Worker.
 - `/` — English homepage. `/da/` — Danish homepage
 - `/products/workslip/`, `/products/tradey/`, `/products/shippy/`, `/products/producey/`
 - `/stories/`, `/stories/the-offer/`, `/stories/the-job/`, `/stories/the-shipment/`, `/stories/the-choices/`
-- `/roadmap/` and `/roadmap/report/`
+- `/roadmap/`, `/roadmap/report/`, and the standalone report `/roadmap/report/roadmap.html`
+- `/products/roady/` and `/products/greeny/`
+- `/cases/dansk-auto-logik/` — illustrative pilot, not a customer-verified result
 - `/contact/`
 - `/integrations/`
 - `/status/`
@@ -29,6 +31,12 @@ The public demos and the sales workspace are a separate Worker.
 - `/sikkerhed-og-dataprivatliv/` and `/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/`
 - `/sitemap.xml` and `/robots.txt`, served by the Worker from `data/links.json`
 - `/demos/` and `/pricing/` redirect to the demo host
+- `/404.html` — error page; the Worker uses it for missing public routes
+
+The [locale route catalogue](data/locales/pages.json) maps each English page to
+its Danish counterpart. Build-generated report downloads are listed on the
+report page itself. The Access-protected dashboard is not part of the public
+page catalogue.
 
 ## Folders
 
@@ -41,6 +49,10 @@ The public demos and the sales workspace are a separate Worker.
 
 ## Local development
 
+Use Node.js 22 (CI pins 22.23.5) and an installed Google Chrome for the
+Playwright checks. Set `UX_CHROME` to the browser's executable if it is not
+installed in the default location.
+
 ```sh
 npm ci
 npm test
@@ -48,7 +60,10 @@ npm run dev
 ```
 
 `npm test` builds the commercial app and the roadmap report, then runs the Node
-tests and the Playwright gates. `npm run dev` serves the company site locally.
+tests and the Playwright gates. `npm run dev` builds the report and locales,
+then starts the development Worker at `http://localhost:7100/`. Use that URL
+for the company site; `/da/` verifies the Danish pages. The private dashboard
+still requires its own hostname and authorized setup.
 
 ElevenLabs webhooks use the shared Boney module at
 `/api/webhooks/elevenlabs`. The receiver accepts events only with its private D1
