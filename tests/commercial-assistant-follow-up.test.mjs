@@ -86,7 +86,7 @@ test('private sessions are default-off and require a selected open opportunity a
   const env = {
     ...enabled,
     SALES_VOICE_AGENT_ID: 'agent_example', SALES_VOICE_AGENT_VERSION: 'version_example',
-    SALES_VOICE_API_KEY: 'synthetic-key', SALES_VOICE_MONTHLY_USD: '15.00',
+    SALES_VOICE_MONTHLY_USD: '15.00',
     SALES_VOICE_REVIEWED_POLICY: JSON.stringify({ agentId: 'agent_example', versionId: 'version_example',
       maxSessionUsd: '0.50', openingBalanceUsd: '0', openingMonth: new Date().toISOString().slice(0, 7),
       evidenceUrl: 'https://example.test/policy', validUntil: future }),
@@ -95,6 +95,8 @@ test('private sessions are default-off and require a selected open opportunity a
       get: id => ({ fetch: async (url, options) => {
         assert.equal(id, 'mrsoftware-sales-voice');
         assert.equal(options.method, 'POST');
+        assert.equal(options.headers['x-sales-voice-agent'], 'agent_example');
+        assert.equal(options.headers['x-sales-voice-version'], 'version_example');
         assert.equal(url, 'https://sales-voice.internal/session');
         calls++;
         return capped ? new Response(null, { status: 429 }) : Response.json({ token: 'synthetic-token', maxSeconds: 120 });

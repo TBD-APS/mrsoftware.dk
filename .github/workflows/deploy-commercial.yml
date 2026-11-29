@@ -14,6 +14,16 @@ on:
         default: configured
         type: choice
         options: [configured, base-only]
+      voice_mode:
+        description: Enable sales voice only after the isolated ledger and reviewed policy are ready
+        required: true
+        default: 'off'
+        type: choice
+        options: ['off', configured]
+      provision_voice_ledger:
+        description: First deployment only; create the isolated sales voice ledger
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,8 +85,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: npm ci --no-audit --no-fund
       - run: npm run build:commercial
-      - name: Sign in to Azure for the opt-in media release
-        if: inputs.media_mode != 'base-only' && vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media'
+      - name: Sign in to Azure for the selected optional integration
+        if: (inputs.media_mode != 'base-only' && vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media') || (inputs.voice_mode == 'configured' && inputs.provision_voice_ledger)
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         env:
           AZURE_CORE_OUTPUT: none
@@ -84,6 +94,37 @@ jobs:
           client-id: ${{ vars.COMMERCIAL_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.COMMERCIAL_AZURE_TENANT_ID }}
           allow-no-subscriptions: true
+      - name: Provision the private sales voice ledger once
+        if: inputs.voice_mode == 'configured' && inputs.provision_voice_ledger
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f .local/sales-voice-ledger-release.json .local/sales-voice-ledger-secrets.json' EXIT
+          if ! key="$(az keyvault secret show --vault-name kv-mrsoftwarev2-live --name elevenlabs-backoffice-api-key --query value -o tsv --only-show-errors 2>/dev/null)" || [[ ! "$key" =~ ^[a-zA-Z0-9_.-]+$ ]]; then
+            echo "::error::The protected release could not load the restricted ElevenLabs sales voice key."
+            exit 1
+          fi
+          printf '::add-mask::%s\n' "$key"
+          SALES_VOICE_API_KEY="$key" node tools/prepare-sales-voice-ledger.mjs
+          unset key
+          node tools/release-eligibility.mjs
+          node node_modules/wrangler/bin/wrangler.js deploy --config .local/sales-voice-ledger-release.json --secrets-file .local/sales-voice-ledger-secrets.json --experimental-provision=false
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          COMMERCIAL_D1_DATABASE_ID: ${{ vars.COMMERCIAL_D1_DATABASE_ID }}
+          COMMERCIAL_ACCESS_APP_ID: ${{ vars.COMMERCIAL_ACCESS_APP_ID }}
+          COMMERCIAL_ACCESS_ISSUER: ${{ vars.COMMERCIAL_ACCESS_ISSUER }}
+          COMMERCIAL_ACCESS_AUDIENCE: ${{ vars.COMMERCIAL_ACCESS_AUDIENCE }}
+          COMMERCIAL_ALLOWED_EMAILS: ${{ secrets.COMMERCIAL_ALLOWED_EMAILS }}
+          COMMERCIAL_RELEASE_MODE: ${{ inputs.release_mode }}
+          COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
+          SALES_VOICE_AGENT_ID: ${{ vars.SALES_VOICE_AGENT_ID }}
+          SALES_VOICE_AGENT_VERSION: ${{ vars.SALES_VOICE_AGENT_VERSION }}
+          SALES_VOICE_MONTHLY_USD: '50'
+          SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
+          WRANGLER_SEND_METRICS: 'false'
       - name: Verify resources, release the commercial Worker and run GET-only smoke
         shell: bash
         run: |
@@ -107,6 +148,11 @@ jobs:
           COMMERCIAL_ALLOWED_EMAILS: ${{ secrets.COMMERCIAL_ALLOWED_EMAILS }}
           COMMERCIAL_YOUTUBE_MEDIA_BUCKET: ${{ vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET }}
           COMMERCIAL_MEDIA_MODE: ${{ inputs.media_mode }}
+          COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
+          SALES_VOICE_AGENT_ID: ${{ vars.SALES_VOICE_AGENT_ID }}
+          SALES_VOICE_AGENT_VERSION: ${{ vars.SALES_VOICE_AGENT_VERSION }}
+          SALES_VOICE_MONTHLY_USD: '50'
+          SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
           COMMERCIAL_RELEASE_MODE: ${{ inputs.release_mode }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Retain only the safe commercial release receipt

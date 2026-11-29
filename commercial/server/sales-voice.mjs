@@ -11,7 +11,6 @@ function voiceSettings(env, now = Date.now()) {
   const agentId = env.SALES_VOICE_AGENT_ID;
   const versionId = env.SALES_VOICE_AGENT_VERSION;
   if (env.SALES_ASSISTANT_ACTIONS_ENABLED !== 'true' ||
-      typeof env.SALES_VOICE_API_KEY !== 'string' || !env.SALES_VOICE_API_KEY.trim() ||
       !identifier(agentId) || !identifier(versionId) || !env.SALES_VOICE_BUDGET) return null;
   const policy = parseVoiceBudgetPolicy({
     agentId, versionId, monthlyBudgetUsd: env.SALES_VOICE_MONTHLY_USD, policy: env.SALES_VOICE_REVIEWED_POLICY,
@@ -25,7 +24,13 @@ export async function openSalesVoice(env) {
   if (!salesVoiceAvailable(env)) throw offline();
   try {
     const namespace = env.SALES_VOICE_BUDGET;
-    const response = await namespace.get(namespace.idFromName(pool)).fetch('https://sales-voice.internal/session', { method: 'POST' });
+    const response = await namespace.get(namespace.idFromName(pool)).fetch('https://sales-voice.internal/session', {
+      method: 'POST',
+      headers: {
+        'x-sales-voice-agent': env.SALES_VOICE_AGENT_ID,
+        'x-sales-voice-version': env.SALES_VOICE_AGENT_VERSION,
+      },
+    });
     if (response.status === 429) throw new HttpError(429, 'Salgsassistentens budget er opbrugt eller afventer afstemning.');
     if (!response.ok) throw offline();
     const { token, maxSeconds } = await response.json();
@@ -46,7 +51,9 @@ export class SalesVoiceBudget {
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/session') return new Response(null, { status: 404 });
     const now = Date.now();
     const config = voiceSettings(this.env, now);
-    if (!config) return new Response(null, { status: 503 });
+    if (!config || typeof this.env.SALES_VOICE_API_KEY !== 'string' || !this.env.SALES_VOICE_API_KEY.trim() ||
+        request.headers.get('x-sales-voice-agent') !== config.agentId ||
+        request.headers.get('x-sales-voice-version') !== config.versionId) return new Response(null, { status: 503 });
     // Pin spend to the UTC month. Do not permit an admission whose token and
     // full call window cross the boundary, even when the price policy runs longer.
     const date = new Date(now);
@@ -61,7 +68,7 @@ export class SalesVoiceBudget {
       }, Math.min(config.validUntil, nextMonth));
       ledger.attach(reservation, conversationId);
       // This slice conservatively counts the whole approved maximum per call.
-      return Response.json({ token, maxSeconds: VOICE_SESSION_SECONDS });
+      return Response.json({ token, maxSeconds: VOICE_SESSION_SECONDS }, { headers: { 'Cache-Control': 'no-store' } });
     } catch {
       ledger.block(reservation, 'unidentified-token');
       return new Response(null, { status: 503 });

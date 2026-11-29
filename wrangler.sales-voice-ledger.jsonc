@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mrsoftware-sales-voice-ledger",
+  "main": "commercial/sales-voice-ledger.mjs",
+  "compatibility_date": "2026-10-23",
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "SALES_VOICE_BUDGET", "class_name": "SalesVoiceBudget" }]
+  },
+  "migrations": [{ "tag": "sales-voice-sqlite-v1", "new_sqlite_classes": ["SalesVoiceBudget"] }]
+}
