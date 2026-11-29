@@ -81,3 +81,23 @@ each full reservation, including unresolved holds across UTC month boundaries.
 Do not reset or discard pending calls; establish provider-cost reconciliation
 before routine use. Until then run only the approved synthetic acceptance,
 not customer conversations. Note the agreed click-to-confirm write behavior.
+
+### Metered model broker (SAS-683)
+
+The private sales ledger can now rehearse a controlled model callback. The same
+SQLite ledger admits the pinned ElevenLabs session and reserves each inference
+before invoking Workers AI. The callback accepts only the broker secret and a
+conversation identifier attached to a live reservation. Exhausted budget does
+not call a paid model. The model sees only the fixed follow-up proposal schema;
+it cannot select a record, change a field, or commit anything. The existing
+signed-in confirmation and audit path still owns the write.
+
+This broker has **no public route**. The protected release still rejects
+`workers-ai-v1` and does not provision a model binding or callback credential.
+Do not enable voice using the earlier native-model pin. Before enabling the
+controlled mode, configure a protected ingress and distinct secret, read back
+a private candidate with a 120-second limit and no paid fallback, verify actual
+voice terms and model accounting, and test actual ElevenLabs tool call and
+result frames with the existing browser before changing the serving pin. Only
+then verify one Danish follow-up on a demo opportunity, including the stored
+date, audit event and Today readback.
