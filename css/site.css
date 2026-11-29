@@ -1074,3 +1074,68 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   .is-field .flow-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Public homepage hero from the approved MR Software Figma Make prototype.
+   Scoped: the rest of the company site keeps its existing visual and route contracts. */
+@font-face {
+  font-family: "Space Grotesk";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url(/assets/fonts/space-grotesk.woff2) format("woff2");
+}
+
+.home .workflow-hero, .make-contact {
+  --make-paper: #f8f7f3;
+  --make-ink: #1b1b1f;
+  --make-green: #2f6b4f;
+  --make-dark: #204a39;
+  --make-soft: #ebefe7;
+  --make-line: #d4ddd0;
+  background: var(--make-paper);
+  color: var(--make-ink);
+  padding-block: clamp(44px, 6vw, 96px) clamp(24px, 4vw, 64px);
+  font-family: "Space Grotesk", Arial, sans-serif;
+}
+
+.home .workflow-hero .hero-grid { gap: clamp(24px, 6vw, 92px); }
+.home .workflow-hero h1 {
+  font: 600 clamp(2.5rem, 6.4vw, 5.75rem)/1.01 "Space Grotesk", Arial, sans-serif;
+  letter-spacing: -.065em;
+}
+.home .workflow-hero h1 em { color: var(--make-green); font-style: normal; }
+.home .workflow-hero .label { color: var(--make-dark); }
+.home .workflow-hero .lead { max-width: 32rem; font-size: clamp(1rem, 1.5vw, 1.25rem); line-height: 1.55; }
+.home .workflow-hero .button { border-radius: 2px; box-shadow: none; padding-inline: 16px; }
+.home .workflow-hero .button-primary { color: #fff; background: var(--make-dark); border-color: var(--make-dark); }
+.home .workflow-hero .button-primary:hover { background: var(--make-green); border-color: var(--make-green); }
+.home .workflow-hero :focus-visible { outline-color: var(--make-dark); }
+
+.make-workflow { margin: 0; padding: clamp(16px, 3vw, 40px); border: 1px solid var(--make-line); border-radius: 4px; color: var(--make-dark); background: var(--make-soft); }
+.make-workflow figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: .875rem; }
+.make-workflow ol { list-style: none; margin: clamp(16px, 3vw, 28px) 0; padding: 0; }
+.make-workflow li { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 74px; padding: 14px; border: 1px solid var(--make-line); border-radius: 4px; background: #fdfcf8; }
+.make-workflow li + li { margin-top: 20px; }
+.make-workflow li + li::before { content: ""; position: absolute; inset: -21px auto auto 30px; height: 20px; border-left: 2px solid #75906d; }
+.make-workflow li:last-child { background: var(--make-dark); color: #fff; border-color: var(--make-dark); }
+.make-workflow li div span { display: block; font-size: .875rem; }
+.make-workflow-icon { display: grid; place-items: center; min-height: 36px; background: var(--make-soft); color: var(--make-dark); font-weight: 700; }
+.make-workflow p { padding-top: 16px; border-top: 1px solid var(--make-line); font-size: .875rem; }
+@media (min-width: 861px) {
+  .home .workflow-hero .hero-grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); }
+}
+.make-story-picker .label { margin-bottom: 8px; }
+.make-story-picker ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; }
+.make-story-picker a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 12px; border: 1px solid var(--make-line); color: var(--make-dark); text-decoration: none; font-size: .875rem; }
+.make-story-picker a:hover { background: var(--make-soft); text-decoration: underline; }
+#tradey-title, #shippy-title, #roady-title { scroll-margin-top: 90px; }
+
+.make-contact h1 { max-width: 18ch; font: 600 clamp(2.5rem, 6vw, 5rem)/1.04 "Space Grotesk", Arial, sans-serif; letter-spacing: -.06em; }
+.make-contact .breadcrumbs, .make-contact .lead { color: var(--make-ink); }
+.make-contact .button-primary { background: var(--make-dark); border-color: var(--make-dark); color: #fff; border-radius: 2px; }
+.make-contact .button-primary:hover { background: var(--make-green); border-color: var(--make-green); }
+.make-contact :focus-visible { outline-color: var(--make-dark); }
+.home .workflow-hero .lead,
+.home .workflow-hero .button,
+.make-contact .lead,
+.make-contact .button { font-family: "Space Grotesk", Arial, sans-serif; }
