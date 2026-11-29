@@ -256,7 +256,7 @@ test('Homepage stays usable across the required viewport matrix', async ({ page,
   }
 });
 
-test('Contact shows email and address without an external map', async ({ page, context }, testInfo) => {
+test('Contact shows company details without an external map', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -264,7 +264,7 @@ test('Contact shows email and address without an external map', async ({ page, c
     const contact = page.locator('#main');
     await expect(contact.locator('iframe')).toHaveCount(0);
     await expect(contact.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
-    await expect(contact.getByText('8000 Aarhus C, Denmark')).toBeVisible();
+    await expect(contact.locator('#details').getByText('DK46743091', { exact: true })).toBeVisible();
     await testInfo.attach('contact-' + testInfo.project.name, { body: await contact.screenshot(), contentType: 'image/png' });
   } finally {
     await app.close();
