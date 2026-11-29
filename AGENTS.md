@@ -15,10 +15,16 @@ cutover, retain the legacy sales paths and data; limit changes to continuity,
 security or explicit migration work. Do not activate the legacy voice pilot.
 
 This repository still owns the company site, its public demo/pricing entry
-points and its separate Backoffice content features. Preserve YouTube,
-newsletter, the existing public demo destinations and their access boundaries
-when moving Sales. Replace only legacy Sales navigation after the new private
-destination is verified; do not redirect the whole Backoffice or drop storage.
+points and the Backoffice newsletter. [Filey](https://github.com/TBD-APS/filey)
+owns new work on the editorial YouTube workflow; Boney remains the shared
+YouTube integration. Keep legacy YouTube available until Filey has equivalent
+private access, draft handling and a verified handoff and data move. Track that
+move separately in [SAS-632](https://linear.app/workslip/issue/SAS-632).
+
+Preserve the existing public demo destinations, newsletter and access
+boundaries. Replace legacy Sales and YouTube navigation only after their
+respective destinations are verified; do not redirect the whole Backoffice or
+drop storage.
 
 ## Production completion
 
