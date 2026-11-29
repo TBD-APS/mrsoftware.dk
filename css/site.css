@@ -349,7 +349,7 @@ a:hover > .arrow { transform: translateX(4px); }
 .card .text-link { position: relative; z-index: 1; }
 .card p { margin: var(--s1) 0 0; color: var(--muted-on-light); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.6; }
 .card .status { margin: var(--s2) 0 0; }
-.card:hover .scene .float { transform: translate(-50%, -54%); }
+.card:hover .scene > .float { transform: translate(-50%, -54%); }
 .card :focus-visible { outline-offset: 6px; }
 .use-case-cards .scene { aspect-ratio: 16 / 10; }
 .use-case-flow { display: grid; align-content: center; gap: var(--s3); padding: var(--s4); background: var(--paper-raised); border: 1px solid var(--hairline-light); }
