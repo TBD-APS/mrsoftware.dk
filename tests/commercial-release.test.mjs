@@ -313,3 +313,39 @@ test('media activation verifies scoped read-only API access before configuring i
   assert.deepEqual(prepared.config.r2_buckets, [{ binding: 'YOUTUBE_MEDIA', bucket_name: 'mrsoftware-youtube-media' }]);
   assert.doesNotMatch(JSON.stringify(prepared), /synthetic-media/);
 });
+
+test('base-only commercial releases do not access ElevenLabs and never remove an existing media binding', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const env = { ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update', COMMERCIAL_MEDIA_MODE: 'base-only', COMMERCIAL_YOUTUBE_MEDIA_BUCKET: 'mrsoftware-youtube-media' };
+  const bindings = [
+    { name: 'DB', type: 'd1', id: databaseId },
+    { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
+    { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' },
+  ];
+  const attempt = (existing, active = existing) => preflight(env, { request: async (url, options) => {
+    assert.notEqual(new URL(url).hostname, 'api.elevenlabs.io');
+    if (url.endsWith('/settings')) return Response.json({ success: true, result: { bindings: existing } });
+    if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [{ version_id: previous, percentage: 100 }] }] } });
+    if (url.endsWith('/versions/' + previous)) return Response.json({ success: true, result: { id: previous, resources: { bindings: active } } });
+    return cloudflareRead(env)(url, options);
+  } });
+  const prepared = await attempt(bindings);
+  assert.ok(!prepared.config.r2_buckets?.length);
+  assert.equal(prepared.previous.id, 'old');
+  await assert.rejects(attempt([...bindings, { name: 'YOUTUBE_MEDIA', type: 'r2_bucket' }]), /would remove existing YouTube media/);
+  await assert.rejects(attempt([...bindings, { name: 'ELEVEN_CREATIVE_API_KEY', type: 'secret_text' }]), /would remove existing YouTube media/);
+  await assert.rejects(attempt(bindings, [...bindings, { name: 'YOUTUBE_MEDIA', type: 'r2_bucket' }]), /would remove existing YouTube media/);
+  await assert.rejects(attempt(bindings, null), /Cannot verify media bindings/);
+});
+
+test('configured media releases still require successful ElevenLabs entitlement checks', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const env = { ...releaseEnv, COMMERCIAL_MEDIA_MODE: 'configured', COMMERCIAL_YOUTUBE_MEDIA_BUCKET: 'mrsoftware-youtube-media', ELEVEN_CREATIVE_API_KEY: 'synthetic-media-key' };
+  const checked = [];
+  await assert.rejects(preflight(env, { request: async (url, options) => {
+    if (new URL(url).hostname !== 'api.elevenlabs.io') return cloudflareRead(env)(url, options);
+    checked.push(new URL(url).pathname);
+    return new Response(null, { status: checked.length === 1 ? 200 : 402 });
+  } }), /did not authorize the video API read \(HTTP 402\)/);
+  assert.deepEqual(checked, ['/v1/flows/image', '/v1/flows/video']);
+});

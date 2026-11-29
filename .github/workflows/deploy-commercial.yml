@@ -8,6 +8,12 @@ on:
         required: true
         type: choice
         options: [initial, update]
+      media_mode:
+        description: Base-only updates are allowed only if live YouTube media bindings are absent
+        required: true
+        default: configured
+        type: choice
+        options: [configured, base-only]
 
 permissions:
   contents: read
@@ -70,7 +76,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build:commercial
       - name: Sign in to Azure for the opt-in media release
-        if: vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media'
+        if: inputs.media_mode != 'base-only' && vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media'
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         env:
           AZURE_CORE_OUTPUT: none
@@ -81,7 +87,7 @@ jobs:
       - name: Verify resources, release the commercial Worker and run GET-only smoke
         shell: bash
         run: |
-          if [[ "$COMMERCIAL_YOUTUBE_MEDIA_BUCKET" == "mrsoftware-youtube-media" ]]; then
+          if [[ "$COMMERCIAL_MEDIA_MODE" != "base-only" && "$COMMERCIAL_YOUTUBE_MEDIA_BUCKET" == "mrsoftware-youtube-media" ]]; then
             if ! key="$(az keyvault secret show --vault-name kv-mrsoftwarev2-live --name eleven-labs-api-key --query value -o tsv --only-show-errors 2>/dev/null)" || [[ ! "$key" =~ ^[a-zA-Z0-9_.-]+$ ]]; then
               echo "::error::The protected release could not load the ElevenLabs key from Azure Key Vault."
               exit 1
@@ -100,6 +106,7 @@ jobs:
           COMMERCIAL_ACCESS_AUDIENCE: ${{ vars.COMMERCIAL_ACCESS_AUDIENCE }}
           COMMERCIAL_ALLOWED_EMAILS: ${{ secrets.COMMERCIAL_ALLOWED_EMAILS }}
           COMMERCIAL_YOUTUBE_MEDIA_BUCKET: ${{ vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET }}
+          COMMERCIAL_MEDIA_MODE: ${{ inputs.media_mode }}
           COMMERCIAL_RELEASE_MODE: ${{ inputs.release_mode }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Retain only the safe commercial release receipt

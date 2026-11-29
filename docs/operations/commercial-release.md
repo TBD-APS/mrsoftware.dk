@@ -218,3 +218,14 @@ private origin. See [Cloudflare's WebMCP delivery documentation](https://blog.cl
 and [Worker Access precedence](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy).
 Physical iPhone/Android installation, Safari, native print destinations and a
 physical camera remain unverified.
+
+### Updates before YouTube media activation
+
+The protected release defaults to `media_mode=configured`. An explicitly
+selected `media_mode=base-only` can update the existing commercial application
+before YouTube media is activated without loading its Key Vault credential or
+calling the image and video APIs. Preflight refuses the update if the serving
+Worker already has the media R2 or credential binding. This mode does not
+change the bucket setting, delete data or enable any optional integration.
+When first activating media, select `configured`; both provider checks must
+pass. This switch does not enable sales voice or install its budget ledger.
