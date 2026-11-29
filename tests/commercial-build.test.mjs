@@ -41,7 +41,8 @@ test('nested private pages protect their transitive bundles on the public demo h
   await save('backoffice/youtube/index.html', '<script src="/_astro/youtube.js"></script>');
   await save('backoffice/newsletter/index.html', '<link rel="stylesheet" href="/_astro/newsletter.css">');
   await save('_astro/shared.js', 'export const shared = true;');
-  await save('_astro/sales.js', 'import "./shared.js";');
+  await save('_astro/sales.js', 'import "./shared.js"; import(`./voice.js`);');
+  await save('_astro/voice.js', 'export const voice = true;');
   await save('_astro/youtube.js', 'import "./shared.js"; import("./private-video.js");');
   await save('_astro/private-video.js', 'export const video = true;');
   await save('_astro/newsletter.css', 'body { background: url(./letter.svg); }');
@@ -52,7 +53,7 @@ test('nested private pages protect their transitive bundles on the public demo h
   await writeCommercialAssetPolicy(dist, output);
   const { protectedAssets } = JSON.parse(await readFile(output, 'utf8'));
   assert.deepEqual(protectedAssets, [
-    '/_astro/letter.svg', '/_astro/newsletter.css', '/_astro/private-video.js', '/_astro/sales.js', '/_astro/youtube.js',
+    '/_astro/letter.svg', '/_astro/newsletter.css', '/_astro/private-video.js', '/_astro/sales.js', '/_astro/voice.js', '/_astro/youtube.js',
     '/backoffice/index.html', '/backoffice/newsletter/index.html', '/backoffice/youtube/index.html',
   ]);
 });
