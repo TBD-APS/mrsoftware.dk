@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { timingSafeEqual } from 'node:crypto';
 import { VoiceBudgetLedger } from '@mr-software/voice/cloudflare';
 
-const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+import { SALES_VOICE_MODEL as model, SALES_VOICE_CONVERSATION_HEADER } from './sales-voice-contract.mjs';
 const encoder = new TextEncoder();
 const unavailable = 'Jeg kan ikke hjælpe lige nu. Intet er gemt.';
 const propose = 'set_follow_up';
@@ -106,7 +106,7 @@ export async function salesVoiceCompletion(request, { config, secret, ai, storag
   if (request.method !== 'POST') return new Response(null, { status: 405 });
   if (!(await authorized(request, secret))) return new Response(null, { status: 401 });
   if (config?.mode !== 'workers-ai-v1' || !ai) return new Response(null, { status: 503 });
-  const conversationId = request.headers.get('x-sales-voice-conversation');
+  const conversationId = request.headers.get(SALES_VOICE_CONVERSATION_HEADER);
   if (!conversationId || !/^conv_[a-zA-Z0-9]{1,180}$/.test(conversationId)) return new Response(null, { status: 400 });
   const input = await inputFor(request);
   if (!input) return new Response(null, { status: 400 });

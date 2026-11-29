@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { audience as dashboardAudience } from '../dashboard/access.mjs';
+import { SALES_VOICE_PILOT_MAX_MS } from '../commercial/server/sales-voice-contract.mjs';
 import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
 
 export const commercialWorker = 'mrsoftware-commercial';
@@ -38,15 +39,20 @@ export function commercialSettings(env) {
     const agentId = value('SALES_VOICE_AGENT_ID'), versionId = value('SALES_VOICE_AGENT_VERSION');
     const policy = value('SALES_VOICE_REVIEWED_POLICY');
     const monthlyBudgetUsd = value('SALES_VOICE_MONTHLY_USD');
+    const pilotEmail = value('SALES_VOICE_PILOT_EMAIL').toLowerCase();
+    const pilotOpportunity = value('SALES_VOICE_PILOT_OPPORTUNITY');
     const parsed = parseVoiceBudgetPolicy({ agentId, versionId, policy, monthlyBudgetUsd });
     if (env.COMMERCIAL_RELEASE_MODE !== 'update' || !/^agent_[a-zA-Z0-9]+$/.test(agentId) ||
-        !/^agtvrsn_[a-zA-Z0-9]+$/.test(versionId) || !parsed || parsed.mode ||
+        !/^agtvrsn_[a-zA-Z0-9]+$/.test(versionId) || parsed?.mode !== 'workers-ai-v1' ||
+        parsed.validUntil > Date.now() + SALES_VOICE_PILOT_MAX_MS || !emails.includes(pilotEmail) ||
+        !/^[-a-zA-Z0-9_]{1,180}$/.test(pilotOpportunity) ||
         parsed.monthlyMicrousd !== 50_000_000 || parsed.openingMicrousd + parsed.sessionMicrousd > parsed.monthlyMicrousd) {
-      throw Error('Sales voice requires an exact private version, a current reviewed pricing policy and the approved USD 50 cap');
+      throw Error('Sales voice requires a metered private pilot (one operator, one demo record, maximum 12 hours) and the approved USD 50 cap');
     }
     voiceVars = {
       SALES_ASSISTANT_ACTIONS_ENABLED: 'true', SALES_VOICE_AGENT_ID: agentId, SALES_VOICE_AGENT_VERSION: versionId,
       SALES_VOICE_MONTHLY_USD: monthlyBudgetUsd, SALES_VOICE_REVIEWED_POLICY: policy,
+      SALES_VOICE_PILOT_EMAIL: pilotEmail, SALES_VOICE_PILOT_OPPORTUNITY: pilotOpportunity,
     };
   }
   return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceVars };
@@ -128,7 +134,8 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     const ledger = await read(`${base}/workers/scripts/${salesVoiceLedgerWorker}/settings`);
     const bindings = Array.isArray(ledger.bindings) ? ledger.bindings : [];
     if (!bindings.some(b => b.name === 'SALES_VOICE_BUDGET' && b.type === 'durable_object_namespace' && b.class_name === 'SalesVoiceBudget' && (!b.script_name || b.script_name === salesVoiceLedgerWorker)) ||
-        !bindings.some(b => b.name === 'SALES_VOICE_API_KEY' && b.type === 'secret_text') ||
+        !['SALES_VOICE_API_KEY', 'SALES_VOICE_CALLBACK_SECRET'].every(name => bindings.some(b => b.name === name && b.type === 'secret_text')) ||
+        !bindings.some(b => b.name === 'SALES_VOICE_AI' && b.type === 'ai') ||
         Object.entries(settings.voiceVars).some(([name, text]) => !bindings.some(b => b.name === name && b.type === 'plain_text' && b.text === text))) {
       throw Error('The private sales voice ledger has not been provisioned with the exact reviewed settings');
     }

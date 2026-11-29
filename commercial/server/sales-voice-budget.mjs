@@ -4,8 +4,8 @@ import { issueBudgetedConversationToken } from '@mr-software/voice/server';
 import { voiceSettings } from './sales-voice.mjs';
 import { salesVoiceCompletion } from './sales-voice-completion.mjs';
 
-// Internal-only. The public Worker has no route to the object other than the
-// signed-in admission above. The same SQLite object reserves budget for all users.
+// The isolated Worker stays route-less. Both signed-in admission and the
+// authorized provider callback use the same SQLite object in the pilot.
 export class SalesVoiceBudget {
   constructor(state, env) { this.state = state; this.env = env; }
 
@@ -33,7 +33,15 @@ export class SalesVoiceBudget {
     const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
     if (now + VOICE_SESSION_SECONDS * 1000 >= nextMonth) return new Response(null, { status: 503 });
     const ledger = new VoiceBudgetLedger(this.state.storage);
-    if (config.mode === 'workers-ai-v1') ledger.closeControlledWindows(now);
+    if (config.mode === 'workers-ai-v1') {
+      ledger.closeControlledWindows(now);
+      // Once the single pilot token is reserved, even a failed provider response
+      // consumes the attempt. Run synchronously with reserve, before any await.
+      const prior = this.state.storage.sql.exec(
+        'SELECT id FROM voice_budget_reservations WHERE agent_id = ? AND version_id = ? LIMIT 1',
+        config.agentId, config.versionId).toArray();
+      if (prior.length) return new Response(null, { status: 429 });
+    }
     const reservation = ledger.reserve(config, now);
     if (!reservation) return new Response(null, { status: 429 });
     try {

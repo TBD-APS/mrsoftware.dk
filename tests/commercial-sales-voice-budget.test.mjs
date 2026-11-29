@@ -142,6 +142,10 @@ test('a metered sales tool proposal and its response share the SQLite voice cap'
   }));
   assert.equal(session.status, 200);
   assert.equal(providerCalls, 1);
+  assert.equal((await ledger.fetch(new Request('https://sales-voice.internal/session', {
+    method: 'POST', headers: { 'x-sales-voice-agent': 'agent_test', 'x-sales-voice-version': 'version_test' },
+  }))).status, 429);
+  assert.equal(providerCalls, 1);
   assert.match(await (await ledger.fetch(req({ conversationId: 'conv_unrelated' }))).text(), /Intet er gemt/);
   assert.equal(inferenceCalls, 0);
   const first = (await (await ledger.fetch(req())).json()).choices[0];

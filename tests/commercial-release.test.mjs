@@ -354,15 +354,18 @@ test('configured voice requires the reviewed USD 50 policy and the private ledge
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
   const env = {
     ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update', COMMERCIAL_VOICE_MODE: 'configured',
+    SALES_VOICE_PILOT_EMAIL: 'owner@synthetic-company.dk', SALES_VOICE_PILOT_OPPORTUNITY: 'demo-check',
     SALES_VOICE_AGENT_ID: 'agent_synthetic', SALES_VOICE_AGENT_VERSION: 'agtvrsn_synthetic', SALES_VOICE_MONTHLY_USD: '50',
     SALES_VOICE_REVIEWED_POLICY: JSON.stringify({
-      agentId: 'agent_synthetic', versionId: 'agtvrsn_synthetic', maxSessionUsd: '0.50',
+      mode: 'workers-ai-v1', agentId: 'agent_synthetic', versionId: 'agtvrsn_synthetic', maxSessionUsd: '0.50',
       openingBalanceUsd: '0', openingMonth: new Date().toISOString().slice(0, 7),
-      evidenceUrl: 'https://example.test/review', validUntil: new Date(Date.now() + 86_400_000).toISOString(),
+      evidenceUrl: 'https://example.test/review', validUntil: new Date(Date.now() + 36_000_000).toISOString(),
     }),
   };
   let requests = 0;
   await assert.rejects(preflight({ ...env, SALES_VOICE_MONTHLY_USD: '51' }, { request: async () => { requests++; } }), /approved USD 50 cap/);
+  await assert.rejects(preflight({ ...env, SALES_VOICE_PILOT_EMAIL: 'unknown@mrsoftware.dk' }, { request: async () => { requests++; } }), /private pilot/);
+  await assert.rejects(preflight({ ...env, SALES_VOICE_REVIEWED_POLICY: env.SALES_VOICE_REVIEWED_POLICY.replace('workers-ai-v1', 'unsupported') }, { request: async () => { requests++; } }), /private pilot/);
   assert.equal(requests, 0);
   const bindings = [
     { name: 'DB', type: 'd1', id: databaseId },
@@ -372,6 +375,8 @@ test('configured voice requires the reviewed USD 50 policy and the private ledge
   const ledger = [
     { name: 'SALES_VOICE_BUDGET', type: 'durable_object_namespace', class_name: 'SalesVoiceBudget' },
     { name: 'SALES_VOICE_API_KEY', type: 'secret_text' },
+    { name: 'SALES_VOICE_CALLBACK_SECRET', type: 'secret_text' },
+    { name: 'SALES_VOICE_AI', type: 'ai' },
     ...Object.entries(env).filter(([name]) => name.startsWith('SALES_VOICE_')).map(([name, text]) => ({ name, text, type: 'plain_text' })),
     { name: 'SALES_ASSISTANT_ACTIONS_ENABLED', text: 'true', type: 'plain_text' },
   ];
