@@ -1,0 +1,30 @@
+/* Public site brand palette. Only reviewed brand selectors may override these tokens. */
+:root {
+  /* Colour */
+  --ink: #181513;
+  --paper: #fffcf7;
+  --paper-raised: #f5efe6;
+  --muted-on-light: #6b6560;
+  /* --muted-on-light on --rose is 4.32:1. This is 5.44:1 for small text. */
+  --muted-on-rose: #5c564f;
+  --hairline-light: rgba(24, 21, 19, .12);
+  --accent: #8a1c2c;
+  --accent-hover: #6c1422;
+  --accent-tint: #8a1c2c;
+  --rose: #ecdcd6;
+  --night: #181513;
+  --on-night: #fffcf7;
+  --ok: #1b7448;
+  --warn: #855509;
+  --bad: #b3261e;
+  /* Older names, still used by the product illustrations and subpages. */
+  --band: var(--paper-raised);
+  --surface-dark: #ffffff;
+  --raised-dark: var(--paper-raised);
+  --hairline-dark: rgba(24, 21, 19, .1);
+  --hairline-dark-strong: rgba(24, 21, 19, .2);
+  --on-dark: var(--ink);
+  --muted-on-dark: var(--muted-on-light);
+  --ok-on-dark: var(--ok);
+  --accent-ink: #fff;
+}
