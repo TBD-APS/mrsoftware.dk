@@ -183,7 +183,7 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
         bodyBackground: getComputedStyle(document.body).backgroundColor,
         primaryBackground: getComputedStyle(document.querySelector('.button-primary')).backgroundColor,
         integrationsBackground: getComputedStyle(document.querySelector('#integrations')).backgroundColor,
-        fontLoaded: document.fonts.check('500 16px Geist') && document.fonts.check('400 42px "Newsreader Home"') && document.fonts.check('500 42px "Newsreader Home"') && document.fonts.check('italic 400 42px "Newsreader Home"') && document.fonts.check('13px "Fragment Mono"'),
+        fontLoaded: document.fonts.check('600 42px "Space Grotesk"'),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
@@ -192,7 +192,7 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
     expect(tokens.paper).toBe('#fffcf7');
     expect(tokens.accent).toBe('#8a1c2c');
     expect(tokens.radius).toBe('8px');
-    expect(tokens.heroBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(tokens.heroBackground).toBe('rgb(248, 247, 243)');
     expect(tokens.footerBackground).toBe('rgb(255, 252, 247)');
     expect(tokens.integrationsBackground).toBe('rgb(138, 28, 44)');
     expect(tokens.bodyBackground).toBe('rgb(255, 252, 247)');
@@ -331,7 +331,10 @@ test('The hero keeps its message and actions visible without waiting for media o
     await context.route('**/assets/hero/*', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
-    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Software that keeps work moving.');
+    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Less chasing. More done.');
+    await expect(page.locator('.make-workflow li')).toHaveCount(3);
+    await expect(page.locator('.make-workflow li').last()).toContainText('A person gives the go-ahead');
+    await expect(page.getByRole("link", { name: "Finding a document", exact: true })).toHaveAttribute("href", "#shippy-title");
     await expect(page.locator('.hero-actions').getByRole('link', { name: 'Explore our work' })).toBeInViewport();
     await page.locator('.hero-actions').getByRole('link', { name: 'Explore our work' }).click();
     await expect(page).toHaveURL(/#solutions$/);
@@ -381,7 +384,7 @@ for (const locale of ['/', '/da/']) test(`Homepage heading glyphs load without t
     page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/assets/fonts/')) fonts.push(new URL(request.url()).pathname); });
     await page.goto(publicBase(app.base) + locale.slice(1));
     await page.evaluate(async () => { await document.fonts.ready; });
-    expect(fonts.filter(path => /newsreader-home\.(?:normal|italic)\.[a-f0-9]{12}\.woff2$/.test(path))).toHaveLength(2);
+    expect(fonts.filter(path => path === "/assets/fonts/space-grotesk.woff2")).toHaveLength(1);
     expect(fonts).not.toContain('/assets/fonts/newsreader.woff2');
     expect(fonts).not.toContain('/assets/fonts/newsreader-italic.woff2');
   } finally { await app.close(); }

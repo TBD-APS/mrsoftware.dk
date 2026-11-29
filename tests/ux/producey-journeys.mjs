@@ -22,7 +22,7 @@ export const produceyJourneys = [
     start: '/products/producey/',
     selector: '.product-hero .button-primary',
     target: '/contact/',
-    heading: 'Tell us where the work gets stuck.',
+    heading: 'Every better working day starts with a loose end.',
     budget: { clicks: 1, fields: 0 },
   },
 ];

@@ -4,7 +4,7 @@ export const homepageJourneys = [
     task: 'Understand MR Software on arrival',
     budget: 0,
     target: null,
-    expectedHeading: /Software that keeps work moving/,
+    expectedHeading: /Less chasing. More done/,
   },
   {
     id: 'find-solutions',
