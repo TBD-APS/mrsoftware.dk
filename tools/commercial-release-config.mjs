@@ -9,6 +9,7 @@ export const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Every table from the approved commercial migrations; a release stops until all exist.
 const tables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers'];
+const hasMediaBindings = bindings => bindings.some(binding => ['YOUTUBE_MEDIA', 'ELEVEN_CREATIVE_API_KEY'].includes(binding?.name));
 
 export function commercialSettings(env) {
   const value = name => (env[name] ?? '').trim();
@@ -22,9 +23,13 @@ export function commercialSettings(env) {
   if (!/^[a-f0-9]{64}$/.test(audience) || audience === dashboardAudience || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)) throw Error('A dedicated commercial Access audience and issuer are required');
   if (!emails.length || emails.length > 50 || new Set(emails).size !== emails.length || emails.some(email => email.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(email) || /\.(?:test|invalid|example)$|@example\.(?:com|net|org)$/.test(email))) throw Error('Configure 1–50 unique confirmed sales logins in deployment settings');
   if (!['initial', 'update'].includes(env.COMMERCIAL_RELEASE_MODE)) throw Error('Choose an explicit initial or update commercial release');
-  const mediaBucket = value('COMMERCIAL_YOUTUBE_MEDIA_BUCKET');
-  if (mediaBucket && mediaBucket !== 'mrsoftware-youtube-media') throw Error('Use the dedicated private YouTube media bucket');
-  return { databaseId, applicationId, audience, issuer, emails, mediaBucket };
+  const mediaMode = value('COMMERCIAL_MEDIA_MODE') || 'configured';
+  if (!['configured', 'base-only'].includes(mediaMode)) throw Error('Choose a supported commercial media release mode');
+  if (mediaMode === 'base-only' && env.COMMERCIAL_RELEASE_MODE !== 'update') throw Error('Base-only mode requires an existing commercial deployment');
+  const configuredMediaBucket = value('COMMERCIAL_YOUTUBE_MEDIA_BUCKET');
+  if (configuredMediaBucket && configuredMediaBucket !== 'mrsoftware-youtube-media') throw Error('Use the dedicated private YouTube media bucket');
+  const mediaBucket = mediaMode === 'base-only' ? '' : configuredMediaBucket;
+  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode };
 }
 
 export async function cloudflareRead(env, endpoint, { request = fetch, query, missingWorker = false } = {}) {
@@ -85,8 +90,16 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   let previous = null;
   if (!initial) {
     if (!existing || !Array.isArray(existing.bindings) || !existing.bindings.some(binding => binding.name === 'DB' && binding.type === 'd1' && binding.id === settings.databaseId) || !existing.bindings.some(binding => binding.name === 'DEMO_HOST' && binding.text === 'demos.mrsoftware.dk') || !existing.bindings.some(binding => binding.name === 'BACKOFFICE_HOST' && binding.text === 'backoffice.mrsoftware.dk')) throw Error('The existing Worker is not the approved commercial application');
+    if (!settings.mediaBucket && hasMediaBindings(existing.bindings)) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
     previous = (await readCommercialDeployments(env, request))[0];
     if (!previous?.id || !previous.versions?.length || !previous.versions.every(v => UUID.test(v.version_id) && Number.isFinite(v.percentage) && v.percentage >= 0 && v.percentage <= 100) || previous.versions.reduce((sum, v) => sum + v.percentage, 0) !== 100) throw Error('A concrete commercial rollback version is required for an update');
+    if (settings.mediaMode === 'base-only') {
+      for (const { version_id: versionId } of previous.versions.filter(v => v.percentage > 0)) {
+        const version = await read(`${base}/workers/scripts/${commercialWorker}/versions/${versionId}`);
+        if (version.id !== versionId || !Array.isArray(version.resources?.bindings)) throw Error('Cannot verify media bindings for the serving commercial version');
+        if (hasMediaBindings(version.resources.bindings)) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
+      }
+    }
   }
   config.account_id = commercialAccount;
   config.d1_databases[0].database_id = settings.databaseId;
