@@ -17,7 +17,10 @@ async function dependencyGraph(directory, entries) {
         if (reference) references.push(reference[1] ?? reference[2] ?? reference[3]);
       }
     } else if (/\.m?js$/.test(pathname)) {
-      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g)) references.push(match[1]);
+      // Astro may emit a literal lazy chunk path with backticks.
+      for (const match of source.matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)(["'\x60])([^"'\x60]+)\1/g)) {
+        if (!match[2].includes('$' + '{')) references.push(match[2]);
+      }
     } else if (pathname.endsWith('.css')) {
       for (const match of source.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) references.push(match[1]);
     } else if (pathname.endsWith('.webmanifest')) {

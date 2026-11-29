@@ -11,6 +11,7 @@ const nav = document.querySelector('.workspace-nav');
 const allowedViews = ['today', 'leads', 'lead', 'customers', 'customer', 'customer-new', 'customer-edit', 'sales', 'opportunity', 'opportunity-new', 'opportunity-edit', 'quotes', 'quote', 'quote-new', 'catalogue', 'package', 'demo'];
 const collectionFor = { customer: 'customers', opportunity: 'opportunities', quote: 'quotes' };
 let generation = 0;
+let unmountSalesVoice;
 let currentRequest;
 let notice = '';
 let currentRoute = location.pathname + location.search;
@@ -107,6 +108,8 @@ function upsert(state, kind, item) {
 }
 async function load() {
   const run = ++generation;
+  unmountSalesVoice?.();
+  unmountSalesVoice = undefined;
   currentRoute = location.pathname + location.search;
   currentRequest?.abort(); currentRequest = new AbortController();
   const signal = currentRequest.signal;
@@ -221,6 +224,19 @@ async function load() {
     }
     document.title = title + ' | MR Software sales';
     main.replaceChildren(pageHeading(title, description, actions), ...(notice || savedMessage ? [result(notice || savedMessage)] : []), ...(listWarning(state) ? [listWarning(state)] : []), ...content.flat(Infinity).filter(Boolean));
+    if (view === 'opportunity' && session.salesVoice === true && !['won', 'lost'].includes(item.stage)) {
+      const host = el('div');
+      main.append(host);
+      import('./sales/sales-voice-panel.mjs').then(({ mountSalesVoice }) => {
+        if (run !== generation) return;
+        unmountSalesVoice = mountSalesVoice(host, item, saved => {
+          notice = 'Opfølgning gemt: ' + dateLabel(saved.nextFollowUp) + '.';
+          void load();
+        });
+      }).catch(() => {
+        if (run === generation) host.append(el('p', { role: 'status' }, 'Salgsassistenten kunne ikke indlæses.'));
+      });
+    }
     const queue = view === 'today' && ['follow-ups', 'enquiries', 'quotes'].includes(params.get('queue')) ? document.getElementById('today-' + params.get('queue')) : null;
     if (queue) { queue.scrollIntoView({ block: 'start', behavior: 'instant' }); queue.focus({ preventScroll: true }); }
     else window.scrollTo({ top: 0, behavior: 'instant' });

@@ -186,6 +186,11 @@ export function validateCustomer(data, update = false) {
   return update ? { ...result, revision: revision(data.revision) } : result;
 }
 
+export function validateAssistantFollowUp(data) {
+  object(data, ['revision', 'nextFollowUp']);
+  return { revision: revision(data.revision), nextFollowUp: date(data.nextFollowUp, 'Next follow-up') };
+}
+
 export function validateOpportunity(data, update = false) {
   object(data, ['customerId', 'title', 'product', 'stage', 'nextFollowUp', 'notes', ...(update ? ['revision'] : [])]);
   const result = { customerId: recordId(data.customerId, 'Customer id'), title: text(data.title, 'Title', 200, 1), product: oneOf(data.product, products, 'Product'), stage: oneOf(data.stage, stages, 'Stage'), nextFollowUp: data.nextFollowUp == null ? null : date(data.nextFollowUp, 'Next follow-up'), notes: text(data.notes, 'Notes', 4000) };

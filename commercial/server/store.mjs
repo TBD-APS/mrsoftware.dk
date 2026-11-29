@@ -122,6 +122,25 @@ export function createStore(db) {
     return item;
   }
 
+  async function setAssistantFollowUp(id, input, actor) {
+    const { revision, nextFollowUp } = input;
+    const now = new Date().toISOString();
+    const results = await db.batch([
+      db.prepare(`UPDATE sales_opportunities SET revision = revision + 1, updated_at = ?,
+        document = json_set(document, '$.nextFollowUp', ?, '$.revision', revision + 1, '$.updatedAt', ?)
+        WHERE id = ? AND revision = ? AND json_extract(document, '$.stage') NOT IN ('won', 'lost')
+        RETURNING document`).bind(now, nextFollowUp, now, id, revision),
+      insertEvent(db, event(actor, 'opportunity', id, 'updated', now, { source: 'assistant', action: 'set_follow_up', nextFollowUp }), 'WHERE changes() = 1'),
+      db.prepare('SELECT document FROM sales_opportunities WHERE id = ?').bind(id),
+    ]);
+    const saved = parseRow(results[0].results[0]);
+    if (saved) return saved;
+    const current = parseRow(results[2].results[0]);
+    if (!current) notFound();
+    if (current.revision !== revision) conflict();
+    throw new HttpError(409, 'This opportunity is closed. Reopen it before setting a follow-up.');
+  }
+
   async function update(kind, id, input, actor) {
     if (kind === 'opportunities') await get('customers', input.customerId);
     const { revision, ...fields } = input;
@@ -308,5 +327,5 @@ export function createStore(db) {
     return check;
   }
 
-  return { catalog, state, today, get, createCustomer, createOpportunity, update, updateCatalog, createQuote, createEnquiry, customersByCvr, recordLeadSearch, saveLead, exportRows, recordExport, reserveCredits, addCredits, creditsUsed, websiteChecks, saveWebsiteCheck };
+  return { catalog, state, today, get, createCustomer, createOpportunity, setAssistantFollowUp, update, updateCatalog, createQuote, createEnquiry, customersByCvr, recordLeadSearch, saveLead, exportRows, recordExport, reserveCredits, addCredits, creditsUsed, websiteChecks, saveWebsiteCheck };
 }

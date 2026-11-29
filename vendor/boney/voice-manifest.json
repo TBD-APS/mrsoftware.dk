@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "https://github.com/TBD-APS/boney",
+    "commit": "2e57547e11bd6d633baf6620c60d448bdd4a6e26",
+    "treeSha256": "2e3a84fbef7ee985891e625e7708ff87fce3b0d55a09078a2a319326e2564b79",
+    "dirty": false,
+    "releaseEligible": true
+  },
+  "ci": {
+    "runId": 46132563521,
+    "artifactId": 15258457467,
+    "url": "https://github.com/TBD-APS/boney/actions/runs/46132563521"
+  },
+  "artifacts": [
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/voice",
+      "version": "0.2.0",
+      "file": "mr-software-voice-0.2.0.tgz",
+      "integrity": "sha512-L3oyTqrevJt52HgqXy3YI0Shg+VlkgIF1cOIFFbgcLNTjaWweGAg4D9bMZYywwr3lo5WwQdeutRvziZCBRq3zw==",
+      "dependency": false
+    }
+  ]
+}

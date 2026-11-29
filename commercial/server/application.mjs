@@ -1,8 +1,9 @@
+import { openSalesVoice, salesVoiceAvailable } from './sales-voice.mjs';
 import { elevenCreative, youtubeMediaRoute } from './youtube-media.mjs';
 import { inspectYouTubeVideo, youtubeRoute } from './youtube.mjs';
 import { accessVerifier, identitySettings, validIdentity } from './identity.mjs';
 import { createStore } from './store.mjs';
-import { HttpError, cvrNumber, readJson, recordId, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateTodayQuery } from './validation.mjs';
+import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateTodayQuery } from './validation.mjs';
 import { cvrClientFromEnv } from './cvr.mjs';
 import { firecrawlClientFromEnv } from './firecrawl.mjs';
 import { runWebsiteCheck } from './website-check.mjs';
@@ -136,7 +137,19 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
-          return json({ email: actor.email });
+          return json({ email: actor.email, ...(salesVoiceAvailable(env) ? { salesVoice: true } : {}) });
+        }
+
+        if (path === '/api/backoffice/voice/session') {
+          if (request.method !== 'POST') methodNotAllowed();
+          requireJsonWrite(request, url);
+          const input = await readJson(request);
+          if (!input || Object.keys(input).length !== 1 || !Object.hasOwn(input, 'opportunityId')) throw new HttpError(400, 'Select an opportunity.');
+          const id = recordId(input.opportunityId);
+          if (!salesVoiceAvailable(env)) throw new HttpError(503, 'Salgsassistenten er ikke tilsluttet.');
+          const opportunity = await createStore(env.DB).get('opportunities', id);
+          if (['won', 'lost'].includes(opportunity.stage)) throw new HttpError(409, 'This opportunity is closed.');
+          return json(await openSalesVoice(env));
         }
 
         const media = await youtubeMediaRoute({ request, url, path, env, actor, clock, providerFactory: mediaProvider, json, requireJsonWrite, methodNotAllowed, protect: protectedResponse });
@@ -278,6 +291,20 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           if (stored && now.getTime() - Date.parse(stored.checkedAt) < freshDays * 86400000) return json({ check: stored, spent: false });
           const check = await runWebsiteCheck({ company, firecrawl, store, cap, actor, now });
           return json({ check, spent: true }, 201);
+        }
+
+        // Only the signed-in, same-origin host can submit a confirmed change.
+        // The provider tool never receives this endpoint or a write credential.
+        const followUp = /^\/api\/backoffice\/opportunities\/([^/]+)\/assistant-follow-up$/.exec(path);
+        if (followUp) {
+          if (env.SALES_ASSISTANT_ACTIONS_ENABLED !== 'true') notFound();
+          if (request.method !== 'POST') methodNotAllowed();
+          requireJsonWrite(request, url);
+          let id;
+          try { id = recordId(followUp[1]); } catch { notFound(); }
+          const input = validateAssistantFollowUp(await readJson(request));
+          const { id: savedId, revision, nextFollowUp } = await createStore(env.DB).setAssistantFollowUp(id, input, actor);
+          return json({ item: { id: savedId, revision, nextFollowUp } });
         }
 
         const records = /^\/api\/backoffice\/(customers|opportunities|quotes)(?:\/([^/]+))?$/.exec(path);
