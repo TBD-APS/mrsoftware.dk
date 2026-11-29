@@ -4,7 +4,7 @@ import { createApplication } from '../commercial/server/application.mjs';
 import { createCommercialHarness, customerInput, opportunityInput } from './helpers/commercial.mjs';
 import { salesVoiceAvailable } from '../commercial/server/sales-voice.mjs';
 import {
-  SALES_VOICE_CONVERSATION_HEADER, SALES_VOICE_MODEL, SALES_VOICE_PROVIDER_PATH, SALES_VOICE_PROVIDER_URL,
+  SALES_VOICE_CONVERSATION_HEADER, SALES_VOICE_MODEL, SALES_VOICE_PROVIDER_PATH, SALES_VOICE_PROVIDER_URL, SALES_VOICE_PROVIDER_BASE,
 } from '../commercial/server/sales-voice-contract.mjs';
 import { assertMeteredSalesAgent, assertUnroutedSalesBranch } from '../tools/sales-voice-agent-verify.mjs';
 
@@ -63,14 +63,18 @@ test('provider preflight rejects native model, paid fallback, bursting, recordin
     platform_settings: { auth: { enable_auth: true }, call_limits: { bursting_enabled: false }, privacy: { record_voice: false } },
     conversation_config: { conversation: { max_duration_seconds: 120, text_only: false }, agent: { language: 'da', prompt: {
       llm: 'custom-llm', max_tokens: 180, knowledge_base: [], backup_llm_config: { preference: 'disabled', order: [] },
-      custom_llm: { url: SALES_VOICE_PROVIDER_URL, model_id: SALES_VOICE_MODEL, api_type: 'chat_completions',
+      custom_llm: { url: SALES_VOICE_PROVIDER_BASE, model_id: SALES_VOICE_MODEL, api_type: 'chat_completions',
         api_key: { secret_id: 'secret-reference' }, request_headers: { [SALES_VOICE_CONVERSATION_HEADER]: { variable_name: 'system__conversation_id' } } },
     } } },
   };
-  assert.doesNotThrow(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'secret-reference'));
+  assert.doesNotThrow(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'secret-reference', 250_000));
   const noTraffic = { id: fixture.branch_id, agent_id: fixture.agent_id, current_live_percentage: 0, is_archived: false };
   assert.doesNotThrow(() => assertUnroutedSalesBranch(noTraffic, fixture.agent_id, fixture.branch_id));
   assert.throws(() => assertUnroutedSalesBranch({ ...noTraffic, current_live_percentage: 1 }, fixture.agent_id, fixture.branch_id), /zero routed traffic/);
+  const burst = structuredClone(fixture);
+  burst.platform_settings.call_limits.bursting_enabled = true;
+  assert.throws(() => assertMeteredSalesAgent(burst, policy.agentId, policy.versionId, 'secret-reference', 399_999), /voice ceiling/);
+  assert.doesNotThrow(() => assertMeteredSalesAgent(burst, policy.agentId, policy.versionId, 'secret-reference', 400_000));
   const changes = [
     f => { f.version_id = 'agtvrsn_other'; },
     f => { f.platform_settings.overrides = { conversation_config_override: { agent: { prompt: { llm: true } } } }; },
@@ -79,13 +83,14 @@ test('provider preflight rejects native model, paid fallback, bursting, recordin
     f => { f.platform_settings.call_limits.bursting_enabled = true; },
     f => { f.platform_settings.privacy.record_voice = true; },
     f => { f.conversation_config.agent.prompt.custom_llm.url += '?different=true'; },
+    f => { f.conversation_config.agent.prompt.custom_llm.url = SALES_VOICE_PROVIDER_URL; },
   ];
   for (const change of changes) {
     const invalid = structuredClone(fixture);
     change(invalid);
-    assert.throws(() => assertMeteredSalesAgent(invalid, policy.agentId, policy.versionId, 'secret-reference'), /no-fallback/);
+    assert.throws(() => assertMeteredSalesAgent(invalid, policy.agentId, policy.versionId, 'secret-reference', 250_000), /no-fallback/);
   }
-  assert.throws(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'other-reference'), /no-fallback/);
+  assert.throws(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'other-reference', 250_000), /no-fallback/);
 });
 
 test('the signed-in pilot cannot start or confirm outside the one labelled demo record', async t => {

@@ -109,9 +109,16 @@ same callback secret to ElevenLabs and the protected release secret store.
 Do not enter values in source, test receipts or chat.
 
 Verify effective voice rates and the actual UTC opening balance before
-deploying. Make the private provider candidate use the exact HTTPS URL above,
+deploying. In the ElevenLabs Chat Completions dialog, configure the exact base URL
+`https://demos.mrsoftware.dk/api/sales-voice-model/v1`. It appends
+`/chat/completions` when sending a request. Configure
 the pinned Workers AI model, the provider's `system__conversation_id` header
-template, and no native model fallback, burst, text-only mode or voice recording.
+template, and no native model fallback, text-only mode or voice recording. Disable file
+uploads on the candidate. The workspace's verified Creator plan charges USD
+0.08/min; enabled agent-wide burst doubles the rate. The preflight requires a
+reviewed reserve of at least USD 0.40 for a two-minute call when burst is
+enabled (USD 0.32 before margin), or USD 0.25 when disabled. Do not mutate the
+existing Main branch merely to avoid that reserve.
 The protected workflow reads back the pinned candidate on every configured
 release and fails if its metadata does not match. First provisioning creates
 the ledger; never reprovision over existing SQLite state. Use the supported

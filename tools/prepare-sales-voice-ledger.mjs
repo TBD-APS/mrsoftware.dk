@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
 import { commercialSettings, cloudflareRead, commercialAccount, salesVoiceLedgerWorker } from './commercial-release-config.mjs';
 import { assertMeteredSalesAgent, assertUnroutedSalesBranch } from './sales-voice-agent-verify.mjs';
 import { verifyRelease } from './release-eligibility.mjs';
@@ -20,7 +21,11 @@ const providerReadOptions = {
 const response = await fetch(agentUrl, providerReadOptions);
 if (!response.ok) throw Error(`Cannot verify the pinned private sales agent (HTTP ${response.status})`);
 const agent = await response.json();
-assertMeteredSalesAgent(agent, voiceVars.SALES_VOICE_AGENT_ID, voiceVars.SALES_VOICE_AGENT_VERSION, process.env.SALES_VOICE_PROVIDER_SECRET_ID);
+const policy = parseVoiceBudgetPolicy({
+  agentId: voiceVars.SALES_VOICE_AGENT_ID, versionId: voiceVars.SALES_VOICE_AGENT_VERSION,
+  monthlyBudgetUsd: voiceVars.SALES_VOICE_MONTHLY_USD, policy: voiceVars.SALES_VOICE_REVIEWED_POLICY,
+});
+assertMeteredSalesAgent(agent, voiceVars.SALES_VOICE_AGENT_ID, voiceVars.SALES_VOICE_AGENT_VERSION, process.env.SALES_VOICE_PROVIDER_SECRET_ID, policy?.sessionMicrousd);
 const branchResponse = await fetch(new URL(agentUrl.pathname + '/branches/' + agent.branch_id, agentUrl.origin), providerReadOptions);
 if (!branchResponse.ok) throw Error('Cannot verify zero-traffic sales agent branch (HTTP ' + branchResponse.status + ')');
 assertUnroutedSalesBranch(await branchResponse.json(), voiceVars.SALES_VOICE_AGENT_ID, agent.branch_id);
