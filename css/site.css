@@ -1,6 +1,8 @@
 /* MR Software public site.
    Editorial layout: a serif for headings, a mono for labels and short copy, a sans for navigation and long text.
-   Warm off-white paper, near-black ink and one bordeaux. Tokens are defined once here. */
+   Brand colors and marks are defined in brand-tokens.css. */
+
+@import url("/css/brand-tokens.css");
 
 @font-face {
   font-family: "Newsreader";
@@ -57,33 +59,6 @@
   --mono: "Fragment Mono", "Fragment Mono Fallback", ui-monospace, Menlo, Consolas, monospace;
   --sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 
-  /* Colour */
-  --ink: #181513;
-  --paper: #fffcf7;
-  --paper-raised: #f5efe6;
-  --muted-on-light: #6b6560;
-  /* --muted-on-light on --rose is 4.32:1. This is 5.44:1 for small text. */
-  --muted-on-rose: #5c564f;
-  --hairline-light: rgba(24, 21, 19, .12);
-  --accent: #8a1c2c;
-  --accent-hover: #6c1422;
-  --accent-tint: #8a1c2c;
-  --rose: #ecdcd6;
-  --night: #181513;
-  --on-night: #fffcf7;
-  --ok: #1b7448;
-  --warn: #855509;
-  --bad: #b3261e;
-  /* Older names, still used by the product illustrations and subpages. */
-  --band: var(--paper-raised);
-  --surface-dark: #ffffff;
-  --raised-dark: var(--paper-raised);
-  --hairline-dark: rgba(24, 21, 19, .1);
-  --hairline-dark-strong: rgba(24, 21, 19, .2);
-  --on-dark: var(--ink);
-  --muted-on-dark: var(--muted-on-light);
-  --ok-on-dark: var(--ok);
-
   /* Type: five sizes */
   --fs-display: clamp(2.75rem, 1.5rem + 3.4vw, 4.75rem);
   --fs-heading: clamp(2rem, 1.4rem + 1.4vw, 2.625rem);
@@ -110,7 +85,6 @@
   --line: var(--hairline-light);
   --muted: var(--muted-on-light);
   --bg-soft: var(--paper-raised);
-  --accent-ink: #fff;
 
   font-family: var(--sans);
   color-scheme: light;
@@ -201,6 +175,7 @@ a:hover > .arrow { transform: translateX(4px); }
 .site-header-inner { width: var(--page); min-height: var(--header-h); margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
 .brand a { display: inline-flex; align-items: center; min-height: 44px; }
 .brand-logo { width: auto; height: 26px; }
+:root[data-brand] .brand-logo { content: var(--brand-logo, normal); }
 .language-switch { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-width: 44px; min-height: 44px; margin-left: auto; padding: 8px; color: var(--ink); font-family: var(--sans); font-size: .875rem; text-decoration: underline; text-underline-offset: .2em; }
 .language-switch + .nav-toggle { margin-left: 0; }
 .nav { flex: 1; display: flex; align-items: center; gap: 4px; }
