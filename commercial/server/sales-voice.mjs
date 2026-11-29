@@ -1,13 +1,13 @@
 import { VOICE_SESSION_SECONDS } from '@mr-software/voice';
-import { VoiceBudgetLedger } from '@mr-software/voice/cloudflare';
-import { issueBudgetedConversationToken, parseVoiceBudgetPolicy } from '@mr-software/voice/server';
+import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
+import { SALES_VOICE_CONVERSATION_HEADER } from './sales-voice-contract.mjs';
 import { HttpError } from './validation.mjs';
 
 const identifier = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,180}$/.test(value);
 const offline = () => new HttpError(503, 'Salgsassistenten er ikke tilsluttet.');
 const pool = 'mrsoftware-sales-voice';
 
-function voiceSettings(env, now = Date.now()) {
+export function voiceSettings(env, now = Date.now()) {
   const agentId = env.SALES_VOICE_AGENT_ID;
   const versionId = env.SALES_VOICE_AGENT_VERSION;
   if (env.SALES_ASSISTANT_ACTIONS_ENABLED !== 'true' ||
@@ -15,16 +15,45 @@ function voiceSettings(env, now = Date.now()) {
   const policy = parseVoiceBudgetPolicy({
     agentId, versionId, monthlyBudgetUsd: env.SALES_VOICE_MONTHLY_USD, policy: env.SALES_VOICE_REVIEWED_POLICY,
   }, now);
-  return policy && !policy.mode ? { ...policy, agentId, versionId } : null;
+  return policy ? { ...policy, agentId, versionId } : null;
 }
 
-export function salesVoiceAvailable(env) { return Boolean(voiceSettings(env)); }
+export function salesVoiceAvailable(env, email, opportunityId) {
+  const config = voiceSettings(env);
+  if (!config) return false;
+  if (config.mode !== 'workers-ai-v1') return true; // Legacy fixture only; the protected release rejects this mode.
+  return typeof env.SALES_VOICE_PILOT_EMAIL === 'string' && email === env.SALES_VOICE_PILOT_EMAIL &&
+    identifier(env.SALES_VOICE_PILOT_OPPORTUNITY) &&
+    (opportunityId === undefined || opportunityId === env.SALES_VOICE_PILOT_OPPORTUNITY);
+}
 
-export async function openSalesVoice(env) {
-  if (!salesVoiceAvailable(env)) throw offline();
+function broker(env) {
+  const namespace = env.SALES_VOICE_BUDGET;
+  return namespace.get(namespace.idFromName(pool));
+}
+
+export async function forwardSalesVoiceCompletion(request, env) {
+  const disabled = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  if (voiceSettings(env)?.mode !== 'workers-ai-v1' ||
+      request.method !== 'POST' || request.headers.has('origin') || !request.headers.has('authorization')) return disabled();
+  const headers = new Headers();
+  for (const key of ['authorization', 'content-type', SALES_VOICE_CONVERSATION_HEADER]) {
+    const value = request.headers.get(key);
+    if (value !== null) headers.set(key, value);
+  }
   try {
-    const namespace = env.SALES_VOICE_BUDGET;
-    const response = await namespace.get(namespace.idFromName(pool)).fetch('https://sales-voice.internal/session', {
+    const response = await broker(env).fetch('https://sales-voice.internal/model/v1/chat/completions', {
+      method: 'POST', headers, body: request.body, redirect: 'manual',
+    });
+    if (response.status >= 300 && response.status < 400) throw new Error('Unexpected broker redirect');
+    return response;
+  } catch { return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } }); }
+}
+
+export async function openSalesVoice(env, email, opportunityId) {
+  if (!salesVoiceAvailable(env, email, opportunityId)) throw offline();
+  try {
+    const response = await broker(env).fetch('https://sales-voice.internal/session', {
       method: 'POST',
       headers: {
         'x-sales-voice-agent': env.SALES_VOICE_AGENT_ID,
@@ -39,39 +68,5 @@ export async function openSalesVoice(env) {
   } catch (error) {
     if (error instanceof HttpError) throw error;
     throw offline();
-  }
-}
-
-// Internal-only. The public Worker has no route to the object other than the
-// signed-in admission above. The same SQLite object reserves budget for all users.
-export class SalesVoiceBudget {
-  constructor(state, env) { this.state = state; this.env = env; }
-
-  async fetch(request) {
-    if (request.method !== 'POST' || new URL(request.url).pathname !== '/session') return new Response(null, { status: 404 });
-    const now = Date.now();
-    const config = voiceSettings(this.env, now);
-    if (!config || typeof this.env.SALES_VOICE_API_KEY !== 'string' || !this.env.SALES_VOICE_API_KEY.trim() ||
-        request.headers.get('x-sales-voice-agent') !== config.agentId ||
-        request.headers.get('x-sales-voice-version') !== config.versionId) return new Response(null, { status: 503 });
-    // Pin spend to the UTC month. Do not permit an admission whose token and
-    // full call window cross the boundary, even when the price policy runs longer.
-    const date = new Date(now);
-    const nextMonth = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
-    if (now + VOICE_SESSION_SECONDS * 1000 >= nextMonth) return new Response(null, { status: 503 });
-    const ledger = new VoiceBudgetLedger(this.state.storage);
-    const reservation = ledger.reserve(config, now);
-    if (!reservation) return new Response(null, { status: 429 });
-    try {
-      const { token, conversationId } = await issueBudgetedConversationToken({
-        apiKey: this.env.SALES_VOICE_API_KEY, agentId: config.agentId, versionId: config.versionId,
-      }, Math.min(config.validUntil, nextMonth));
-      ledger.attach(reservation, conversationId);
-      // This slice conservatively counts the whole approved maximum per call.
-      return Response.json({ token, maxSeconds: VOICE_SESSION_SECONDS }, { headers: { 'Cache-Control': 'no-store' } });
-    } catch {
-      ledger.block(reservation, 'unidentified-token');
-      return new Response(null, { status: 503 });
-    }
   }
 }

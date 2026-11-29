@@ -81,3 +81,50 @@ each full reservation, including unresolved holds across UTC month boundaries.
 Do not reset or discard pending calls; establish provider-cost reconciliation
 before routine use. Until then run only the approved synthetic acceptance,
 not customer conversations. Note the agreed click-to-confirm write behavior.
+
+### Metered model broker (SAS-683)
+
+The private sales ledger can now rehearse a controlled model callback. The same
+SQLite ledger admits the pinned ElevenLabs session and reserves each inference
+before invoking Workers AI. The callback accepts only the broker secret and a
+conversation identifier attached to a live reservation. Exhausted budget does
+not call a paid model. The model sees only the fixed follow-up proposal schema;
+it cannot select a record, change a field, or commit anything. The existing
+signed-in confirmation and audit path still owns the write.
+
+The broker Worker stays route-less. Only the exact HTTPS path
+`/api/sales-voice-model/v1/chat/completions` on demos.mrsoftware.dk can
+forward authenticated provider requests in configured pilot mode. It cannot
+reach CRM and is closed by default. Do not wire the retired native-model pin.
+
+The owner-merged protected release accepts only `workers-ai-v1` at USD 50
+with a reviewed policy expiring within 12 hours and a single allowlisted
+operator and demo opportunity. The opportunity must be named with the
+`[VOICE DEMO] ` prefix. The isolated ledger admits a single token per
+immutable agent version; an uncertain token response does not reopen it. Set
+the operator, demo ID, exact agent version, reviewed cost policy and the
+ElevenLabs callback credential ID in the production deployment environment.
+The callback secret is distinct from the Key Vault issuing key; upload the
+same callback secret to ElevenLabs and the protected release secret store.
+Do not enter values in source, test receipts or chat.
+
+Verify effective voice rates and the actual UTC opening balance before
+deploying. In the ElevenLabs Chat Completions dialog, configure the exact base URL
+`https://demos.mrsoftware.dk/api/sales-voice-model/v1`. It appends
+`/chat/completions` when sending a request. Configure
+the pinned Workers AI model, the provider's `system__conversation_id` header
+template, and no native model fallback, text-only mode or voice recording. Disable file
+uploads on the candidate. The workspace's verified Creator plan charges USD
+0.08/min; enabled agent-wide burst doubles the rate. The preflight requires a
+reviewed reserve of at least USD 0.40 for a two-minute call when burst is
+enabled (USD 0.32 before margin), or USD 0.25 when disabled. Do not mutate the
+existing Main branch merely to avoid that reserve.
+The protected workflow reads back the pinned candidate on every configured
+release and fails if its metadata does not match. First provisioning creates
+the ledger; never reprovision over existing SQLite state. Use the supported
+owner-merged release path, leaving normal releases at `off`.
+
+For one authorized pilot, use the microphone on the named demo opportunity,
+confirm the shown date, and verify the stored date and one audited write in
+Today. A provider failure or wrong tool shape is not a passed UAT. Keep
+normal access off until the real provider round trip and charges are verified.

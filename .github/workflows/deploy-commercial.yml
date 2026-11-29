@@ -15,7 +15,7 @@ on:
         type: choice
         options: [configured, base-only]
       voice_mode:
-        description: Enable sales voice only after the isolated ledger and reviewed policy are ready
+        description: Enable only the bounded private sales voice pilot
         required: true
         default: 'off'
         type: choice
@@ -86,7 +86,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build:commercial
       - name: Sign in to Azure for the selected optional integration
-        if: (inputs.media_mode != 'base-only' && vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media') || (inputs.voice_mode == 'configured' && inputs.provision_voice_ledger)
+        if: (inputs.media_mode != 'base-only' && vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET == 'mrsoftware-youtube-media') || inputs.voice_mode == 'configured'
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
         env:
           AZURE_CORE_OUTPUT: none
@@ -94,8 +94,8 @@ jobs:
           client-id: ${{ vars.COMMERCIAL_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.COMMERCIAL_AZURE_TENANT_ID }}
           allow-no-subscriptions: true
-      - name: Provision the private sales voice ledger once
-        if: inputs.voice_mode == 'configured' && inputs.provision_voice_ledger
+      - name: Verify the pinned metered agent and provision only if requested
+        if: inputs.voice_mode == 'configured'
         shell: bash
         run: |
           set -euo pipefail
@@ -105,6 +105,10 @@ jobs:
             exit 1
           fi
           printf '::add-mask::%s\n' "$key"
+          if [[ "$SALES_VOICE_PROVISION" != "true" ]]; then
+            SALES_VOICE_API_KEY="$key" node tools/prepare-sales-voice-ledger.mjs --verify-only
+            exit 0
+          fi
           SALES_VOICE_API_KEY="$key" node tools/prepare-sales-voice-ledger.mjs
           unset key
           node tools/release-eligibility.mjs
@@ -122,8 +126,13 @@ jobs:
           COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
           SALES_VOICE_AGENT_ID: ${{ vars.SALES_VOICE_AGENT_ID }}
           SALES_VOICE_AGENT_VERSION: ${{ vars.SALES_VOICE_AGENT_VERSION }}
+          SALES_VOICE_PILOT_EMAIL: ${{ vars.SALES_VOICE_PILOT_EMAIL }}
+          SALES_VOICE_PILOT_OPPORTUNITY: ${{ vars.SALES_VOICE_PILOT_OPPORTUNITY }}
           SALES_VOICE_MONTHLY_USD: '50'
           SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
+          SALES_VOICE_PROVISION: ${{ inputs.provision_voice_ledger }}
+          SALES_VOICE_PROVIDER_SECRET_ID: ${{ vars.SALES_VOICE_PROVIDER_SECRET_ID }}
+          SALES_VOICE_CALLBACK_SECRET: ${{ secrets.SALES_VOICE_CALLBACK_SECRET }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Verify resources, release the commercial Worker and run GET-only smoke
         shell: bash
@@ -151,6 +160,8 @@ jobs:
           COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
           SALES_VOICE_AGENT_ID: ${{ vars.SALES_VOICE_AGENT_ID }}
           SALES_VOICE_AGENT_VERSION: ${{ vars.SALES_VOICE_AGENT_VERSION }}
+          SALES_VOICE_PILOT_EMAIL: ${{ vars.SALES_VOICE_PILOT_EMAIL }}
+          SALES_VOICE_PILOT_OPPORTUNITY: ${{ vars.SALES_VOICE_PILOT_OPPORTUNITY }}
           SALES_VOICE_MONTHLY_USD: '50'
           SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
           COMMERCIAL_RELEASE_MODE: ${{ inputs.release_mode }}
