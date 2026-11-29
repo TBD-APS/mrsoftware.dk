@@ -87,3 +87,21 @@ test('A failed booking ends the busy state and keeps the email path', async ({ p
     await app.close();
   }
 });
+
+for (const [locale, path] of [['English', 'contact/'], ['Danish', 'da/contact/']]) {
+  test(`${locale} contact keeps booking and company contact without a street address`, async ({ page, context }) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      const response = await page.goto(publicBase(app.base) + path);
+      expect(response.status()).toBe(200);
+      const details = page.locator('#details');
+      await expect(details.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
+      await expect(details.getByText('DK46743091', { exact: true })).toBeVisible();
+      await expect(page.locator('#book-demo-form')).toBeVisible();
+      await expect(details.locator('dt')).toHaveText(locale === 'English' ? ['Email', 'VAT'] : ['Mail', 'CVR']);
+    } finally {
+      await app.close();
+    }
+  });
+}
