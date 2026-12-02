@@ -342,7 +342,8 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           const input = await readJson(request);
           if (kind === 'customers') return json({ item: await store().createCustomer(validateCustomer(input), actor) }, 201);
           if (kind === 'opportunities') return json({ item: await store().createOpportunity(validateOpportunity(input), actor) }, 201);
-          return json({ item: await store().createQuote(validateQuote(input), actor) }, 201);
+          const quote = await store().createQuote(validateQuote(input), actor);
+          return json({ item: quote.item }, quote.created ? 201 : 200);
         }
 
         if (/^\/api(?:\/|$)/i.test(path)) notFound();

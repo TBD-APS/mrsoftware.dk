@@ -404,3 +404,50 @@ test('Unclassified public enquiries keep one receipt and one actionable Today le
   assert.deepEqual(today.body.enquiries.items.map(item => item.id), [workspace.opportunities[0].id]);
   assert.equal(await h.count('sales_enquiries'), 1);
 });
+
+test('Linked quotes require a classified product matching the package; standalone quotes still work', async t => {
+  const h = await createCommercialHarness(t);
+  const customer = await addCustomer(h);
+  const op = (await h.call('POST', '/api/backoffice/opportunities', opportunityInput(customer.id, { product: 'other' }))).body.item;
+  const post = input => h.call('POST', '/api/backoffice/quotes', input);
+  const input = quoteInput(customer.id, { opportunityId: op.id });
+  assert.equal((await post(input)).status, 400);
+  const classified = await h.call('PUT', '/api/backoffice/opportunities/' + op.id, opportunityInput(customer.id, { product: 'tradey', revision: 1 }));
+  assert.equal(classified.status, 200);
+  assert.equal((await post(input)).status, 400);
+  assert.equal(await h.count('sales_quote_receipts'), 0);
+  assert.equal(await h.count('sales_quotes'), 0);
+  assert.equal((await post({ ...input, packageId: 'tradey-custom', monthlyMinor: 12500 })).status, 201);
+  assert.equal((await post(quoteInput(customer.id))).status, 201);
+});
+
+test('Quote save retries are atomic, return the original quote and refuse changed terms', async t => {
+  const h = await createCommercialHarness(t, { verifyIdentity: async req => ({ sub: req.headers.get('Cf-Access-Jwt-Assertion'), email: 'william@example.test' }) });
+  const customer = await addCustomer(h);
+  const input = quoteInput(customer.id);
+  const post = (body, options) => h.call('POST', '/api/backoffice/quotes', body, options);
+  assert.equal((await post({ ...input, requestId: undefined })).status, 400);
+  assert.equal((await post({ ...input, requestId: 'invalid' })).status, 400);
+  const pair = await Promise.all([post(input), post(input)]);
+  assert.deepEqual(pair.map(r => r.status).sort(), [200, 201]);
+  const original = pair[0].body.item;
+  assert.deepEqual(pair[1].body.item, original);
+  assert.equal(Object.hasOwn(original, 'requestId'), false);
+  assert.equal(await h.count('sales_quote_receipts'), 1);
+  assert.equal(await h.count('sales_quotes'), 1);
+  const events = await h.db.prepare("SELECT count(*) AS count FROM sales_events WHERE json_extract(document, '$.recordType')='quote'").first();
+  assert.equal(events.count, 1);
+  const { catalog } = (await h.call('GET', '/api/backoffice/state')).body;
+  assert.equal((await h.call('PUT', '/api/backoffice/catalog', {
+    revision: catalog.revision, demos: catalog.demos, packages: catalog.packages.map(p => p.id === input.packageId ? { ...p, monthlyMinor: 77700 } : p),
+  })).status, 200);
+  assert.deepEqual((await post(input)).body.item, original);
+  assert.equal((await post({ ...input, notes: 'Changed price terms' })).status, 409);
+  const next = await post({ ...input, requestId: crypto.randomUUID() });
+  assert.equal(next.status, 201);
+  assert.notEqual(next.body.item.id, original.id);
+  assert.equal(next.body.item.monthlyMinor, 77700);
+  const separateActor = await post(input, { headers: { 'Cf-Access-Jwt-Assertion': 'second-test-actor' } });
+  assert.equal(separateActor.status, 201);
+  assert.notEqual(separateActor.body.item.id, original.id);
+});
