@@ -240,7 +240,7 @@ test('Homepage stays usable across the required viewport matrix', async ({ page,
       await page.goto(publicBase(app.base));
       const layout = await page.evaluate(() => {
         const h1 = document.querySelector('h1').getBoundingClientRect();
-        const primary = document.querySelector('.hero .button-primary').getBoundingClientRect();
+        const primary = document.querySelector('.hero .hero-actions a').getBoundingClientRect();
         return {
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           h1Width: h1.width,

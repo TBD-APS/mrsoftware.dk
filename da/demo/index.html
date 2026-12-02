@@ -23,9 +23,11 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/demo-gateway.css">
+  <link rel="stylesheet" href="/css/mini-demo.css">
   <link rel="stylesheet" href="/css/linking.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
+  <script src="/js/mini-demo.js" type="module"></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/demo/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/demo/">
@@ -58,7 +60,74 @@
         <p class="breadcrumbs"><a href="/da/">Forside</a> · Democenter</p>
         <h1 id="demo-title">Se softwaren i brug.</h1>
         <p class="lead">Åbn en rigtig rapport, eller prøv en arbejdsgang i et produkt med fiktive data. Vælg en funktion, følg den korte vejledning, og se selv resultatet. Intet login er nødvendigt.</p>
-        <a class="button button-primary" href="#try-features">Vælg en funktion at prøve</a>
+        <a class="button button-primary" href="#mini-demo">Prøv den korte demo</a>
+        <a class="button button-secondary" href="#try-features">Vælg en funktion at prøve</a>
+      </div>
+    </section>
+
+    <section class="section mini-demo" id="mini-demo" data-mini-demo aria-labelledby="mini-demo-title">
+      <div class="page-width">
+        <p class="eyebrow">En kort gennemgang</p>
+        <h2 id="mini-demo-title">Se en arbejdsgang i to trin.</h2>
+        <p class="mini-demo-notice">En illustreret visning med opdigtede data. Intet her ændrer en rigtig opgave, afgiver en ordre eller opdaterer en forsendelse. Hver visning linker til et eksempel, du kan afprøve uden at booke et møde.</p>
+        <ol class="mini-demo-progress" aria-label="Gennemgangens trin" hidden>
+          <li data-mini-progress="1">Vælg arbejdsgang</li>
+          <li data-mini-progress="2">Se resultatet</li>
+        </ol>
+        <p class="mini-demo-status" role="status" hidden><span data-mini-status="1">Trin 1 af 2</span><span data-mini-status="2" hidden>Trin 2 af 2</span></p>
+        <fieldset class="mini-demo-choices" hidden>
+          <legend>Hvilken opgave kender du?</legend>
+          <label><input type="radio" name="mini-demo-product" value="workslip" checked><span><strong>Workslip</strong><span>Registrér en opgave</span></span></label>
+          <label><input type="radio" name="mini-demo-product" value="tradey"><span><strong>Tradey</strong><span>Godkend et tilbud</span></span></label>
+          <label><input type="radio" name="mini-demo-product" value="shippy"><span><strong>Shippy</strong><span>Registrér en levering</span></span></label>
+        </fieldset>
+        <div class="mini-demo-panels">
+          <article class="mini-demo-panel" id="mini-demo-workslip-1" data-mini-product="workslip" data-mini-step="1">
+            <p class="mini-demo-product">Workslip · Køkkenservice</p>
+            <h3 tabindex="-1">En opgave klar til afslutning.</h3>
+            <dl><div><dt>Tjekliste</dt><dd>To installationstjek mangler</dd></div><div><dt>Tidsregistrering</dt><dd>Ingen registrering endnu</dd></div></dl>
+            <p>I eksemplet kan du kontrollere vandforsyning og tilslutninger og derefter registrere tidsforbruget på opgaven.</p>
+          </article>
+          <article class="mini-demo-panel" id="mini-demo-workslip-2" data-mini-product="workslip" data-mini-step="2">
+            <p class="mini-demo-product">Workslip · Illustreret resultat</p>
+            <h3 tabindex="-1">Arbejdet og dokumentationen samlet.</h3>
+            <dl><div><dt>Tjekliste</dt><dd>Begge tjek er udført</dd></div><div><dt>Tidsregistrering</dt><dd>30 minutter registreret på opgaven</dd></div></dl>
+            <p>Eksemplet gemmer tjekliste og tidsregistrering på opgaven. En tidsregistrering er ikke en godkendelse.</p>
+            <div class="mini-demo-action" data-related-from="mini-workslip" data-related-heading="Prøv dette eksempel"><section class="related-links" aria-labelledby="related-mini-workslip"><h2 id="related-mini-workslip">Prøv dette eksempel</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/workslip/jobs/ws-1042/" hreflang="en"><span class="related-link-title">Prøv Workslip</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li></ul></section></div>
+          </article>
+          <article class="mini-demo-panel" id="mini-demo-tradey-1" data-mini-product="tradey" data-mini-step="1">
+            <p class="mini-demo-product">Tradey · Tilbud på sommergrønt</p>
+            <h3 tabindex="-1">Et tilbud, der afventer en beslutning.</h3>
+            <dl><div><dt>Kunde</dt><dd>Nordic Kitchen</dd></div><div><dt>Tilbud i alt, ekskl. moms</dt><dd>2.400 kr.</dd></div><div><dt>Godkendelse</dt><dd>Ikke godkendt endnu</dd></div></dl>
+            <p>I eksemplet kan du gennemgå mængderne og selv godkende tilbuddet.</p>
+          </article>
+          <article class="mini-demo-panel" id="mini-demo-tradey-2" data-mini-product="tradey" data-mini-step="2">
+            <p class="mini-demo-product">Tradey · Illustreret resultat</p>
+            <h3 tabindex="-1">En ordre efter godkendelse.</h3>
+            <dl><div><dt>Ordre</dt><dd>Ordre på sommergrønt</dd></div><div><dt>Godkendelse</dt><dd>Registreret i aktivitetshistorikken</dd></div></dl>
+            <p>Eksemplet opretter en eksempelordre efter godkendelse. Ingen leverandør kontaktes, og ingen rigtig ordre afgives.</p>
+            <div class="mini-demo-action" data-related-from="mini-tradey" data-related-heading="Prøv dette eksempel"><section class="related-links" aria-labelledby="related-mini-tradey"><h2 id="related-mini-tradey">Prøv dette eksempel</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/tradey/offers/offer-1048/" hreflang="en"><span class="related-link-title">Prøv Tradey</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li></ul></section></div>
+          </article>
+          <article class="mini-demo-panel" id="mini-demo-shippy-1" data-mini-product="shippy" data-mini-step="1">
+            <p class="mini-demo-product">Shippy · Levering til Aarhus</p>
+            <h3 tabindex="-1">En forsendelse, der stadig er undervejs.</h3>
+            <dl><div><dt>Last</dt><dd>2 paller · 320 kg</dd></div><div><dt>Leveringsdokumentation</dt><dd>Ingen modtager registreret endnu</dd></div></dl>
+            <p>I eksemplet kan du angive en opdigtet modtager og afslutte eksempelleveringen.</p>
+          </article>
+          <article class="mini-demo-panel" id="mini-demo-shippy-2" data-mini-product="shippy" data-mini-step="2">
+            <p class="mini-demo-product">Shippy · Illustreret resultat</p>
+            <h3 tabindex="-1">En levering med registreret kvittering.</h3>
+            <dl><div><dt>Modtaget af</dt><dd>Eksempelmodtager</dd></div><div><dt>Forsendelsesstatus</dt><dd>Leveret i eksemplet</dd></div></dl>
+            <p>Eksemplet registrerer modtageren på forsendelsen. Det booker ingen transportør og opdaterer ingen rigtig levering.</p>
+            <div class="mini-demo-action" data-related-from="mini-shippy" data-related-heading="Prøv dette eksempel"><section class="related-links" aria-labelledby="related-mini-shippy"><h2 id="related-mini-shippy">Prøv dette eksempel</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/shippy/shipments/shp-2048/" hreflang="en"><span class="related-link-title">Prøv Shippy</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li></ul></section></div>
+          </article>
+        </div>
+        <div class="mini-demo-controls" hidden>
+          <button type="button" class="button button-secondary" data-mini-back hidden>Tilbage til opgaven</button>
+          <button type="button" class="button button-primary" data-mini-next>Se, hvad der ændrer sig</button>
+          <button type="button" class="mini-demo-restart" data-mini-restart>Start forfra</button>
+        </div>
+        <noscript>De illustrerede eksempler vises nedenfor uden JavaScript. Linkene til de interaktive eksempler kan stadig bruges.</noscript>
       </div>
     </section>
 

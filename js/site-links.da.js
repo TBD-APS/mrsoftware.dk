@@ -216,6 +216,32 @@ export const graph = {
       "title": "Aftales (engelsk)",
       "href": "/pricing/",
       "summary": "Omfang og vilkår aftales for dit projekt."
+    },
+    {
+      "id": "mini-demo",
+      "title": "Prøv den korte demo",
+      "href": "/da/demo/#mini-demo",
+      "summary": "Vælg en arbejdsgang, se et illustreret resultat, og åbn et eksempel, du kan afprøve."
+    },
+    {
+      "id": "home-demo-entry",
+      "title": "Prøv uden at booke et møde",
+      "href": "/da/#try-mini-demo"
+    },
+    {
+      "id": "mini-workslip",
+      "title": "Gennemgang af Workslip",
+      "href": "/da/demo/#mini-demo-workslip-2"
+    },
+    {
+      "id": "mini-tradey",
+      "title": "Gennemgang af Tradey",
+      "href": "/da/demo/#mini-demo-tradey-2"
+    },
+    {
+      "id": "mini-shippy",
+      "title": "Gennemgang af Shippy",
+      "href": "/da/demo/#mini-demo-shippy-2"
     }
   ],
   "links": {
@@ -280,6 +306,10 @@ export const graph = {
       }
     ],
     "home": [
+      {
+        "id": "to:mini-demo",
+        "toId": "mini-demo"
+      },
       {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"
@@ -435,6 +465,30 @@ export const graph = {
       {
         "id": "to:producey",
         "toId": "producey"
+      }
+    ],
+    "home-demo-entry": [
+      {
+        "id": "to:mini-demo",
+        "toId": "mini-demo"
+      }
+    ],
+    "mini-workslip": [
+      {
+        "id": "to:workslip-demo",
+        "toId": "workslip-demo"
+      }
+    ],
+    "mini-tradey": [
+      {
+        "id": "to:tradey-demo",
+        "toId": "tradey-demo"
+      }
+    ],
+    "mini-shippy": [
+      {
+        "id": "to:shippy-demo",
+        "toId": "shippy-demo"
       }
     ]
   }
