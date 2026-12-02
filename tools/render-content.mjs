@@ -4,13 +4,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DEFAULTS = {
   homepageCta: {
-    eyebrow: 'Ready when you are',
-    heading: 'Stop chasing updates in inboxes and spreadsheets.',
-    lead: 'Tell us where work gets stuck, and we’ll show you the simplest way to put orders, shipments, and approvals in one place.',
-    primaryLabel: 'Book a short conversation →',
-    primaryHref: "mailto:wp@mrsoftware.dk?subject=Let%E2%80%99s%20fix%20a%20workflow",
-    secondaryLabel: 'Try the demos',
-    secondaryHref: '/demo/',
+    eyebrow: 'Get started',
+    heading: 'Tell us where the work gets stuck.',
+    lead: 'Write a few lines about the workflow. We reply by email and tell you whether software is the right fix.',
+    primaryLabel: 'Request a demo',
+    primaryHref: '/contact/#book-demo',
+    secondaryLabel: 'Email us',
+    secondaryHref: 'mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows',
   },
 };
 
@@ -30,13 +30,14 @@ export function renderHomepageCtaBlock(cta) {
       throw new Error('Use a page link, https, http, mailto or tel URL for each button.');
     }
   }
-  return `<section class="section band-rose" id="get-started-cta" aria-labelledby="get-started-cta-heading">
+  return `<section class="section band-rose" id="contact" aria-labelledby="contact-heading">
       <div class="page-width" data-reveal>
+        <span class="section-anchor" id="get-started-cta" aria-hidden="true"></span>
         <p class="eyebrow">${escapeHtml(cta.eyebrow)}</p>
-        <h2 class="heading" id="get-started-cta-heading">${escapeHtml(cta.heading)}</h2>
+        <h2 class="heading" id="contact-heading">${escapeHtml(cta.heading)}</h2>
         <p class="lead">${escapeHtml(cta.lead)}</p>
         <div class="hero-actions contact-actions" style="margin-top: var(--s4);">
-          <a class="button button-primary" href="${escapeAttr(cta.primaryHref)}">${escapeHtml(cta.primaryLabel)} <span class="arrow" aria-hidden="true">→</span></a>
+          <a class="button button-primary" href="${escapeAttr(cta.primaryHref)}">${escapeHtml(cta.primaryLabel)}</a>
           <a class="button button-secondary" href="${escapeAttr(cta.secondaryHref)}">${escapeHtml(cta.secondaryLabel)}</a>
         </div>
       </div>

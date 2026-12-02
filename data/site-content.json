@@ -1,11 +1,11 @@
 {
   "homepageCta": {
-    "eyebrow": "Ready when you are",
-    "heading": "Stop chasing updates in inboxes and spreadsheets.",
-    "lead": "Tell us where work gets stuck, and we’ll show you the simplest way to put orders, shipments, and approvals in one place.",
-    "primaryLabel": "Book a short conversation →",
-    "primaryHref": "mailto:wp@mrsoftware.dk?subject=Let%E2%80%99s%20fix%20a%20workflow",
-    "secondaryLabel": "Try the demos",
-    "secondaryHref": "/demo/"
+    "eyebrow": "Get started",
+    "heading": "Tell us where the work gets stuck.",
+    "lead": "Write a few lines about the workflow. We reply by email and tell you whether software is the right fix.",
+    "primaryLabel": "Request a demo",
+    "primaryHref": "/contact/#book-demo",
+    "secondaryLabel": "Email us",
+    "secondaryHref": "mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows"
   }
 }

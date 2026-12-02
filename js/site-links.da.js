@@ -242,6 +242,12 @@ export const graph = {
       "id": "mini-shippy",
       "title": "Gennemgang af Shippy",
       "href": "/da/demo/#mini-demo-shippy-2"
+    },
+    {
+      "id": "home-stories",
+      "title": "Historier",
+      "href": "/da/#stories",
+      "summary": "Fire arbejdsdage og valgene bag dem."
     }
   ],
   "links": {
@@ -482,6 +488,24 @@ export const graph = {
       {
         "id": "to:shippy-demo",
         "toId": "shippy-demo"
+      }
+    ],
+    "home-stories": [
+      {
+        "id": "to:the-offer",
+        "toId": "the-offer"
+      },
+      {
+        "id": "to:the-job",
+        "toId": "the-job"
+      },
+      {
+        "id": "to:the-shipment",
+        "toId": "the-shipment"
+      },
+      {
+        "id": "to:the-choices",
+        "toId": "the-choices"
       }
     ]
   }

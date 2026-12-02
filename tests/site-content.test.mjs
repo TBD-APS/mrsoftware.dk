@@ -58,6 +58,16 @@ test('CTA rendering keeps replacement syntax and HTML text literal', () => {
   assert.equal(result.split('<!-- CTA:homepage:start -->').length, 2);
 });
 
+test('editing the real homepage updates its single closing contact section', async () => {
+  const homepage = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const edited = applyHomepageCtaHtml(homepage, { ...original.homepageCta, heading: 'A new invitation' });
+  assert.equal((edited.match(/<section\b[^>]*\bid="contact"/g) ?? []).length, 1);
+  assert.equal((edited.match(/\bid="get-started-cta"/g) ?? []).length, 1);
+  assert.match(edited, /id="contact-heading">A new invitation<\/h2>/);
+  assert.match(edited, /id="hero-heading"/);
+  assert.equal(applyHomepageCtaHtml(edited, { ...original.homepageCta, heading: 'A new invitation' }), edited);
+});
+
 test('content writes reject executable links, cross-origin requests and non-JSON requests without changing files', async t => {
   const { root, api, content } = await fixture(t);
   const loaded = await api('GET');

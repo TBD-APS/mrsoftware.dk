@@ -119,7 +119,7 @@ test('homepage content saves, survives reload and rejects an older tab without l
     await expect(olderTab.getByRole('button', { name: 'Save homepage CTA' })).toBeEnabled();
     const saved = JSON.parse(await readFile(join(root, 'data/site-content.json'), 'utf8'));
     expect(saved.homepageCta.heading).toBe('Keep the newest heading');
-    expect(saved.homepageCta.primaryHref).toMatch(/^mailto:/);
+    expect(saved.homepageCta.primaryHref).toBe('/contact/#book-demo');
     expect(await readFile(join(root, 'index.html'), 'utf8')).toContain('Keep the newest heading');
     await olderTab.close();
     await page.route('**/api/site-content', route => route.fulfill({ status: 503, body: 'Unavailable' }));

@@ -4,13 +4,18 @@ import { prepareContext } from './fixtures.mjs';
 import { languageJourneys } from './language-journeys.mjs';
 
 for (const journey of languageJourneys) {
-  test(`${journey.id}: reach the result in one click`, async ({ page, context }) => {
+  test(`${journey.id}: reach the result from translated navigation`, async ({ page, context }) => {
     const app = await startSite();
     try {
       await prepareContext(context, app.base);
       const origin = new URL(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk')).origin;
       await page.goto(origin + journey.start);
       const link = journey.selector ? page.locator(journey.selector) : page.getByRole('link', { name: journey.link, exact: true });
+      let menuTaps = 0;
+      if (!await link.isVisible()) {
+        await page.locator('.nav-toggle').click();
+        menuTaps++;
+      }
       let clicks = 0;
       await link.click(); clicks++;
       await expect(page).toHaveURL(origin + journey.target);
@@ -18,6 +23,7 @@ for (const journey of languageJourneys) {
       const result = journey.result ? page.locator(journey.result) : journey.heading ? page.getByRole('heading', { name: journey.heading, exact: true }) : page.locator('h1');
       await expect(result).toBeInViewport();
       expect(clicks).toBeLessThanOrEqual(journey.budget);
+      expect(menuTaps).toBeLessThanOrEqual(1);
       await page.reload();
       await expect(page).toHaveURL(origin + journey.target);
       await expect(result).toBeInViewport();
