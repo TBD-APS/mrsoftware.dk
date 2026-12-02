@@ -233,11 +233,6 @@ a:hover > .arrow { transform: translateX(4px); }
 .center .heading, .center .lead { margin-inline: auto; }
 .center .eyebrow { justify-content: center; }
 
-/* Research sits beside the products on the company homepage. */
-.research-feature { border-bottom: 1px solid var(--hairline-light); }
-.research-feature .lead { margin-top: var(--s3); }
-.research-note { max-width: 70ch; margin-block: var(--s3); color: var(--muted-on-light); }
-
 /* Hero */
 .home { --serif: "Newsreader Home", "Newsreader", "Newsreader Fallback", Georgia, "Times New Roman", serif; }
 .hero { padding-block: clamp(40px, 5vw, 72px) 0; }

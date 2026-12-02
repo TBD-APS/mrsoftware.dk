@@ -4,7 +4,7 @@ export const graph = {
       "id": "home-da",
       "title": "MR Software in Danish",
       "href": "/da/",
-      "summary": "Danish overview of the company, use cases and research."
+      "summary": "Danish overview of the company, use cases and demos."
     },
     {
       "id": "home",
@@ -312,10 +312,6 @@ export const graph = {
       {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"
-      },
-      {
-        "id": "to:research",
-        "toId": "research"
       },
       {
         "id": "to:demos",

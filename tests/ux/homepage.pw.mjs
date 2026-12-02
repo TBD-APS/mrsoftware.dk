@@ -6,7 +6,7 @@ import { homepageJourneys } from './homepage-journeys.mjs';
 
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 
-test('research and product links are available without JavaScript', async ({ browser, page }) => {
+test('product links are available without JavaScript and research is absent from the homepage', async ({ browser, page }) => {
   const app = await startSite();
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
   try {
@@ -14,8 +14,9 @@ test('research and product links are available without JavaScript', async ({ bro
     const noScriptPage = await context.newPage();
     await noScriptPage.goto(publicBase(app.base));
     const links = noScriptPage.locator('.commercial-entrypoints');
-    await expect(links.getByRole('heading', { name: 'Research and use cases' })).toBeVisible();
-    await expect(links.getByRole('link', { name: /^Research/ })).toHaveAttribute('href', '/research/');
+    await expect(links.getByRole('heading', { name: 'Try the software' })).toBeVisible();
+    await expect(links.getByRole('link', { name: 'Try the quick demo' })).toHaveAttribute('href', '/demo/#mini-demo');
+    await expect(noScriptPage.locator('#research, a[href="/research/"]')).toHaveCount(0);
     await noScriptPage.locator('#solutions').getByRole('link', { name: 'Workslip', exact: true }).click();
     await expect(noScriptPage).toHaveURL(/\/products\/workslip\/$/);
     await expect(noScriptPage.locator('.commercial-entrypoints .related-link').first()).toBeVisible();
@@ -509,7 +510,7 @@ test('The ticker keeps the hovered explanation when keyboard focus moves outside
     const detail = ticker.locator('.ticker-detail');
     // Keep the next keyboard target on screen so moving focus does not scroll the pointer away.
     await ticker.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 160));
-    const next = page.locator('.research-feature .button');
+    const next = page.locator('.language-switch');
     await expect(next).toBeInViewport();
     await first.hover();
     await second.focus();
@@ -544,7 +545,7 @@ test('Escape dismisses ticker content and returns focus from Explore integration
     await page.mouse.move(0, 0);
     await expect(detail).toBeHidden();
 
-    await page.locator('.research-feature .button').focus();
+    await page.locator('.language-switch').focus();
     await first.focus();
     await expect(detail).toBeVisible();
   } finally {

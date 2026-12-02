@@ -5,9 +5,9 @@ const papers = [
   'donor-network-consolidation-research-paper.pdf',
 ];
 
-// Journeys: homepage -> research (1 click, including on a phone); research ->
-// a paper (1 click); research -> a method section (1 click). No sign-in.
-test('Research opens directly from the homepage and exposes working sections and papers', async ({ page, context, request }, testInfo) => {
+// Existing direct addresses retain the papers and method sections after
+// research is removed from the homepage and shared navigation.
+test('Research remains available by direct address with working sections and papers', async ({ page, context, request }, testInfo) => {
   const app = await startSite();
   try {
     // Exercise real HTTP for the browser's download manager. The shared
@@ -19,17 +19,7 @@ test('Research opens directly from the homepage and exposes working sections and
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
 
-    await page.goto(base);
-    const feature = page.locator('#research');
-    await feature.scrollIntoViewIfNeeded();
-    await expect(feature.getByRole('heading', { name: 'Research shapes what we build.' })).toBeVisible();
-    const researchLink = feature.getByRole('link', { name: 'Explore our research' });
-    const target = await researchLink.boundingBox();
-    expect(target.height).toBeGreaterThanOrEqual(44);
-    await testInfo.attach(`homepage-research-${testInfo.project.name}`, {
-      body: await feature.screenshot(), contentType: 'image/png',
-    });
-    await researchLink.click();
+    await page.goto(base + 'research/');
 
     await expect(page).toHaveURL(/\/research\/$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Research behind the software.' })).toBeVisible();
@@ -38,9 +28,6 @@ test('Research opens directly from the homepage and exposes working sections and
     await expect(page.locator('.toc a').first()).toHaveAttribute('href', '#papers');
     await expect(page.locator('.page-body > section').first()).toHaveAttribute('id', 'papers');
 
-    await page.goBack();
-    await expect(feature).toBeVisible();
-    await researchLink.click();
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Research behind the software.' })).toBeVisible();
 
