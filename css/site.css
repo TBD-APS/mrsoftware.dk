@@ -322,6 +322,7 @@ a:hover > .arrow { transform: translateX(4px); }
 .card:hover .scene > .float { transform: translate(-50%, -54%); }
 .card :focus-visible { outline-offset: 6px; }
 .use-case-cards .scene { aspect-ratio: 16 / 10; }
+.use-case-cards h3 a { display: block; min-block-size: 25px; }
 .use-case-flow { display: grid; align-content: center; gap: var(--s3); padding: var(--s4); background: var(--paper-raised); border: 1px solid var(--hairline-light); }
 .use-case-flow ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin: 0; padding: 0; list-style: none; }
 .use-case-flow li { padding: var(--s2); border: 1px solid var(--hairline-light); border-radius: var(--radius); background: var(--paper); font-family: var(--mono); font-size: var(--fs-small); }
