@@ -1,6 +1,14 @@
 const endpoint = 'https://demos.mrsoftware.dk/api/enquiries';
 const form = document.querySelector('#book-demo-form');
 const result = document.querySelector('#book-demo-result');
+const danish = document.documentElement.lang === 'da';
+const labels = window.MR_SOFTWARE_TRANSLATIONS || {};
+const translate = message => danish ? labels[message] ?? message : message;
+const sending = 'Sending your request…';
+const rateLimited = 'Too many requests have been sent from this network. Please try again in an hour, or email us.';
+const retry = 'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.';
+const unconfirmed = 'We could not confirm your request. Please try again, or email us.';
+const received = 'Request received. Reference {reference}. We will reply by email.';
 
 function newRequestId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -32,7 +40,7 @@ if (form && result) {
     form.setAttribute('aria-busy', 'true');
     button.disabled = true;
     result.hidden = false;
-    result.textContent = 'Sending your request…';
+    result.textContent = translate(sending);
     try {
       const fields = {
         company: value('company').trim(),
@@ -52,19 +60,20 @@ if (form && result) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const fallback = response.status === 429
-          ? 'Too many requests have been sent from this network. Please try again in an hour, or email us.'
-          : 'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.';
-        throw new Error(typeof payload.error === 'string' ? payload.error : fallback);
+        const fallback = response.status === 429 ? rateLimited : retry;
+        // The API's error detail is English; Danish visitors get localized recovery guidance.
+        result.textContent = danish ? translate(fallback) : typeof payload?.error === 'string' ? payload.error : fallback;
+        return;
       }
-      if (payload.received !== true || typeof payload.reference !== 'string') throw new Error('We could not confirm your request. Please try again, or email us.');
+      if (payload?.received !== true || typeof payload.reference !== 'string') {
+        result.textContent = translate(unconfirmed);
+        return;
+      }
       form.reset();
-      result.textContent = `Request received. Reference ${payload.reference}. We will reply by email.`;
+      result.textContent = translate(received).replace('{reference}', () => payload.reference);
       pending = null;
-    } catch (error) {
-      result.textContent = error instanceof TypeError
-        ? 'We could not confirm your request. Please try again, or email us.'
-        : error.message;
+    } catch {
+      result.textContent = translate(unconfirmed);
     } finally {
       form.removeAttribute('aria-busy');
       button.disabled = false;
