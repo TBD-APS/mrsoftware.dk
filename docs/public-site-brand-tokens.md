@@ -2,6 +2,14 @@
 
 The default theme is MR Software. A customer theme is opt-in for a page or generated set of pages: set `data-brand="customer-slug"` on the root HTML element. Do not select a theme from URL parameters or change application, tenant, or authorization logic.
 
+The public default takes its bordeaux accent (`#8a1c2c`) from the logo. Use it
+for primary actions, links and selection, with off-white backgrounds and quiet
+neutral surfaces. The homepage, contact page and demo centre share these
+tokens. The `rose` token provides a soft accent surface for small grouped
+elements; large sections use neutral surfaces. Green, amber and error red
+retain their status meanings. The logo artwork and private application themes
+are separate.
+
 Add one reviewed rule to `css/brand-tokens.css` for each real customer. Keep the public logo in `/assets/images/brand/`. Example only (do not publish another customer's artwork without approval):
 
 ```css

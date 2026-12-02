@@ -15,7 +15,7 @@ test('product links are available without JavaScript and research is absent from
     await noScriptPage.goto(publicBase(app.base));
     const links = noScriptPage.locator('.commercial-entrypoints');
     await expect(links.getByRole('heading', { name: 'Try the software' })).toBeVisible();
-    await expect(links.getByRole('link', { name: 'Try the quick demo' })).toHaveAttribute('href', '/demo/#mini-demo');
+    await expect(noScriptPage.locator('.hero-demo-link').getByRole('link')).toHaveAttribute('href', '/demo/#mini-demo');
     await expect(noScriptPage.locator('#research, a[href="/research/"]')).toHaveCount(0);
     await noScriptPage.locator('#solutions').getByRole('link', { name: 'Workslip', exact: true }).click();
     await expect(noScriptPage).toHaveURL(/\/products\/workslip\/$/);
@@ -183,21 +183,23 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
         footerBackground: getComputedStyle(document.querySelector('.site-footer')).backgroundColor,
         bodyBackground: getComputedStyle(document.body).backgroundColor,
         primaryBackground: getComputedStyle(document.querySelector('.button-primary')).backgroundColor,
+        heroPrimaryBackground: getComputedStyle(document.querySelector('.hero-demo-link a')).backgroundColor,
         integrationsBackground: getComputedStyle(document.querySelector('#integrations')).backgroundColor,
         fontLoaded: document.fonts.check('600 42px "Space Grotesk"'),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       };
     });
 
-    expect(tokens.ink).toBe('#181513');
-    expect(tokens.paper).toBe('#fffcf7');
+    expect(tokens.ink).toBe('#211d1e');
+    expect(tokens.paper).toBe('#fcfbfa');
     expect(tokens.accent).toBe('#8a1c2c');
     expect(tokens.radius).toBe('8px');
-    expect(tokens.heroBackground).toBe('rgb(248, 247, 243)');
-    expect(tokens.footerBackground).toBe('rgb(255, 252, 247)');
-    expect(tokens.integrationsBackground).toBe('rgb(138, 28, 44)');
-    expect(tokens.bodyBackground).toBe('rgb(255, 252, 247)');
-    expect(tokens.primaryBackground).toBe('rgb(24, 21, 19)');
+    expect(tokens.bodyBackground).toBe('rgb(252, 251, 250)');
+    expect(tokens.heroBackground).toBe(tokens.bodyBackground);
+    expect(tokens.footerBackground).toBe(tokens.bodyBackground);
+    expect(tokens.integrationsBackground).toBe('rgb(243, 240, 239)');
+    expect(tokens.primaryBackground).toBe('rgb(138, 28, 44)');
+    expect(tokens.heroPrimaryBackground).toBe(tokens.primaryBackground);
     expect(tokens.fontLoaded).toBe(true);
     expect(tokens.overflow).toBeLessThanOrEqual(1);
   } finally {

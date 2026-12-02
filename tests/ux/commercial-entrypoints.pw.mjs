@@ -58,7 +58,7 @@ test('company and product entrypoints use the managed catalogue and reach exact 
   }
 });
 
-test('The "Try it yourself" cards are filled, firmly framed and the same height (SAS-583)', async ({ page, context }) => {
+test('Commercial cards are filled, framed and the same height (SAS-583)', async ({ page, context }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -73,7 +73,7 @@ test('The "Try it yourself" cards are filled, firmly framed and the same height 
       }));
       for (const look of looks) {
         expect(look.background).not.toBe('rgba(0, 0, 0, 0)');
-        expect(look.border).toBeGreaterThanOrEqual(2);
+        expect(look.border).toBeGreaterThanOrEqual(pathname ? 2 : 1);
       }
       // Cards side by side in one row share a height.
       const rows = Object.values(Object.groupBy(looks, look => look.top));

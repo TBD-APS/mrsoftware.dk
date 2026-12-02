@@ -306,10 +306,6 @@ export const graph = {
     ],
     "home": [
       {
-        "id": "to:mini-demo",
-        "toId": "mini-demo"
-      },
-      {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"
       },
