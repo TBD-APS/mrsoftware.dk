@@ -408,6 +408,7 @@ test('Pointing at a system type in the ticker pauses it and explains what it cov
     await expect(detail).toBeVisible();
     await expect(detail).toContainText('Bookings, schedules and tracking.');
     // The panel can be reached with the pointer and leads on to the integrations overview.
+    await expect(detail.getByRole('link', { name: /Explore integrations/ })).toBeInViewport();
     await detail.getByRole('link', { name: /Explore integrations/ }).hover();
     await expect(detail).toBeVisible();
     await expect(detail.getByRole('link', { name: /Explore integrations/ })).toHaveAttribute('href', '/integrations/#categories');

@@ -281,6 +281,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .ticker-wrap:hover .ticker ul, .ticker-wrap:focus-within .ticker ul { animation-play-state: paused; }
 .ticker-detail { position: absolute; z-index: 5; top: calc(100% - var(--s4)); left: var(--x, 50%); width: min(300px, calc(100vw - 32px)); padding: var(--s2) var(--s3); background: var(--ink); color: var(--paper); border-radius: var(--radius); box-shadow: 0 24px 48px -24px rgba(20, 16, 14, .6); transform: translateX(-50%); }
 .ticker-detail[hidden] { display: none; }
+.ticker-detail.is-above { top: auto; bottom: calc(100% - var(--s4)); }
 .ticker-detail b { display: block; font-family: var(--serif); font-size: 1.125rem; font-weight: 400; }
 .ticker-detail p { margin: 6px 0 var(--s1); color: rgba(255, 252, 247, .8); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.6; }
 .ticker-detail a { color: var(--paper); font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 3px; }
