@@ -63,7 +63,7 @@ for (const path of pages) {
       await expect(legal.getByRole('link', { name: 'Data deletion' })).toHaveAttribute('href', '/data-deletion/');
       await expect(page.locator('.nav .button-primary')).toHaveText('Talk to us');
       await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', path ? '/contact/' : '#contact');
-      await expect(page.locator('#main-nav a[href="/research/"]')).toHaveText('Research');
+      await expect(page.locator('#main-nav a[href="/research/"], .site-footer a[href="/research/"]')).toHaveCount(0);
       await expect(page.locator('#main-nav').getByRole('link', { name: 'Use cases', exact: true, includeHidden: true })).toHaveAttribute('href', path ? '/#solutions' : '#solutions');
       const cases = page.locator('.site-footer [data-link-list-from="use-cases"]');
       await expect(cases.getByRole('heading', { name: 'Use cases', exact: true })).toBeVisible();
