@@ -204,7 +204,11 @@
         var half = Math.min(150, (window.innerWidth - 32) / 2);
         var x = Math.max(16 + half, Math.min(window.innerWidth - 16 - half, item.left + item.width / 2));
         detail.style.setProperty('--x', (x - box.left) + 'px');
+        detail.classList.remove('is-above');
         detail.hidden = false;
+        var panel = detail.getBoundingClientRect();
+        // Keep the link reachable when the shorter hero leaves the strip near the viewport's bottom.
+        detail.classList.toggle('is-above', panel.bottom > window.innerHeight - 16 && box.top >= panel.height + 16);
       }
       function hide() {
         if (active) active.classList.remove('is-active');

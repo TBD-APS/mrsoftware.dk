@@ -281,6 +281,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .ticker-wrap:hover .ticker ul, .ticker-wrap:focus-within .ticker ul { animation-play-state: paused; }
 .ticker-detail { position: absolute; z-index: 5; top: calc(100% - var(--s4)); left: var(--x, 50%); width: min(300px, calc(100vw - 32px)); padding: var(--s2) var(--s3); background: var(--ink); color: var(--paper); border-radius: var(--radius); box-shadow: 0 24px 48px -24px rgba(20, 16, 14, .6); transform: translateX(-50%); }
 .ticker-detail[hidden] { display: none; }
+.ticker-detail.is-above { top: auto; bottom: calc(100% - var(--s4)); }
 .ticker-detail b { display: block; font-family: var(--serif); font-size: 1.125rem; font-weight: 400; }
 .ticker-detail p { margin: 6px 0 var(--s1); color: rgba(255, 252, 247, .8); font-family: var(--mono); font-size: var(--fs-small); line-height: 1.6; }
 .ticker-detail a { color: var(--paper); font-size: var(--fs-small); text-decoration: underline; text-underline-offset: 3px; }
@@ -1113,6 +1114,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .company-approach article p { max-width: 34ch; }
 .company-approach { gap: var(--s4); }
 .company-jump-links { margin-block: var(--s4); }
+.company-jump-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-on-light); text-underline-offset: 4px; }
+.product-stories { margin-top: var(--s5); padding-block: var(--s4); border-block: 1px solid var(--hairline-light); }
+.product-stories h2 { margin-top: var(--s1); font: 500 clamp(1.25rem, 2vw, 1.75rem)/1.3 var(--sans); }
+.product-story-links { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.product-story-links h2 { flex-basis: 100%; margin-bottom: var(--s2); }
+.product-stories a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); text-underline-offset: 4px; }
+.section-anchor { display: block; scroll-margin-top: 100px; }
 .make-contact h1 { max-width: 18ch; font: 600 clamp(2.5rem, 6vw, 5rem)/1.04 "Space Grotesk", Arial, sans-serif; letter-spacing: -.06em; }
 .make-contact .breadcrumbs, .make-contact .lead { color: var(--make-ink); }
 .make-contact .button-primary { background: var(--make-dark); border-color: var(--make-dark); color: #fff; border-radius: var(--radius); }
@@ -1125,7 +1133,3 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* A single quiet surface for evidence, followed by one closing contact band. */
 .home #results { background: var(--paper-raised); }
-.home #get-started-cta { padding-block: var(--s5); background: var(--paper); border-block: 1px solid var(--hairline-light); }
-@media (max-width: 700px) {
-  .home .workflow-hero .hero-actions .button-text { flex: 1 1 calc(50% - 6px); }
-}
