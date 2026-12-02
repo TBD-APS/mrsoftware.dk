@@ -38,6 +38,7 @@ test('find the package overview, compare counts and jump to the feature list', a
       const showcase = document.getElementById('greeny-showcase');
       return Boolean(showcase && (nav.compareDocumentPosition(showcase) & Node.DOCUMENT_POSITION_FOLLOWING));
     })).toBe(true);
+    await roadyLink.scrollIntoViewIfNeeded();
     await roadyLink.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#package-roady$/);
