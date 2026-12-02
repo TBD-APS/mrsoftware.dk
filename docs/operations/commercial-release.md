@@ -229,3 +229,13 @@ Worker already has the media R2 or credential binding. This mode does not
 change the bucket setting, delete data or enable any optional integration.
 When first activating media, select `configured`; both provider checks must
 pass. This switch does not enable sales voice or install its budget ledger.
+
+### Company demo-request product discovery
+
+The company contact page offers an unclassified enquiry only after the public
+commercial Worker confirms support over its exact-origin, read-only
+`GET /api/enquiries` capability. The company site can therefore release before
+the commercial Worker without submitting a category the old Worker rejects.
+The existing product choices and email path stay usable. The catch-all creates
+an ordinary private Today enquiry, not a calendar booking, price package or
+automatic email. Do not smoke-test the public POST against live sales data.

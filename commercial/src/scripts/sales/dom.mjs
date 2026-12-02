@@ -17,7 +17,7 @@ export function href(view, params = {}) {
 }
 export const link = (text, view, params, className) => el('a', { href: href(view, params), className }, text);
 export const action = (text, callback, className = 'button secondary') => el('button', { type: 'button', className, onClick: callback }, text);
-export const productName = product => ({ workslip: 'Workslip', tradey: 'Tradey', shippy: 'Shippy' })[product] ?? 'Product';
+export const productName = product => ({ workslip: 'Workslip', tradey: 'Tradey', shippy: 'Shippy', other: 'Other / not sure yet' })[product] ?? 'Product';
 export const titleCase = text => text ? text[0].toUpperCase() + text.slice(1) : '';
 export const quoteName = quote => {
   const pkg = quote.snapshot.package;

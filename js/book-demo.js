@@ -12,6 +12,17 @@ function newRequestId() {
 }
 
 if (form && result) {
+  // The company site and commercial Worker are released independently. Do not
+  // offer a value the active Worker cannot persist as its own enquiry category.
+  const other = form.querySelector('option[value="other"]');
+  if (other) fetch(endpoint, { signal: AbortSignal.timeout(3000), credentials: 'omit' })
+    .then(response => response.ok ? response.json() : null)
+    .then(value => {
+      if (value?.supportsOtherProduct === true) {
+        other.disabled = false;
+        other.hidden = false;
+      }
+    }).catch(() => {});
   let pending = null;
   const value = name => String(form.elements[name]?.value ?? '');
   form.addEventListener('submit', async event => {

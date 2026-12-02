@@ -450,8 +450,9 @@ export const graph = {
         "toId": "shippy"
       },
       {
-        "id": "to:roady",
-        "toId": "roady"
+        "id": "to:roady-product",
+        "toId": "roady-product",
+        "label": "Roady"
       },
       {
         "id": "to:producey",
@@ -483,5 +484,4 @@ export const graph = {
       }
     ]
   }
-}
-;
+};

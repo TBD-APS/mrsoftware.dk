@@ -131,7 +131,7 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(page.getByRole('link', { name: /Open Workslip/ })).toHaveAttribute('href', 'https://app.mrsoftware.dk/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('Live');
     await page.goto(publicBase(app.base) + 'products/tradey/');
-    await expect(page.getByRole('link', { name: /Open the Tradey demo/ })).toHaveAttribute('href', 'https://ztrutb4jielr6.kimi.page/');
+    await expect(page.getByRole('link', { name: /Open the Tradey demo/ })).toHaveAttribute('href', '/demos/tradey/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('In development · Demo');
     await page.goto(publicBase(app.base) + 'products/shippy/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('Demo');
@@ -449,7 +449,7 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
       const sub = products.locator('.nav-sub');
       await expect(sub).toBeVisible();
       await expect(sub.getByRole('link')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
-      await expect(sub.getByRole('link', { name: 'Roady' })).toHaveAttribute('href', '/demo/roady/');
+      await expect(sub.getByRole('link', { name: 'Roady' })).toHaveAttribute('href', '/products/roady/');
       await page.mouse.move(700, 600);
       await expect(sub).toBeHidden();
     }

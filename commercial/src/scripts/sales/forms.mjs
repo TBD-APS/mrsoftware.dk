@@ -50,7 +50,7 @@ export function opportunityForm(item, state, selectedCustomer, onSave) {
   const form = shell.form;
   const customer = addField(form, 'customer', 'Customer', item?.customerId ?? selectedCustomer ?? '', { type: 'select', required: true, choices: [['', 'Choose a customer'], ...state.customers.map(c => [c.id, c.name])] });
   const title = addField(form, 'title', 'Opportunity title', item?.title ?? '', { required: true, maxlength: 200 });
-  const product = addField(form, 'product', 'Product', item?.product ?? 'workslip', { type: 'select', choices: products.map(p => [p, productName(p)]) });
+  const product = addField(form, 'product', 'Product', item?.product ?? 'workslip', { type: 'select', choices: [...products, 'other'].map(p => [p, productName(p)]) });
   const stage = addField(form, 'stage', 'Stage', item?.stage ?? 'enquiry', { type: 'select', choices: choices(stages) });
   const followUp = addField(form, 'followup', 'Next follow-up', item?.nextFollowUp ?? '', { type: 'date', min: '1000-01-01', max: '9999-12-31' });
   const notes = addField(form, 'notes', 'Private notes', item?.notes ?? '', { type: 'textarea', maxlength: 4000 });

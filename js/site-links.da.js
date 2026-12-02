@@ -15,7 +15,7 @@ export const graph = {
     },
     {
       "id": "use-cases",
-      "title": "Use cases",
+      "title": "Løsninger",
       "href": "/da/#solutions",
       "summary": "Fire eksempler på software, vi har bygget til virkeligt arbejde."
     },
@@ -451,8 +451,9 @@ export const graph = {
         "toId": "shippy"
       },
       {
-        "id": "to:roady",
-        "toId": "roady"
+        "id": "to:roady-product",
+        "toId": "roady-product",
+        "label": "Roady"
       },
       {
         "id": "to:producey",

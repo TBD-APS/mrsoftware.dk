@@ -198,7 +198,12 @@ async function load() {
         content = [opportunityForm(item, state, selectedCustomer, formSave('/api/backoffice/opportunities' + (item ? '/' + item.id : ''), item ? 'PUT' : 'POST', response => href('opportunity', { id: response.item.id }), 'Opportunity saved.'))]; break;
       case 'opportunity':
         title = item.title; savedMessage = item.stage === 'lead' ? 'Lead saved · Follow up ' + dateLabel(item.nextFollowUp) : 'Opportunity saved · ' + titleCase(item.stage);
-        actions = [link('New quote', 'quote-new', { customer: item.customerId, opportunity: item.id }, 'button primary'), link('Edit opportunity', 'opportunity-edit', { id: item.id }, 'button secondary')];
+        if (item.product === 'other') {
+          description = 'Choose a product before creating a quote for this enquiry.';
+          actions = [link('Choose product', 'opportunity-edit', { id: item.id }, 'button primary')];
+        } else {
+          actions = [link('New quote', 'quote-new', { customer: item.customerId, opportunity: item.id }, 'button primary'), link('Edit opportunity', 'opportunity-edit', { id: item.id }, 'button secondary')];
+        }
         content = opportunityView(item, state); break;
       case 'quotes':
         title = 'Quotes'; description = 'Saved quotes keep the customer, package and amounts agreed at the time.';

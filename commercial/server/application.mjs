@@ -39,7 +39,7 @@ function requireJsonWrite(request, url, origin = url.origin) {
   if (request.headers.get('Origin') !== origin || contentType !== 'application/json' || request.headers.get('X-Requested-With') !== 'MRSoftware') throw new HttpError(403, 'Use a same-origin JSON request to save changes.');
 }
 
-// The company site may post one public enquiry. Every other route stays same-origin,
+// The company site may read the public enquiry capability and submit an enquiry. Other routes stay same-origin,
 // and this response must not keep Cross-Origin-Resource-Policy: same-origin.
 function companyEnquiryCors(response) {
   const headers = new Headers(response.headers);
@@ -131,6 +131,10 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
               } });
             }
             methodNotAllowed();
+          }
+          if (request.method === 'GET') {
+            if (request.headers.get('Origin') !== companyOrigin) methodNotAllowed();
+            return companyEnquiryCors(json({ supportsOtherProduct: true }));
           }
           if (request.method !== 'POST') methodNotAllowed();
           const fromCompany = request.headers.get('Origin') === companyOrigin;

@@ -29,8 +29,8 @@ test('Demo centre needs no code and states its boundary', async ({ page, context
     await page.goto(publicBase(app.base) + 'demo/');
 
     const cards = page.locator('.demo-grid');
-    await expect(cards.getByRole('link', { name: 'Open Roady' })).toHaveAttribute('href', 'https://pbrsgtftzin4k.kimi.page/');
-    await expect(cards.getByRole('link', { name: 'Open Tradey' })).toHaveAttribute('href', 'https://ztrutb4jielr6.kimi.page/');
+    await expect(cards.locator('a[href*="kimi.page"]')).toHaveCount(0);
+    await expect(cards.getByRole('link', { name: 'Open Tradey' })).toHaveAttribute('href', '/demos/tradey/');
     await expect(cards.getByRole('link', { name: 'Open Greeny' })).toHaveAttribute('href', 'https://greeny.mrsoftware.dk/');
     const card = name => cards.locator('article').filter({ has: page.getByRole('heading', { name }) });
     await expect(card('Roady').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/roady/');
