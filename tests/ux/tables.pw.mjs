@@ -7,9 +7,9 @@ import { prepareContext } from './fixtures.mjs';
 // edge shadow while more columns are off screen. The status services stack into cards
 // (tests/ux/status-language.pw.mjs covers that layout).
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-const ink = 'rgb(24, 21, 19)';
-
 async function expectHeaderRow(table) {
+  // Column headings follow the page's shared text color across public themes.
+  const ink = await table.evaluate(node => getComputedStyle(node.ownerDocument.body).color);
   const style = await table.locator('thead th').first().evaluate(node => {
     const cell = getComputedStyle(node);
     return { color: cell.color, weight: Number(cell.fontWeight), border: cell.borderBottomWidth };
