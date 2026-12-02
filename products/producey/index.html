@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/product-content.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -79,23 +80,28 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/#solutions">Use cases</a> · Producey</p>
-        <p class="status"><span class="status-state">In development</span><span>Producey · Factory stock</span></p>
-        <h1 id="product-heading">From factory stock to dispatch.</h1>
-        <p class="lead">Producey is being built for factories that need to follow finished goods, customer orders and outgoing deliveries in one place.</p>
-        <p class="note" id="availability">The warehouse workflows below are planned, and a working demo is not available yet.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="/contact/">Talk about Producey <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="#planned-workflow">See the planned workflow</a>
-        </div>
-        <figure class="frame" role="img" aria-label="Illustration of the planned factory workflow in four steps: stock, customer orders, pick and pack, and dispatch. These steps are planned. There is no working demo.">
-          <div aria-hidden="true">
-            <div class="frame-bar"><strong>Producey · Planned workflow</strong><span class="demo-tag">Planned</span></div>
-            <div class="lane">
-              <div class="lane-head"><div><b>Finished goods to dispatch</b><span>The same four steps as the homepage card. Not a working demo.</span></div><span class="chip chip-idle">Planned</span></div>
-              <ol class="lane-steps"><li class="is-next"><b>Stock</b>Finished goods</li><li class="is-next"><b>Customer orders</b>What to fulfil</li><li class="is-next"><b>Pick and pack</b>Prepare the order</li><li class="is-next"><b>Dispatch</b>What leaves</li></ol>
+        <div class="product-hero-layout">
+          <div class="product-hero-copy">
+            <p class="status"><span class="status-state">In development</span><span>Producey · Factory stock</span></p>
+            <h1 id="product-heading">From factory stock to dispatch.</h1>
+            <p class="lead">Producey is being built for factories that need to follow finished goods, customer orders and outgoing deliveries in one place.</p>
+            <p class="note" id="availability">The warehouse workflows below are planned, and a working demo is not available yet.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="/contact/">Talk about Producey <span class="arrow" aria-hidden="true">→</span></a>
+              <a class="button button-secondary" href="#planned-workflow">See the planned workflow</a>
             </div>
           </div>
-        </figure>
+          <figure class="frame product-timeline" data-product-timeline="producey" aria-labelledby="product-timeline-caption">
+            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Producey · Planned workflow</strong><span class="demo-tag">Planned</span></figcaption>
+            <ol class="product-timeline-stages" role="list">
+              <li class="is-next"><strong>Stock</strong><span>Finished goods</span></li>
+              <li class="is-next"><strong>Customer orders</strong><span>What to fulfil</span></li>
+              <li class="is-next"><strong>Pick and pack</strong><span>Prepare the order</span></li>
+              <li class="is-next"><strong>Dispatch</strong><span>What leaves</span></li>
+            </ol>
+          </figure>
+        </div>
+
       </div>
     </section>
 
