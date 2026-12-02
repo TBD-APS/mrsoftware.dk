@@ -379,3 +379,28 @@ test('Missing or broken D1 returns a plain 503 without false empty state or SQL 
   assert.ok(!('customers' in state.body));
   assert.equal(JSON.stringify(state.body).includes('sales_events'), false);
 });
+
+test('Unclassified public enquiries keep one receipt and one actionable Today lead', async t => {
+  const h = await createCommercialHarness(t);
+  const companyHeaders = { Origin: 'https://mrsoftware.dk' };
+  const capabilities = await h.call('GET', '/api/enquiries', undefined, { headers: companyHeaders });
+  assert.equal(capabilities.status, 200);
+  assert.deepEqual(capabilities.body, { supportsOtherProduct: true });
+  assert.equal((await h.call('GET', '/api/enquiries', undefined, { headers: { Origin: 'https://elsewhere.example' } })).status, 405);
+  const input = enquiryInput({ product: 'other', packageId: '' });
+  assert.equal((await h.call('POST', '/api/enquiries', { ...input, packageId: 'core' })).status, 400);
+  const created = await h.call('POST', '/api/enquiries', input);
+  assert.equal(created.status, 201);
+  const replay = await h.call('POST', '/api/enquiries', input);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(replay.body, created.body);
+  const workspace = (await h.call('GET', '/api/backoffice/state')).body;
+  assert.equal(workspace.opportunities.length, 1);
+  assert.equal(workspace.opportunities[0].product, 'other');
+  assert.equal(workspace.opportunities[0].stage, 'enquiry');
+  assert.equal(workspace.opportunities[0].title, 'Other enquiry');
+  const today = await h.call('GET', '/api/backoffice/today?date=2030-11-20');
+  assert.equal(today.status, 200);
+  assert.deepEqual(today.body.enquiries.items.map(item => item.id), [workspace.opportunities[0].id]);
+  assert.equal(await h.count('sales_enquiries'), 1);
+});

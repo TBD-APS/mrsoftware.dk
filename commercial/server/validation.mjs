@@ -9,6 +9,7 @@ export class HttpError extends Error {
 }
 
 const products = ['workslip', 'tradey', 'shippy'];
+const enquiryProducts = [...products, 'other'];
 const stages = ['lead', 'enquiry', 'contacted', 'demo', 'quote', 'won', 'lost'];
 const statuses = ['draft', 'sent', 'accepted', 'declined', 'expired'];
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -193,7 +194,7 @@ export function validateAssistantFollowUp(data) {
 
 export function validateOpportunity(data, update = false) {
   object(data, ['customerId', 'title', 'product', 'stage', 'nextFollowUp', 'notes', ...(update ? ['revision'] : [])]);
-  const result = { customerId: recordId(data.customerId, 'Customer id'), title: text(data.title, 'Title', 200, 1), product: oneOf(data.product, products, 'Product'), stage: oneOf(data.stage, stages, 'Stage'), nextFollowUp: data.nextFollowUp == null ? null : date(data.nextFollowUp, 'Next follow-up'), notes: text(data.notes, 'Notes', 4000) };
+  const result = { customerId: recordId(data.customerId, 'Customer id'), title: text(data.title, 'Title', 200, 1), product: oneOf(data.product, enquiryProducts, 'Product'), stage: oneOf(data.stage, stages, 'Stage'), nextFollowUp: data.nextFollowUp == null ? null : date(data.nextFollowUp, 'Next follow-up'), notes: text(data.notes, 'Notes', 4000) };
   return update ? { ...result, revision: revision(data.revision) } : result;
 }
 
@@ -226,7 +227,8 @@ export function validateEnquiry(data) {
   const keys = ['requestId', 'company', 'name', 'email', 'product', 'packageId', 'message', 'website'];
   object(data, keys);
   if (data.website !== '') invalid('Website must be empty.');
-  const input = { requestId: recordId(data.requestId, 'Request id'), company: text(data.company, 'Company name', 200, 1), name: text(data.name, 'Name', 100, 1), email: email(data.email), product: oneOf(data.product, products, 'Product'), packageId: data.packageId == null || data.packageId === '' ? null : packageId(data.packageId), message: text(data.message, 'Message', 4000), website: '' };
+  const input = { requestId: recordId(data.requestId, 'Request id'), company: text(data.company, 'Company name', 200, 1), name: text(data.name, 'Name', 100, 1), email: email(data.email), product: oneOf(data.product, enquiryProducts, 'Product'), packageId: data.packageId == null || data.packageId === '' ? null : packageId(data.packageId), message: text(data.message, 'Message', 4000), website: '' };
+  if (input.product === 'other' && input.packageId !== null) invalid('Choose a product before selecting a package.');
   // Field ordering is irrelevant; changes to submitted values still conflict,
   // including whitespace that is trimmed when storing the customer.
   return { input, canonical: JSON.stringify(keys.map(key => [key, data[key] ?? null])) };
