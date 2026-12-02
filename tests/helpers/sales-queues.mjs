@@ -4,6 +4,7 @@ import { customerInput, opportunityInput, quoteInput } from './commercial.mjs';
 export async function seedSalesQueue(app, count, { matching = true, now = '2020-01-01T12:00:00.000Z', prefix = 'Queue' } = {}) {
   const customer = (await app.call('POST', '/api/backoffice/customers', { ...customerInput, name: prefix + ' customer' })).body.item;
   const template = (await app.call('POST', '/api/backoffice/quotes', quoteInput(customer.id))).body.item;
+  await app.db.prepare('DELETE FROM sales_quote_receipts WHERE quote_id = ?').bind(template.id).run();
   await app.db.prepare('DELETE FROM sales_quotes WHERE id = ?').bind(template.id).run();
   const rows = { customer, followUps: [], enquiries: [], quotes: [] };
   const statements = [];

@@ -17,7 +17,7 @@ export const commercialSettings = {
 export const customerInput = { name: "Example O'Brien Ltd", contacts: [{ name: 'William', email: 'william@example.test', phone: '+45 12345678' }], notes: 'Synthetic customer only.' };
 export const enquiryInput = (overrides = {}) => ({ requestId: crypto.randomUUID(), company: 'Example Company', name: 'Synthetic Prospect', email: 'prospect@example.test', product: 'workslip', packageId: 'workslip-core', message: 'Please contact us.', website: '', ...overrides });
 export const opportunityInput = (customerId, overrides = {}) => ({ customerId, title: 'Workslip evaluation', product: 'workslip', stage: 'demo', nextFollowUp: '2030-11-20', notes: 'Synthetic follow-up.', ...overrides });
-export const quoteInput = (customerId, overrides = {}) => ({ customerId, packageId: 'workslip-core', setupMinor: 0, validUntil: '2030-12-31', notes: '', ...overrides });
+export const quoteInput = (customerId, overrides = {}) => ({ requestId: crypto.randomUUID(), customerId, packageId: 'workslip-core', setupMinor: 0, validUntil: '2030-12-31', notes: '', ...overrides });
 
 // Identity substitution exists only in the harness. Production has no env switch.
 export async function createCommercialHarness(t, { verifyIdentity = async request => request.headers.get('Cf-Access-Jwt-Assertion') === 'synthetic-owner' ? { sub: 'synthetic-owner', email: 'william@example.test' } : null, cvrClient = fixtureCvrClient(), firecrawlClient = fixtureFirecrawlClient(), inspectYouTube, mediaProvider, clock = () => new Date() } = {}) {

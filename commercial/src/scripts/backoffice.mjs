@@ -75,6 +75,7 @@ function formSave(path, method, destination, success) {
   return async (form, errorBox, read) => {
     // A form may be left while its request is in flight. It must not navigate a
     // later screen, and detached controls still leave their busy state in finally.
+    if (form.getAttribute('aria-busy') === 'true') return;
     const screen = generation;
     const controls = [...form.querySelectorAll('button,input,select,textarea')];
     const disabled = controls.map(control => control.disabled);
@@ -92,8 +93,9 @@ function formSave(path, method, destination, success) {
       await load();
     } catch (error) {
       if (screen !== generation) return;
-      errorBox.append(el('p', {}, error.status === 409 ? 'This record has changed elsewhere. Your entries are still here. Reload the latest saved version before editing again.' : error.message));
-      if (error.status === 409) errorBox.append(action('Reload latest', () => { notice = ''; load(); }));
+      const quoteConflict = error.status === 409 && path === '/api/backoffice/quotes' && method === 'POST';
+      errorBox.append(el('p', {}, error.status === 409 && !quoteConflict ? 'This record has changed elsewhere. Your entries are still here. Reload the latest saved version before editing again.' : error.message));
+      if (error.status === 409 && !quoteConflict) errorBox.append(action('Reload latest', () => { notice = ''; load(); }));
       errorBox.hidden = false;
       errorBox.scrollIntoView({ block: 'start' }); errorBox.focus({ preventScroll: true });
     } finally {

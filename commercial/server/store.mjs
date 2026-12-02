@@ -180,11 +180,25 @@ export function createStore(db) {
     return parseRow(results[0].results[0]) ?? conflict();
   }
 
-  async function createQuote(input, actor) {
+  async function createQuote({ requestId, ...input }, actor) {
+    // The verified actor and operation ID identify a single intentional save.
+    // The validated input has a stable property order and excludes the key.
+    const saveKey = await digest(JSON.stringify([actor.sub, requestId]));
+    const fingerprint = await digest(JSON.stringify(input));
+    const readReceipt = () => db.prepare(
+      'SELECT r.fingerprint, q.document FROM sales_quote_receipts r JOIN sales_quotes q ON q.id = r.quote_id WHERE r.save_key = ?'
+    ).bind(saveKey);
+    const replay = receipt => {
+      if (receipt.fingerprint !== fingerprint) throw new HttpError(409, 'This quote save was already used for different details. Open a new quote to save changed terms.');
+      return { created: false, item: parseRow(receipt) };
+    };
+    const existing = await readReceipt().first();
+    if (existing) return replay(existing);
     await get('customers', input.customerId);
     if (input.opportunityId) {
       const opportunity = await get('opportunities', input.opportunityId);
       if (opportunity.customerId !== input.customerId) throw new HttpError(400, 'The opportunity must belong to the selected customer.');
+      if (opportunity.product === 'other') throw new HttpError(400, 'Choose a product for this opportunity before creating a quote.');
     }
     const item = record({ ...input, monthlyMinor: null, currency: 'DKK', status: 'draft', snapshot: null });
     // Read the current customer, package and price in the INSERT transaction.
@@ -196,12 +210,20 @@ export function createStore(db) {
         SELECT ?, c.id, ?, 1, ?, ?, json_set(?, '$.monthlyMinor', coalesce(?, json_extract(p.document, '$.monthlyMinor')), '$.snapshot',
           json_object('customer', json(c.document), 'package', json(p.document), 'catalogRevision', json_extract(p.catalog, '$.revision')))
         FROM sales_customers c CROSS JOIN selected_package p WHERE c.id = ? AND coalesce(?, json_extract(p.document, '$.monthlyMinor')) IS NOT NULL
-          AND (? IS NULL OR EXISTS (SELECT 1 FROM sales_opportunities o WHERE o.id = ? AND o.customer_id = c.id)) RETURNING document`).bind(initialJson, input.packageId, item.id, input.opportunityId, item.createdAt, item.updatedAt, JSON.stringify(item), input.monthlyMinor ?? null, input.customerId, input.monthlyMinor ?? null, input.opportunityId, input.opportunityId),
+          AND NOT EXISTS (SELECT 1 FROM sales_quote_receipts WHERE save_key = ?)
+          AND (? IS NULL OR EXISTS (SELECT 1 FROM sales_opportunities o WHERE o.id = ? AND o.customer_id = c.id
+            AND json_extract(o.document, '$.product') <> 'other'
+            AND json_extract(o.document, '$.product') = json_extract(p.document, '$.product'))) RETURNING document`).bind(initialJson, input.packageId, item.id, input.opportunityId, item.createdAt, item.updatedAt, JSON.stringify(item), input.monthlyMinor ?? null, input.customerId, input.monthlyMinor ?? null, saveKey, input.opportunityId, input.opportunityId),
+      db.prepare('INSERT INTO sales_quote_receipts (save_key, fingerprint, quote_id) SELECT ?, ?, id FROM sales_quotes WHERE id = ?')
+        .bind(saveKey, fingerprint, item.id),
       insertEvent(db, event(actor, 'quote', item.id, 'created', item.createdAt), 'WHERE changes() = 1'),
+      readReceipt(),
     ]);
     const saved = parseRow(results[0].results[0]);
-    if (!saved) throw new HttpError(400, 'Select an available package, an agreed price and a matching opportunity.');
-    return saved;
+    if (saved) return { created: true, item: saved };
+    const receipt = results[3].results[0];
+    if (receipt) return replay(receipt);
+    throw new HttpError(400, 'Select an available package, an agreed price and a matching opportunity product.');
   }
 
   async function createEnquiry({ input, canonical }, address) {

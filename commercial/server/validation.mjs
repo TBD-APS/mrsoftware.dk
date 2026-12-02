@@ -199,8 +199,9 @@ export function validateOpportunity(data, update = false) {
 }
 
 export function validateQuote(data) {
-  object(data, ['customerId', 'opportunityId', 'packageId', 'monthlyMinor', 'setupMinor', 'validUntil', 'notes']);
-  return { customerId: recordId(data.customerId, 'Customer id'), opportunityId: data.opportunityId == null || data.opportunityId === '' ? null : recordId(data.opportunityId, 'Opportunity id'), packageId: packageId(data.packageId), ...(data.monthlyMinor === undefined ? {} : { monthlyMinor: amount(data.monthlyMinor, 'Monthly price') }), setupMinor: amount(data.setupMinor, 'Setup price'), validUntil: date(data.validUntil, 'Validity date'), notes: text(data.notes, 'Notes', 4000) };
+  object(data, ['requestId', 'customerId', 'opportunityId', 'packageId', 'monthlyMinor', 'setupMinor', 'validUntil', 'notes']);
+  if (data.requestId === undefined) invalid('Reload the quote form before saving.');
+  return { requestId: recordId(data.requestId, 'Quote request id'), customerId: recordId(data.customerId, 'Customer id'), opportunityId: data.opportunityId == null || data.opportunityId === '' ? null : recordId(data.opportunityId, 'Opportunity id'), packageId: packageId(data.packageId), ...(data.monthlyMinor === undefined ? {} : { monthlyMinor: amount(data.monthlyMinor, 'Monthly price') }), setupMinor: amount(data.setupMinor, 'Setup price'), validUntil: date(data.validUntil, 'Validity date'), notes: text(data.notes, 'Notes', 4000) };
 }
 
 export function validateQuoteUpdate(data) {

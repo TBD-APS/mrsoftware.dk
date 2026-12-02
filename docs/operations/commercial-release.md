@@ -107,6 +107,10 @@ does not authorize them.
    All three follow-on migrations are additive; never rerun an already applied
    migration or apply it to any other D1. Do not copy sample sales data. The
    release preflight stops until every required table exists.
+   Before an update that uses retry-safe quote saves, apply the separately approved
+   additive 0006_quote_receipts.sql once to the existing dedicated sales D1.
+   Existing quotes and events are unchanged. A Worker rollback can leave the table in place.
+   Reload any old open quote forms after rollout so they include the new request ID.
    Create a dedicated self-hosted Access app on the entire private hostname with
    exactly one reusable email allow policy listing every privately confirmed sales
    login. The public `wp@mrsoftware.dk` contact is not William's login. Add no other identities or

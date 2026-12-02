@@ -60,6 +60,7 @@ export function quoteForm(state, selectedCustomer, selectedOpportunity, selected
   const shell = formShell(null, 'Save quote', selectedOpportunity ? 'opportunity' : selectedCustomer ? 'customer' : 'quotes', selectedOpportunity ? { id: selectedOpportunity } : selectedCustomer ? { id: selectedCustomer } : undefined);
   const form = shell.form;
   form.append(el('p', { className: 'form-intro' }, 'Save a fixed quote before printing. Customer details, package and amounts are kept as they are when you save. No email is sent.'));
+  const requestId = crypto.randomUUID();
   const initialOpportunity = state.opportunities.find(o => o.id === selectedOpportunity);
   const customer = addField(form, 'customer', 'Customer', selectedCustomer ?? initialOpportunity?.customerId ?? '', { type: 'select', required: true, choices: [['', 'Choose a customer'], ...state.customers.map(c => [c.id, c.name])] });
   const opportunity = addField(form, 'opportunity', 'Opportunity', '', { type: 'select', choices: [] });
@@ -89,13 +90,20 @@ export function quoteForm(state, selectedCustomer, selectedOpportunity, selected
     opportunity.replaceChildren(el('option', { value: '' }, 'No linked opportunity'), ...state.opportunities.filter(o => o.customerId === customer.value).map(o => el('option', { value: o.id }, o.title)));
     opportunity.value = preselect;
   }
-  customer.addEventListener('change', () => syncOpportunities());
-  opportunity.addEventListener('change', () => { const chosen = state.opportunities.find(o => o.id === opportunity.value); if (chosen) { product.value = chosen.product; syncPackages(); } });
+  function syncProduct() {
+    const chosen = state.opportunities.find(o => o.id === opportunity.value);
+    product.disabled = Boolean(chosen);
+    product.value = chosen ? chosen.product : product.value || selectedProduct;
+    syncPackages();
+    if (chosen?.product === 'other') priceHelp.textContent = 'Choose a product on the opportunity before creating a quote.';
+  }
+  customer.addEventListener('change', () => { syncOpportunities(); syncProduct(); });
+  opportunity.addEventListener('change', syncProduct);
   product.addEventListener('change', syncPackages); pkg.addEventListener('change', syncPrice);
-  syncOpportunities(selectedOpportunity); syncPackages();
+  syncOpportunities(selectedOpportunity); syncProduct();
   return wire(shell, onSave, () => {
     const agreed = minorUnits(monthly.value, 'Monthly price', !monthly.required);
-    return { customerId: customer.value, opportunityId: opportunity.value || null, packageId: pkg.value, ...(agreed === undefined ? {} : { monthlyMinor: agreed }), setupMinor: minorUnits(setup.value, 'Setup amount'), validUntil: validUntil.value, notes: notes.value };
+    return { requestId, customerId: customer.value, opportunityId: opportunity.value || null, packageId: pkg.value, ...(agreed === undefined ? {} : { monthlyMinor: agreed }), setupMinor: minorUnits(setup.value, 'Setup amount'), validUntil: validUntil.value, notes: notes.value };
   });
 }
 export function catalogForm(item, catalog, kind, onSave) {
