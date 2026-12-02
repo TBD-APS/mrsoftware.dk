@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/product-content.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -93,23 +94,28 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/da/">Forside</a> · <a href="/da/#solutions">Løsninger</a> · Producey</p>
-        <p class="status"><span class="status-state">Under udvikling</span><span>Producey · Fabrikkens lager</span></p>
-        <h1 id="product-heading">Fra fabrikkens lager til afsendelse.</h1>
-        <p class="lead">Producey udvikles til fabrikker, der har brug for at følge færdigvarer, kundeordrer og udgående leverancer ét sted.</p>
-        <p class="note" id="availability">Lagerarbejdsgangene nedenfor er planlagt, og der er endnu ingen fungerende demo.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="/da/contact/">Tal om Producey <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="#planned-workflow">Se den planlagte arbejdsgang</a>
-        </div>
-        <figure class="frame" role="img" aria-label="Illustration af den planlagte arbejdsgang på fabrikken i fire trin: lager, kundeordrer, pluk og pak samt afsendelse. Disse trin er planlagt. Der er ingen fungerende demo.">
-          <div aria-hidden="true">
-            <div class="frame-bar"><strong>Producey · Planlagt arbejdsgang</strong><span class="demo-tag">Planlagt</span></div>
-            <div class="lane">
-              <div class="lane-head"><div><b>Fra færdigvarer til afsendelse</b><span>De samme fire trin som på forsidens kort. Ikke en fungerende demo.</span></div><span class="chip chip-idle">Planlagt</span></div>
-              <ol class="lane-steps"><li class="is-next"><b>Lager</b>Færdigvarer</li><li class="is-next"><b>Kundeordrer</b>Det, der skal leveres</li><li class="is-next"><b>Pluk og pak</b>Klargør ordren</li><li class="is-next"><b>Afsendelse</b>Det, der forlader lageret</li></ol>
+        <div class="product-hero-layout">
+          <div class="product-hero-copy">
+            <p class="status"><span class="status-state">Under udvikling</span><span>Producey · Fabrikkens lager</span></p>
+            <h1 id="product-heading">Fra fabrikkens lager til afsendelse.</h1>
+            <p class="lead">Producey udvikles til fabrikker, der har brug for at følge færdigvarer, kundeordrer og udgående leverancer ét sted.</p>
+            <p class="note" id="availability">Lagerarbejdsgangene nedenfor er planlagt, og der er endnu ingen fungerende demo.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="/da/contact/">Tal om Producey <span class="arrow" aria-hidden="true">→</span></a>
+              <a class="button button-secondary" href="#planned-workflow">Se den planlagte arbejdsgang</a>
             </div>
           </div>
-        </figure>
+          <figure class="frame product-timeline" data-product-timeline="producey" aria-labelledby="product-timeline-caption">
+            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Producey · Planlagt arbejdsgang</strong><span class="demo-tag">Planlagt</span></figcaption>
+            <ol class="product-timeline-stages" role="list">
+              <li class="is-next"><strong>Lager</strong><span>Færdigvarer</span></li>
+              <li class="is-next"><strong>Kundeordrer</strong><span>Det, der skal leveres</span></li>
+              <li class="is-next"><strong>Pluk og pak</strong><span>Klargør ordren</span></li>
+              <li class="is-next"><strong>Afsendelse</strong><span>Det, der forlader lageret</span></li>
+            </ol>
+          </figure>
+        </div>
+
       </div>
     </section>
 

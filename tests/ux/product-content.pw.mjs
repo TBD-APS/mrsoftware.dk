@@ -91,3 +91,43 @@ test('product content and pricing remain available without JavaScript', async ({
     }
   } finally { await context.close(); await app.close(); }
 });
+
+for (const language of ['en', 'da']) {
+  test(`${language}: read each product workflow and reach the team without JavaScript`, async ({ browser, page }) => {
+    const app = await startSite();
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+    try {
+      await prepareContext(context, app.base);
+      const view = await context.newPage();
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+      for (const product of ['workslip', 'tradey', 'shippy', 'roady', 'greeny', 'producey']) {
+        const address = `${base}${language === 'da' ? 'da/' : ''}products/${product}/`;
+        await view.goto(address);
+        const hero = view.locator('.product-hero');
+        const workflow = hero.getByRole('figure', { name: new RegExp(product, 'i') });
+        const steps = workflow.getByRole('list').getByRole('listitem');
+        expect(await steps.count()).toBeGreaterThanOrEqual(4);
+        for (const step of await steps.all()) {
+          await step.scrollIntoViewIfNeeded();
+          await expect(step).toBeInViewport();
+          await expect(step).not.toHaveText('');
+        }
+        // The illustration must not present sample or planned steps as working controls.
+        await expect(workflow.locator('a, button, input, [role="button"]')).toHaveCount(0);
+        const badge = product === 'producey' ? (language === 'da' ? 'Planlagt' : 'Planned')
+          : product === 'greeny' ? (language === 'da' ? 'Ikke en revideret rapport' : 'Not an audited report')
+            : (language === 'da' ? 'Demodata' : 'Demo data');
+        await expect(workflow.locator('figcaption')).toContainText(badge);
+        expect(await view.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
+        const contact = hero.locator(`a[href^="${language === 'da' ? '/da' : ''}/contact/"]`).first();
+        const destination = new URL(await contact.getAttribute('href'), base).href;
+        await contact.click();
+        await expect(view).toHaveURL(destination);
+        await expect(view.locator('#book-demo-form')).toBeVisible();
+        await view.goBack();
+        await expect(view).toHaveURL(address);
+      }
+    } finally { await context.close(); await app.close(); }
+  });
+}

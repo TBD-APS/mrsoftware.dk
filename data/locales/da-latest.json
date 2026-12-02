@@ -331,5 +331,10 @@
   "The people": "Teamet",
   "Work directly with the team.": "Tal direkte med teamet.",
   "Contact the team": "Kontakt teamet",
-  "MR Software is a software studio in Aarhus. Rasmus helps turn everyday workflows into software that works for the people using it.": "MR Software er et softwarehus i Aarhus. Rasmus hjælper med at omsætte hverdagens arbejdsgange til software, der fungerer for dem, der bruger den."
+  "MR Software is a software studio in Aarhus. Rasmus helps turn everyday workflows into software that works for the people using it.": "MR Software er et softwarehus i Aarhus. Rasmus hjælper med at omsætte hverdagens arbejdsgange til software, der fungerer for dem, der bruger den.",
+  "Workslip · Job timeline": "Workslip · Opgavens tidslinje",
+  "Tradey · Trade timeline": "Tradey · Handlens tidslinje",
+  "Shippy · Shipment timeline": "Shippy · Forsendelsens tidslinje",
+  "Roady · Transport timeline": "Roady · Transportens tidslinje",
+  "Greeny · Evidence timeline": "Greeny · Dokumentationens tidslinje"
 }
