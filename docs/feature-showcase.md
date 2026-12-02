@@ -1,7 +1,25 @@
 # Public feature showcase
 
+## Two-screen walkthrough (SAS-611)
+
+The managed primary link in the homepage hero opens `/demo/#mini-demo` (and its
+Danish equivalent). Visitors choose Workslip, Tradey or Shippy, then move from
+the example's starting point to an explicitly illustrated result. Back, restart,
+keyboard selection, browser history and result deep links work without storage
+or a service request. Without JavaScript, the static illustrations and working
+example links remain available.
+
+The walkthrough does not execute product actions. Its second screen links to
+the existing working example, where visitors can actually save time, approve an
+offer or complete a delivery with fictional data. It shares the canonical link
+catalogue and does not add another product implementation. The public and
+commercial mini-demo journeys check both screens on desktop and phone, English
+and Danish text, accessibility, and the handoff to all three working examples.
+
+## Feature guides
+
 The homepage's managed “See live features” link opens `/demo/#try-features`.
-The existing demo centre now starts with four specific tasks, followed by the
+The existing feature guides offer four specific tasks, followed by the
 existing read-only product views. All new cross-page destinations belong to
 `data/links.json` and its generated public module, including each feature's CTA.
 

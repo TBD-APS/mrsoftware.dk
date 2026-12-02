@@ -12,8 +12,8 @@ test('related links are present in the checked-in HTML before scripts run', asyn
   const root = new URL('..', import.meta.url);
   assert.deepEqual(await publicLinkUpdates(root, graph), [], 'Regenerate public links with npm run build:links');
   const home = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(home, /id="related-home"[^>]*>Research and use cases<\/h2>/);
-  assert.match(home, /class="related-link" href="\/research\/"/);
+  assert.match(home, /id="related-home"[^>]*>Try the software<\/h2>/);
+  assert.match(home, /class="related-link" href="\/demo\/#mini-demo"/);
 });
 
 test('prerendering updates nested link content while preserving the rest of the page', () => {

@@ -4,7 +4,7 @@ export const graph = {
       "id": "home-da",
       "title": "MR Software in Danish",
       "href": "/da/",
-      "summary": "Danish overview of the company, use cases and research."
+      "summary": "Danish overview of the company, use cases and demos."
     },
     {
       "id": "home",
@@ -215,6 +215,32 @@ export const graph = {
       "title": "To be agreed",
       "href": "/pricing/",
       "summary": "Scope and terms are agreed for your project."
+    },
+    {
+      "id": "mini-demo",
+      "title": "Try the quick demo",
+      "href": "/demo/#mini-demo",
+      "summary": "Choose a workflow, see an illustrated result and open a working example."
+    },
+    {
+      "id": "home-demo-entry",
+      "title": "Try before a meeting",
+      "href": "/#try-mini-demo"
+    },
+    {
+      "id": "mini-workslip",
+      "title": "Workslip walkthrough",
+      "href": "/demo/#mini-demo-workslip-2"
+    },
+    {
+      "id": "mini-tradey",
+      "title": "Tradey walkthrough",
+      "href": "/demo/#mini-demo-tradey-2"
+    },
+    {
+      "id": "mini-shippy",
+      "title": "Shippy walkthrough",
+      "href": "/demo/#mini-demo-shippy-2"
     }
   ],
   "links": {
@@ -280,12 +306,12 @@ export const graph = {
     ],
     "home": [
       {
-        "id": "to:feature-showcase",
-        "toId": "feature-showcase"
+        "id": "to:mini-demo",
+        "toId": "mini-demo"
       },
       {
-        "id": "to:research",
-        "toId": "research"
+        "id": "to:feature-showcase",
+        "toId": "feature-showcase"
       },
       {
         "id": "to:demos",
@@ -435,6 +461,31 @@ export const graph = {
         "id": "to:producey",
         "toId": "producey"
       }
+    ],
+    "home-demo-entry": [
+      {
+        "id": "to:mini-demo",
+        "toId": "mini-demo"
+      }
+    ],
+    "mini-workslip": [
+      {
+        "id": "to:workslip-demo",
+        "toId": "workslip-demo"
+      }
+    ],
+    "mini-tradey": [
+      {
+        "id": "to:tradey-demo",
+        "toId": "tradey-demo"
+      }
+    ],
+    "mini-shippy": [
+      {
+        "id": "to:shippy-demo",
+        "toId": "shippy-demo"
+      }
     ]
   }
-};
+}
+;
