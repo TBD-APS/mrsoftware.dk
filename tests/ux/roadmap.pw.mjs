@@ -28,9 +28,10 @@ test('find the package overview, compare counts and jump to the feature list', a
     if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
     await page.locator('#main-nav').getByRole('link', { name: 'Roadmap' }).click();
     await expect(page).toHaveURL(/\/roadmap\/$/);
-    const title = page.getByRole('heading', { name: 'Our product plans', level: 1, exact: true });
+    const title = page.getByRole('heading', { name: 'Software for the work you do.', level: 1, exact: true });
     await expect(title).toBeVisible();
     const packages = page.getByRole('navigation', { name: 'Packages' });
+    await expect(page.locator('.roadmap-feature-details[open]')).toHaveCount(0);
     await expect(packages.getByRole('link', { name: /Boney/ })).toContainText('1 developed · 0 in the pipeline');
     const roadyLink = packages.getByRole('link', { name: /Roady/ });
     await expect(roadyLink).toContainText('0 developed · 2 in the pipeline');
@@ -44,9 +45,9 @@ test('find the package overview, compare counts and jump to the feature list', a
     await expect(page).toHaveURL(/#package-roady$/);
     const roady = page.getByRole('region', { name: 'Roady' });
     await expect(roady.getByRole('heading', { name: 'Roady' })).toBeInViewport();
-    await expect(roady.getByRole('heading', { name: 'Terminal visits' })).toBeAttached();
-    await expect(roady.getByText('In development')).toBeAttached();
-    await expect(roady.getByText('Planned')).toBeAttached();
+    await expect(roady.getByRole('heading', { name: 'Terminal visits' })).toBeVisible();
+    await expect(roady.getByText('In development', { exact: true })).toBeVisible();
+    await expect(roady.getByText('Planned', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await title.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('roadmap.png'), fullPage: true });
@@ -75,11 +76,14 @@ test('find reusable Boney modules and the products that use them', async ({ page
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await page.getByRole('link', { name: 'See what our products share', exact: true }).click();
     await expect(page).toHaveURL(/#boney-modules$/);
-    const showcase = page.getByRole('region', { name: 'Boney features we reuse across products', exact: true });
+    const showcase = page.getByRole('region', { name: 'Built once. Used across products.', exact: true });
     await expect(showcase.getByRole('heading', { level: 2 })).toBeInViewport();
-    await expect(showcase.getByText('Boney.Comms.Outlook', { exact: true })).toBeAttached();
+    const outlook = showcase.getByText('Boney.Comms.Outlook', { exact: true });
+    await expect(outlook).toBeHidden();
+    await showcase.getByText('Explore the shared modules', { exact: true }).click();
+    await expect(outlook).toBeVisible();
     const productLinks = showcase.getByRole('link', { name: /^(Tradey|MR SAAS’y|Roady)$/ });
-    await expect(productLinks).toHaveText(['Tradey', 'MR SAAS’y', 'Roady']);
+    await expect(productLinks).toHaveText(['Tradey', 'Roady', 'MR SAAS’y']);
     await productLinks.filter({ hasText: 'MR SAAS’y' }).click();
     await expect(page).toHaveURL(/#package-mr-saassy$/);
     await expect(page.getByRole('heading', { level: 2, name: 'MR SAAS’y' })).toBeInViewport();
@@ -87,4 +91,45 @@ test('find reusable Boney modules and the products that use them', async ({ page
     await showcase.getByRole('link', { name: 'Try the Excel and Outlook examples' }).click();
     await expect(page.getByRole('heading', { name: 'Try two everyday integrations.' })).toBeInViewport();
   } finally { await app.close(); }
+});
+
+test('open a Danish shared feature link, reload it and return to the overview', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    await page.goto(base + 'da/roadmap/#container-tracking');
+    const feature = page.locator('#container-tracking');
+    await expect(feature).toBeInViewport();
+    await expect(feature.locator('.roadmap-stage')).toHaveText('Udviklet');
+    await expect(feature.locator('xpath=ancestor::details')).toHaveAttribute('open', '');
+    await page.reload();
+    await expect(feature).toBeInViewport();
+    await page.goto(base + 'da/roadmap/');
+    await expect(page.locator('.roadmap-feature-details[open]')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Software til det arbejde, I udfører.' })).toBeVisible();
+  } finally { await app.close(); }
+});
+
+test.describe('Progressive detail without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  for (const [locale, summary] of [['', 'Explore features'], ['da/', 'Se funktionerne']]) {
+    test(`${locale || 'English'}: explore a package using the keyboard`, async ({ page, context }) => {
+      const app = await startSite();
+      try {
+        await prepareContext(context, app.base);
+        await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale + 'roadmap/');
+        const boney = page.getByRole('region', { name: 'Boney', exact: true });
+        const feature = boney.locator('#boney-crm');
+        await expect(feature).toBeHidden();
+        const toggle = boney.locator('summary').filter({ hasText: summary });
+        await toggle.focus();
+        await page.keyboard.press('Enter');
+        await expect(feature).toBeVisible();
+        await page.keyboard.press('Enter');
+        await expect(feature).toBeHidden();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      } finally { await app.close(); }
+    });
+  }
 });

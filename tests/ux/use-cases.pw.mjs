@@ -22,6 +22,21 @@ for (const entry of entries) {
         const control = card;
         const target = entry.name === 'Danish' ? '/da' + journey.target : journey.target;
         await control.scrollIntoViewIfNeeded();
+        // Every written label must fit in the illustration, including longer Danish words.
+        const clippedLabels = await card.locator('.scene').evaluate(scene => {
+          const bounds = scene.getBoundingClientRect();
+          const walker = document.createTreeWalker(scene, NodeFilter.SHOW_TEXT);
+          const clipped = [];
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (!node.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            if ([...range.getClientRects()].some(rect => rect.left < bounds.left - 1 || rect.right > bounds.right + 1 || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1)) clipped.push(node.textContent.trim());
+          }
+          return clipped;
+        });
+        expect(clippedLabels, 'Use-case illustrations keep all labels readable').toEqual([]);
         if (journey.id === 'tradey') {
           await expect(page.locator(entry.overview)).toBeVisible();
           // The sticky header would cover the heading in a capture taller than the viewport.

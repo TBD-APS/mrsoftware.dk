@@ -22,8 +22,10 @@
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/visual-workflows.css">
   <link rel="stylesheet" href="/css/linking.css">
   <script src="/js/site.js" defer></script>
+  <script src="/js/roadmap.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/roadmap/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/roadmap/">
@@ -52,9 +54,9 @@
   <main id="main">
     <div class="page-hero on-light roadmap-hero">
       <div class="page-width">
-        <h1>Our product plans</h1>
-        <p class="lead">See what we’ve built, what we’re working on and what we plan to build for each product.</p>
-        <p class="roadmap-note">Developed means we’ve built the feature. Whether you can use it depends on your product and setup.</p>
+        <h1>Software for the work you do.</h1>
+        <p class="lead">Start with the task. See the building blocks. Explore what is built and what comes next.</p>
+        <p class="roadmap-note">Feature availability depends on your setup.</p>
         <nav class="roadmap-jumps" aria-label="Roadmap sections">
           <a href="#greeny-showcase">Explore Greeny</a>
           <a href="#boney-modules">See what our products share</a>
@@ -63,50 +65,50 @@
       </div>
     </div>
     <div class="roadmap-body page-width">
-    <section class="roadmap-timeline" aria-labelledby="roadmap-timeline-title">
-      <h2 id="roadmap-timeline-title">Planning timeline</h2>
-      <p>These periods show how we organise the roadmap. See each product below for feature status.</p>
-      <ol class="roadmap-timeline-periods" role="list">
-        <li class="roadmap-timeline-now">
-          <span>Now</span>
-          <strong>Fourth quarter of 2026</strong>
-        </li>
-        <li>
-          <span>Next</span>
-          <strong>First half of 2027</strong>
-        </li>
-        <li>
-          <span>Later</span>
-          <strong>Second half of 2027</strong>
-        </li>
-      </ol>
-    </section>
+    <div class="roadmap-key"><span><i class="key-built" aria-hidden="true"></i>Developed</span><span><i class="key-pipeline" aria-hidden="true"></i>In development or planned</span></div>
     <!-- public-package-nav:start -->
     <nav class="roadmap-packages" aria-label="Packages">
       <ul>
-        <li><a href="#package-authy"><span>Authy</span>
+        <li><a class="roadmap-package-card" href="#package-authy"><span class="package-name">Authy</span>
+          <strong class="package-purpose">Let the right people in</strong><ol class="capability-flow" aria-label="Workflow"><li>Sign in</li><li>Check access</li><li>Open the work</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 100.00%"></span></span>
           <span class="roadmap-count">5 developed · 0 in the pipeline</span></a></li>
-        <li><a href="#package-boney"><span>Boney</span>
+        <li><a class="roadmap-package-card" href="#package-boney"><span class="package-name">Boney</span>
+          <strong class="package-purpose">Keep the work connected</strong><ol class="capability-flow" aria-label="Workflow"><li>Contacts</li><li>Documents</li><li>Next step</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 93.94%"></span></span>
           <span class="roadmap-count">31 developed · 2 in the pipeline</span></a></li>
-        <li><a href="#package-greeny"><span>Greeny</span>
+        <li><a class="roadmap-package-card" href="#package-greeny"><span class="package-name">Greeny</span>
+          <strong class="package-purpose">Turn evidence into a report</strong><ol class="capability-flow" aria-label="Workflow"><li>Evidence</li><li>Approval</li><li>Report</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 66.67%"></span></span>
           <span class="roadmap-count">4 developed · 2 in the pipeline</span></a></li>
-        <li><a href="#package-mr-saassy"><span>MR SAAS’y</span>
+        <li><a class="roadmap-package-card" href="#package-mr-saassy"><span class="package-name">MR SAAS’y</span>
+          <strong class="package-purpose">Keep control of your software</strong><ol class="capability-flow" aria-label="Workflow"><li>Choose features</li><li>Set access</li><li>Review changes</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 53.85%"></span></span>
           <span class="roadmap-count">7 developed · 6 in the pipeline</span></a></li>
-        <li><a href="#package-roady"><span>Roady</span>
+        <li><a class="roadmap-package-card" href="#package-roady"><span class="package-name">Roady</span>
+          <strong class="package-purpose">Understand a vehicle transport</strong><ol class="capability-flow" aria-label="Workflow"><li>Saved stops</li><li>Recorded events</li><li>Next handover</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 50.00%"></span></span>
           <span class="roadmap-count">5 developed · 5 in the pipeline</span></a></li>
-        <li><a href="#package-shippy"><span>Shippy</span>
+        <li><a class="roadmap-package-card" href="#package-shippy"><span class="package-name">Shippy</span>
+          <strong class="package-purpose">Keep an order and shipment together</strong><ol class="capability-flow" aria-label="Workflow"><li>Purchase order</li><li>Documents</li><li>Shipment status</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 76.47%"></span></span>
           <span class="roadmap-count">13 developed · 4 in the pipeline</span></a></li>
-        <li><a href="#package-tradey"><span>Tradey</span>
+        <li><a class="roadmap-package-card" href="#package-tradey"><span class="package-name">Tradey</span>
+          <strong class="package-purpose">Prepare a trade for review</strong><ol class="capability-flow" aria-label="Workflow"><li>Products</li><li>Offer review</li><li>Order draft</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 100.00%"></span></span>
           <span class="roadmap-count">6 developed · 0 in the pipeline</span></a></li>
-        <li><a href="#package-zavn"><span>Zavn</span>
+        <li><a class="roadmap-package-card" href="#package-zavn"><span class="package-name">Zavn</span>
+          <strong class="package-purpose">Get from a message to a reply</strong><ol class="capability-flow" aria-label="Workflow"><li>Inbox</li><li>Draft</li><li>Reply</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 85.71%"></span></span>
           <span class="roadmap-count">6 developed · 1 in the pipeline</span></a></li>
       </ul>
     </nav>
     <!-- public-package-nav:end -->
-    <div data-related-from="roadmap" data-related-heading="Roadmap overview and downloads"><section class="related-links" aria-labelledby="related-roadmap"><h2 id="related-roadmap">Roadmap overview and downloads</h2><ul><li><a class="related-link" href="/roadmap/report/"><span class="related-link-title">View roadmap overview and reports</span><span class="related-link-summary">Compare published feature counts and download the same overview in several formats.</span></a></li></ul></section></div>
     <section class="greeny-roadmap" aria-labelledby="greeny-showcase">
-      <h2 id="greeny-showcase">Greeny</h2>
-      <p>Check electricity use, preview and share sustainability reports, and see how estimated emissions are calculated for a stretch of road freight.</p>
+      <p class="eyebrow">Greeny · Demo</p>
+      <h2 id="greeny-showcase">See it in a real product: Greeny</h2>
+      <ol class="large-workflow" aria-label="Greeny workflow"><li><span aria-hidden="true">▤</span><strong>Energy document</strong></li><li><span aria-hidden="true">✓</span><strong>A person approves</strong></li><li><span aria-hidden="true">▥</span><strong>Report and PDF</strong></li></ol>
+      <p>In the demo, an energy document becomes evidence a person reviews, then a report they can share.</p>
       <div class="greeny-roadmap-links">
         <a class="button button-primary" href="/integrations/#greeny-example">Try the freight emissions example</a>
         <a class="greeny-text-link" href="#package-greeny">See Greeny’s roadmap</a>
@@ -114,9 +116,15 @@
     </section>
 
     <section class="boney-showcase" aria-labelledby="boney-modules">
-      <h2 id="boney-modules">Boney features we reuse across products</h2>
-      <p class="boney-showcase-intro">Boney gives our product teams ready-made features such as sign-in, customer portals and shipment tracking. Each team chooses the features that fit its product and decides how they’re set up.</p>
+      <h2 id="boney-modules">Built once. Used across products.</h2>
+      <p class="boney-showcase-intro">Shared building blocks support different working days. Each product keeps its own data and setup.</p>
       <p class="boney-showcase-examples"><a href="/integrations/#examples">Try the Excel and Outlook examples</a></p>
+      <div class="reuse-map" role="group" aria-label="Examples of shared building blocks">
+        <div class="reuse-lane"><div><span>Sign-in</span><span>Transport</span><span>Tracking</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-tradey">Tradey</a><p>Prepare and follow a trade.</p></div>
+        <div class="reuse-lane"><div><span>Product layout</span><span>Saved stops</span><span>Maps</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-roady">Roady</a><p>Understand the transport.</p></div>
+        <div class="reuse-lane"><div><span>Planning</span><span>Browser checks</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-mr-saassy">MR SAAS’y</a><p>Review plans and software changes.</p></div>
+      </div>
+      <details class="technical-notes"><summary>Explore the shared modules</summary>
       <ul class="boney-modules">
         <li id="boney-module-starter">
           <h3><a href="#boney-product-starter">Common layout and sign-in</a></h3>
@@ -159,14 +167,8 @@
           <p class="boney-package-names"><code>Boney.Deploy</code> <code>@mr-software/ux-gate</code></p>
         </li>
       </ul>
-      <div class="boney-adoption" aria-labelledby="boney-adoption-title">
-        <h3 id="boney-adoption-title">Where we use Boney</h3>
-        <ul>
-          <li><a href="#package-tradey">Tradey</a><span>Shared sign-in, transport and shipment tracking.</span></li>
-          <li><a href="#package-mr-saassy">MR SAAS’y</a><span>Transport planning packages and browser checks.</span></li>
-          <li><a href="#package-roady">Roady</a><span>The product starter, transport models and maps.</span></li>
-        </ul>
-      </div>
+      </details>
+      <span id="boney-adoption-title" class="section-anchor" aria-hidden="true"></span>
       <a class="boney-showcase-detail" href="#package-boney">See the full Boney roadmap</a>
     </section>
 
@@ -174,6 +176,8 @@
     <!-- public-features:start -->
     <section class="roadmap-section" aria-labelledby="package-authy">
       <h2 id="package-authy">Authy</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">5 developed · 0 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="authy-single-sign-in">
           <div>
@@ -211,10 +215,13 @@
           <span class="roadmap-stage">Developed</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-boney">
       <h2 id="package-boney">Boney</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">31 developed · 2 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="boney-app-foundation">
           <div>
@@ -448,10 +455,13 @@
           <span class="roadmap-stage">Planned</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-greeny">
       <h2 id="package-greeny">Greeny</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">4 developed · 2 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="greeny-report-pdfs">
           <div>
@@ -496,10 +506,13 @@
           <span class="roadmap-stage">In development</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-mr-saassy">
       <h2 id="package-mr-saassy">MR SAAS’y</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">7 developed · 6 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="saasy-operator-workspace">
           <div>
@@ -593,10 +606,13 @@
           <span class="roadmap-stage">Planned</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-roady">
       <h2 id="package-roady">Roady</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">5 developed · 5 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="roady-transport-overview">
           <div>
@@ -669,10 +685,13 @@
           <span class="roadmap-stage">Planned</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-shippy">
       <h2 id="package-shippy">Shippy</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">13 developed · 4 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="shippy-purchase-orders">
           <div>
@@ -794,10 +813,13 @@
           <span class="roadmap-stage">Planned</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-tradey">
       <h2 id="package-tradey">Tradey</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">6 developed · 0 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="tradey-product-catalogue">
           <div>
@@ -842,10 +864,13 @@
           <span class="roadmap-stage">Developed</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-zavn">
       <h2 id="package-zavn">Zavn</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">6 developed · 1 in the pipeline</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="zavn-inbox">
           <div>
@@ -897,9 +922,11 @@
           <span class="roadmap-stage">Planned</span>
         </li>
       </ul>
+      </details>
     </section>
     <!-- public-features:end -->
     </div>
+    <div data-related-from="roadmap" data-related-heading="Roadmap overview and downloads"><section class="related-links" aria-labelledby="related-roadmap"><h2 id="related-roadmap">Roadmap overview and downloads</h2><ul><li><a class="related-link" href="/roadmap/report/"><span class="related-link-title">View roadmap overview and reports</span><span class="related-link-summary">Compare published feature counts and download the same overview in several formats.</span></a></li></ul></section></div>
     </div>
   </main>
 

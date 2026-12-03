@@ -22,9 +22,11 @@
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/visual-workflows.css">
   <link rel="stylesheet" href="/css/linking.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
+  <script src="/js/roadmap.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/roadmap/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/roadmap/">
@@ -54,9 +56,9 @@
   <main id="main">
     <div class="page-hero on-light roadmap-hero">
       <div class="page-width">
-        <h1>Vores produktplaner</h1>
-        <p class="lead">Se, hvad vi har bygget, hvad vi arbejder på, og hvad vi planlægger for hvert produkt.</p>
-        <p class="roadmap-note">Udviklet betyder, at funktionen er bygget. Om du kan bruge den, afhænger af dit produkt og din opsætning.</p>
+        <h1>Software til det arbejde, I udfører.</h1>
+        <p class="lead">Begynd med opgaven. Se byggestenene. Se, hvad der er bygget, og hvad der kommer senere.</p>
+        <p class="roadmap-note">Tilgængelighed afhænger af jeres opsætning.</p>
         <nav class="roadmap-jumps" aria-label="Sektioner i roadmap">
           <a href="#greeny-showcase">Udforsk Greeny</a>
           <a href="#boney-modules">Se, hvad vores produkter har til fælles</a>
@@ -65,50 +67,50 @@
       </div>
     </div>
     <div class="roadmap-body page-width">
-    <section class="roadmap-timeline" aria-labelledby="roadmap-timeline-title">
-      <h2 id="roadmap-timeline-title">Tidslinje for produktplanerne</h2>
-      <p>Perioderne giver et overblik over planlægningen. Se status for de enkelte funktioner under hvert produkt nedenfor.</p>
-      <ol class="roadmap-timeline-periods" role="list">
-        <li class="roadmap-timeline-now">
-          <span>Nu</span>
-          <strong>4. kvartal 2026</strong>
-        </li>
-        <li>
-          <span>Næste</span>
-          <strong>1. halvår 2027</strong>
-        </li>
-        <li>
-          <span>Senere</span>
-          <strong>2. halvår 2027</strong>
-        </li>
-      </ol>
-    </section>
+    <div class="roadmap-key"><span><i class="key-built" aria-hidden="true"></i>Udviklet</span><span><i class="key-pipeline" aria-hidden="true"></i>Under udvikling eller planlagt</span></div>
     <!-- public-package-nav:start -->
     <nav class="roadmap-packages" aria-label="Pakker">
       <ul>
-        <li><a href="#package-authy"><span>Authy</span>
+        <li><a class="roadmap-package-card" href="#package-authy"><span class="package-name">Authy</span>
+          <strong class="package-purpose">Giv de rette personer adgang</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Log ind</li><li>Kontrollér adgang</li><li>Åbn arbejdsområdet</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 100.00%"></span></span>
           <span class="roadmap-count">5 udviklet · 0 på vej</span></a></li>
-        <li><a href="#package-boney"><span>Boney</span>
+        <li><a class="roadmap-package-card" href="#package-boney"><span class="package-name">Boney</span>
+          <strong class="package-purpose">Hold arbejdet samlet</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Kontakter</li><li>Dokumenter</li><li>Næste trin</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 93.94%"></span></span>
           <span class="roadmap-count">31 udviklet · 2 på vej</span></a></li>
-        <li><a href="#package-greeny"><span>Greeny</span>
+        <li><a class="roadmap-package-card" href="#package-greeny"><span class="package-name">Greeny</span>
+          <strong class="package-purpose">Fra dokumentation til rapport</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Dokumentation</li><li>Godkendelse</li><li>Rapport</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 66.67%"></span></span>
           <span class="roadmap-count">4 udviklet · 2 på vej</span></a></li>
-        <li><a href="#package-mr-saassy"><span>MR SAAS’y</span>
+        <li><a class="roadmap-package-card" href="#package-mr-saassy"><span class="package-name">MR SAAS’y</span>
+          <strong class="package-purpose">Bevar overblikket over jeres software</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Vælg funktioner</li><li>Tildel adgang</li><li>Gennemgå ændringer</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 53.85%"></span></span>
           <span class="roadmap-count">7 udviklet · 6 på vej</span></a></li>
-        <li><a href="#package-roady"><span>Roady</span>
+        <li><a class="roadmap-package-card" href="#package-roady"><span class="package-name">Roady</span>
+          <strong class="package-purpose">Få overblik over en biltransport</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Gemte stop</li><li>Registrerede hændelser</li><li>Næste overdragelse</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 50.00%"></span></span>
           <span class="roadmap-count">5 udviklet · 5 på vej</span></a></li>
-        <li><a href="#package-shippy"><span>Shippy</span>
+        <li><a class="roadmap-package-card" href="#package-shippy"><span class="package-name">Shippy</span>
+          <strong class="package-purpose">Saml ordre og forsendelse</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Indkøbsordre</li><li>Dokumenter</li><li>Forsendelsesstatus</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 76.47%"></span></span>
           <span class="roadmap-count">13 udviklet · 4 på vej</span></a></li>
-        <li><a href="#package-tradey"><span>Tradey</span>
+        <li><a class="roadmap-package-card" href="#package-tradey"><span class="package-name">Tradey</span>
+          <strong class="package-purpose">Gør en handel klar til gennemgang</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Produkter</li><li>Tilbudsgennemgang</li><li>Ordreudkast</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 100.00%"></span></span>
           <span class="roadmap-count">6 udviklet · 0 på vej</span></a></li>
-        <li><a href="#package-zavn"><span>Zavn</span>
+        <li><a class="roadmap-package-card" href="#package-zavn"><span class="package-name">Zavn</span>
+          <strong class="package-purpose">Fra besked til svar</strong><ol class="capability-flow" aria-label="Arbejdsgang"><li>Indbakke</li><li>Udkast</li><li>Svar</li></ol>
+          <span class="package-progress" aria-hidden="true"><span style="width: 85.71%"></span></span>
           <span class="roadmap-count">6 udviklet · 1 på vej</span></a></li>
       </ul>
     </nav>
     <!-- public-package-nav:end -->
-    <div data-related-from="roadmap" data-related-heading="Roadmapoverblik og downloads"><section class="related-links" aria-labelledby="related-roadmap"><h2 id="related-roadmap">Roadmapoverblik og downloads</h2><ul><li><a class="related-link" href="/da/roadmap/report/"><span class="related-link-title">Se roadmapoverblik og rapporter</span><span class="related-link-summary">Sammenlign offentliggjorte antal funktioner, og download det samme overblik i flere formater.</span></a></li></ul></section></div>
     <section class="greeny-roadmap" aria-labelledby="greeny-showcase">
-      <h2 id="greeny-showcase">Greeny</h2>
-      <p>Tjek elforbrug, se og del bæredygtighedsrapporter, og se, hvordan Greeny beregner den anslåede udledning for en vejstrækning.</p>
+      <p class="eyebrow">Greeny · Demo</p>
+      <h2 id="greeny-showcase">Se det i et konkret produkt: Greeny</h2>
+      <ol class="large-workflow" aria-label="Greenys arbejdsgang"><li><span aria-hidden="true">▤</span><strong>Energibilag</strong></li><li><span aria-hidden="true">✓</span><strong>En person godkender</strong></li><li><span aria-hidden="true">▥</span><strong>Rapport og PDF</strong></li></ol>
+      <p>I demoen bliver et energibilag til dokumentation, en person gennemgår, og derefter en rapport, der kan deles.</p>
       <div class="greeny-roadmap-links">
         <a class="button button-primary" href="/da/integrations/#greeny-example">Prøv eksemplet på fragtudledning</a>
         <a class="greeny-text-link" href="#package-greeny">Se Greenys roadmap</a>
@@ -116,9 +118,15 @@
     </section>
 
     <section class="boney-showcase" aria-labelledby="boney-modules">
-      <h2 id="boney-modules">Boney-funktioner, vi bruger på tværs af produkter</h2>
-      <p class="boney-showcase-intro">Med Boney kan vores teams genbruge funktioner som login, kundeportaler og forsendelsessporing. Hvert team vælger de funktioner, der passer til produktet, og bestemmer, hvordan de sættes op.</p>
+      <h2 id="boney-modules">Bygget én gang. Brugt i flere produkter.</h2>
+      <p class="boney-showcase-intro">Fælles byggesten understøtter forskellige arbejdsdage. Hvert produkt har sine egne data og sin egen opsætning.</p>
       <p class="boney-showcase-examples"><a href="/da/integrations/#examples">Prøv Excel- og Outlook-eksemplerne</a></p>
+      <div class="reuse-map" role="group" aria-label="Eksempler på fælles byggesten">
+        <div class="reuse-lane"><div><span>Login</span><span>Transport</span><span>Sporing</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-tradey">Tradey</a><p>Forbered og følg en handel.</p></div>
+        <div class="reuse-lane"><div><span>Produktets opbygning</span><span>Gemte stop</span><span>Kort</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-roady">Roady</a><p>Få overblik over transporten.</p></div>
+        <div class="reuse-lane"><div><span>Planlægning</span><span>Kontrol i browseren</span></div><b aria-hidden="true" class="reuse-connector"></b><a href="#package-mr-saassy">MR SAAS’y</a><p>Gennemgå planer og softwareændringer.</p></div>
+      </div>
+      <details class="technical-notes"><summary>Se de fælles moduler</summary>
       <ul class="boney-modules">
         <li id="boney-module-starter">
           <h3><a href="#boney-product-starter">Fælles layout og login</a></h3>
@@ -161,14 +169,8 @@
           <p class="boney-package-names"><code>Boney.Deploy</code> <code>@mr-software/ux-gate</code></p>
         </li>
       </ul>
-      <div class="boney-adoption" aria-labelledby="boney-adoption-title">
-        <h3 id="boney-adoption-title">Her bruger vi Boney</h3>
-        <ul>
-          <li><a href="#package-tradey">Tradey</a><span>Fælles login, transport og forsendelsessporing.</span></li>
-          <li><a href="#package-mr-saassy">MR SAAS’y</a><span>Transportplanlægningspakker og browserkontroller.</span></li>
-          <li><a href="#package-roady">Roady</a><span>Produktstartpakken, transportmodeller og kort.</span></li>
-        </ul>
-      </div>
+      </details>
+      <span id="boney-adoption-title" class="section-anchor" aria-hidden="true"></span>
       <a class="boney-showcase-detail" href="#package-boney">Se hele Boneys roadmap</a>
     </section>
 
@@ -176,6 +178,8 @@
     <!-- public-features:start -->
     <section class="roadmap-section" aria-labelledby="package-authy">
       <h2 id="package-authy">Authy</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">5 udviklet · 0 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="authy-single-sign-in">
           <div>
@@ -213,10 +217,13 @@
           <span class="roadmap-stage">Udviklet</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-boney">
       <h2 id="package-boney">Boney</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">31 udviklet · 2 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="boney-app-foundation">
           <div>
@@ -450,10 +457,13 @@
           <span class="roadmap-stage">Planlagt</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-greeny">
       <h2 id="package-greeny">Greeny</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">4 udviklet · 2 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="greeny-report-pdfs">
           <div>
@@ -498,10 +508,13 @@
           <span class="roadmap-stage">Under udvikling</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-mr-saassy">
       <h2 id="package-mr-saassy">MR SAAS’y</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">7 udviklet · 6 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="saasy-operator-workspace">
           <div>
@@ -595,10 +608,13 @@
           <span class="roadmap-stage">Planlagt</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-roady">
       <h2 id="package-roady">Roady</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">5 udviklet · 5 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="roady-transport-overview">
           <div>
@@ -671,10 +687,13 @@
           <span class="roadmap-stage">Planlagt</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-shippy">
       <h2 id="package-shippy">Shippy</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">13 udviklet · 4 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="shippy-purchase-orders">
           <div>
@@ -796,10 +815,13 @@
           <span class="roadmap-stage">Planlagt</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-tradey">
       <h2 id="package-tradey">Tradey</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">6 udviklet · 0 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="tradey-product-catalogue">
           <div>
@@ -844,10 +866,13 @@
           <span class="roadmap-stage">Udviklet</span>
         </li>
       </ul>
+      </details>
     </section>
 
     <section class="roadmap-section" aria-labelledby="package-zavn">
       <h2 id="package-zavn">Zavn</h2>
+      <details class="roadmap-feature-details">
+        <summary>Se funktionerne<span class="roadmap-count">6 udviklet · 1 på vej</span></summary>
       <ul class="roadmap-list">
         <li class="roadmap-feature" id="zavn-inbox">
           <div>
@@ -899,9 +924,11 @@
           <span class="roadmap-stage">Planlagt</span>
         </li>
       </ul>
+      </details>
     </section>
     <!-- public-features:end -->
     </div>
+    <div data-related-from="roadmap" data-related-heading="Roadmapoverblik og downloads"><section class="related-links" aria-labelledby="related-roadmap"><h2 id="related-roadmap">Roadmapoverblik og downloads</h2><ul><li><a class="related-link" href="/da/roadmap/report/"><span class="related-link-title">Se roadmapoverblik og rapporter</span><span class="related-link-summary">Sammenlign offentliggjorte antal funktioner, og download det samme overblik i flere formater.</span></a></li></ul></section></div>
     </div>
   </main>
 

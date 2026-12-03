@@ -11,14 +11,14 @@ export const homepageJourneys = [
     task: 'Find the use cases',
     budget: 1,
     target: '#solutions',
-    expectedHeading: /Four workflows, in development and in use/,
+    expectedHeading: /See what we are building for your day/,
   },
   {
     id: 'see-results',
     task: 'See the Workslip workflow',
     budget: 1,
     target: '#results',
-    expectedHeading: /From the job record/,
+    expectedHeading: /The office sees what the field/,
   },
   {
     id: 'start-contact',
