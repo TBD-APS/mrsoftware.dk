@@ -80,7 +80,7 @@ illustrative, labelled synthetic data, with no customer result claimed.
 | Home Shippy order/documents/saved status and demo status | Corrected | S1; replaces booking-to-delivery and broad integration implication. |
 | Home Roady stops and source-labelled events, Dansk Auto Logik case | Example | R1; synthetic case, no route/live-location/customer performance claim. |
 | Home Producey stock/order/pick/pack/dispatch | Design | P1; Planned/In development labels, no demo link. |
-| Home Guessy: free two-team survey-answer party game | Owner-reviewed product description | C1; free-tool positioning in PR #168, no service-level or customer result promised. |
+| Home Guessy: free two-team survey-answer party game | Sourced / owner terms | [Guessy rules and player screen](https://github.com/TBD-APS/guessy/blob/21d85f27362357e32d583766d9c40d7462ad1a9b/README.md) describe two teams, survey answers and a separately shared board; free-tool positioning is owner-reviewed company terms (C1), not a service-level or customer result. |
 | Home shared identity, entitlements, flags, audit and release foundation | Sourced | F1; versioned contracts, separate databases, intended consumption rather than universal migration. |
 | Home Workslip origin, live record/documentation/approval workflow | Sourced / owner history | W1–W3, F1; origin wording is owner-reviewed history, not proof all products use Authy in production. |
 | Home demo examples, guides, exports and package entry links | Sourced | D1; preserve exact managed destinations; a guide is not a live customer transaction. |
