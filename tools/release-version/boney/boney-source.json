@@ -1,0 +1,18 @@
+{
+  "repository": "TBD-APS/boney",
+  "commit": "89274272e67601d8d4fb7a80d11cbe10145aeb2c",
+  "files": [
+    {
+      "path": "scripts/release-version/package.json",
+      "sha256": "2e95ff232afb0f55457a46b5d21c5924e6160ef59b662d6eb13cfaea88b3836d"
+    },
+    {
+      "path": "scripts/release-version/release-version.js",
+      "sha256": "fba7f21537a2dc63120345ab3eb1ee296a0ef2d6b6f24714b34cbcb923faa10f"
+    },
+    {
+      "path": "scripts/release-version/test/release-version.test.js",
+      "sha256": "464b56c843eb353978beb18a7884b33da3c63b9f9a790af836dd868276b193cb"
+    }
+  ]
+}

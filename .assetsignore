@@ -32,6 +32,7 @@ astro.*
 commercial.*
 playwright.*
 website-entry.mjs
+app-version.mjs
 elevenlabs-webhook.mjs
 vendor/**
 migrations/**

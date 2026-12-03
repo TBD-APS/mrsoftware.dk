@@ -277,7 +277,7 @@ test('website release checks commercial readiness before any website upload', as
   const dir = await mkdtemp(join(tmpdir(), 'website-readiness-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let writes = 0;
-  const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40) };
+  const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0' };
   await assert.rejects(deployProduction(env, {
     authorize: async () => ({ pullRequest: 12 }),
     readiness: async () => { throw Error('Commercial app is not ready'); },

@@ -7,7 +7,7 @@ import { DEPLOY_VISIBILITY_ATTEMPTS, DEPLOY_VISIBILITY_WAIT_MS, deployProduction
 
 const previous = '11111111-1111-4111-8111-111111111111';
 const next = '22222222-2222-4222-8222-222222222222';
-const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40), GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' };
+const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' };
 
 async function fixture(change = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'release-test-'));
@@ -37,6 +37,7 @@ test('records rollback evidence before deploying only the uploaded immutable ver
     assert.equal(receipt.repository, 'TBD-APS/mrsoftware.dk');
     assert.equal(receipt.runUrl, 'https://github.com/TBD-APS/mrsoftware.dk/actions/runs/123');
     assert.equal(receipt.versionId, next);
+    assert.equal(receipt.appVersion, '1.0.0');
     assert.equal(receipt.previousVersions[0].version_id, previous);
     assert.equal(receipt.state, 'verified');
     assert.deepEqual(f.calls, ['authorize', 'upload', 'authorize', 'deploy']);
@@ -44,11 +45,59 @@ test('records rollback evidence before deploying only the uploaded immutable ver
   } finally { await f.cleanup(); }
 });
 test('missing credentials or private input prevents any upload', async () => {
-  for (const key of ['GITHUB_ACTIONS', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'DASHBOARD_SNAPSHOT_DIR']) {
+  for (const key of ['GITHUB_ACTIONS', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'DASHBOARD_SNAPSHOT_DIR', 'APP_VERSION', 'GITHUB_SHA']) {
     const f = await fixture();
     try { await assert.rejects(deployProduction({ ...env, [key]: '' }, f.deps)); assert.deepEqual(f.calls, []); }
     finally { await f.cleanup(); }
   }
+});
+
+test('bakes the release identity into the uploaded version and verifies that identity live', async () => {
+  let uploaded, expected;
+  const f = await fixture({
+    run: async args => {
+      if (args[1] === 'upload') { uploaded = args; return [{ type: 'version-upload', worker_name: 'mrsoftware', version_id: next }]; }
+      return [{ type: 'version-deploy', worker_name: 'mrsoftware', deployment_id: 'new-deployment' }];
+    },
+    readDeployments: async () => [{ id: uploaded ? 'new-deployment' : 'deployment', versions: [{ version_id: uploaded ? next : previous, percentage: 100 }] }],
+    smoke: async identity => { expected = identity; return []; },
+  });
+  try {
+    await deployProduction(env, f.deps);
+    assert.ok(uploaded.includes('--keep-vars'));
+    assert.ok(uploaded.includes('APP_VERSION:1.0.0'));
+    assert.ok(uploaded.includes(`APP_REVISION:${env.GITHUB_SHA}`));
+    assert.deepEqual(expected, { version: '1.0.0', revision: env.GITHUB_SHA });
+  } finally { await f.cleanup(); }
+});
+
+test('a wrong live app identity leaves an uncertain receipt and never reports verified', async () => {
+  const f = await fixture({ smoke: async () => { throw Error('Wrong live app version'); } });
+  try {
+    await assert.rejects(deployProduction(env, f.deps), /Wrong live app version/);
+    const receipt = JSON.parse(await readFile(f.deps.receiptPath, 'utf8'));
+    assert.equal(receipt.state, 'uncertain');
+    assert.equal(receipt.appVersion, '1.0.0');
+  } finally { await f.cleanup(); }
+});
+
+test('production smoke requires the public JSON to match both app version and full commit', async () => {
+  const expected = { version: '1.0.0', revision: env.GITHUB_SHA };
+  const request = identity => async (url, options) => {
+    assert.equal(options.redirect, 'manual');
+    if (url.endsWith('/api/version')) return identity instanceof Response ? identity : Response.json(identity);
+    if (url === 'https://mrsoftware.dk/') return new Response('MR Software');
+    if (url.includes('www.')) return new Response(null, { status: 301, headers: { location: 'https://mrsoftware.dk/' } });
+    return new Response(null, { status: url.includes('dashboard.') ? 401 : 404 });
+  };
+  assert.equal((await productionSmoke(request(expected), expected)).at(-1).url, 'https://mrsoftware.dk/api/version');
+  for (const identity of [
+    { ...expected, version: '1.0.1' }, { ...expected, revision: 'c'.repeat(40) },
+    { version: '1.0.0' }, null,
+    new Response(null, { status: 302, headers: { location: 'https://login.invalid/' } }),
+    new Response(JSON.stringify(expected), { headers: { 'Content-Type': 'text/html' } }),
+    new Response('not json', { headers: { 'Content-Type': 'application/json' } }),
+  ]) await assert.rejects(productionSmoke(request(identity), expected));
 });
 test('a stale provider list is re-read after deployment without another routing write', async () => {
   let reads = 0;
