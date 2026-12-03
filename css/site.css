@@ -1105,7 +1105,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .make-contact .button-primary { background: var(--make-dark); border-color: var(--make-dark); color: #fff; border-radius: var(--radius); }
 .make-contact .button-primary:hover { background: var(--make-hover); border-color: var(--make-hover); }
 .make-contact :focus-visible { outline-color: var(--make-dark); }
-.home .workflow-hero .lead,
+/* Keep the supporting copy stable even while the display font loads. */
+.home .workflow-hero .lead { font-family: Arial, sans-serif; }
 .home .workflow-hero .button,
 .make-contact .lead,
 .make-contact .button { font-family: "Space Grotesk", Arial, sans-serif; }

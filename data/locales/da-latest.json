@@ -503,7 +503,6 @@
   "Software studio in Aarhus": "Softwarehus i Aarhus",
   "Get orders and jobs": "Få styr på ordrer",
   "under control.": "og opgaver.",
-  "We build software for trade, shipping and field service. Keep orders, documents and approvals together so your team knows what to do next.": "Vi bygger software til handel, fragt og feltarbejde. Saml ordrer, dokumenter og godkendelser, så medarbejderne ved, hvad næste skridt er.",
   "Why work with us?": "Hvorfor vælge os?",
   "Meet Rasmus and William": "Mød Rasmus og William",
   "Start with the work you need to get done.": "Find den arbejdsgang, I vil gøre enklere.",
@@ -577,5 +576,6 @@
   "Bring buyer requests and offer review together before anything goes out.": "Saml kundeforespørgsler og tilbud til godkendelse, før noget bliver sendt.",
   "Keep the purchase order, shipment documents and status in the same place.": "Saml indkøbsordren, fragtdokumenterne og status ét sted.",
   "See which stops have been recorded and which are only planned.": "Se, hvilke stop der er registreret, og hvilke der kun er planlagt.",
-  "Workslip keeps hours, photos and checks on the job. The office reviews the same record instead of collecting the information again.": "Workslip samler timer, billeder og kontrolpunkter på opgaven. Kontoret gennemgår de samme oplysninger i stedet for at indsamle dem igen."
+  "Workslip keeps hours, photos and checks on the job. The office reviews the same record instead of collecting the information again.": "Workslip samler timer, billeder og kontrolpunkter på opgaven. Kontoret gennemgår de samme oplysninger i stedet for at indsamle dem igen.",
+  "Software for trade, shipping and field service. Keep orders, documents and approvals together.": "Software til handel, fragt og feltarbejde. Saml ordrer, dokumenter og godkendelser."
 }

@@ -23,28 +23,30 @@ test('product links are available without JavaScript and research is absent from
   } finally { await context.close(); await app.close(); }
 });
 
-test('late fonts keep the hero heading and actions in place', async ({ page, context }) => {
-  const app = await startSite();
-  let releaseFonts;
-  const fonts = new Promise(resolve => { releaseFonts = resolve; });
-  try {
-    await prepareContext(context, app.base);
-    await context.route('**/assets/fonts/*.woff2', async route => { await fonts; await route.fallback(); });
-    await page.goto(publicBase(app.base), { waitUntil: 'domcontentloaded' });
-    const positions = () => page.evaluate(() => ['#hero-heading', '.hero-row'].map(selector => {
-      const box = document.querySelector(selector).getBoundingClientRect();
-      return { top: box.top, height: box.height };
-    }));
-    const before = await positions();
-    releaseFonts();
-    await page.evaluate(async () => { await document.fonts.ready; });
-    const after = await positions();
-    for (let index = 0; index < before.length; index++) {
-      expect(Math.abs(after[index].top - before[index].top), `element ${index} stays in place after fonts load`).toBeLessThanOrEqual(1);
-      expect(Math.abs(after[index].height - before[index].height), `element ${index} keeps its height after fonts load`).toBeLessThanOrEqual(1);
-    }
-  } finally { releaseFonts(); await app.close(); }
-});
+for (const locale of ['', 'da/']) {
+  test(`late fonts keep the hero heading and actions in place: ${locale || '/'}`, async ({ page, context }) => {
+    const app = await startSite();
+    let releaseFonts;
+    const fonts = new Promise(resolve => { releaseFonts = resolve; });
+    try {
+      await prepareContext(context, app.base);
+      await context.route('**/assets/fonts/*.woff2', async route => { await fonts; await route.fallback(); });
+      await page.goto(publicBase(app.base) + locale, { waitUntil: 'domcontentloaded' });
+      const positions = () => page.evaluate(() => ['#hero-heading', '.hero-row'].map(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return { top: box.top, height: box.height };
+      }));
+      const before = await positions();
+      releaseFonts();
+      await page.evaluate(async () => { await document.fonts.ready; });
+      const after = await positions();
+      for (let index = 0; index < before.length; index++) {
+        expect(Math.abs(after[index].top - before[index].top), `element ${index} stays in place after fonts load`).toBeLessThanOrEqual(1);
+        expect(Math.abs(after[index].height - before[index].height), `element ${index} keeps its height after fonts load`).toBeLessThanOrEqual(1);
+      }
+    } finally { releaseFonts(); await app.close(); }
+  });
+}
 
 for (const journey of homepageJourneys) {
   test(`${journey.task} (${journey.id})`, async ({ page, context }, testInfo) => {
