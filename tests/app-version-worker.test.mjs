@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+
+test('the actual bundled production entrypoint serves the shared release identity', async t => {
+  // Only the private input is replaced. Bundle the actual entrypoint and its real
+  // handlers without reading or writing an operator snapshot in the worktree.
+  const result = await build({
+    entryPoints: [fileURLToPath(new URL('../worker.mjs', import.meta.url))],
+    bundle: true, format: 'esm', platform: 'browser', write: false,
+    plugins: [{ name: 'synthetic-private-input', setup(builder) {
+      builder.onResolve({ filter: /private-dashboard\.json$/ }, () => ({ path: 'snapshot', namespace: 'synthetic' }));
+      builder.onLoad({ filter: /.*/, namespace: 'synthetic' }, () => ({ contents: JSON.stringify({ kind: 'private-snapshot', files: {} }), loader: 'json' }));
+    } }],
+  });
+  const identity = { version: '1.0.0', revision: 'a'.repeat(40) };
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: result.outputFiles[0].text, compatibilityDate: '2026-09-02',
+    bindings: { APP_VERSION: identity.version, APP_REVISION: identity.revision },
+  }));
+  t.after(() => runtime.dispose());
+  const response = await runtime.dispatchFetch('https://mrsoftware.dk/api/version');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), identity);
+  assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/version', { method: 'POST' })).status, 405);
+});

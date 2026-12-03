@@ -28,7 +28,7 @@ test('writes and missing or malformed release identity never look like a release
   const response = await handler(request('mrsoftware.dk', 'POST'), env);
   assert.equal(response.status, 405);
   assert.equal(response.headers.get('Allow'), 'GET, HEAD');
-  for (const identity of [{}, { ...env, APP_VERSION: 'v1.0.0' }, { ...env, APP_VERSION: '1.0' }, { ...env, APP_REVISION: 'abcdef1' }]) {
+  for (const identity of [{}, { ...env, APP_VERSION: 'v1.0.0' }, { ...env, APP_VERSION: '1.0' }, { ...env, APP_VERSION: '1.0.0\n' }, { ...env, APP_REVISION: 'abcdef1' }, { ...env, APP_REVISION: env.APP_REVISION + '\n' }]) {
     assert.equal((await handler(request(), identity)).status, 503);
   }
 });

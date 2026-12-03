@@ -9,7 +9,8 @@ export function withAppVersion(next) {
     if (url.hostname !== 'mrsoftware.dk' || url.pathname !== '/api/version') return next(request, env, context);
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' };
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
-    if (!VERSION.test(env.APP_VERSION ?? '') || !REVISION.test(env.APP_REVISION ?? '')) {
+    if (!env.APP_VERSION || VERSION.exec(env.APP_VERSION)?.[0] !== env.APP_VERSION
+      || !env.APP_REVISION || REVISION.exec(env.APP_REVISION)?.[0] !== env.APP_REVISION) {
       return new Response(null, { status: 503, headers });
     }
     return new Response(request.method === 'HEAD' ? null : JSON.stringify({ version: env.APP_VERSION, revision: env.APP_REVISION }), { headers });
