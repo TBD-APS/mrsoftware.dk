@@ -23,7 +23,7 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     await page.goto(base);
     await page.locator('.commercial-entrypoints').getByRole('link', { name: /^See live features/ }).click();
     await expect(page).toHaveURL(base + 'demo/#try-features');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('See the software at work.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Try a workflow with sample data.');
     await expect(page.locator('#report-example')).toContainText('Published data');
     await expect(page.locator('.feature-demo-intro')).toContainText('fictional records');
     await expect(page.locator('.feature-demo-intro')).toContainText('Changes stay in your browser');

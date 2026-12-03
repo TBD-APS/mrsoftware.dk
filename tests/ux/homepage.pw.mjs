@@ -329,7 +329,7 @@ test('The hero keeps its message and actions visible without waiting for media o
     await context.route('**/assets/hero/*', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
-    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Less chasing. More done.');
+    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Get orders and jobs under control.');
     await expect(page.locator('.make-workflow li')).toHaveCount(3);
     await expect(page.locator('.make-workflow li').last()).toContainText('A person gives the go-ahead');
     await expect(page.getByRole("link", { name: "Finding a document", exact: true })).toHaveAttribute("href", "#shippy-title");
@@ -549,4 +549,26 @@ test('Escape dismisses ticker content and returns focus from Explore integration
   } finally {
     await app.close();
   }
+});
+
+test('Visitors can meet the team from a product page in either language', async ({ browser, page }) => {
+  const app = await startSite();
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+  try {
+    await prepareContext(context, app.base);
+    const visitor = await context.newPage();
+    for (const [language, label, action] of [
+      ['', 'About MR Software', 'Talk to Rasmus and William'],
+      ['/da', 'Om MR Software', 'Tal med Rasmus og William'],
+    ]) {
+      const base = publicBase(app.base);
+      await visitor.goto(new URL(language + '/products/workslip/', base).href);
+      await visitor.getByRole('link', { name: label, exact: true }).click();
+      await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
+      const team = visitor.locator('#who');
+      await expect(team.getByRole('heading', { level: 3 })).toHaveText(['Rasmus', 'William']);
+      await team.getByRole('link', { name: action }).click();
+      await expect(visitor).toHaveURL(new URL(language + '/contact/', base).href);
+    }
+  } finally { await context.close(); await app.close(); }
 });

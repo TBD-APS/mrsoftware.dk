@@ -12,7 +12,7 @@ test('Open the Dansk Auto Logik case from the homepage', async ({ page, context 
     await page.goto(base);
     await page.locator('#solutions').getByRole('link', { name: 'Dansk Auto Logik', exact: true }).click();
     await expect(page).toHaveURL(base + 'cases/dansk-auto-logik/');
-    const heading = page.getByRole('heading', { level: 1, name: 'The plan stays a suggestion until a person accepts it.' });
+    const heading = page.getByRole('heading', { level: 1, name: 'Plan vehicle transports before you approve them.' });
     await expect(heading).toBeInViewport();
     await page.reload();
     await expect(page).toHaveURL(base + 'cases/dansk-auto-logik/');

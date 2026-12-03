@@ -248,6 +248,26 @@ export const graph = {
       "title": "Historier",
       "href": "/da/#stories",
       "summary": "Fire arbejdsdage og valgene bag dem."
+    },
+    {
+      "id": "about-company",
+      "title": "Om MR Software",
+      "href": "/da/#who"
+    },
+    {
+      "id": "security-company",
+      "title": "Sikkerhed",
+      "href": "/da/sikkerhed-og-dataprivatliv/"
+    },
+    {
+      "id": "public-system-status",
+      "title": "Systemstatus",
+      "href": "/da/status/"
+    },
+    {
+      "id": "company-footer",
+      "title": "Virksomhed",
+      "href": "/da/#foundation"
     }
   ],
   "links": {
@@ -506,6 +526,27 @@ export const graph = {
       {
         "id": "to:the-choices",
         "toId": "the-choices"
+      }
+    ],
+    "company-footer": [
+      {
+        "id": "to:about-company",
+        "toId": "about-company"
+      },
+      {
+        "id": "to:contact",
+        "toId": "contact",
+        "label": "Kontakt os"
+      },
+      {
+        "id": "to:security-company",
+        "toId": "security-company",
+        "label": "Sikkerhed"
+      },
+      {
+        "id": "to:public-system-status",
+        "toId": "public-system-status",
+        "label": "Systemstatus"
       }
     ]
   }

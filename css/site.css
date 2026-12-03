@@ -1089,6 +1089,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .product-hero h1, .page-hero h1 { font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif; font-weight: 600; }
 .company-approach article p { max-width: 34ch; }
 .company-approach { gap: var(--s4); }
+.company-people { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-block: var(--s4); max-width: 52rem; }
+.company-people .eyebrow { margin-block: var(--s1) var(--s2); }
 .company-jump-links { margin-block: var(--s4); }
 .company-jump-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-on-light); text-underline-offset: 4px; }
 .product-stories { margin-top: var(--s5); padding-block: var(--s4); border-block: 1px solid var(--hairline-light); }

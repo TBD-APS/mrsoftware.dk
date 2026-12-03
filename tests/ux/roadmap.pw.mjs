@@ -28,7 +28,7 @@ test('find the package overview, compare counts and jump to the feature list', a
     if (isMobile) await page.getByRole('button', { name: 'Open menu' }).click();
     await page.locator('#main-nav').getByRole('link', { name: 'Roadmap' }).click();
     await expect(page).toHaveURL(/\/roadmap\/$/);
-    const title = page.getByRole('heading', { name: 'Software for the work you do.', level: 1, exact: true });
+    const title = page.getByRole('heading', { name: 'See what is built and what comes next.', level: 1, exact: true });
     await expect(title).toBeVisible();
     const packages = page.getByRole('navigation', { name: 'Packages' });
     await expect(page.locator('.roadmap-feature-details[open]')).toHaveCount(0);
@@ -76,7 +76,7 @@ test('find reusable Boney modules and the products that use them', async ({ page
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await page.getByRole('link', { name: 'See what our products share', exact: true }).click();
     await expect(page).toHaveURL(/#boney-modules$/);
-    const showcase = page.getByRole('region', { name: 'Built once. Used across products.', exact: true });
+    const showcase = page.getByRole('region', { name: 'Building blocks shared by several products', exact: true });
     await expect(showcase.getByRole('heading', { level: 2 })).toBeInViewport();
     const outlook = showcase.getByText('Boney.Comms.Outlook', { exact: true });
     await expect(outlook).toBeHidden();
