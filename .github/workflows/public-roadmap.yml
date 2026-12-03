@@ -60,6 +60,7 @@ jobs:
         with:
           name: public-roadmap-preview
           path: .local/roadmap-preview/
+          include-hidden-files: true
           retention-days: 7
       - name: Propose the tested feature list
         if: steps.update.outputs.changed == 'true' && ((github.event_name == 'schedule' && vars.PUBLIC_ROADMAP_PROPOSALS == 'true') || (github.event_name == 'workflow_dispatch' && inputs.propose))
