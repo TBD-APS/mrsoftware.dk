@@ -66,7 +66,7 @@ test('The public company homepage never requests the private overview', async ({
     const requests = [];
     page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/_development/')) requests.push(request.url()); });
     await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk'));
-    await expect(page).toHaveTitle('MR Software | One place for every order, shipment and document');
+    await expect(page).toHaveTitle('Software for orders, shipping and field service | MR Software');
     await expect(page.locator('main h1')).toHaveAccessibleName('Get orders and jobs under control.');
     await expect(page.locator('#development-overview, #development-frame')).toHaveCount(0);
     // The location finder lives on the contact page, so the homepage embeds nothing.

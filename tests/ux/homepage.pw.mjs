@@ -563,11 +563,11 @@ test('Visitors can meet the team from a product page in either language', async 
     ]) {
       const base = publicBase(app.base);
       await visitor.goto(new URL(language + '/products/workslip/', base).href);
-      await visitor.getByRole('link', { name: label, exact: true }).click();
+      await visitor.getByRole('link', { name: label, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
       const team = visitor.locator('#who');
       await expect(team.getByRole('heading', { level: 3 })).toHaveText(['Rasmus', 'William']);
-      await team.getByRole('link', { name: action }).click();
+      await team.getByRole('link', { name: action, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/contact/', base).href);
     }
   } finally { await context.close(); await app.close(); }

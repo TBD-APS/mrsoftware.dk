@@ -22,14 +22,14 @@ test('Research remains available by direct address with working sections and pap
     await page.goto(base + 'research/');
 
     await expect(page).toHaveURL(/\/research\/$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Research behind the software.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'How we test ideas before building them.' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('.toc a').first()).toHaveAttribute('href', '#papers');
     await expect(page.locator('.page-body > section').first()).toHaveAttribute('id', 'papers');
 
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: 'Research behind the software.' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'How we test ideas before building them.' })).toBeVisible();
 
     for (const id of ['principles', 'decision-gates', 'evaluation', 'papers']) {
       await page.locator(`.toc a[href="#${id}"]`).click();

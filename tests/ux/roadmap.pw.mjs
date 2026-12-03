@@ -107,7 +107,7 @@ test('open a Danish shared feature link, reload it and return to the overview', 
     await expect(feature).toBeInViewport();
     await page.goto(base + 'da/roadmap/');
     await expect(page.locator('.roadmap-feature-details[open]')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Software til det arbejde, I udfører.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Se, hvad der er bygget, og hvad der kommer.' })).toBeVisible();
   } finally { await app.close(); }
 });
 
