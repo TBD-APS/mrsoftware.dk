@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { roadmapPresentation } from './roadmap-presentation.mjs';
 
 const registry = new URL('public-features.json', import.meta.url);
 const roadmap = new URL('../roadmap/index.html', import.meta.url);
@@ -114,13 +115,20 @@ function packageSections(packages, issues) {
     const developed = groups.Developed.length;
     const pending = groups['In development'].length + groups.Planned.length;
     const rows = [...groups.Developed, ...groups['In development'], ...groups.Planned];
-    links.push(`        <li><a href="#${anchor}"><span>${escape(name)}</span>
+    const presentation = roadmapPresentation[id];
+    const flow = presentation ? `<ol class="capability-flow" aria-label="Workflow">${presentation.steps.map(step => `<li>${escape(step)}</li>`).join('')}</ol>` : '';
+    links.push(`        <li><a class="roadmap-package-card" href="#${anchor}"><span class="package-name">${escape(name)}</span>
+          ${presentation ? `<strong class="package-purpose">${escape(presentation.purpose)}</strong>${flow}` : ''}
+          <span class="package-progress" aria-hidden="true"><span style="width: ${rows.length ? (developed / rows.length * 100).toFixed(2) : 0}%"></span></span>
           <span class="roadmap-count">${developed} developed · ${pending} in the pipeline</span></a></li>`);
     sections.push(`    <section class="roadmap-section" aria-labelledby="${anchor}">
       <h2 id="${anchor}">${escape(name)}</h2>
+      <details class="roadmap-feature-details">
+        <summary>Explore features<span class="roadmap-count">${developed} developed · ${pending} in the pipeline</span></summary>
 ${rows.length
     ? `      <ul class="roadmap-list">\n${rows.join('\n')}\n      </ul>`
     : '      <p>No features are listed yet.</p>'}
+      </details>
     </section>`);
   }
   const nav = `    <nav class="roadmap-packages" aria-label="Packages">
