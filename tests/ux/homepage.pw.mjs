@@ -17,8 +17,8 @@ test('product links are available without JavaScript and research is absent from
     await expect(links.getByRole('heading', { name: 'Try the software' })).toBeVisible();
     await expect(noScriptPage.locator('.hero-demo-link').getByRole('link')).toHaveAttribute('href', '/demo/#mini-demo');
     await expect(noScriptPage.locator('#research, a[href="/research/"]')).toHaveCount(0);
-    await noScriptPage.locator('#solutions').getByRole('link', { name: 'Workslip', exact: true }).click();
-    await expect(noScriptPage).toHaveURL(/\/products\/workslip\/$/);
+    await noScriptPage.locator('#solutions').getByRole('link', { name: 'Tradey', exact: true }).click();
+    await expect(noScriptPage).toHaveURL(/\/products\/tradey\/$/);
     await expect(noScriptPage.locator('.commercial-entrypoints .related-link').first()).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });
@@ -97,14 +97,11 @@ test('Product links and factual result labels stay explicit', async ({ page, con
 
     // The homepage cards open the product pages; each product page carries the link to the product itself.
     const solutions = page.locator('#solutions');
-    await expect(solutions.getByRole('link', { name: 'Workslip', exact: true })).toHaveAttribute('href', '/products/workslip/');
     await expect(solutions.getByRole('link', { name: 'Tradey', exact: true })).toHaveAttribute('href', '/products/tradey/');
     await expect(solutions.getByRole('link', { name: 'Shippy', exact: true })).toHaveAttribute('href', '/products/shippy/');
     await expect(solutions.getByRole('link', { name: 'Roady', exact: true })).toHaveAttribute('href', '/demo/roady/');
-    // The owner selected four use cases; Workslip stays with the shared foundation below.
+    // The homepage presents the four selected use cases.
     await expect(solutions.locator('.cards > article h3')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
-    await expect(solutions.locator('.platform')).toContainText("MR SAAS'y");
-    await expect(solutions.locator('.platform article h3')).toHaveText('Workslip');
     await expect(solutions.getByRole('link', { name: 'Integrations', exact: true })).toHaveCount(0);
     await expect(page.locator('#results')).toContainText('3 min');
     await expect(page.locator('#results')).toContainText('4.6 days');
@@ -113,7 +110,6 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(page.locator('#results .potential, #results .pot')).toHaveCount(0);
     await expect(page.locator('#results')).not.toContainText(/2 h 30 min|15 min|Potential per/);
     // Each product states its real status, and every illustration is marked as demo data.
-    await expect(page.locator('#solutions article').filter({ hasText: 'Workslip' }).locator('.status-state')).toHaveText('Live');
     await expect(page.locator('#solutions article').filter({ hasText: 'Tradey' }).locator('.status-state')).toHaveText('In development · Demo');
     await expect(page.locator('#solutions article').filter({ hasText: 'Shippy' }).locator('.status-state')).toHaveText('Demo');
     await expect(page.locator('#solutions article').filter({ hasText: 'Roady' }).locator('.status-state')).toHaveText('Demo');
