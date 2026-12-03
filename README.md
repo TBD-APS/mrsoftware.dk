@@ -174,7 +174,10 @@ English copy under the corresponding package.
 The sync reads only each registered issue's identifier, archive flag and
 workflow type. It displays completed work as **Developed**, started work as
 **In development**, and backlog or unstarted work as **Planned**. Canceled,
-duplicate, triage and archived issues are omitted. Repo-backed entries retain
+duplicate and triage issues are omitted. Archiving alone does not retire a
+feature: archived issues retain their workflow stage. Move completed work to
+reviewed implementation sources when its issue is no longer maintained.
+Repo-backed entries retain
 their reviewed state. Counts reflect the reviewed public inventory. Developed
 describes an implementation and availability depends on product setup.
 
@@ -184,15 +187,23 @@ Set the following in the website repository's GitHub Actions settings:
 - `PUBLIC_ROADMAP_GH_TOKEN` is a dedicated GitHub automation credential with
   Contents and Pull requests write access to this repository only.
 - `PUBLIC_ROADMAP_SYNC=true` enables hourly polling on `main`.
+- `PUBLIC_ROADMAP_PROPOSALS=true` separately permits scheduled review PRs.
+  Leave it unset until a hosted preview and its public diff have been reviewed.
 
 Manually run **Sync public feature roadmap** from `main` for a preview. The
 default run only checks and tests the proposed change. Select `propose` to
-open a review PR. A scheduled run opens a PR only for a changed, tested
-page, with one proposal open at a time. The next poll picks up additional
+open a review PR. Preview runs publish a downloadable public HTML/patch artifact,
+with no branch push or PR. A scheduled run opens a PR only when the separate
+proposal flag is enabled and the page changed and passed tests, with one
+proposal open at a time. The next poll picks up additional
 changes after that proposal is resolved. If Linear returns incomplete or
 invalid data, the sync leaves the last reviewed page in place. The normal
 owner-merged website release publishes approved updates.
 
 To preview the exact change locally, provide the Linear key through the
-environment and run `node tools/sync-public-roadmap.mjs`. Inspect the diff
-in `roadmap/index.html` and run `npm test`.
+environment and run `node tools/sync-public-roadmap.mjs`. This reports whether
+the page would change without writing a file. Use `--write` to prepare
+`roadmap/index.html`, inspect its diff and run `npm test`.
+
+The seven archived rows reconciled during the repository rename are recorded
+with immutable source references in [the sync review](docs/qa/roadmap-sync-2026-12-03.md).

@@ -30,7 +30,7 @@ test('proposes only the generated page and can resume after a branch push withou
 
     await writeFile(join(bin, 'gh'), `#!/bin/sh
 case "$1:$2" in
-  api:repos/TBD-APS/mrsoftware-website/git/ref/heads/main) echo "$MOCK_MAIN" ;;
+  api:repos/TBD-APS/mrsoftware.dk/git/ref/heads/main) echo "$MOCK_MAIN" ;;
   api:--paginate) if [ "${'\$'}{MOCK_OPEN:-}" ]; then echo 123; fi ;;
   pr:list) ;;
   pr:create) cat > "$MOCK_LOG"; exit "${'\$'}{MOCK_CREATE_CODE:-0}" ;;
@@ -38,7 +38,7 @@ case "$1:$2" in
 esac
 `, { mode: 0o700 });
     const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GH_TOKEN: 'fake', GITHUB_ACTIONS: 'true',
-      GITHUB_REPOSITORY: 'TBD-APS/mrsoftware-website', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: sha, MOCK_MAIN: sha, MOCK_LOG: log };
+      GITHUB_EVENT_NAME: 'workflow_dispatch', ROADMAP_PROPOSE: 'true', GITHUB_REPOSITORY: 'TBD-APS/mrsoftware.dk', GITHUB_REF: 'refs/heads/main', GITHUB_SHA: sha, MOCK_MAIN: sha, MOCK_LOG: log };
     async function run(name, overrides = {}, extraChange = false) {
       const cwd = join(dir, name);
       git(dir, 'clone', '--quiet', remote, cwd);
@@ -47,6 +47,9 @@ esac
       return spawnSync('bash', [script], { cwd, env: { ...env, ...overrides }, encoding: 'utf8' });
     }
 
+    assert.notEqual((await run('renamed-repo', { GITHUB_REPOSITORY: 'TBD-APS/mrsoftware-website' })).status, 0);
+    assert.notEqual((await run('manual-preview', { ROADMAP_PROPOSE: 'false' })).status, 0);
+    assert.notEqual((await run('scheduled-preview', { GITHUB_EVENT_NAME: 'schedule', PUBLIC_ROADMAP_PROPOSALS: '' })).status, 0);
     assert.notEqual((await run('unrelated', {}, true)).status, 0);
     assert.notEqual((await run('stale', { MOCK_MAIN: 'moved' })).status, 0);
     assert.equal(git(remote, 'for-each-ref', '--format=%(refname)', 'refs/heads'), 'refs/heads/main');
@@ -59,6 +62,8 @@ esac
     assert.equal(recovery.status, 0, recovery.stderr);
     assert.equal(git(remote, 'rev-parse', branch), proposal);
     assert.match(await readFile(log, 'utf8'), /normal website release flow/);
+    const scheduled = await run('opted-in-schedule', { GITHUB_EVENT_NAME: 'schedule', PUBLIC_ROADMAP_PROPOSALS: 'true', MOCK_OPEN: 'yes' });
+    assert.equal(scheduled.status, 0, scheduled.stderr);
     const pending = await run('pending', { MOCK_OPEN: 'yes' });
     assert.equal(pending.status, 0, pending.stderr);
     assert.match(pending.stdout, /already awaiting review/);

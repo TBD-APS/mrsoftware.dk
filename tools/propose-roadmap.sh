@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo=TBD-APS/mrsoftware-website
+repo=TBD-APS/mrsoftware.dk
 path=roadmap/index.html
 prefix=roadmap-code-sync-
 : "${GH_TOKEN:?Set PUBLIC_ROADMAP_GH_TOKEN to an approved website automation credential}"
 test "${GITHUB_ACTIONS:-}" = true
 test "${GITHUB_REPOSITORY:-}" = "$repo"
 test "${GITHUB_REF:-}" = refs/heads/main
+# A schedule may prepare a preview without permission to push a proposal.
+case "${GITHUB_EVENT_NAME:-}" in
+  schedule) test "${PUBLIC_ROADMAP_PROPOSALS:-}" = true ;;
+  workflow_dispatch) test "${ROADMAP_PROPOSE:-}" = true ;;
+  *) exit 1 ;;
+esac
 test "$(git diff --name-only)" = "$path"
 test -z "$(git diff --cached --name-only)"
 base="$(git rev-parse HEAD)"
@@ -45,7 +51,7 @@ else
   git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
 fi
 gh pr create --repo "$repo" --base main --head "$branch" \
-  --title '[roadmap 1/1] Refresh the public feature roadmap' --body-file - <<'BODY'
+  --title '[Fix] Refresh the public feature roadmap' --body-file - <<'BODY'
 Refresh the public feature list using current Linear workflow states and the reviewed public copy in this repository.
 
 The website suite passed on the proposed page. Review the feature and stage changes before merging through the normal website release flow.

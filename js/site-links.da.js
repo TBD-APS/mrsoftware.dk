@@ -17,7 +17,7 @@ export const graph = {
       "id": "use-cases",
       "title": "Løsninger",
       "href": "/da/#solutions",
-      "summary": "Fire eksempler på software, vi har bygget til virkeligt arbejde."
+      "summary": "Fire arbejdsgange, under udvikling og i brug."
     },
     {
       "id": "free-products",
@@ -71,7 +71,7 @@ export const graph = {
       "id": "shippy",
       "title": "Shippy",
       "href": "/da/products/shippy/",
-      "summary": "En forsendelse holdt samlet for en uafhængig speditør."
+      "summary": "Ordrer og dokumenter i en kundeportal."
     },
     {
       "id": "roady",

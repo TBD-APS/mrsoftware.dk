@@ -91,7 +91,8 @@ function featureStatus({ id, source }, issues) {
   if (!issue || !Object.hasOwn(issue, 'archivedAt') || !stateLabels.has(issue.state?.type)) {
     throw Error(`Missing or unsupported Linear state for ${id}`);
   }
-  return issue.archivedAt ? null : stateLabels.get(issue.state.type);
+  // Archiving is housekeeping, not evidence that a public feature was retired.
+  return stateLabels.get(issue.state.type);
 }
 
 function packageSections(packages, issues) {
@@ -148,18 +149,24 @@ export function renderRoadmap(html, packages, issues) {
 }
 
 export async function syncRoadmap({ loadIssues = fetchIssueStates, token = process.env.LINEAR_ROADMAP_TOKEN,
-  registryPath = registry, roadmapPath = roadmap } = {}) {
+  registryPath = registry, roadmapPath = roadmap, write = false } = {}) {
   const [input, html] = await Promise.all([readFile(registryPath, 'utf8'), readFile(roadmapPath, 'utf8')]);
   const packages = JSON.parse(input);
   const issues = await loadIssues(collectIssueIds(packages), token);
   const next = renderRoadmap(html, packages, issues);
   if (next === html) return false;
-  await writeFile(roadmapPath, next);
+  if (write) await writeFile(roadmapPath, next);
   return true;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  syncRoadmap().then(changed => console.log(changed ? 'Public roadmap updated' : 'Public roadmap already current')).catch(error => {
+  const args = process.argv.slice(2);
+  if (args.some(arg => arg !== '--write') || args.length > 1) {
+    console.error('Usage: node tools/sync-public-roadmap.mjs [--write]');
+    process.exitCode = 1;
+  } else syncRoadmap({ write: args.includes('--write') }).then(changed => console.log(changed
+    ? args.includes('--write') ? 'Public roadmap updated' : 'Public roadmap would change; use --write to prepare the diff'
+    : 'Public roadmap already current')).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
