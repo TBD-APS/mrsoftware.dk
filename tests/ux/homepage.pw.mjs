@@ -106,12 +106,11 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(solutions.locator('.platform')).toContainText("MR SAAS'y");
     await expect(solutions.locator('.platform article h3')).toHaveText('Workslip');
     await expect(solutions.getByRole('link', { name: 'Integrations', exact: true })).toHaveCount(0);
-    await expect(page.locator('#results')).toContainText('3 min');
-    await expect(page.locator('#results')).toContainText('4.6 days');
-    await expect(page.locator('#results')).toContainText(/not documented time savings, ROI or financial gain for the customer/i);
-    // KR-03: no minutes are extrapolated from Workslip's measurement onto products that were never measured.
-    await expect(page.locator('#results .potential, #results .pot')).toHaveCount(0);
-    await expect(page.locator('#results')).not.toContainText(/2 h 30 min|15 min|Potential per/);
+    await expect(page.locator('#results')).toContainText('Workslip is live');
+    await expect(page.locator('#results')).toContainText('verifiable source');
+    // KR-03: the former medians lack a measurement source; do not republish or extrapolate them.
+    await expect(page.locator('main')).not.toContainText(/3 min|4[.,]6 days|2 h 30 min|15 min|Potential per/);
+    await expect(page.locator('#results .metric-value, #results .potential')).toHaveCount(0);
     // Each product states its real status, and every illustration is marked as demo data.
     await expect(page.locator('#solutions article').filter({ hasText: 'Workslip' }).locator('.status-state')).toHaveText('Live');
     await expect(page.locator('#solutions article').filter({ hasText: 'Tradey' }).locator('.status-state')).toHaveText('In development · Demo');

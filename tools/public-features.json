@@ -473,7 +473,8 @@
         "title": "Document search with sources",
         "summary": "Find the relevant passage in company documentation and open the section it came from.",
         "source": {
-          "issue": "SAS-415"
+          "path": "src/MR.SAASy.Core/Retrieval/SectionIds.cs",
+          "stage": "developed"
         }
       },
       {
@@ -662,7 +663,8 @@
         "title": "Links on shipments",
         "summary": "Keep a tracking page, customer link or document URL with the purchase order it belongs to.",
         "source": {
-          "issue": "SAS-523"
+          "path": "src/Shippy.Api/DocumentLinks.cs",
+          "stage": "developed"
         }
       },
       {
@@ -679,7 +681,8 @@
         "title": "Container tracking",
         "summary": "See container status, location updates and estimated arrivals beside the purchase order when the tracking integration is enabled.",
         "source": {
-          "issue": "SAS-532"
+          "path": "docs/jsoncargo-tracking.md",
+          "stage": "developed"
         }
       },
       {
@@ -687,7 +690,8 @@
         "title": "Shipment carbon QR codes",
         "summary": "Print or scan a QR code to open the shipment’s carbon information.",
         "source": {
-          "issue": "SAS-516"
+          "path": "docs/shipment-esg.md",
+          "stage": "developed"
         }
       },
       {
@@ -814,7 +818,8 @@
         "title": "Container tracking",
         "summary": "See the latest container updates and expected arrival when the tracking service is connected.",
         "source": {
-          "issue": "SAS-531"
+          "path": "docs/jsoncargo-tracking.md",
+          "stage": "developed"
         }
       },
       {

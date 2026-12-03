@@ -58,7 +58,29 @@ test('lists active work before planned work, escapes public text and publishes n
   const output = renderRoadmap(template, [pack('shippy', 'Shippy', features)], issues);
   assert.match(output, /&lt;b&gt;Terminal &amp; journeys&lt;\/b&gt;/);
   assert.match(output, /In development[\s\S]*id="planned"[\s\S]*Planned/);
-  assert.doesNotMatch(output, /SAS-|internal-status-note|private-title|id="(?:canceled|archived|duplicate|triage)"|<b>/);
+  assert.match(output, /id="archived"[\s\S]*>Developed</);
+  assert.doesNotMatch(output, /SAS-|internal-status-note|private-title|id="(?:canceled|duplicate|triage)"|<b>/);
+});
+
+test('preserves the five shipped and two planned rows after their issues were archived', async () => {
+  const inventory = JSON.parse(await readFile(new URL('../tools/public-features.json', import.meta.url), 'utf8'));
+  const shipped = ['search-with-sources', 'shipment-links', 'container-tracking', 'shipment-carbon-qr', 'tradey-container-tracking'];
+  const planned = ['saasy-site-assistant', 'shippy-customer-overview-fields'];
+  const selected = inventory.map(item => ({ ...item, features: item.features.filter(f => [...shipped, ...planned].includes(f.id)) }));
+  const states = new Map([
+    ['SAS-534', state('backlog', { archivedAt: '2026-11-24T00:00:00Z' })],
+    ['SAS-520', state('backlog', { archivedAt: '2026-11-19T00:00:00Z' })],
+  ]);
+  const html = renderRoadmap(template, selected, states);
+  for (const id of shipped) {
+    const feature = selected.flatMap(item => item.features).find(f => f.id === id);
+    assert.ok(feature.source.path, `${id} must retain reviewed implementation evidence`);
+    assert.equal(feature.source.stage, 'developed');
+    assert.match(html.match(new RegExp(`id="${id}"([\\s\\S]*?)</li>`))[1], />Developed</);
+  }
+  for (const id of planned) assert.match(html.match(new RegExp(`id="${id}"([\\s\\S]*?)</li>`))[1], />Planned</);
+  assert.equal((html.match(/class="roadmap-feature"/g) ?? []).length, 7);
+  assert.doesNotMatch(html, /SAS-|archivedAt|src\/|docs\//);
 });
 
 test('requests only the identifiers and state fields from Linear, using GraphQL variables', async () => {
@@ -111,6 +133,8 @@ test('fails without overwriting the last public snapshot when a state cannot be 
       return new Map([[feature.source.issue, state('completed')]]);
     } };
     assert.equal(await syncRoadmap(ready), true);
+    assert.equal(await readFile(roadmapPath, 'utf8'), template, 'default preview must not write');
+    assert.equal(await syncRoadmap({ ...ready, write: true }), true);
     assert.equal(await syncRoadmap(ready), false);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

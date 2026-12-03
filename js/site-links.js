@@ -16,7 +16,7 @@ export const graph = {
       "id": "use-cases",
       "title": "Use cases",
       "href": "/#solutions",
-      "summary": "Four examples of software we've built around real work."
+      "summary": "Four workflows, in development and in use."
     },
     {
       "id": "free-products",
@@ -70,7 +70,7 @@ export const graph = {
       "id": "shippy",
       "title": "Shippy",
       "href": "/products/shippy/",
-      "summary": "A shipment kept together for an independent forwarder."
+      "summary": "Orders and documents in a customer portal."
     },
     {
       "id": "roady",
@@ -508,4 +508,5 @@ export const graph = {
       }
     ]
   }
-};
+}
+;

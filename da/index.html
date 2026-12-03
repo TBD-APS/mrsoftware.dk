@@ -135,7 +135,7 @@
         <div class="use-case-overview" id="use-cases">
         <div class="statement-head" data-reveal>
           <p class="eyebrow">Løsninger</p>
-          <h2 class="heading" id="solutions-heading">Fire eksempler på software, vi har bygget.</h2>
+          <h2 class="heading" id="solutions-heading">Fire arbejdsgange, under udvikling og i brug.</h2>
         </div>
         <div class="make-story-picker">
           <p class="label">Lyder det bekendt?</p>
@@ -163,7 +163,7 @@
               <span class="demo-tag demo-corner" aria-hidden="true">Demodata</span>
             </div>
             <h3 id="shippy-title"><a href="/da/products/shippy/">Shippy</a></h3>
-            <p>En forsendelse, dens dokumenter og dens status samlet ét sted fra booking til levering.</p>
+            <p>Indkøbsordrer, forsendelsesdokumenter og gemt status i én kundeportal.</p>
             <p class="status"><span class="status-state">Demo</span><span>Fragt</span></p>
           </article>
           <article class="card status-building" aria-labelledby="roady-title">
@@ -247,7 +247,7 @@
         <div class="copy" data-reveal>
           <p class="eyebrow">Integrationer</p>
           <h2 class="heading" id="integrations-heading">Bygget oven på de systemer, du allerede bruger.</h2>
-          <p class="lead" style="color:inherit">Vores software arbejder sammen med dine ERP-, regnskabs-, transportør- og toldsystemer, så data kun indtastes én gang. Fortæl os, hvad du bruger, så bekræfter vi, hvad der understøttes i dag.</p>
+          <p class="lead" style="color:inherit">Fortæl os, hvilke ERP-, regnskabs- og transportsystemer I bruger. Vi undersøger de tilgængelige grænseflader og aftaler, hvilke forbindelser jeres projekt har brug for.</p>
           <a class="button button-secondary" href="/da/integrations/">Se integrationer</a>
         </div>
         <div class="scene" role="img" aria-label="Illustration: et containerskib om natten med ikoner for systemtyper.">
@@ -257,63 +257,13 @@
       </div>
     </section>
 
-    <!-- Internal rule (docs/homepage-business-value-requirements.md, KR-03 and KR-12): these two figures may only
-         be published with their source and scope, never as savings, ROI or a before-and-after claim, and marketing
-         data must pass internal data approval before release. The charts draw those same two medians on separate
-         scales. Day ticks sit at 1/4.6, 2/4.6, 3/4.6 and 4/4.6 of the elapsed bar. Do not add, round or re-word the numbers.
-         TODO: confirm with the Workslip owner what one measured unit is, then name it in the two descriptions. -->
     <section class="section band-rose" id="results" aria-labelledby="results-heading">
-      <div class="page-width">
-        <div data-reveal>
-          <p class="eyebrow">Resultater</p>
-          <h2 class="heading" id="results-heading">Minutter til udfyldning. Dage til en persons godkendelse.</h2>
-          <p class="lead">To målinger fra Workslip. Det ene ur måler den tid, en person bruger på at udfylde. Det andet måler tiden, indtil en person godkender.</p>
-        </div>
-        <div class="clock-board" data-reveal>
-          <article class="clock">
-            <p class="clock-kicker">Registreringen</p>
-            <p class="metric-value">3 min</p>
-            <p class="metric-name">Median for aktiv udfyldningstid</p>
-            <div class="scale" role="img" aria-label="Aktiv udfyldning på en skala fra 0 til 3 minutter. Søjlen slutter ved medianen, 3 minutter. Ventetid er ikke med på denne skala.">
-              <span class="scale-bar"></span>
-              <span class="scale-tick is-start" style="--at: 0">0</span>
-              <span class="scale-tick" style="--at: 33.333">1</span>
-              <span class="scale-tick" style="--at: 66.667">2</span>
-              <span class="scale-tick is-end" style="--at: 100">3</span>
-            </div>
-            <p class="metric-context">Den tid, en person aktivt bruger på at udfylde. Ventetid tælles ikke med. Søjlen slutter ved 3 minutter.</p>
-          </article>
-          <article class="clock">
-            <p class="clock-kicker">Godkendelsen</p>
-            <p class="metric-value">4,6 dage</p>
-            <p class="metric-name">Median fra oprettelse til godkendelse</p>
-            <div class="scale" role="img" aria-label="Oprettelse til godkendelse på en skala fra 0 til 4,6 dage. Hele dage er markeret ved 1, 2, 3 og 4. Søjlen slutter ved medianen, 4,6 dage, og den farvede spids er den sidste del af en dag. Ventetid mellem trinnene er medregnet.">
-              <span class="scale-bar"><span class="scale-tip" style="left: 86.957%"></span></span>
-              <span class="scale-tick is-start" style="--at: 0">0</span>
-              <span class="scale-tick" style="--at: 21.739">1</span>
-              <span class="scale-tick" style="--at: 43.478">2</span>
-              <span class="scale-tick" style="--at: 65.217">3</span>
-              <span class="scale-tick" style="--at: 86.957">4</span>
-            </div>
-            <p class="metric-context">Den samlede forløbne tid, inklusive ventetid mellem trinnene. Markeringerne viser hele dage. Den farvede spids går fra dag 4 til 4,6.</p>
-          </article>
-        </div>
-        <ul class="effects" data-reveal>
-          <li>
-            <p class="clock-kicker">Hvad minutterne viser</p>
-            <p>Medianen er 3 min brugt på udfyldning. Ventetid indgår ikke, så tallet viser arbejdet med registreringen.</p>
-          </li>
-          <li>
-            <p class="clock-kicker">Hvad dagene viser</p>
-            <p>En person godkender stadig opgaven. Medianen fra oprettelse til denne godkendelse er 4,6 dage, og ventetiden indgår i tallet.</p>
-          </li>
-          <li>
-            <p class="clock-kicker">Hvad diagrammerne ikke viser</p>
-            <p>Hver søjle har sin egen skala. Der er ingen tidligere måling ved siden af dem, så de to ure ovenfor viser ikke en besparelse.</p>
-          </li>
-        </ul>
-        <p class="footnote" data-reveal>Interne, aggregerede målinger fra Workslip over en periode på 30 dage, opgjort i oktober 2026. De beskriver, hvordan arbejdet bevæger sig gennem produktet. Der er ingen før- og eftersammenligning, så de er ikke dokumenterede tidsbesparelser, ROI eller økonomisk gevinst for kunden. <a href="#contact">Spørg os, hvordan de blev målt.</a></p>
-
+      <div class="page-width" data-reveal>
+        <p class="eyebrow">Workslip i brug</p>
+        <h2 class="heading" id="results-heading">Fra arbejdsregistrering til kontorets gennemgang.</h2>
+        <p class="lead">Workslip er i drift. Teknikeren registrerer arbejdet, billederne og tiden; kontoret gennemgår den samme sag før godkendelse.</p>
+        <p>Se arbejdsgangen i demoen. Vi offentliggør ikke målte besparelser eller resultattal uden en kilde, der kan efterprøves.</p>
+        <a class="text-link" href="/da/products/workslip/">Læs om Workslip <span class="arrow" aria-hidden="true">→</span></a>
       </div>
     </section>
 
