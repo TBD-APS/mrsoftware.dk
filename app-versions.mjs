@@ -55,7 +55,8 @@ export function withAppVersions(next, { fetchSnapshot = fetch, now = Date.now } 
     const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json', 'X-Content-Type-Options': 'nosniff' };
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
     try {
-      const response = await fetchSnapshot(SNAPSHOT_URL, { redirect: 'error', signal: AbortSignal.timeout(6000) });
+      // Workers accepts manual redirects. The status check in readSnapshot rejects them.
+      const response = await fetchSnapshot(SNAPSHOT_URL, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
       const snapshot = publicSnapshot(await readSnapshot(response), now());
       return new Response(request.method === 'HEAD' ? null : JSON.stringify(snapshot), { headers: { ...headers, 'Cache-Control': 'public, max-age=120' } });
     } catch {

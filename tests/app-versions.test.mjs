@@ -19,7 +19,7 @@ test('only the fixed public route fetches the data branch and publishes a minima
   const handle = handler((url, options) => {
     fetchCount++;
     assert.equal(url, 'https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json');
-    assert.equal(options.redirect, 'error');
+    assert.equal(options.redirect, 'manual');
     assert.equal(options.headers, undefined);
     return Response.json(input());
   }, Date.parse(checkedAt) + 37 * 3_600_000);
@@ -51,6 +51,7 @@ test('unreachable, oversized, malformed and future snapshots never masquerade as
   delete incomplete.apps.guessy;
   for (const fetchSnapshot of [
     () => new Response('secret upstream error', { status: 403 }),
+    () => new Response(null, { status: 302, headers: { Location: 'https://invalid.example/' } }),
     () => new Response(' '.repeat(8193)),
     () => new Response('not json'),
     () => Response.json(invalidVersion),
