@@ -315,7 +315,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .card .scene { aspect-ratio: 4 / 5; }
 .card h3 { margin-top: var(--s3); font-size: var(--fs-title); line-height: 1.2; }
 .card h3 a::after { content: ""; position: absolute; inset: 0; }
-.card .text-link { position: relative; z-index: 1; }
+.card .text-link, .card .shipment-context-link a { position: relative; z-index: 1; }
 .card p { margin: var(--s1) 0 0; color: var(--muted-on-light); font-family: var(--sans); font-size: 1rem; line-height: 1.6; }
 .card .status { margin: var(--s2) 0 0; }
 .card:hover .scene > .float { transform: translate(-50%, -54%); }
@@ -389,6 +389,7 @@ code { font-family: var(--mono); font-size: .9em; }
 .use h2 a::after, .use h3 a::after { content: ""; position: absolute; inset: 0; }
 .story-label { margin: var(--s2) 0 0; color: var(--muted-on-light); font-family: var(--mono); font-size: var(--fs-small); }
 .story-label a { display: inline-flex; align-items: center; min-height: 44px; }
+.shipment-context-link a { display: inline-flex; align-items: center; min-height: 44px; scroll-margin-block-start: calc(var(--header-h) + var(--s2)); text-decoration: underline; text-underline-offset: .25em; }
 .use p { max-width: 62ch; margin: var(--s1) 0 0; color: var(--muted-on-light); font-family: var(--mono); font-size: var(--fs-small); }
 .use .scene svg.art { transition: transform .8s var(--ease); }
 .use:hover .scene svg.art { transform: scale(1.03); }
