@@ -21,10 +21,10 @@ const { title, description = 'Try Workslip, Tradey and Shippy with example data.
   <body data-product={product}>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href="/" aria-label="MR Software demos"><img src="/assets/brand/mr-mark.svg" alt="" width="53" height="26" /><span>Try the software</span></a>
-      <nav aria-label="Main navigation"><a href="/">Demos</a><a href="/pricing/">Prices</a></nav>
+      <a class="brand" href="/" aria-label="MR Software product walkthroughs"><img src="/assets/brand/mr-mark.svg" alt="" width="53" height="26" /><span>Try the software</span></a>
+      <nav aria-label="Main navigation"><a href="/">Try the products</a><a href="/pricing/">Prices</a></nav>
     </header>
-    {product && <div class="product-bar"><a href={`/${product}/`} class="product-name">{products[product].name}</a><nav aria-label="Demo navigation"><a href={products[product].route}>Example</a>{product === 'workslip' && <a href="/workslip/#scanner">QR & materials</a>}<a href={`/${product}/install/`}>Install</a></nav></div>}
+    {product && <div class="product-bar"><a href={`/${product}/`} class="product-name">{products[product].name}</a><nav aria-label="Product navigation"><a href={products[product].route}>Example</a>{product === 'workslip' && <a href="/workslip/#scanner">QR & materials</a>}<a href={`/${product}/install/`}>Install</a></nav></div>}
     <main id="main"><slot /></main>
     <footer class="site-footer"><span>MR Software · Built around the work.</span><a href="https://mrsoftware.dk/">Company website ↗</a><a href="https://mrsoftware.dk/privacy-policy/">Privacy</a></footer>
     <script>

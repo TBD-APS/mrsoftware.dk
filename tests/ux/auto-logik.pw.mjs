@@ -17,7 +17,8 @@ test('Open the Dansk Auto Logik case from the homepage', async ({ page, context 
     await page.reload();
     await expect(page).toHaveURL(base + 'cases/dansk-auto-logik/');
     await expect(heading).toBeVisible();
-    await expect(page.locator('main')).toContainText('The sample transports are synthetic');
+    await expect(page.locator('main')).toContainText('The sample transports are fictional');
+    await expect(page.locator('main')).toContainText("They are not Dansk Auto Logik's live loads");
     await expect(page.locator('main')).toContainText('not a measured saving');
     await expect(page.locator('main')).toContainText('no quote from Dansk Auto Logik');
     const widths = await page.locator('html').evaluate(node => ({ scroll: node.scrollWidth, client: node.clientWidth }));

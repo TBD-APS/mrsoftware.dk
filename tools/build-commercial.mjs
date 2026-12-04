@@ -42,7 +42,7 @@ async function generatePublicAssets() {
   for (const name of ['mr-mark.svg', 'favicon.svg']) await cp(path.join(root, 'assets/images/brand', name), path.join(publicDir, 'assets/brand', name));
   for (const [product, item] of Object.entries(products)) {
     for (const size of [192, 512]) await save(path.join(publicDir, product, `icons/icon-${size}.png`), icon(product, size));
-    await save(path.join(publicDir, product, 'manifest.webmanifest'), JSON.stringify({ id: `/${product}/`, name: `${item.name} demo`, short_name: `${item.name} demo`, description: 'A safe interactive example from MR Software.', lang: 'en', start_url: item.route, scope: `/${product}/`, display: 'standalone', background_color: '#fffcf7', theme_color: '#8a1c2c', icons: [192, 512].map(size => ({ src: `/${product}/icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })) }, null, 2) + '\n');
+    await save(path.join(publicDir, product, 'manifest.webmanifest'), JSON.stringify({ id: `/${product}/`, name: `${item.name} walkthrough`, short_name: item.name, description: 'A safe interactive example from MR Software.', lang: 'en', start_url: item.route, scope: `/${product}/`, display: 'standalone', background_color: '#fffcf7', theme_color: '#8a1c2c', icons: [192, 512].map(size => ({ src: `/${product}/icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })) }, null, 2) + '\n');
     await qr(product, 'example', item.route);
   }
   await qr('workslip', 'mat-101', recordRoutes.material);

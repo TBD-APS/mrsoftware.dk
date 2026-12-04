@@ -1,7 +1,7 @@
 {
   "id": "/tradey/",
-  "name": "Tradey demo",
-  "short_name": "Tradey demo",
+  "name": "Tradey walkthrough",
+  "short_name": "Tradey",
   "description": "A safe interactive example from MR Software.",
   "lang": "en",
   "start_url": "/tradey/offers/offer-1048/",

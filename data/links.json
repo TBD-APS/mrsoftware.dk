@@ -4,7 +4,7 @@
       "id": "home-da",
       "title": "MR Software in Danish",
       "href": "/da/",
-      "summary": "Danish overview of the company, use cases and demos."
+      "summary": "Danish overview of the company, use cases and walkthroughs."
     },
     {
       "id": "home",
@@ -76,13 +76,13 @@
       "id": "roady",
       "title": "Roady",
       "href": "/demo/roady/",
-      "summary": "Vehicle transports, saved stops and events labelled with their source. Read-only demo."
+      "summary": "Vehicle transports, saved stops and events labelled with their source. Read-only view."
     },
     {
       "id": "dansk-auto-logik",
       "title": "Dansk Auto Logik",
       "href": "/cases/dansk-auto-logik/",
-      "summary": "A pilot for vehicle transports. The sample is synthetic, and a person accepts a plan before it is applied."
+      "summary": "A pilot for vehicle transports. The sample is fictional, and a person accepts a plan before it is applied."
     },
     {
       "id": "producey",
@@ -94,13 +94,13 @@
       "id": "roady-product",
       "title": "Roady product",
       "href": "/products/roady/",
-      "summary": "Vehicle transports, saved stops and events labelled observed or planned. The demo is synthetic."
+      "summary": "Vehicle transports, saved stops and events labelled observed or planned. The walkthrough is fictional."
     },
     {
       "id": "greeny",
       "title": "Greeny",
       "href": "/products/greeny/",
-      "summary": "From an energy document to a report a person approves. The public demo is fictional."
+      "summary": "From an energy document to a report a person approves. The public walkthrough is fictional."
     },
     {
       "id": "contact",
@@ -118,11 +118,11 @@
       "id": "roadmap",
       "title": "Roadmap",
       "href": "/roadmap/",
-      "summary": "What is live, in demo, and still being built."
+      "summary": "What is live, available to try, and still being built."
     },
     {
       "id": "demos",
-      "title": "Try the demos",
+      "title": "Try the products",
       "href": "/demos/",
       "summary": "Three safe examples, without a sign-in."
     },
@@ -218,7 +218,7 @@
     },
     {
       "id": "mini-demo",
-      "title": "Try the quick demo",
+      "title": "Try the quick walkthrough",
       "href": "/demo/#mini-demo",
       "summary": "Choose a workflow, see an illustrated result and open a working example."
     },

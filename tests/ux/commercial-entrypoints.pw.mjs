@@ -3,11 +3,11 @@ import { createServer } from 'node:http';
 import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
-test('company and product entrypoints use the managed catalogue and reach exact public demo/pricing addresses', async ({ page, context }) => {
+test('company and product entrypoints use the managed catalogue and reach exact walkthrough and pricing addresses', async ({ page, context }) => {
   const app = await startSite();
   const destinationServer = createServer((_request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html' });
-    response.end('<h1>Public demo destination</h1>');
+    response.end('<h1>Public walkthrough destination</h1>');
   });
   await new Promise(resolve => destinationServer.listen(0, '127.0.0.1', resolve));
   const destinationOrigin = `http://127.0.0.1:${destinationServer.address().port}`;
@@ -17,7 +17,7 @@ test('company and product entrypoints use the managed catalogue and reach exact 
     const visits = [];
     // Playwright routes only the first request in a redirect chain. Check the
     // real company redirect, then map its external destination to loopback so
-    // this journey cannot depend on or reach the production demo deployment.
+    // this journey cannot depend on or reach the production walkthrough deployment.
     await page.route(url => url.hostname === 'mrsoftware.dk' && /^\/(?:demos|pricing)(?:\/|$)/.test(url.pathname), async route => {
       const url = new URL(route.request().url());
       const response = await context.request.get(`http://127.0.0.1:${new URL(base).port}${url.pathname}${url.search}`, { maxRedirects: 0, headers: { 'x-test-host': 'mrsoftware.dk' } });
@@ -28,7 +28,7 @@ test('company and product entrypoints use the managed catalogue and reach exact 
       await route.fulfill({ response, headers: { ...response.headers(), location: destinationOrigin + destination.pathname + destination.search } });
     });
     for (const [pathname, label, destination] of [
-      ['', 'Try the demos', 'https://demos.mrsoftware.dk/'],
+      ['', 'Try the products', 'https://demos.mrsoftware.dk/'],
       ['', 'Compare packages', 'https://demos.mrsoftware.dk/pricing/'],
       ['products/workslip/', 'Try Workslip', 'https://demos.mrsoftware.dk/workslip/jobs/ws-1042/'],
       ['products/tradey/', 'Try Tradey', 'https://demos.mrsoftware.dk/tradey/offers/offer-1048/'],
@@ -49,7 +49,7 @@ test('company and product entrypoints use the managed catalogue and reach exact 
       expect(visits.at(-1)).toBe(destination);
       const target = new URL(destination);
       await expect(page).toHaveURL(destinationOrigin + target.pathname + target.search);
-      await expect(page.getByRole('heading', { name: 'Public demo destination' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Public walkthrough destination' })).toBeVisible();
     }
     expect(visits).toHaveLength(8);
   } finally {

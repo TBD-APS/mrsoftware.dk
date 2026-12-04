@@ -43,10 +43,10 @@ test('offer approval creates a stable order and delivery records its receiver', 
 
 test('manual material lookup rejects foreign URLs and finds the fixed material', async ({ page, app }) => {
   await page.goto(app.base + 'workslip/');
-  await page.getByLabel('Material code or demo link').fill('https://example.org/workslip/materials/mat-101/');
+  await page.getByLabel('Material code or example link').fill('https://example.org/workslip/materials/mat-101/');
   await page.getByRole('button', { name: 'Find material' }).click();
   await expect(page.locator('#scan-result')).toContainText('Use MAT-101');
-  await page.getByLabel('Material code or demo link').fill('MAT-101');
+  await page.getByLabel('Material code or example link').fill('MAT-101');
   await page.getByRole('button', { name: 'Find material' }).click();
   await expect(page).toHaveURL(app.base + 'workslip/materials/mat-101/');
   await expect(page.locator('h1')).toContainText('Copper pipe 15 mm');
@@ -78,7 +78,7 @@ test('material results belong to the material and a reset preserves the other pr
   await expect(page.locator('#scenario-result')).toContainText('10 metres available');
   await page.reload();
   await expect(page.locator('#material-quantity')).toHaveText('10');
-  await page.getByRole('button', { name: 'Reset demo', exact: true }).click();
+  await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.locator('#material-quantity')).toHaveText('12');
   await page.goto(app.base + 'tradey/orders/order-1048/');
   await expect(page.locator('#scenario-result')).toContainText('Order created');
@@ -99,7 +99,7 @@ test('using all material clearly ends the stock action and a reset makes it avai
   await page.getByRole('button', { name: 'Use material', exact: true }).click();
   await expect(page.locator('#scenario-result')).toContainText('0 metres available');
   await expect(page.locator('#quantity-form button')).toBeDisabled();
-  await page.getByRole('button', { name: 'Reset demo', exact: true }).click();
+  await page.getByRole('button', { name: 'Start over', exact: true }).click();
   await expect(page.locator('#quantity-form button')).toBeEnabled();
   await expect(page.locator('#material-quantity')).toHaveText('12');
 });

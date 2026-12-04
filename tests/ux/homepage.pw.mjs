@@ -110,16 +110,17 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     // KR-03: the former medians lack a measurement source; do not republish or extrapolate them.
     await expect(page.locator('main')).not.toContainText(/3 min|4[.,]6 days|2 h 30 min|15 min|Potential per/);
     await expect(page.locator('#results .metric-value, #results .potential')).toHaveCount(0);
-    // Each product states its real status, and every illustration is marked as demo data.
-    await expect(page.locator('#solutions article').filter({ hasText: 'Tradey' }).locator('.status-state')).toHaveText('In development · Demo');
-    await expect(page.locator('#solutions article').filter({ hasText: 'Shippy' }).locator('.status-state')).toHaveText('Demo');
-    await expect(page.locator('#solutions article').filter({ hasText: 'Roady' }).locator('.status-state')).toHaveText('Demo');
+    // Keep non-production availability and record provenance clear without badges.
+    await expect(page.locator('#solutions article').filter({ hasText: 'Tradey' }).locator('.status-state')).toHaveText('In development · Available to try');
+    await expect(page.locator('#solutions article').filter({ hasText: 'Shippy' }).locator('.status-state')).toHaveText('Preview');
+    await expect(page.locator('#solutions article').filter({ hasText: 'Roady' }).locator('.status-state')).toHaveText('Preview');
     for (const figure of await page.locator('#main figure.frame').all()) {
-      await expect(figure).toHaveAttribute('aria-label', /demo data/i);
+      await expect(figure).toHaveAttribute('aria-label', /example records/i);
       const tags = figure.locator('.demo-tag');
-      expect(await tags.count()).toBeGreaterThan(0);
-      for (const tag of await tags.all()) await expect(tag).toHaveText('Demo data');
+      await expect(tags).toHaveCount(0);
+
     }
+    await expect(solutions).toContainText('The illustrations use example records, not customer data.');
     // Internal process notes and prices stay out of the public page.
     await expect(page.locator('body')).not.toContainText(/internal approval|TODO|kr\.|DKK|€/i);
     await expect(page.locator('body')).not.toContainText('—');
@@ -128,10 +129,10 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(page.getByRole('link', { name: /Open Workslip/ })).toHaveAttribute('href', 'https://app.mrsoftware.dk/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('Live');
     await page.goto(publicBase(app.base) + 'products/tradey/');
-    await expect(page.getByRole('link', { name: /Open the Tradey demo/ })).toHaveAttribute('href', '/demos/tradey/');
-    await expect(page.locator('.product-hero .status-state')).toHaveText('In development · Demo');
+    await expect(page.getByRole('link', { name: /Open the Tradey walkthrough/ })).toHaveAttribute('href', '/demos/tradey/');
+    await expect(page.locator('.product-hero .status-state')).toHaveText('In development · Available to try');
     await page.goto(publicBase(app.base) + 'products/shippy/');
-    await expect(page.locator('.product-hero .status-state')).toHaveText('Demo');
+    await expect(page.locator('.product-hero .status-state')).toHaveText('Preview');
     // The category overview still uses generic system types and explains availability.
     await page.goto(publicBase(app.base) + 'integrations/');
     const categories = page.locator('#categories');

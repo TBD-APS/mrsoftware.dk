@@ -29,6 +29,6 @@ const title = material ? 'Copper pipe 15 mm' : order ? 'Summer produce order' : 
     <form id="delivery-form" class="action-form"><label for="receiver">Received by<input id="receiver" name="receiver" maxlength="100" required autocomplete="off" /></label><button type="submit" class="button primary">Complete delivery</button><p class="fine">Records example proof of delivery. Nothing is sent.</p></form>
   </>}
   <History />
-  <div class="record-footer"><button type="button" class="button secondary" id="reset-demo">Reset demo</button><a href={`/pricing/?product=${product}#enquiry`}>Talk about {item.name}</a><a href={`/${product}/install/`}>Keep the demo on your phone</a></div>
+  <div class="record-footer"><button type="button" class="button secondary" id="reset-demo">Start over</button><a href={`/pricing/?product=${product}#enquiry`}>Talk about {item.name}</a><a href={`/${product}/install/`}>Save to your phone</a></div>
 </article>
 <script>import '../scripts/scenario.mjs';</script>

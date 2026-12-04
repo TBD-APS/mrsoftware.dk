@@ -7,7 +7,7 @@ const DEFAULTS = {
     eyebrow: 'Get started',
     heading: 'Tell us where the work gets stuck.',
     lead: 'Write a few lines about the workflow. We reply by email and tell you whether software is the right fix.',
-    primaryLabel: 'Request a demo',
+    primaryLabel: 'Request a walkthrough',
     primaryHref: '/contact/#book-demo',
     secondaryLabel: 'Email us',
     secondaryHref: 'mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows',

@@ -74,6 +74,6 @@ if (record) {
     if (!receivedBy || receivedBy.length > 100 || state.delivered) return;
     state.receivedBy = receivedBy; state.delivered = true; activity(`Proof of delivery · received by ${receivedBy}`); showResult(`Delivered to ${receivedBy} · proof of delivery recorded`);
   });
-  document.querySelector('#reset-demo').addEventListener('click', () => { state = initialState(product); document.querySelectorAll('form').forEach(form => form.reset()); showResult('Demo reset · the original example is ready'); });
+  document.querySelector('#reset-demo').addEventListener('click', () => { state = initialState(product); document.querySelectorAll('form').forEach(form => form.reset()); showResult('The original example is ready again'); });
   render();
 }

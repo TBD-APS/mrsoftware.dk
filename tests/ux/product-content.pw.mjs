@@ -48,7 +48,7 @@ for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
           if (journey.id === 'use-cases') {
             await expect(cards.locator('.product-card-status')).toHaveText(Array(3).fill(language === 'da' ? 'Eksempel' : 'Example'));
             await expect(section).toContainText(language === 'da' ? 'kund' : 'customer');
-            if (product === 'tradey' || product === 'shippy') await expect(section).toContainText(language === 'da' ? 'ikke med i demoen' : 'not in the demo');
+            if (product === 'tradey' || product === 'shippy') await expect(section).toContainText(language === 'da' ? 'ikke med i eksemplet' : 'not in the walkthrough');
           }
           await testInfo.attach(`${product}-${language}-${journey.id}-${testInfo.project.name}`, { body: await section.screenshot(), contentType: 'image/png' });
           await page.goBack();
@@ -114,10 +114,17 @@ for (const language of ['en', 'da']) {
         }
         // The illustration must not present sample or planned steps as working controls.
         await expect(workflow.locator('a, button, input, [role="button"]')).toHaveCount(0);
-        const badge = product === 'producey' ? (language === 'da' ? 'Planlagt' : 'Planned')
-          : product === 'greeny' ? (language === 'da' ? 'Ikke en revideret rapport' : 'Not an audited report')
-            : (language === 'da' ? 'Demodata' : 'Demo data');
-        await expect(workflow.locator('figcaption')).toContainText(badge);
+        const caption = workflow.locator('figcaption');
+        if (product === 'producey') {
+          await expect(caption).toContainText(language === 'da' ? 'Planlagt' : 'Planned');
+        } else if (product === 'greeny') {
+          await expect(caption).toContainText(language === 'da' ? 'Ikke en revideret rapport' : 'Not an audited report');
+        } else {
+          const timeline = language === 'da' ? '.*tidslinje.*' : '.+timeline';
+          await expect(caption).toHaveText(new RegExp('^' + product + ' · ' + timeline + '$', 'i'));
+          await expect(caption.locator('.demo-tag')).toHaveCount(0);
+          await expect(caption).not.toContainText(/demo[ ]*data|synthetic|syntetisk/i);
+        }
         expect(await view.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
         const contact = hero.locator(`a[href^="${language === 'da' ? '/da' : ''}/contact/"]`).first();

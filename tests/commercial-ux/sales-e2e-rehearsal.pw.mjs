@@ -34,7 +34,7 @@ test('real company form and protected quote draft share the same ephemeral D1',a
   await page.locator('#book-message').fill('Isolated sales rehearsal only.');
   const form=page.locator('#book-demo-form');
   await form.getByRole('checkbox').check();
-  await form.getByRole('button',{name:'Request a demo'}).click();
+  await form.getByRole('button',{name:'Request a walkthrough'}).click();
   await expect(page.locator('#book-demo-result')).toBeVisible();
   expect(sent).toMatchObject({product:'other',packageId:'',email:'ada@example.test'});
   const replay=await app.call('POST','/api/enquiries',sent,{headers:{Origin:'https://mrsoftware.dk'}});
