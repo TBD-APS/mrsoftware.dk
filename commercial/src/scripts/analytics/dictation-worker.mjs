@@ -8,8 +8,8 @@ let transcriber;
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === 'load') {
-      transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
-        revision: '5332fcc35e32a33b86612b9a57a89be7906102b1', dtype: 'q8', device: 'wasm',
+      transcriber = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', {
+        revision: '64da57285918e20ea79ea5c88eed7197933abaa8', dtype: 'q8', device: 'wasm',
       });
       self.postMessage({ type: 'ready' });
       return;

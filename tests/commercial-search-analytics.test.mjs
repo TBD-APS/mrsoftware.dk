@@ -30,6 +30,8 @@ test('Access protects snapshots, the API keeps missing values, and answers use t
   assert.match(answerQuestion('Hvilken side fik flest visninger?', rows), /engelsk.*42/);
   assert.match(answerQuestion('Hvor mange bookings?', rows), /ingen kvalificerede/);
   assert.match(answerQuestion('Er visningerne steget siden udgivelsen?', rows), /sammenlignelig måling/);
+  const previous = rows.map(row => ({ ...row, start: '2026-01-01', end: '2026-01-14', impressions: 140 }));
+  assert.match(answerQuestion('Er visningerne for dansk Shippy steget?', rows, [...rows, ...previous]), /140 visninger.*11.*10 og 0,85 visninger pr. dag/);
   assert.equal((await call('GET', path, undefined, {host: env.DEMO_HOST})).status, 404);
   assert.equal((await call('POST', path, {})).status, 405);
   const anonymous = await createCommercialHarness(t, { verifyIdentity: async () => null });

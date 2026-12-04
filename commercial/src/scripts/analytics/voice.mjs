@@ -1,7 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DictationControl } from '@mr-software/voice/react';
-import workletUrl from '@mr-software/voice/worklet?url&no-inline';
 import '@mr-software/voice/styles.css';
 
 export function mountAnalyticsVoice({ container, scope, onText }) {
@@ -57,7 +56,7 @@ export function mountAnalyticsVoice({ container, scope, onText }) {
         message.textContent = 'Diktér spørgsmålet, ret teksten, og vælg Spørg.';
         root = createRoot(target);
         root.render(createElement(DictationControl, {
-          scopeKey: scope, workletUrl, languageLabel: 'dansk', checkAvailability: async () => ({ enabled: true }),
+          scopeKey: scope, workletUrl: '/backoffice/analytics-runtime/dictation-processor.js', languageLabel: 'dansk', checkAvailability: async () => ({ enabled: true }),
           transcribe, onText, describeError: () => 'Talen kunne ikke læses. Prøv igen, eller skriv spørgsmålet.',
         }));
       };

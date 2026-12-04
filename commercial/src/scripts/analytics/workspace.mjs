@@ -67,7 +67,7 @@ async function load() {
 function ask() {
   const text = question.value.trim();
   if (!text || !rows.length) return;
-  endSpeech(); lastSpoken = answerQuestion(text, rows);
+  endSpeech(); lastSpoken = answerQuestion(text, rows, dataset);
   answer.replaceChildren(textElement('p', lastSpoken), textElement('small', periodLabel(rows[0]) + ' · Google Search Console'));
   answer.hidden = false; speak.hidden = !speech; element('speech-info').textContent = '';
 }

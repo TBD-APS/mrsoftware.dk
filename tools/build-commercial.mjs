@@ -150,6 +150,7 @@ export async function buildCommercial() {
   for (const asset of ['transformers.min.js', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) {
     await cp(path.join(transformers, 'dist', asset), path.join(runtime, asset));
   }
+  await cp(fileURLToPath(import.meta.resolve('@mr-software/voice/worklet')), path.join(runtime, 'dictation-processor.js'));
   await cp(path.join(transformers, 'LICENSE'), path.join(runtime, 'transformers-LICENSE.txt'));
   await cp(path.join(root, 'commercial/src/scripts/analytics/dictation-worker.mjs'), path.join(runtime, 'dictation-worker.mjs'));
   await generateServiceWorkers();

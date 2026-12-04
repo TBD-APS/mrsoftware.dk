@@ -50,7 +50,7 @@ function pagePaths(phrase) {
   return paths;
 }
 // All answers use only the selected dated report. No question, recording or report is sent to a model service.
-export function answerQuestion(question, rows) {
+export function answerQuestion(question, rows, history = []) {
   if (!rows.length) return 'Der er endnu ingen gemt Search Console-måling.';
   const phrase = normalize(question);
   const queries = rows.filter(row => row.scope === 'query');
@@ -58,7 +58,20 @@ export function answerQuestion(question, rows) {
   const paths = pagePaths(phrase);
   const specific = queries.filter(row => question.toLowerCase().includes(`“${row.subject}”`) || question.toLowerCase().includes(`"${row.subject}"`) || phrase === normalize(row.subject) || phrase.includes('søgeordet ' + normalize(row.subject)));
   if (/booking|booket|bookede|konverter|henvendels|omsætning|kunder fik/.test(phrase)) return 'Search Console måler klik i Google. Rapporten oplyser ingen kvalificerede demo-henvendelser eller bookinger.';
-  if (/fremgang|udvikling|forbedr|før og efter|siden udgivelsen|vækst|stigning|ændring|vokset|faldet/.test(phrase)) return 'Denne visning dækker én periode. Effekten af udgivelsen kræver en sammenlignelig måling efter udgivelsen.';
+  if (/fremgang|udvikling|forbedr|før og efter|siden udgivelsen|vækst|stigning|ændring|vokset|faldet|steget|forrige/.test(phrase)) {
+    const earlier = history.find(row => row.end < rows[0].start);
+    if (!earlier) return 'Her er kun én måleperiode. En ændring kræver en sammenlignelig måling fra en anden periode.';
+    if (queryTerms.test(phrase) && !specific.length) return 'Søgeordene er et udvalg for hele domænet. Rapporten oplyser ingen samlet udvikling for disse søgninger.';
+    const targets = specific.length ? specific : paths.length ? rows.filter(row => row.scope === 'page' && paths.includes(row.subject.slice(site.length))) : domain ? [domain] : [];
+    if (!targets.length) return 'Den valgte side er ikke målt i begge perioder.';
+    const field = /visning|eksponering/.test(phrase) ? 'impressions' : 'clicks';
+    const label = field === 'clicks' ? 'klik' : 'visninger';
+    return targets.map(now => {
+      const before = history.find(row => row.start === earlier.start && row.end === earlier.end && row.scope === now.scope && row.subject === now.subject);
+      if (before?.[field] == null || now[field] == null) return `${subjectLabel(now)} mangler målinger i en af perioderne.`;
+      return `${subjectLabel(now)} havde ${metric(before[field])} ${label} i perioden ${periodLabel(before)} og ${metric(now[field])} i perioden ${periodLabel(now)}. Det svarer til ${metric(before[field] / periodDays(before))} og ${metric(now[field] / periodDays(now))} ${label} pr. dag.`;
+    }).join(' ');
+  }
   if (/hvornår|hvilken periode|hvilke datoer|hvor mange dage|hvilken dato/.test(phrase)) return `Målingen dækker ${periodLabel(rows[0])}, i alt ${periodDays(rows[0])} dage.`;
   if (specific.length) return specific.map(row => 'På hele domænet gælder følgende for søgeordet. ' + measures(row, phrase)).join(' ');
   if (queryTerms.test(phrase)) {
