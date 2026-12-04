@@ -4,7 +4,7 @@ import { prepareContext } from './fixtures.mjs';
 
 const stories = [
   ['/stories/the-offer/', 'The offer', /From a WhatsApp request to an offer for review/],
-  ['/stories/the-job/', 'The job', /The office approves the job record from the field/],
+  ['/stories/the-job/', 'The job', /From paper jobs to a record the office can find/],
   ['/stories/the-shipment/', 'The shipment', /Follow a shipment without searching the inbox/],
   ['/stories/the-choices/', 'The choices', /Why the work stays in the tools you use/],
 ];
@@ -23,7 +23,19 @@ test('Each story opens from its name and stays put on reload', async ({ page, co
       await page.locator('.uses').getByRole('link', { name, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      await expect(page.locator('main')).toContainText('not a measured saving');
+      if (path === '/stories/the-job/') {
+        await expect(page.locator('.workslip-step')).toHaveCount(3);
+        for (const shot of await page.locator('.workslip-step img').all()) {
+          await shot.scrollIntoViewIfNeeded();
+          await expect.poll(() => shot.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
+        }
+        await expect(page.getByRole('link', { name: 'See the Workslip walkthrough' })).toHaveAttribute('href', '/demo/workslip/');
+        await page.getByRole('link', {name:'Dansk', exact:true}).click();
+        await expect(page.getByRole('heading', {name: 'Fra papirsager til dokumentation, kontoret kan finde'})).toBeVisible();
+        await page.goBack();
+      } else {
+        await expect(page.locator('main')).toContainText('not a measured saving');
+      }
       if (path === '/stories/the-offer/') {
         await expect(page.getByRole('region', { name: 'See also' }).getByRole('link', { name: /The job/ })).toHaveAttribute('href', '/stories/the-job/');
       }

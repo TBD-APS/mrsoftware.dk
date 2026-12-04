@@ -1113,3 +1113,49 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* A single quiet surface for evidence, followed by one closing contact band. */
 .home #results { background: var(--paper-raised); }
+
+/* Workslip customer story: untouched walkthrough screens on a separate graphic mount. */
+.workslip-steps {
+  display: grid;
+  gap: var(--s5);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.workslip-step { margin: 0; min-width: 0; }
+.workslip-frame {
+  display: grid;
+  align-items: center;
+  aspect-ratio: 1.22;
+  padding: clamp(12px, 2vw, 28px);
+  border-radius: 16px;
+  background: #e8eee1 url("/assets/images/stories/workslip/filey-frame.webp") center / cover no-repeat;
+}
+.workslip-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+  box-shadow: 0 7px 22px #183f3126, 0 0 0 1px #183f3126;
+}
+.workslip-step figcaption {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--s2);
+  margin-top: var(--s3);
+}
+.workslip-step h3 { margin: 0 0 var(--s1); }
+.workslip-number {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: #d8edbb;
+  color: #183f31;
+  font: .875rem var(--mono);
+}
+@media (max-width: 940px) {
+  .workslip-steps { grid-template-columns: minmax(0, 1fr); }
+  .workslip-step { max-width: 660px; }
+  .workslip-frame { aspect-ratio: auto; }
+}
