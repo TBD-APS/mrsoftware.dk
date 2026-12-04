@@ -130,6 +130,28 @@ is not retried and is not rolled back. Inspect the provider before trying
 again. A rollback to the recorded prior version requires Rasmus's separate
 approval.
 
+### App release versions
+
+The website's production workflow computes an app version from Boney's pinned
+`release-version` script before building or uploading. The first is `1.0.0`.
+`[Feature]` and `[Improvement]` squash subjects increase the minor version;
+other subjects increase the patch; `BREAKING:` increases the major version.
+Redeploying the exact tagged commit keeps its existing version.
+
+The uploaded Worker carries `APP_VERSION` and `APP_REVISION`. The public
+`https://mrsoftware.dk/api/version` answers `{ "version": "1.0.0", "revision": "<full commit SHA>" }`
+without sign-in or caching. Private and commercial hosts retain their existing
+routing. The post-deploy smoke checks both fields, along with the homepage and
+private-data boundary, before reporting success.
+
+Only then does a separate job with `contents: write` create `vX.Y.Z` on the
+deployed commit and a GitHub Release with grouped change notes. The deploy job
+has no GitHub write permission. A failed live check creates neither. If publishing
+fails after a verified deploy, rerun the failed publishing job before the next
+deploy; the operation is idempotent and refuses a tag on a different commit.
+The pinned Boney source, its SHA-256 inventory and its upstream regressions live
+under `tools/release-version/boney/`; upgrades replace that complete snapshot.
+
 ## Development overview on dashboard.mrsoftware.dk
 
 The existing dashboard hostname serves this site's homepage behind Cloudflare

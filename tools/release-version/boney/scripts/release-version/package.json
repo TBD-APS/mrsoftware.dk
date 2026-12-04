@@ -1,0 +1,10 @@
+{
+  "name": "@mr-software/release-version",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Computes the next app version from first-parent [Type] subjects and publishes the tag and GitHub Release. No dependencies.",
+  "bin": { "release-version": "./release-version.js" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" }
+}

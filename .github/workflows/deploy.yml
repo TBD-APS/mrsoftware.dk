@@ -40,9 +40,14 @@ jobs:
     environment: mrsoftware-production
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.release-version.outputs.version }}
+      publish: ${{ steps.release-version.outputs.publish }}
+      verified: ${{ steps.deploy.outcome == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -53,6 +58,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npm ci --no-audit --no-fund
+      - name: Compute the app version before building or uploading
+        id: release-version
+        run: node tools/prepare-release-version.mjs
       - name: Require the commercial app before unpacking private inputs or publishing links
         run: node tools/commercial-readiness.mjs
       - name: Build the public roadmap dashboard and report exports
@@ -68,12 +76,14 @@ jobs:
           MR_SOFTWARE_DASHBOARD_SNAPSHOT_4: ${{ secrets.MR_SOFTWARE_DASHBOARD_SNAPSHOT_4 }}
           MR_SOFTWARE_DASHBOARD_SHA256: ${{ vars.MR_SOFTWARE_DASHBOARD_SHA256 }}
       - name: Upload and deploy the exact version, then verify production
+        id: deploy
         run: node tools/deploy-production.mjs
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
+          APP_VERSION: ${{ steps.release-version.outputs.version }}
       - name: Retain only the safe release receipt
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -87,3 +97,26 @@ jobs:
         if: always()
         run: |
           node --input-type=module -e 'import {rm} from "node:fs/promises"; if (process.env.DASHBOARD_SNAPSHOT_DIR) await rm(process.env.DASHBOARD_SNAPSHOT_DIR,{recursive:true,force:true}); for (const path of [".local/private-dashboard.json",".local/dashboard-provenance.json",".wrangler"]) await rm(path,{recursive:true,force:true});'
+
+  publish-release:
+    needs: deploy
+    # A later artifact/cleanup failure must not leave a verified live release untagged.
+    if: always() && needs.deploy.outputs.verified == 'true' && needs.deploy.outputs.publish == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.5'
+      - name: Tag and release the verified deployed commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.deploy.outputs.version }}
+        run: node tools/release-version/boney/scripts/release-version/release-version.js publish --sha "${GITHUB_SHA}" --version "${RELEASE_VERSION}" --repo "${GITHUB_REPOSITORY}"

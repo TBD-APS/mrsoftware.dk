@@ -24,6 +24,7 @@
     "@axe-core/playwright": "4.10.2",
     "@mr-software/content": "file:vendor/boney/mr-software-content-0.1.0.tgz",
     "@playwright/test": "1.63.0",
+    "esbuild": "0.28.2",
     "lighthouse": "13.6.0",
     "miniflare": "5.20261023.0-beta",
     "parse5": "8.1.1",
@@ -35,10 +36,10 @@
   "dependencies": {
     "@elevenlabs/react": "1.23.1",
     "@mr-software/elevenlabs": "file:vendor/boney/mr-software-elevenlabs-0.1.0.tgz",
+    "@mr-software/voice": "file:vendor/boney/mr-software-voice-0.2.0.tgz",
     "astro": "7.4.7",
     "jose": "6.2.13",
     "jsqr": "1.4.0",
-    "qrcode": "1.5.4",
-    "@mr-software/voice": "file:vendor/boney/mr-software-voice-0.2.0.tgz"
+    "qrcode": "1.5.4"
   }
 }

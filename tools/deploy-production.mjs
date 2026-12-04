@@ -45,7 +45,7 @@ async function wrangler(args) {
   } finally { await rm(directory, { recursive: true, force: true }); }
 }
 
-export async function productionSmoke(request = fetch) {
+export async function productionSmoke(request = fetch, expected) {
   const results = [];
   for (const [url, statuses] of [
     ['https://mrsoftware.dk/', [200]],
@@ -59,6 +59,15 @@ export async function productionSmoke(request = fetch) {
     if (url === 'https://www.mrsoftware.dk/' && new URL(response.headers.get('location'), url).origin !== 'https://mrsoftware.dk') throw Error('The www redirect must retain the company origin');
     results.push({ url, status: response.status });
   }
+  if (!expected || !/^[a-f0-9]{40}$/.test(expected.revision ?? '') || !/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/.test(expected.version ?? '')) throw Error('The expected app version and full revision are required');
+  const url = 'https://mrsoftware.dk/api/version';
+  const response = await request(url, { redirect: 'manual', signal: AbortSignal.timeout(3000), headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } });
+  if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) throw Error('The public version endpoint must answer JSON directly');
+  const text = await response.text();
+  if (Buffer.byteLength(text) > 16384) throw Error('The public version response is too large');
+  const identity = JSON.parse(text);
+  if (identity?.version !== expected.version || identity?.revision !== expected.revision) throw Error('Production does not report the expected app version and commit');
+  results.push({ url, status: response.status });
   return results;
 }
 
@@ -69,16 +78,17 @@ function versionNotVisible(error) {
 export async function deployProduction(env = process.env, {
   authorize = verifyRelease, readDeployments = () => deployments(env), run = wrangler,
   waitForVersion = versionId => waitForWorkerVersion(env, WORKER, versionId),
-  smoke = productionSmoke, readiness = commercialReadiness, sleep = delay, receiptPath = '.local/release-receipt.json',
+  smoke = expected => productionSmoke(fetch, expected), readiness = commercialReadiness, sleep = delay, receiptPath = '.local/release-receipt.json',
 } = {}) {
   if (env.GITHUB_ACTIONS !== 'true' || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') || !env.DASHBOARD_SNAPSHOT_DIR) {
     throw Error('Production requires the release Action, environment credentials and an approved private snapshot');
   }
+  if (!/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/.test(env.APP_VERSION ?? '') || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) throw Error('Production requires an x.y.z app version and full release SHA');
   const eligibility = await authorize();
   await readiness();
   const previous = (await readDeployments())[0];
   if (!previous?.id || !previous.versions?.length || !previous.versions.every(v => UUID.test(v.version_id) && Number.isFinite(v.percentage))) throw Error('A concrete rollback version is required before upload');
-  const receipt = { repository: REPOSITORY, sha: env.GITHUB_SHA, pullRequest: eligibility.pullRequest,
+  const receipt = { repository: REPOSITORY, sha: env.GITHUB_SHA, appVersion: env.APP_VERSION, pullRequest: eligibility.pullRequest,
     runUrl: `https://github.com/${REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`, attempt: env.GITHUB_RUN_ATTEMPT,
     previousDeploymentId: previous.id, previousVersions: previous.versions, state: 'prepared' };
   await mkdir(dirname(receiptPath), { recursive: true });
@@ -86,7 +96,7 @@ export async function deployProduction(env = process.env, {
   await save();
   try {
     receipt.state = 'uploading'; await save();
-    const uploaded = await run(['versions', 'upload', '--keep-vars', '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA}`]);
+    const uploaded = await run(['versions', 'upload', '--keep-vars', '--var', `APP_VERSION:${env.APP_VERSION}`, '--var', `APP_REVISION:${env.GITHUB_SHA}`, '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA} v${env.APP_VERSION}`]);
     const uploads = uploaded.filter(x => x.type === 'version-upload' && x.worker_name === WORKER && UUID.test(x.version_id));
     if (uploads.length !== 1) throw Error('Wrangler did not identify one uploaded mrsoftware version');
     receipt.versionId = uploads[0].version_id; receipt.state = 'uploaded'; await save();
@@ -109,7 +119,7 @@ export async function deployProduction(env = process.env, {
     if (confirmation.length !== 1) throw Error('Wrangler did not confirm the deployment');
     receipt.deploymentId = confirmation[0].deployment_id; await save();
     await confirmWorkerDeployment({ read: readDeployments, previousId: previous.id, deploymentId: receipt.deploymentId, versionId: receipt.versionId, pause: sleep });
-    receipt.smoke = await smoke(); receipt.state = 'verified'; await save();
+    receipt.smoke = await smoke({ version: env.APP_VERSION, revision: env.GITHUB_SHA }); receipt.state = 'verified'; await save();
     return receipt;
   } catch (error) {
     receipt.state = 'uncertain'; await save();
