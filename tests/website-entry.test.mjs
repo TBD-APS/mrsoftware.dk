@@ -1,5 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { publicWebsiteEntry } from '../website-entry.mjs';
+
+test('the legacy Danish Workslip features URL redirects permanently to its replacement', () => {
+  for (const host of ['mrsoftware.dk', 'www.mrsoftware.dk']) {
+    for (const path of ['/features', '/features/']) {
+      for (const method of ['GET', 'HEAD']) {
+        const response = publicWebsiteEntry(new Request(`https://${host}${path}?utm_source=partner`, { method }));
+        assert.equal(response.status, 301);
+        assert.equal(response.headers.get('Location'), 'https://mrsoftware.dk/da/products/workslip/?utm_source=partner');
+      }
+    }
+  }
+  for (const url of ['https://mrsoftware.dk/features/other/', 'https://dashboard.mrsoftware.dk/features/', 'https://mrsoftware.dk/da/products/workslip/']) {
+    assert.equal(publicWebsiteEntry(new Request(url)), null);
+  }
+  assert.equal(publicWebsiteEntry(new Request('https://mrsoftware.dk/features/', { method: 'POST' })), null);
+});
 
 test('company entry redirects keep only valid public product/package context and never run on dashboard hosts', async () => {
   const module = await import('../website-entry.mjs').catch(() => ({}));

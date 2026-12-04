@@ -8,8 +8,7 @@ const demoRoutes = {
 };
 const products = new Set(['workslip', 'tradey', 'shippy']);
 
-export function publicCommercialEntry(request) {
-  const url = new URL(request.url);
+export function publicCommercialEntry(request, url = new URL(request.url)) {
   if (url.hostname !== 'mrsoftware.dk') return null;
   const pathname = url.pathname.replace(/\/$/, '');
   const pricing = /^\/pricing(?:\/(workslip|tradey|shippy))?$/.exec(pathname);
@@ -27,6 +26,16 @@ export function publicCommercialEntry(request) {
   return new Response(null, { status: 307, headers: { Location: target.href, 'Cache-Control': 'no-cache' } });
 }
 
-export function withCommercialEntry(handler) {
-  return (request, env, context) => publicCommercialEntry(request) ?? handler(request, env, context);
+export function publicWebsiteEntry(request) {
+  const url = new URL(request.url);
+  if (/^\/features\/?$/.test(url.pathname)
+    && ['mrsoftware.dk', 'www.mrsoftware.dk'].includes(url.hostname)
+    && ['GET', 'HEAD'].includes(request.method)) {
+    return Response.redirect('https://mrsoftware.dk/da/products/workslip/' + url.search, 301);
+  }
+  return publicCommercialEntry(request, url);
+}
+
+export function withWebsiteEntry(handler) {
+  return (request, env, context) => publicWebsiteEntry(request) ?? handler(request, env, context);
 }
