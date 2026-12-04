@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sikkerhed og databeskyttelse | MR Software</title>
-  <meta name="description" content="Sådan begrænser SAASSY Prison delegerede handlinger, sådan reducerer MR Software risikoen for angreb, og sådan tilpasser vi sikre arbejdsgange til hver kundes fagområde.">
+  <meta name="description" content="Sådan beskytter MR Software dine data i et letforståeligt sprog: adgangen er lukket som standard, en person godkender vigtige ændringer, og privatlivet er begrænset til det, arbejdet kræver.">
   <link rel="canonical" href="https://mrsoftware.dk/da/sikkerhed-og-dataprivatliv/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="Sikkerhed og databeskyttelse | MR Software">
-  <meta property="og:description" content="Sådan begrænser SAASSY Prison delegerede handlinger, sådan reducerer MR Software risikoen for angreb, og sådan tilpasser vi sikre arbejdsgange til hver kundes fagområde.">
+  <meta property="og:description" content="Sådan beskytter MR Software dine data i et letforståeligt sprog: adgangen er lukket som standard, en person godkender vigtige ændringer, og privatlivet er begrænset til det, arbejdet kræver.">
   <meta property="og:url" content="https://mrsoftware.dk/da/sikkerhed-og-dataprivatliv/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. Ét sted til alle ordrer, forsendelser og dokumenter.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Sikkerhed og databeskyttelse | MR Software">
-  <meta name="twitter:description" content="Sådan begrænser SAASSY Prison delegerede handlinger, sådan reducerer MR Software risikoen for angreb, og sådan tilpasser vi sikre arbejdsgange til hver kundes fagområde.">
+  <meta name="twitter:description" content="Sådan beskytter MR Software dine data i et letforståeligt sprog: adgangen er lukket som standard, en person godkender vigtige ændringer, og privatlivet er begrænset til det, arbejdet kræver.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
@@ -56,117 +56,82 @@
       <p class="label">Tillid og gennemsigtighed</p>
       <h1>Sikkerhed og dataprivatliv</h1>
       <p class="lead">
-        MR Software bygger systemer, der som standard blokerer ved manglende sikkerhedsgrundlag: Adgang starter ved nul, ændringer med konsekvenser kræver evidens og godkendelse, og privilegerede hemmeligheder holdes uden for modellens kontekst. Her kan du se, hvordan SAASSY Prison begrænser delegeret arbejde, hvordan vi reducerer risikoen for angreb, og hvordan vi former systemet efter dit fagområde og dine kunder.
+        Dine data tilhører dig. Vi holder adgangen lukket, spørger en person, før noget vigtigt sker, og skriver ned, hvad der blev gjort. Her er, hvordan det hænger sammen — i et sprog, alle kan forstå.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
-    <section>
-      <h2>Sikker som standard</h2>
+    <nav class="page-jumps" aria-label="På denne side">
+      <a href="#security">Sikkerhed</a>
+      <a href="#privacy">Privatliv</a>
+    </nav>
+
+    <section id="security">
+      <h2>Sikkerhed</h2>
+      <p>Vi siger hellere nej end at gætte. Intet er åbent, før nogen giver adgang, og vigtige ændringer venter på, at en person godkender dem.</p>
       <div class="grid">
         <div class="card">
-          <h3>Adgang starter ved nul</h3>
-          <p>Ingen agent, intet værktøj og ingen bruger får adgang, før den udtrykkeligt er tildelt. Manglende godkendelse eller evidens blokerer en styret handling, aldrig omvendt.</p>
+          <h3>Lukket som standard</h3>
+          <p>Hverken personer, værktøjer eller AI-assistenter får adgang af sig selv. Adgangen er knyttet til en navngivet opgave og kan tages tilbage.</p>
         </div>
         <div class="card">
-          <h3>Menneskelig godkendelse</h3>
-          <p>Ændringer med konsekvenser kræver en godkendelse, der er knyttet til en bestemt handling, ressource og et bestemt miljø. En godkendelse udløber og kan ikke genbruges til en anden ændring.</p>
+          <h3>En person siger ja</h3>
+          <p>Alt vigtigt — at sende, betale, slette eller ændre produktion — venter på, at en person godkender netop den handling. Godkendelsen kan ikke bruges til noget andet.</p>
         </div>
         <div class="card">
-          <h3>Hemmeligheder bliver i boksen</h3>
-          <p>Konfigurationen henviser til navne i Key Vault i stedet for hemmelige værdier. Privilegerede hemmeligheder holdes uden for modellens kontekst, og styret afvikling giver kun afgrænset adgang efter kontrol af adgangsrettigheder, politik og godkendelse.</p>
+          <h3>Dine data bliver dine</h3>
+          <p>Hver kundes data og logfiler holdes adskilt. En assistent, der arbejder for én kunde, kan ikke læse en anden kundes data.</p>
         </div>
         <div class="card">
-          <h3>Kunder holdes adskilt</h3>
-          <p>Tilstand og revisionshændelser er opdelt pr. kunde. Kun et minimalt indeks med rettigheds-id + kunde-id er globalt.</p>
+          <h3>Vi skriver det ned</h3>
+          <p>Adgang, godkendelser og ændringer havner i en log, der ikke kan ændres i det skjulte. Hvis loggen ikke kan skrives, sker handlingen ikke.</p>
         </div>
         <div class="card">
-          <h3>Revisionsspor, der afslører manipulation</h3>
-          <p>Sikkerhedsbeslutninger og godkendelser tilføjes til en særskilt revisionstjeneste med en SHA-256-hashkæde og verifikation. Hvis en sikkerhedskritisk revisionspost ikke kan skrives, afvises handlingen.</p>
-        </div>
-        <div class="card">
-          <h3>Beskyttede miljøer</h3>
-          <p>Produktionsændringer med høj risiko kræver ejerens udtrykkelige godkendelse i et beskyttet miljø. Sammenfletning af kode er ikke i sig selv en godkendelse til at sætte den i drift.</p>
+          <h3>Hemmeligheder forbliver låst</h3>
+          <p>Adgangskoder og nøgler ligger i et pengeskab — ikke i AI-modellen eller i koden. En opgave får kun tidsbegrænset adgang efter et tjek.</p>
         </div>
       </div>
+      <h3>AI-assistenter arbejder inden for en grænse</h3>
+      <p>Vores assistenter udfører rutinearbejde inden for den adgang, de har fået. De skal spørge, før noget vigtigt sker, og de kan aldrig ændre deres egen adgang, læse hemmeligheder eller redigere loggen.</p>
+      <div class="note ok">Intet system kan love at stoppe alle angreb. Vi arbejder på at begrænse, hvor langt en fejl kan nå, og på at sikre, at den kan findes og rettes bagefter.</div>
     </section>
 
-    <section>
-      <h2>SAASSY Prison: en grænse om delegeret arbejde</h2>
-      <p>SAASSY Prison adskiller det, en agent må gøre, det, den skal spørge om, og det, den aldrig må ændre. Modellen kontrollerer ikke sig selv: Deterministiske politikkontroller ligger uden for modellen og før sideeffekter, så indhold, der ikke er betroet, ikke kan omdefinere reglerne.</p>
+    <section id="privacy">
+      <h2>Privatliv</h2>
+      <p>Vi behandler kun de data, vi skal bruge for at drive systemet. Ikke mere.</p>
       <div class="grid">
         <div class="card">
-          <h3>Inden for fængslet</h3>
-          <p>Delegerede handlinger, som agenten må udføre selvstændigt inden for sin tildelte kunde-, værktøjs- og opgaveafgrænsning. Grænsen definerer arbejdet; den giver ikke ubegrænset adgang.</p>
+          <h3>Hvad vi gemmer</h3>
+          <p>Arbejdsgangshændelser, hvem der har adgang, godkendelser, logposter og enkle ydelsesdata om assistenterne.</p>
         </div>
         <div class="card">
-          <h3>Ved porten</h3>
-          <p>Handlinger, som agenten må foreslå, men ikke udføre, før en person har godkendt den præcise ændring. Godkendelsen er bundet til aktør, handling, ressource, miljø, ændringsreference, parameterhash, politikrevision og udløbstidspunkt.</p>
+          <h3>Hvorfor vi gemmer det</h3>
+          <p>For at drive systemet, holde det sikkert og gøre det bedre. Vi sælger det ikke.</p>
         </div>
         <div class="card">
-          <h3>Uden for fængslet</h3>
-          <p>Den overordnede politik, forhøjelse af privilegier, hemmeligheder i modellens kontekst, omskrivning af revisionsspor og nødadgang kan ikke ændres af agenter. En agent kan ikke udvide sine egne grænser.</p>
+          <h3>Hvad vi udelader</h3>
+          <p>Logfiler bruger id'er, tidspunkter og tekniske fingeraftryk i stedet for adgangskoder eller rå indhold. Hemmeligheder kommer aldrig ind i AI-modellen.</p>
+        </div>
+        <div class="card">
+          <h3>Dine rettigheder</h3>
+          <p>Du kan spørge, hvad vi gemmer om dig, og bede os rette eller slette det. Skriv til
+          <a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a>.</p>
         </div>
       </div>
-      <div class="note">Control Center skelner mellem dokumenteret politik og håndhævelse, der faktisk er koblet til. En politikside alene betragtes ikke som bevis for, at en kontrol er aktiv.</div>
+      <p>MR Software følger GDPR. Vi behandler data med et klart formål, holder os til det nødvendige og beskytter dem med tekniske og organisatoriske foranstaltninger. Læs mere om
+      <a href="/da/data-deletion/">sletning af data</a>.</p>
     </section>
 
     <section>
-      <h2>Sådan reducerer vi risikoen for angreb</h2>
-      <p>Vi kombinerer forebyggende kontroller, godkendelsesgrænser og evidens, der understøtter opdagelse og undersøgelse. Lige så vigtigt er det, at vi registrerer begrænsningerne i stedet for at skjule dem.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Sikkerhedsrisici og kontroller"><table>
-        <thead><tr><th>Risiko</th><th>Kontrol</th><th>Vigtig begrænsning</th></tr></thead>
-        <tbody>
-          <tr><td>Prompt injection og indhold, der ikke er betroet</td><td>Eksternt indhold og modellens output betragtes ikke som betroet. Deterministiske politikkontroller kører uden for modellen og før sideeffekter; de tre Prison-zoner begrænser de tilgængelige handlinger.</td><td>Det begrænser det potentielle skadeomfang. Det garanterer ikke, at prompt injection i sig selv altid kan forhindres.</td></tr>
-          <tr><td>Misbrug af adgangsoplysninger</td><td>Ved styret MCP-afvikling udstedes tidsbegrænset og afgrænset adgang til legitimationsoplysninger først efter kontrol af rettigheder, politik og godkendelse. Denne adgang har en levetid på fem minutter.</td><td>Ikke alle adgangsoplysninger er kortlivede. Eksisterende statiske adgangsoplysninger kræver stadig særskilt beskyttelse og udskiftning.</td></tr>
-          <tr><td>Uautoriserede produktionsændringer</td><td>Godkendelser knytter en person til den præcise foreslåede ændring, og produktionsudrulning med høj risiko kræver ejerens udtrykkelige godkendelse.</td><td>Login via Cloudflare Access beviser i sig selv hverken operatørbeføjelser eller backendens driftstilstand.</td></tr>
-          <tr><td>Manipulation af revisionsspor eller nedbrud i revisionstjenesten</td><td>En særskilt revisionstjeneste, hvor poster kun kan tilføjes, bruger intern indgangstrafik og en SHA-256-hashkæde. Sikkerhedskritiske handlinger blokeres, når deres revisionspost ikke kan skrives.</td><td>Poster, der afslører manipulation, understøtter verifikation og undersøgelse; de gør ikke alle driftsfejl umulige.</td></tr>
-          <tr><td>Misbrug af nødadgang</td><td>Nødadgang kræver et menneskeligt SSO-login, en anmoder og to andre godkendere samt et tidsbegrænset vindue. Agenter og tjenestetokens afvises.</td><td>Undtagelsesproceduren erstatter ikke normale adgangskontroller eller behovet for at gennemgå, hvad der skete.</td></tr>
-        </tbody>
-      </table></div>
-      <div class="note ok">Disse kontroller er udformet til at reducere risiko og begrænse konsekvenser. Intet system kan love at forhindre alle angreb eller databrud. Denne side beskriver sikkerhedsdesign og implementerede kontroller; den er ikke en aktuel driftsrapport.</div>
-    </section>
-
-    <section>
-      <h2>Databeskyttelse</h2>
-      <p>MR SAAS'y er udformet til at begrænse behandlingen til de data, der er nødvendige for at drive systemet: arbejdsgangshændelser, adgangsrettigheder, godkendelser, revisionshændelser og signaler om agenters præstation.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Overblik over databehandling"><table>
-        <thead><tr><th>Data</th><th>Formål</th><th>Bemærkning</th></tr></thead>
-        <tbody>
-          <tr><td>Arbejdsgangshændelser</td><td>Sporbar udførelse og gendannelse</td><td>Hændelsesstrøm, hvor der kun kan tilføjes</td></tr>
-          <tr><td>Adgangsrettigheder og godkendelser</td><td>Adgangskontrol</td><td>Opdelt pr. kunde, registreret i revisionslog</td></tr>
-          <tr><td>Revisionshændelser</td><td>Registrering af beslutninger</td><td>Kun tilføjelse, kædet med SHA-256 og verificeret</td></tr>
-          <tr><td>Data om agenters præstation</td><td>Routning og læring</td><td>Aggregerede signaler frem for rå udbyderargumenter i sikkerhedsregistreringer</td></tr>
-        </tbody>
-      </table></div>
-      <div class="note ok">Sikkerhedsregistreringer bruger identifikatorer, metadata og hashes i stedet for rå udbyderargumenter. Privilegerede hemmeligheder holdes uden for modellens kontekst. Data, der er nødvendige for at udføre en arbejdsgang, håndteres inden for det aftalte formål og de aftalte adgangsgrænser.</div>
-      <p>Som virksomhed er vi underlagt databeskyttelsesforordningen (GDPR). Behandlingen er begrænset, knyttet til et formål og understøttet af de nødvendige tekniske og organisatoriske foranstaltninger. Kontakt os på <a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a> med spørgsmål om databeskyttelse.</p>
-    </section>
-
-    <section>
-      <h2>Bygget til dit fagområde og dine kunder</h2>
-      <p>Sikkerhed skal understøtte arbejdet, ikke tvinge alle kunder ind i den samme generiske arbejdsgang. Vi tager udgangspunkt i dit fagområde, dine kunders interesser og de systemer, dit team allerede bruger.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Kortlæg det faktiske arbejde</h3>
-          <p>Vi kortlægger arbejdsgangen, kundernes interesser, datakilder, systemer og de beslutninger, der har betydning. Det omfatter, hvor en agent kan hjælpe, og hvor dit team skal bevare kontrollen.</p>
-        </div>
-        <div class="card">
-          <h3>Aftal grænserne</h3>
-          <p>Vi aftaler dataadgang, kundeadskillelse, godkendelsespunkter og tilladte handlinger med dig. Tilpasning af en arbejdsgang giver ikke en agent bredere adgang end aftalt.</p>
-        </div>
-        <div class="card">
-          <h3>Forbind og verificér</h3>
-          <p>Vi forbinder de aftalte systemer og tester virkelige tilfælde sammen med dig. Vi bekræfter, hvad der understøttes i dag, før vi lover en integration, og gør derefter den understøttede adfærd og de resterende begrænsninger synlige.</p>
-        </div>
-      </div>
+      <h2>Sikkerhed, der passer til dit arbejde</h2>
+      <p>Sikkerhed skal understøtte arbejdet, ikke tvinge alle ind i den samme arbejdsgang. Vi kortlægger din arbejdsgang og de systemer, du allerede bruger, aftaler hvem der må hvad, og tester virkelige sager sammen med dig, før vi lover en integration.</p>
       <p>Fortæl os om dine kunder, dit fagområde og den arbejdsgang, du vil forbedre.
       <a href="/da/contact/">Tal med os om en tilpasset løsning →</a></p>
     </section>
 
     <section>
-      <h2>Sådan validerer vi os selv</h2>
-      <p>Vi mener, at en sikkerhedspåstand skal være noget, du kan se. Derfor offentliggør vi løbende opdateret dokumentation for vores testlandskab, CI-porte, kodedækning, beskyttelse af kodearkivet, dokumentationsintegritet og kendte mangler med verificerede tal.</p>
+      <h2>Tjek det selv</h2>
+      <p>En sikkerhedspåstand skal være noget, du kan tjekke. Vi offentliggør, hvordan vi tester, hvad vi beskytter, og hvad vi stadig mangler — med verificerede tal.</p>
       <p><a href="/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">Åbn valideringsdokumentationen →</a></p>
     </section>
     </div>

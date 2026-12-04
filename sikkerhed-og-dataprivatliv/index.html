@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Security &amp; data privacy | MR Software</title>
-  <meta name="description" content="How SAASSY Prison limits delegated actions, how MR Software reduces attack risk, and how we adapt secure workflows to each customer's field.">
+  <meta name="description" content="How MR Software protects your data in plain language: access is closed by default, a person approves important changes, and privacy is limited to what the work needs.">
   <link rel="canonical" href="https://mrsoftware.dk/sikkerhed-og-dataprivatliv/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="Security &amp; data privacy | MR Software">
-  <meta property="og:description" content="How SAASSY Prison limits delegated actions, how MR Software reduces attack risk, and how we adapt secure workflows to each customer's field.">
+  <meta property="og:description" content="How MR Software protects your data in plain language: access is closed by default, a person approves important changes, and privacy is limited to what the work needs.">
   <meta property="og:url" content="https://mrsoftware.dk/sikkerhed-og-dataprivatliv/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. One place for every order, shipment and document.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Security &amp; data privacy | MR Software">
-  <meta name="twitter:description" content="How SAASSY Prison limits delegated actions, how MR Software reduces attack risk, and how we adapt secure workflows to each customer's field.">
+  <meta name="twitter:description" content="How MR Software protects your data in plain language: access is closed by default, a person approves important changes, and privacy is limited to what the work needs.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
@@ -54,151 +54,97 @@
       <p class="label">Trust &amp; transparency</p>
       <h1>Security and data privacy</h1>
       <p class="lead">
-        MR Software builds systems with fail-closed defaults: access starts at zero, consequential
-        changes need evidence and approval, and privileged secrets stay out of the model context.
-        Here is how SAASSY Prison limits delegated work, how we reduce attack risk, and how we shape
-        the system around your field and your customers.
+        Your data belongs to you. We keep access closed, ask a person before anything important
+        happens, and write down what was done. Here is how it works, in plain language.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
-    <section>
-      <h2>Secure by default</h2>
+    <nav class="page-jumps" aria-label="On this page">
+      <a href="#security">Security</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+
+    <section id="security">
+      <h2>Security</h2>
+      <p>We would rather say no than guess. Nothing is open until someone gives access, and important
+      changes wait for a person to approve them.</p>
       <div class="grid">
         <div class="card">
-          <h3>Access starts at zero</h3>
-          <p>No agent, tool or user receives access until it is explicitly granted. Missing approval
-          or missing evidence blocks a governed action, never the other way round.</p>
+          <h3>Closed by default</h3>
+          <p>No person, tool or AI assistant gets access on its own. Access is tied to a named task,
+          and it can be taken back.</p>
         </div>
         <div class="card">
-          <h3>Human approval</h3>
-          <p>Changes with consequences need approval tied to a specific action, resource and
-          environment. An approval expires and cannot be reused for a different change.</p>
+          <h3>A person says yes</h3>
+          <p>Anything important — sending, paying, deleting or changing production — waits for a
+          person to approve that exact action. The approval cannot be reused for something else.</p>
         </div>
         <div class="card">
-          <h3>Secrets stay in the vault</h3>
-          <p>Configuration refers to Key Vault names rather than secret values. Privileged secrets
-          stay out of the model context, and governed dispatch grants scoped access only after
-          permission, policy and approval checks.</p>
+          <h3>Your data stays yours</h3>
+          <p>Each customer's data and logs are kept apart. An assistant working for one customer
+          cannot read another customer's data.</p>
         </div>
         <div class="card">
-          <h3>Tenants are isolated</h3>
-          <p>State and audit events are partitioned per tenant. Only a minimal index of permission id
-          + tenant id is global.</p>
+          <h3>We write it down</h3>
+          <p>Access, approvals and changes go into a log that cannot be quietly edited. If the log
+          cannot be written, the action does not happen.</p>
         </div>
         <div class="card">
-          <h3>Tamper-evident audit trail</h3>
-          <p>Security decisions and approvals are appended to a separate audit service with a
-          SHA-256 hash chain and verification. If a security-critical audit record cannot be
-          written, the action is refused.</p>
-        </div>
-        <div class="card">
-          <h3>Protected environments</h3>
-          <p>High-risk production changes require explicit owner approval in a protected
-          environment. Merging code is not, by itself, approval to deploy it.</p>
+          <h3>Secrets stay locked</h3>
+          <p>Passwords and keys live in a vault, not in the AI model or in the code. A task only gets
+          time-limited access after a check.</p>
         </div>
       </div>
+      <h3>AI assistants work inside a boundary</h3>
+      <p>Our assistants do routine work within the access they have been given. They must ask before
+      anything important, and they can never change their own access, read secrets or edit the log.</p>
+      <div class="note ok">No system can promise to stop every attack. We work to limit what a
+      mistake can reach, and to make sure it can be found and fixed afterwards.</div>
     </section>
 
-    <section>
-      <h2>SAASSY Prison: a boundary around delegated work</h2>
-      <p>SAASSY Prison separates what an agent may do, what it must ask about and what it can never
-      change. The model does not police itself: deterministic policy checks sit outside the model
-      and before side effects, so untrusted content cannot redefine the rules.</p>
+    <section id="privacy">
+      <h2>Privacy</h2>
+      <p>We only handle the data we need to run the system. Nothing more.</p>
       <div class="grid">
         <div class="card">
-          <h3>Inside the prison</h3>
-          <p>Delegated actions the agent may perform autonomously within its granted tenant, tool
-          and task scope. The boundary defines the work; it does not give blanket access.</p>
+          <h3>What we store</h3>
+          <p>Workflow events, who has access, approvals, log entries and simple performance data
+          about the assistants.</p>
         </div>
         <div class="card">
-          <h3>At the gate</h3>
-          <p>Actions the agent may propose but not execute until a person approves the exact change.
-          Approval is bound to the actor, action, resource, environment, change reference, parameter
-          hash, policy revision and expiry.</p>
+          <h3>Why we store it</h3>
+          <p>To run the system, keep it secure and make it better. We do not sell it.</p>
         </div>
         <div class="card">
-          <h3>Outside the prison</h3>
-          <p>Root policy, privilege escalation, secrets in model context, audit rewriting and
-          break-glass are not agent-writable. An agent cannot expand its own boundary.</p>
+          <h3>What we leave out</h3>
+          <p>Logs use IDs, times and technical fingerprints instead of passwords or raw content.
+          Secrets never enter the AI model.</p>
+        </div>
+        <div class="card">
+          <h3>Your rights</h3>
+          <p>You can ask what we store about you, and ask us to correct or delete it. Write to
+          <a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a>.</p>
         </div>
       </div>
-      <div class="note">The Control Center distinguishes documented policy from enforcement that is
-      actually wired. A policy page alone is not treated as proof that a control is active.</div>
+      <p>MR Software follows the GDPR. We process data for a clear purpose, keep it to what is
+      needed, and protect it with technical and organisational measures. Read more about
+      <a href="/data-deletion/">data deletion</a>.</p>
     </section>
 
     <section>
-      <h2>How we reduce attack risk</h2>
-      <p>We combine preventative controls, approval boundaries and evidence that supports detection
-      and investigation. Just as importantly, we record the limits instead of hiding them.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Security risks and controls"><table>
-        <thead><tr><th>Risk</th><th>Control</th><th>Important limit</th></tr></thead>
-        <tbody>
-          <tr><td>Prompt injection and untrusted content</td><td>External content and model output are untrusted. Deterministic policy checks run outside the model and before side effects; the three Prison zones limit available actions.</td><td>This limits the potential blast radius. It does not guarantee that prompt injection itself can always be prevented.</td></tr>
-          <tr><td>Credential misuse</td><td>On the governed MCP dispatch path, scoped credential leases are issued only after permission, policy and approval checks. These leases have a five-minute lifetime.</td><td>Not every credential is short-lived. Existing static credentials still need their own protection and rotation.</td></tr>
-          <tr><td>Unauthorised production changes</td><td>Approvals bind a person to the exact proposed change, and high-risk production deployment requires explicit owner approval.</td><td>Signing in through Cloudflare Access alone proves neither operator authorisation nor backend health.</td></tr>
-          <tr><td>Audit tampering or audit outage</td><td>A separate append-only audit service uses internal ingress and a SHA-256 hash chain. Security-critical actions fail closed when their audit record cannot be written.</td><td>Tamper-evident records support verification and investigation; they do not make every operational failure impossible.</td></tr>
-          <tr><td>Emergency-path abuse</td><td>Break-glass requires human SSO, a requester and two other approvers, and a time-limited window. Agents and service tokens are refused.</td><td>The exceptional procedure does not replace normal access controls or the need to review what happened.</td></tr>
-        </tbody>
-      </table></div>
-      <div class="note ok">These controls are designed to reduce risk and limit impact. No system can
-      promise to prevent every attack or data breach. This page describes security design and
-      implemented controls; it is not a live health report.</div>
-    </section>
-
-    <section>
-      <h2>Data privacy</h2>
-      <p>MR SAAS'y is designed to limit processing to the data needed to run the system: workflow
-      events, permissions, approvals, audit events and agent performance signals.</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Data processing overview"><table>
-        <thead><tr><th>Data</th><th>Purpose</th><th>Note</th></tr></thead>
-        <tbody>
-          <tr><td>Workflow events</td><td>Traceable execution and recovery</td><td>Append-only event stream</td></tr>
-          <tr><td>Permissions &amp; approvals</td><td>Access control</td><td>Split by tenant, audit-logged</td></tr>
-          <tr><td>Audit events</td><td>Record of decisions</td><td>Append-only, SHA-256 chained and verified</td></tr>
-          <tr><td>Agent performance data</td><td>Routing and learning</td><td>Aggregated signals rather than raw provider arguments in security records</td></tr>
-        </tbody>
-      </table></div>
-      <div class="note ok">Security records use identifiers, metadata and hashes instead of raw
-      provider arguments. Privileged secrets stay out of model context. Data needed to execute a
-      workflow is handled within its agreed purpose and access boundaries.</div>
-      <p>As a company we are bound by the General Data Protection Regulation (GDPR). Processing is
-      limited, tied to a purpose and backed by the necessary technical and organisational measures.
-      Contact us at <a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a> with any
-      questions about data protection.</p>
-    </section>
-
-    <section>
-      <h2>Built around your field and your customers</h2>
-      <p>Security should support the work, not force every customer into the same generic workflow.
-      We start with your field, your customers' interests and the systems your team already uses.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Map the real work</h3>
-          <p>We map the workflow, customer interests, data sources, systems and decisions that matter.
-          That includes where an agent can help and where your team needs to stay in control.</p>
-        </div>
-        <div class="card">
-          <h3>Agree the boundaries</h3>
-          <p>We agree data access, tenant separation, approval points and permitted actions with you.
-          Adapting a workflow does not give an agent broader access than agreed.</p>
-        </div>
-        <div class="card">
-          <h3>Connect and verify</h3>
-          <p>We connect the agreed systems and test real cases with you. We confirm what is supported
-          today before promising an integration, then make supported behaviour and remaining limits
-          visible.</p>
-        </div>
-      </div>
+      <h2>Security that fits your work</h2>
+      <p>Security should support the work, not force everyone into the same workflow. We map your
+      workflow and the systems you already use, agree who may do what, and test real cases with you
+      before we promise an integration.</p>
       <p>Tell us about your customers, your field and the workflow you want to improve.
       <a href="/contact/">Talk to us about a tailored solution →</a></p>
     </section>
 
     <section>
-      <h2>How we validate ourselves</h2>
-      <p>We believe a security claim should be something you can see. That is why we publish a living
-      artefact showing our test landscape, CI gates, code coverage, repository protection,
-      documentation integrity and known gaps, with verified numbers.</p>
+      <h2>Check it yourself</h2>
+      <p>A security claim should be something you can check. We publish how we test, what we protect
+      and what we still lack, with verified numbers.</p>
       <p><a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">Open the validation artefact →</a></p>
     </section>
     </div>
