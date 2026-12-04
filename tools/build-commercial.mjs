@@ -143,6 +143,15 @@ self.addEventListener('fetch', event => {
 export async function buildCommercial() {
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
+  // These assets belong to the authenticated host. Load the speech runtime only on explicit microphone activation.
+  const runtime = path.join(outputDir, 'backoffice/analytics-runtime');
+  const transformers = path.join(root, 'node_modules/@huggingface/transformers');
+  await mkdir(runtime, { recursive: true });
+  for (const asset of ['transformers.min.js', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']) {
+    await cp(path.join(transformers, 'dist', asset), path.join(runtime, asset));
+  }
+  await cp(path.join(transformers, 'LICENSE'), path.join(runtime, 'transformers-LICENSE.txt'));
+  await cp(path.join(root, 'commercial/src/scripts/analytics/dictation-worker.mjs'), path.join(runtime, 'dictation-worker.mjs'));
   await generateServiceWorkers();
   await writeCommercialAssetPolicy(outputDir, path.join(root, '.local/commercial-asset-policy.json'));
 }

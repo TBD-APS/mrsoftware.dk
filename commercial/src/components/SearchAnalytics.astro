@@ -1,0 +1,71 @@
+<section class="analytics" aria-labelledby="analytics-title" id="analytics-space">
+  <div class="analytics-heading">
+    <div><h2 id="analytics-title">Analytics Space</h2><p>Google Search Console · mrsoftware.dk · Websøgning · Alle lande</p></div>
+    <label id="analytics-period-picker" hidden>Vælg måling <select id="analytics-period"></select></label>
+  </div>
+  <p id="analytics-status" aria-live="polite">Henter den gemte måling …</p>
+  <button id="analytics-retry" type="button" class="button secondary" hidden>Hent igen</button>
+  <div id="analytics-report" hidden>
+    <div id="analytics-summary" class="analytics-summary"></div>
+    <div class="analytics-columns">
+      <div>
+        <h3>Sider</h3>
+        <div class="analytics-table"><table><thead><tr><th>Side</th><th>Klik</th><th>Visninger</th></tr></thead><tbody id="analytics-pages"></tbody></table></div>
+        <h3>Søgeord for hele domænet</h3>
+        <div class="analytics-table"><table><thead><tr><th>Udvalgte søgeord</th><th>Klik</th><th>Visninger</th></tr></thead><tbody id="analytics-queries"></tbody></table></div>
+        <a id="analytics-source" referrerpolicy="no-referrer">Åbn perioden i Search Console</a>
+      </div>
+      <div class="analytics-assistant">
+        <h3>Spørg om tallene</h3>
+        <form id="analytics-ask">
+          <label for="analytics-question">Dit spørgsmål</label>
+          <textarea id="analytics-question" rows="2" maxlength="500" required placeholder="Hvor mange visninger fik Shippy på dansk?"></textarea>
+          <button type="submit" class="button primary">Spørg</button>
+        </form>
+        <div class="analytics-examples" aria-label="Forslag til spørgsmål">
+          <button type="button">Sammenlign Shippy på dansk og engelsk</button>
+          <button type="button">Hvilke søgeord gav klik?</button>
+        </div>
+        <div class="analytics-answer" id="analytics-answer" aria-live="polite" hidden></div>
+        <div class="analytics-audio">
+          <button id="analytics-speak" type="button" class="button secondary" hidden>Læs svaret op</button>
+          <span id="analytics-speech-info" aria-live="polite"></span>
+        </div>
+        <details id="analytics-dictation"><summary>Brug stemmen</summary>
+          <p>Første gang henter din enhed ca. 45 MB modeldata fra Hugging Face. Din stemme bliver på enheden.</p>
+          <button type="button" class="button secondary" data-start-voice>Aktivér mikrofon</button>
+          <p data-voice-message aria-live="polite"></p><div data-microphone></div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+<style>
+  .analytics { --accent: #214f3b; --accent-hover: #183f31; border-block: 1px solid var(--hairline-light); padding: 1.5rem 0; }
+  .analytics-heading, .analytics-summary { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+  .analytics-heading { justify-content: space-between; align-items: center; }
+  .analytics-heading h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin: 0; }
+  .analytics-heading p, #analytics-status { color: var(--muted-on-light); font-size: .9rem; }
+  #analytics-status { margin-top: .5rem; }
+  .analytics-summary { margin: 1.3rem 0 1.75rem; background: #e6efe7; padding: 1rem 1.25rem; }
+  .analytics-summary :global(dl) { flex: 1 1 7rem; margin: 0; }
+  .analytics-summary :global(dd) { margin: 0; font-size: 1.65rem; font-variant-numeric: tabular-nums; color: #214f3b; }
+  .analytics-columns { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 1.75rem; }
+  .analytics-table { overflow-x: auto; margin: .4rem 0 1.2rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, .analytics-table :global(td) { text-align: right; padding: .5rem .3rem; border-bottom: 1px solid var(--hairline-light); font-variant-numeric: tabular-nums; }
+  th:first-child, .analytics-table :global(td:first-child) { text-align: left; overflow-wrap: anywhere; }
+  .analytics-assistant { border: 1px solid #c3d1c5; padding: clamp(.85rem, 2vw, 1.25rem); align-self: start; }
+  .analytics-assistant form { display: grid; gap: .5rem; margin-top: .7rem; }
+  textarea { width: 100%; padding: .6rem; color: inherit; background: var(--paper); border: 1px solid #888; resize: vertical; }
+  .analytics-assistant form button { justify-self: start; }
+  .analytics-examples { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin: .55rem 0; }
+  .analytics-examples button { background: transparent; border: 0; text-align: left; color: var(--accent); min-height: 36px; text-decoration: underline; padding: 0; font-size: .88rem; }
+  .analytics-answer { border-left: 3px solid var(--accent); padding: .5rem .8rem; background: #eff4ed; }
+  .analytics-audio { margin: .4rem 0; }
+  details > summary { cursor: pointer; min-height: 44px; padding-top: .5rem; }
+  details p, #analytics-speech-info { font-size: .88rem; }
+  details .button { margin: .6rem 0; }
+  @media (max-width: 700px) { .analytics-columns { grid-template-columns: minmax(0,1fr); } .analytics-summary { gap: .6rem; } }
+</style>
+<script>import '../scripts/analytics/workspace.mjs';</script>
