@@ -300,6 +300,10 @@ export const graph = {
       {
         "id": "to:the-choices",
         "toId": "the-choices"
+      },
+      {
+        "id": "to:roady",
+        "toId": "roady"
       }
     ],
     "the-shipment": [

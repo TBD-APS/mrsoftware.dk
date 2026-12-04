@@ -1,0 +1,61 @@
+---
+import PrivateLayout from '../../../layouts/PrivateLayout.astro';
+import pages from '../../../../../data/locales/pages.json';
+
+const topics = [
+  ['/products/workslip/', 'Workslip', 'Digital KLS-dokumentation og sagsstyring til VVS', 'Gør de obligatoriske trin, sagsoversigten og den offentlige gennemgang lette at finde.'],
+  ['/stories/the-job/', 'Workslip-kundehistorien', 'Hvordan organiserer en VVS-virksomhed sin dokumentation?', 'Vis forløbet fra papir til en sag, der er søgbar ved kontrol. Brug kun dokumenterede resultater.'],
+  ['/products/shippy/', 'Shippy', 'Overblik over indkøbsordrer og forsendelser', 'Vis hvordan ordre, dokumenter og status hænger sammen.'],
+  ['/products/roady/', 'Roady', 'Planlægning af køretøjstransporter og overdragelser', 'Forklar forskellen på et planforslag og en godkendt plan.'],
+].map(([path, label, query, next]) => {
+  const page = pages.find(entry => entry.en === path);
+  if (!page?.da) throw new Error('SEO priority page missing Danish canonical: ' + path);
+  return { url: 'https://mrsoftware.dk' + page.da, label, query, next };
+});
+---
+<PrivateLayout ready title="SEO og søgesynlighed">
+  <div lang="da" class="seo-desk">
+    <div class="page-heading"><div><p class="eyebrow">MR Software · Website</p><h1>SEO og søgesynlighed</h1>
+      <p class="muted">Vælg hvad vi forbedrer næste gang. Start med de danske sider, hvor kunden allerede har et konkret problem.</p></div></div>
+    <section aria-labelledby="seo-google">
+      <h2 id="seo-google">Google: indlæs 28 dages baseline</h2>
+      <p>Åbn <a href="https://search.google.com/search-console">Search Console</a> for mrsoftware.dk. Vælg websøgning og nøjagtig 28 afsluttede dage. Eksportér fanen Sider som engelsk CSV (Pages.csv). Tallene aflæses kun i browseren og gemmes ikke.</p>
+      <form class="workspace-form" id="seo-import">
+        <label for="seo-period">Periodens sidste dato (inklusive)</label>
+        <input id="seo-period" type="date" required />
+        <label for="seo-pages">CSV med sider, klik og visninger</label>
+        <input id="seo-pages" type="file" accept=".csv,text/csv" required />
+        <button type="submit" class="button primary">Indlæs Google-tal</button>
+      </form>
+      <p role="status" id="seo-status">Ingen data indlæst. En side uden tal er ikke det samme som nul klik.</p>
+      <noscript><p>CSV-indlæsning kræver JavaScript. Prioriteringen nedenfor kan stadig læses.</p></noscript>
+    </section>
+    <section aria-labelledby="seo-pages-heading">
+      <h2 id="seo-pages-heading">Sider vi prioriterer</h2>
+      <div class="seo-pages">
+        {topics.map(topic => <article data-seo-url={topic.url}>
+          <h3><a href={topic.url}>{topic.label}</a></h3>
+          <p><strong>Kundens søgebehov:</strong> {topic.query}</p>
+          <p><strong>Næste indholdsgreb:</strong> {topic.next}</p>
+          <dl class="seo-metrics"><div><dt>Klik</dt><dd data-seo-metric="clicks">Ikke målt</dd></div><div><dt>Visninger</dt><dd data-seo-metric="impressions">Ikke målt</dd></div></dl>
+        </article>)}
+      </div>
+    </section>
+    <section aria-labelledby="seo-ai">
+      <h2 id="seo-ai">AI-søgning: tjek kilder, ikke en opdigtet placering</h2>
+      <p>Gentag faste kundespørgsmål, og registrér hvilken side der blev citeret, af hvilken tjeneste og på hvilken dato. En enkelt test er ikke en rangering. Trafik og demoforespørgsler måles separat, når vi har en datakilde.</p>
+      <p>Se <a href="https://developers.google.com/search/docs/fundamentals/ai-optimization-guide">Googles vejledning om AI-søgning</a> og <a href="https://developers.openai.com/api/docs/bots">OpenAI om søgeadgang og træningscrawlere</a>.</p>
+    </section>
+  </div>
+  <script>import '../../../scripts/sales/seo.mjs';</script>
+</PrivateLayout>
+<style>
+  .seo-desk section { margin-block: 1.5rem; }
+  .seo-desk section > p { max-width: 72ch; }
+  .seo-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+  .seo-pages article { border: 1px solid currentColor; border-radius: .5rem; padding: 1rem; }
+  .seo-pages h3 { margin-top: 0; }
+  .seo-metrics { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; }
+  .seo-metrics dd { margin: 0; font-weight: 600; }
+  .seo-desk a { text-decoration: underline; text-underline-offset: .15em; }
+</style>
