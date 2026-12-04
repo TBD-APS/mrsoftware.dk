@@ -22,7 +22,7 @@ export const journeys = [
   { id: 'check-lead-website', task: 'See what a lead says about itself on its website', start: '?view=lead&cvr=12345678&product=workslip', budget: { clicks: 1, fields: 0 },
     steps: [{ click: 'button', name: 'Check website of Lund Tømrer ApS' }],
     done: { route: /\?view=lead&cvr=12345678/, text: [['.website-facts h2', /From the website/]], inView: '.website-facts h2' } },
-  { id: 'toggle-demo', task: 'Turn a demo off', start: '', budget: { clicks: 3, fields: 1, phone: { clicks: 4 } },
-    steps: [{ click: 'link', name: 'Catalogue', on: 'desktop' }, { click: 'button', name: 'More', on: 'phone' }, { click: 'link', name: 'Catalogue', on: 'phone' }, { click: 'link', name: 'Shippy demo' }, { select: 'Demo visibility', value: 'off' }, { click: 'button', name: 'Save demo' }],
-    done: { route: /\?view=demo&id=shippy/, text: [['#workspace-result', /Demo saved/]], inView: '#workspace-result' } },
+  { id: 'toggle-demo', task: 'Hide a public walkthrough', start: '', budget: { clicks: 3, fields: 1, phone: { clicks: 4 } },
+    steps: [{ click: 'link', name: 'Catalogue', on: 'desktop' }, { click: 'button', name: 'More', on: 'phone' }, { click: 'link', name: 'Catalogue', on: 'phone' }, { click: 'link', name: 'Shippy walkthrough' }, { select: 'Walkthrough visibility', value: 'off' }, { click: 'button', name: 'Save walkthrough' }],
+    done: { route: /\?view=demo&id=shippy/, text: [['#workspace-result', /Walkthrough saved/]], inView: '#workspace-result' } },
 ];

@@ -16,7 +16,7 @@ export const journeys = [
   {
     id: 'material-lookup', task: 'Find a material by its code', start: 'workslip/',
     budget: { clicks: 2, fields: 1 },
-    steps: [{ fill: 'Material code or demo link', value: 'MAT-101' }, { click: 'button', name: 'Find material' }],
+    steps: [{ fill: 'Material code or example link', value: 'MAT-101' }, { click: 'button', name: 'Find material' }],
     done: { route: 'workslip/materials/mat-101/', text: [['h1', /Copper pipe 15 mm/]], inView: 'h1' },
   },
   {
@@ -40,7 +40,7 @@ export const journeys = [
   {
     id: 'reset-demo', task: 'Reset the Workslip example', start: 'workslip/jobs/ws-1042/',
     budget: { clicks: 1, fields: 0 },
-    steps: [{ click: 'button', name: 'Reset demo' }],
-    done: { route: 'workslip/jobs/ws-1042/', text: [['#scenario-result', /Demo reset/], ['#history', /Job ready/]], inView: '#scenario-result' },
+    steps: [{ click: 'button', name: 'Start over' }],
+    done: { route: 'workslip/jobs/ws-1042/', text: [['#scenario-result', /The original example is ready again/], ['#history', /Job ready/]], inView: '#scenario-result' },
   },
 ];
