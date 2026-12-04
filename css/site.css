@@ -878,8 +878,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .roadmap-hero { padding-bottom: var(--s4); }
 .roadmap-hero h1 { margin-top: 0; }
 .roadmap-note { margin: var(--s1) 0 0; color: var(--muted-on-light); font-size: var(--fs-small); }
-.roadmap-jumps { display: flex; flex-wrap: wrap; column-gap: var(--s3); margin-top: var(--s2); }
-.roadmap-jumps a, .boney-showcase-detail { display: inline-flex; min-height: 44px; align-items: center; }
+.roadmap-jumps, .page-jumps { display: flex; flex-wrap: wrap; column-gap: var(--s3); margin-top: var(--s2); }
+.roadmap-jumps a, .page-jumps a, .boney-showcase-detail { display: inline-flex; min-height: 44px; align-items: center; }
 .roadmap-body { padding-block: var(--s4) var(--section); }
 .roadmap-packages, .roadmap-section, .boney-showcase { max-width: 960px; }
 .boney-showcase { margin-bottom: var(--s6); border-top: 1px solid var(--hairline-light); padding-top: var(--s4); }
@@ -898,7 +898,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .boney-adoption ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 var(--s4); list-style: none; padding: 0; margin: 0 0 var(--s2); }
 .boney-adoption a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 600; }
 .boney-adoption span { display: block; color: var(--muted-on-light); }
-.roadmap-jumps a, .boney-showcase a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.roadmap-jumps a, .page-jumps a, .boney-showcase a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
 .roadmap-packages ul {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
