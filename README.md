@@ -152,6 +152,28 @@ deploy; the operation is idempotent and refuses a tag on a different commit.
 The pinned Boney source, its SHA-256 inventory and its upstream regressions live
 under `tools/release-version/boney/`; upgrades replace that complete snapshot.
 
+### Daily release overview
+
+`/status/#versions` and `/da/status/#versions` show the most recently published
+stable release for the website, Guessy, SaaSy Control Center and Shippy. These
+releases are published after production verification. The status page's separate
+service probes still show current reachability.
+
+The daily **Opdater versionsoversigten** automation reads the four repositories'
+releases through the connected GitHub account and updates `app-versions.json` on
+the `app-version-snapshot` branch. The snapshot contains a check time and a status
+for each app, with its version and publication time when available. It excludes
+private release notes, repository links and commit hashes. Updates on this data
+branch do not deploy the site or bump its version. The website Worker reads and
+validates the snapshot at `/api/app-versions` without GitHub credentials.
+
+An empty successful release lookup shows **No version released**. A failed
+lookup preserves any last known release and identifies the unavailable source.
+The page shows the last update and flags a snapshot older than 36 hours. If the
+schedule stops, inspect the automation and verify it has GitHub read access for
+the four source repositories and write access to the snapshot file before
+resuming it.
+
 ## Development overview on dashboard.mrsoftware.dk
 
 The existing dashboard hostname serves this site's homepage behind Cloudflare
