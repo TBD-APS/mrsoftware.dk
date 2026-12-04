@@ -1,5 +1,6 @@
 ---
 import '../styles/backoffice.css';
+const { ready = false, title = 'Sales workspace' } = Astro.props;
 const sections = [
   ['today', 'Today', 'M3 11h18M5 4h14v16H5zM8 2v4m8-4v4'],
   ['leads', 'Leads', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-5.2-5.2'],
@@ -9,10 +10,11 @@ const sections = [
   ['catalogue', 'Catalogue', 'M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3zM12 6v16'],
   ['youtube', 'YouTube', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
   ['newsletter', 'Newsletter', 'M3 5h18v14H3zM3 6l9 7 9-7'],
+  ['seo', 'SEO', 'M4 20h16M6 17v-4m6 4V8m6 9V4'],
 ];
 // On a phone the bar holds four sections and More.
-const phoneMore = ['quotes', 'catalogue', 'youtube', 'newsletter'];
-const channelRoutes = { youtube: '/backoffice/youtube/', newsletter: '/backoffice/newsletter/' };
+const phoneMore = ['quotes', 'catalogue', 'youtube', 'newsletter', 'seo'];
+const channelRoutes = { youtube: '/backoffice/youtube/', newsletter: '/backoffice/newsletter/', seo: '/backoffice/seo/' };
 const destination = view => channelRoutes[view] ?? `/backoffice/?view=${view}`;
 const activeChannel = Object.keys(channelRoutes).find(view => channelRoutes[view] === Astro.url.pathname);
 const activePage = view => activeChannel === view ? 'page' : undefined;
@@ -25,7 +27,7 @@ const activePage = view => activeChannel === view ? 'page' : undefined;
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="same-origin" />
     <meta name="theme-color" content="#fffcf7" />
-    <title>Sales workspace | MR Software</title>
+    <title>{title} | MR Software</title>
     <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin />
@@ -43,7 +45,7 @@ const activePage = view => activeChannel === view ? 'page' : undefined;
         <div class="nav-more-menu" id="nav-more-menu" hidden>{sections.filter(([view]) => phoneMore.includes(view)).map(([view, name]) => <a href={destination(view)} data-section={view} aria-current={activePage(view)}>{name}</a>)}</div>
       </div>
     </nav>
-    <main id="main" aria-busy="true" tabindex="-1"><slot /></main>
+    <main id="main" aria-busy={ready ? 'false' : 'true'} tabindex="-1"><slot /></main>
     <footer class="workspace-footer">MR Software · Your customers, conversations and next steps.</footer>
     <script>import '../scripts/sales/navigation.mjs';</script>
   </body>
