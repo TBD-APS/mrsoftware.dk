@@ -388,6 +388,11 @@ export const graph = {
         "id": "to:workslip-prices",
         "toId": "workslip-prices",
         "label": "Aftales (engelsk)"
+      },
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Læs kundehistorien om VVS og KLS"
       }
     ],
     "tradey": [

@@ -824,5 +824,7 @@
   "The customer replaced paper and cut out manual steps. We designed the data so it can also feed a payroll or invoicing system, instead of asking the office to type it again. Those integrations depend on the systems the customer uses.": "Kunden erstattede papiret og fjernede manuelle trin. Vi strukturerede data fra start, så de også kan bruges i løn- og faktureringssystemer, uden at kontoret skal taste dem igen. De konkrete integrationer afhænger af kundens systemer.",
   "Route planning was not part of this customer’s brief. If planning the day on the road is your challenge, Roady is a separate story.": "Ruteplanlægning var ikke en del af denne kundes opgave. Hvis udfordringen er at planlægge arbejdsdagen på vejen, er Roady en historie for sig.",
   "See the Workslip walkthrough": "Se Workslip-gennemgangen",
-  "How a plumbing business went from paper folders to jobs the office can find, follow and show at an audit.": "Sådan gik en VVS-virksomhed fra papirmapper til sager, kontoret kan finde, følge og vise ved kontrol."
+  "How a plumbing business went from paper folders to jobs the office can find, follow and show at an audit.": "Sådan gik en VVS-virksomhed fra papirmapper til sager, kontoret kan finde, følge og vise ved kontrol.",
+  "For plumbing businesses, the job record keeps hours, checkpoints and photos together so the office can find the documentation for a quality management system audit.": "For VVS-virksomheder samler sagen timer, kontrolpunkter og billeder, så kontoret kan finde dokumentationen ved KLS-kontrol.",
+  "Read the plumbing customer story": "Læs kundehistorien om VVS og KLS"
 }
