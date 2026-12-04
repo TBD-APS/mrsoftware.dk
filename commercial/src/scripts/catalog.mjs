@@ -39,19 +39,19 @@ function renderDemos() {
     if (demo) { card.querySelector('h2 a').textContent = demo.title; card.querySelector(':scope > p').textContent = demo.summary; }
   });
   let empty = list.querySelector('.empty-demos');
-  if (!catalog.demos.some(item => item.active) && !empty) { empty = node('p', 'No demos are available right now. Please try again later.', 'empty-demos'); list.append(empty); }
+  if (!catalog.demos.some(item => item.active) && !empty) { empty = node('p', 'No walkthroughs are available right now. Please try again later.', 'empty-demos'); list.append(empty); }
   if (catalog.demos.some(item => item.active)) empty?.remove();
 }
 async function loadCatalog() {
   status.setAttribute('aria-busy', 'true'); retry.hidden = true;
-  status.textContent = form ? 'Checking current prices…' : 'Checking available demos…';
+  status.textContent = form ? 'Checking current prices…' : 'Checking available walkthroughs…';
   try {
     const response = await apiJson('/api/catalog');
     if (!response.catalog || !Array.isArray(response.catalog.packages) || !Array.isArray(response.catalog.demos)) throw new Error('catalog');
     catalog = response.catalog; renderPackages(); renderDemos(); packagesForProduct();
     status.textContent = form ? 'Current starting prices · final scope, VAT and setup are confirmed in your quote.' : 'Ready to try. No sign-in needed.';
   } catch {
-    status.textContent = form ? 'Current prices could not be checked. The starting prices shown may have changed. Please try again or ask for a quote.' : 'Available demos could not be checked. You can still try the examples shown here.';
+    status.textContent = form ? 'Current prices could not be checked. The starting prices shown may have changed. Please try again or ask for a quote.' : 'Available walkthroughs could not be checked. You can still try the examples shown here.';
     retry.hidden = false;
   } finally { status.removeAttribute('aria-busy'); }
 }

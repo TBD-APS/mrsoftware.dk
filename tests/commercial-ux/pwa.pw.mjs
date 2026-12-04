@@ -13,7 +13,8 @@ test('each manifest has its own identity, scoped start and real 192/512 PNG icon
     const manifest = await response.json(); ids.push(manifest.id);
     expect(manifest.scope).toBe(`/${product}/`);
     expect(manifest.start_url).toBe(item.route);
-    expect(manifest.name).toBe(`${item.name} demo`);
+    expect(manifest.name).toBe(`${item.name} walkthrough`);
+    expect(manifest.short_name).toBe(item.name);
     for (const size of [192, 512]) {
       const icon = manifest.icons.find(icon => icon.sizes === `${size}x${size}`);
       const bytes = await (await page.request.get(new URL(icon.src, app.base).href)).body();
@@ -80,7 +81,7 @@ test('a waiting update is explicit and removes only this product’s older cache
   app.assetOverrides.set('/workslip/sw.js', next);
   await page.evaluate(async () => { const registration = await navigator.serviceWorker.getRegistration('/workslip/'); await registration.update(); });
   await expect(page.locator('#update-notice')).toBeVisible();
-  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Update demo', exact: true }).click()]);
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Update', exact: true }).click()]);
   await expect.poll(() => page.evaluate(() => caches.keys())).toContain('mrsoftware-workslip-browser-update-v2');
   const names = await page.evaluate(() => caches.keys());
   for (const name of oldNames) {
@@ -151,7 +152,7 @@ test('a changed shell and module stay in one generation before and after explici
   expect(missingShell.cached).toBe(false);
   await page.reload();
   await expect(page.locator('#update-notice')).toBeVisible();
-  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Update demo', exact: true }).click()]);
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Update', exact: true }).click()]);
   await expect(page.locator('h1')).toHaveAttribute('data-shell-generation', 'two');
   await expect(page.locator('html')).toHaveAttribute('data-demo-module-generation', 'two');
   await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain(oldCache);

@@ -108,12 +108,12 @@ export function quoteForm(state, selectedCustomer, selectedOpportunity, selected
 }
 export function catalogForm(item, catalog, kind, onSave) {
   const isPackage = kind === 'package';
-  const shell = formShell(catalog, isPackage ? 'Save package' : 'Save demo', 'catalogue');
+  const shell = formShell(catalog, isPackage ? 'Save package' : 'Save walkthrough', 'catalogue');
   const form = shell.form;
-  const name = addField(form, 'name', isPackage ? 'Package name' : 'Demo title', isPackage ? item.name : item.title, { required: true, maxlength: 200 });
+  const name = addField(form, 'name', isPackage ? 'Package name' : 'Walkthrough title', isPackage ? item.name : item.title, { required: true, maxlength: 200 });
   const monthly = isPackage ? addField(form, 'monthly', 'Monthly price (DKK)', item.monthlyMinor === null ? '' : String(item.monthlyMinor / 100), { ...amountOptions, help: 'Leave blank for a price agreed with each customer. Existing quotes keep their saved amounts.' }) : null;
-  const content = addField(form, 'content', isPackage ? 'Included features' : 'Demo summary', isPackage ? item.includes.join('\n') : item.summary, { type: 'textarea', required: !isPackage, maxlength: isPackage ? 6030 : 1000, help: isPackage ? 'One feature per line, up to 30 lines of 200 characters.' : undefined });
-  const active = addField(form, 'active', isPackage ? 'Package visibility' : 'Demo visibility', item.active ? 'on' : 'off', { type: 'select', choices: [['on', isPackage ? 'Available' : 'Visible'], ['off', isPackage ? 'Unavailable' : 'Hidden']] });
+  const content = addField(form, 'content', isPackage ? 'Included features' : 'Walkthrough summary', isPackage ? item.includes.join('\n') : item.summary, { type: 'textarea', required: !isPackage, maxlength: isPackage ? 6030 : 1000, help: isPackage ? 'One feature per line, up to 30 lines of 200 characters.' : undefined });
+  const active = addField(form, 'active', isPackage ? 'Package visibility' : 'Walkthrough visibility', item.active ? 'on' : 'off', { type: 'select', choices: [['on', isPackage ? 'Available' : 'Visible'], ['off', isPackage ? 'Unavailable' : 'Hidden']] });
   return wire(shell, onSave, () => {
     const updated = isPackage ? { id: item.id, product: item.product, name: name.value, monthlyMinor: minorUnits(monthly.value, 'Monthly price', true) ?? null, includes: content.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean), active: active.value === 'on' } : { id: item.id, title: name.value, summary: content.value, active: active.value === 'on' };
     if (isPackage && (updated.includes.length > 30 || updated.includes.some(feature => feature.length > 200))) throw new Error('Use up to 30 included features, with at most 200 characters on each line.');

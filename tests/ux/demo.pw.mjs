@@ -9,7 +9,7 @@ test('Open the demo centre from the homepage in one click', async ({ page, conte
   try {
     await prepareContext(context, app.base);
     await page.goto(publicBase(app.base));
-    await page.locator('.site-footer').getByRole('link', { name: 'Demo centre' }).click();
+    await page.locator('.site-footer').getByRole('link', { name: 'Product walkthroughs' }).click();
     await expect(page).toHaveURL(/\/demo\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Try a workflow with sample data.');
     await expect(page.locator('.demo-grid h2')).toHaveText(['Roady', 'Shippy', 'Tradey', 'Workslip', 'Greeny']);
@@ -62,7 +62,8 @@ test('See every Shippy section read-only, with no action that does anything', as
       .getByRole('link', { name: 'Open the read-only view' }).click();
     await expect(page).toHaveURL(/\/demo\/shippy\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Shippy, read only');
-    await expect(page.locator('.view-banner')).toContainText('Fictional data');
+    await expect(page.locator('.view-banner')).toContainText('Read-only view');
+    await expect(page.locator('main')).toContainText('The records are for illustration, not taken from a live system.');
 
     const sections = ['Overview', 'Purchase orders', 'Shipments', 'Quotes and booking', 'Documents', 'Messages', 'Analytics'];
     const nav = page.getByRole('navigation', { name: 'Shippy sections' });
@@ -88,7 +89,7 @@ test('See every Shippy section read-only, with no action that does anything', as
   }
 });
 
-test('See Tradey read-only: its own demo company, offers, catalogue, files and drafts', async ({ page, context }, testInfo) => {
+test('See Tradey read-only: its own example company, offers, catalogue, files and drafts', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -109,7 +110,7 @@ test('See Tradey read-only: its own demo company, offers, catalogue, files and d
     await expect(page.locator('#today .view-kpis')).toContainText('Open offers12');
     // Unknown stays unknown, never zero.
     await expect(page.locator('#today .view-kpis dd').filter({ hasText: 'Unknown' })).toHaveCount(2);
-    await expect(page.locator('#order-drafts h3')).toHaveText(['Demo Hverdagskæden (synthetic)', 'Demo Nabokæden (synthetic)']);
+    await expect(page.locator('#order-drafts h3')).toHaveText(['Hverdagskæden', 'Nabokæden']);
 
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
     expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);

@@ -1,7 +1,7 @@
 {
   "id": "/workslip/",
-  "name": "Workslip demo",
-  "short_name": "Workslip demo",
+  "name": "Workslip walkthrough",
+  "short_name": "Workslip",
   "description": "A safe interactive example from MR Software.",
   "lang": "en",
   "start_url": "/workslip/jobs/ws-1042/",

@@ -17,7 +17,7 @@ if (products[product]) {
   const pwaStatus = document.querySelector('#pwa-status');
   const retryOffline = document.querySelector('#retry-offline');
   const pwaMessage = message => { if (pwaStatus) { pwaStatus.textContent = message; pwaStatus.removeAttribute('aria-busy'); } };
-  const failedSaving = () => { pwaMessage('Offline saving could not finish. You can keep using the online demo, or try saving it again.'); if (retryOffline) retryOffline.hidden = false; };
+  const failedSaving = () => { pwaMessage('Offline saving could not finish. You can keep using the online version, or try saving it again.'); if (retryOffline) retryOffline.hidden = false; };
   retryOffline?.addEventListener('click', () => location.reload());
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register(`/${product}/sw.js`, { scope: `/${product}/`, updateViaCache: 'none' }).then(async registration => {
@@ -49,7 +49,7 @@ if (products[product]) {
       if (controlled) location.reload();
       controlled = true;
     });
-  } else pwaMessage('Offline saving is unavailable in this browser. Use a bookmark to return to the demo.');
+  } else pwaMessage('Offline saving is unavailable in this browser. Use a bookmark to return to the walkthrough.');
 
   let installPrompt;
   const installButton = document.querySelector('#install-demo');
@@ -61,8 +61,8 @@ if (products[product]) {
     if (!installPrompt) return;
     installButton.disabled = true;
     try { await installPrompt.prompt(); await installPrompt.userChoice; }
-    catch { pwaMessage('Installation could not finish. Use your browser menu to add the demo to your home screen.'); }
+    catch { pwaMessage('Installation could not finish. Use your browser menu to add this walkthrough to your home screen.'); }
     finally { installPrompt = null; installButton.disabled = false; installButton.hidden = true; }
   });
-  addEventListener('appinstalled', () => { pwaMessage('Demo installed. Open it from your home screen.'); if (installButton) installButton.hidden = true; });
+  addEventListener('appinstalled', () => { pwaMessage('Walkthrough installed. Open it from your home screen.'); if (installButton) installButton.hidden = true; });
 }

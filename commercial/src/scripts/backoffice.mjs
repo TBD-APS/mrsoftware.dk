@@ -217,16 +217,16 @@ async function load() {
         title = quoteName(item); savedMessage = 'Quote saved · ' + titleCase(item.status);
         content = quoteView(item, state, formSave('/api/backoffice/quotes/' + item.id, 'PUT', () => href('quote', { id: item.id }), data => 'Status changed to ' + titleCase(data.status) + '. No email was sent.')); break;
       case 'catalogue':
-        title = 'Catalogue'; description = 'Manage packages and public demos. Existing quotes keep their saved details.';
+        title = 'Catalogue'; description = 'Manage packages and public walkthroughs. Existing quotes keep their saved details.';
         content = catalogueView(state.catalog); break;
       case 'package':
       case 'demo': {
         const catalogItem = (view === 'package' ? state.catalog.packages : state.catalog.demos).find(entry => entry.id === params.get('id'));
         if (!catalogItem) throw new ApiError('This catalogue entry was not found.', 404);
-        title = view === 'package' ? productName(catalogItem.product) + (catalogItem.name.toLowerCase() === catalogItem.product ? '' : ' ' + catalogItem.name) : productName(catalogItem.id) + ' demo';
-        description = view === 'package' ? 'Update the offer for future customers and quotes.' : 'Choose what visitors can see in the public demo directory.';
-        if (state.catalog.revision > 1) savedMessage = view === 'package' ? 'Package saved · Current catalogue' : 'Demo saved · Current catalogue';
-        content = [catalogForm(catalogItem, state.catalog, view, formSave('/api/backoffice/catalog', 'PUT', () => href(view, { id: catalogItem.id }), view === 'package' ? 'Package saved. Existing quotes keep their amounts.' : 'Demo saved.'))]; break;
+        title = view === 'package' ? productName(catalogItem.product) + (catalogItem.name.toLowerCase() === catalogItem.product ? '' : ' ' + catalogItem.name) : productName(catalogItem.id) + ' walkthrough';
+        description = view === 'package' ? 'Update the offer for future customers and quotes.' : 'Choose what visitors can see in the public walkthroughs directory.';
+        if (state.catalog.revision > 1) savedMessage = view === 'package' ? 'Package saved · Current catalogue' : 'Walkthrough saved · Current catalogue';
+        content = [catalogForm(catalogItem, state.catalog, view, formSave('/api/backoffice/catalog', 'PUT', () => href(view, { id: catalogItem.id }), view === 'package' ? 'Package saved. Existing quotes keep their amounts.' : 'Walkthrough saved.'))]; break;
       }
     }
     document.title = title + ' | MR Software sales';

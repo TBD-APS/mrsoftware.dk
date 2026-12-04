@@ -64,13 +64,13 @@ test('find Greeny and see how road distance changes emissions', async ({ page, i
     const site = app.base.replace('dashboard.mrsoftware.dk', '127.0.0.1');
     await page.goto(site + 'roadmap/');
     await page.getByRole('link', { name: 'Explore Greeny' }).click();
-    const spotlight = page.getByRole('region', { name: 'Try the Greeny demo with sample evidence', exact: true });
+    const spotlight = page.getByRole('region', { name: 'Try the Greeny walkthrough with sample evidence', exact: true });
     await expect(spotlight.getByRole('heading', { level: 2 })).toBeInViewport();
-    await expect(spotlight).toContainText('Greeny · Demo');
+    await expect(spotlight).toContainText('Greeny · Report preview');
     await spotlight.getByRole('link', { name: 'Try the freight emissions example' }).click();
     await expect(page).toHaveURL(/\/integrations\/#greeny-example$/);
     await expect(page.getByRole('heading', { name: 'See where freight emissions come from.' })).toBeInViewport();
-    await expect(page.getByRole('link', { name: 'Open Greeny’s demo workspace' })).toHaveAttribute('href', 'https://greeny.mrsoftware.dk/');
+    await expect(page.getByRole('link', { name: 'Open the Greeny workspace' })).toHaveAttribute('href', 'https://greeny.mrsoftware.dk/');
 
     const estimate = page.locator('#greeny-estimate');
     const total = estimate.getByRole('status', { name: 'Estimated emissions for this leg' });

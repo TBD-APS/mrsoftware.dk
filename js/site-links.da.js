@@ -5,7 +5,7 @@ export const graph = {
       "id": "home-da",
       "title": "MR Software på dansk",
       "href": "/da/",
-      "summary": "Dansk overblik over virksomheden, use cases og demoer."
+      "summary": "Dansk overblik over virksomheden, use cases og eksempler."
     },
     {
       "id": "home",
@@ -77,13 +77,13 @@ export const graph = {
       "id": "roady",
       "title": "Roady",
       "href": "/da/demo/roady/",
-      "summary": "Transport af køretøjer, gemte stop og hændelser mærket med deres kilde. Demo med kun læseadgang."
+      "summary": "Transport af køretøjer, gemte stop og hændelser mærket med deres kilde. Gennemgang med kun læseadgang."
     },
     {
       "id": "dansk-auto-logik",
       "title": "Dansk Auto Logik",
       "href": "/da/cases/dansk-auto-logik/",
-      "summary": "En pilot til køretøjstransporter. Eksemplet er syntetisk, og en person accepterer en plan, før den anvendes."
+      "summary": "En pilot til køretøjstransporter. Eksemplet er opdigtet, og en person accepterer en plan, før den anvendes."
     },
     {
       "id": "producey",
@@ -95,13 +95,13 @@ export const graph = {
       "id": "roady-product",
       "title": "Produktet Roady",
       "href": "/da/products/roady/",
-      "summary": "Køretøjstransporter, gemte stop og hændelser mærket som observeret eller planlagt. Demoen er syntetisk."
+      "summary": "Køretøjstransporter, gemte stop og hændelser mærket som observeret eller planlagt. eksemplet er opdigtet."
     },
     {
       "id": "greeny",
       "title": "Greeny",
       "href": "/da/products/greeny/",
-      "summary": "Fra et energibilag til en rapport, som en person godkender. Den offentlige demo er fiktiv."
+      "summary": "Fra et energibilag til en rapport, som en person godkender. Den offentlige gennemgang er fiktiv."
     },
     {
       "id": "contact",
@@ -119,11 +119,11 @@ export const graph = {
       "id": "roadmap",
       "title": "Planer",
       "href": "/da/roadmap/",
-      "summary": "Hvad der er i drift, findes som demo og stadig er under udvikling."
+      "summary": "Hvad der er i drift, findes som gennemgang og stadig er under udvikling."
     },
     {
       "id": "demos",
-      "title": "Prøv demoerne (engelsk)",
+      "title": "Prøv produkterne (engelsk)",
       "href": "/demos/",
       "summary": "Tre trygge eksempler uden login."
     },
@@ -219,7 +219,7 @@ export const graph = {
     },
     {
       "id": "mini-demo",
-      "title": "Prøv den korte demo",
+      "title": "Prøv den korte gennemgang",
       "href": "/da/demo/#mini-demo",
       "summary": "Vælg en arbejdsgang, se et illustreret resultat, og åbn et eksempel, du kan afprøve."
     },

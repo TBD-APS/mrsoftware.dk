@@ -5,7 +5,7 @@ import { prepareContext } from './fixtures.mjs';
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 const reference = '11111111-1111-4111-8111-111111111111';
 
-test('Request a demo posts one enquiry and shows the receipt', async ({ page, context }) => {
+test('Request a walkthrough posts one enquiry and shows the receipt', async ({ page, context }) => {
   const app = await startSite();
   const seen = [];
   try {
@@ -36,7 +36,7 @@ test('Request a demo posts one enquiry and shows the receipt', async ({ page, co
     await page.goto(publicBase(app.base) + 'contact/#book-demo');
     const form = page.locator('#book-demo-form');
     await expect(form).toBeInViewport();
-    await form.getByRole('button', { name: 'Request a demo' }).click();
+    await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toBeHidden();
     expect(seen).toEqual([]);
 
@@ -47,7 +47,7 @@ test('Request a demo posts one enquiry and shows the receipt', async ({ page, co
     await page.locator('#book-product').selectOption('other');
     await page.locator('#book-message').fill('A short walkthrough of one shipment.');
     await form.getByRole('checkbox').check();
-    await form.getByRole('button', { name: 'Request a demo' }).click();
+    await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText(reference);
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
     expect(seen).toHaveLength(1);
@@ -59,7 +59,7 @@ test('Request a demo posts one enquiry and shows the receipt', async ({ page, co
     expect(seen[0].body.requestId).toMatch(/^[0-9a-f-]{36}$/i);
 
     await page.goto(publicBase(app.base));
-    await expect(page.locator('.hero-actions').getByRole('link', { name: 'Request a demo' })).toHaveAttribute('href', '/contact/#book-demo');
+    await expect(page.locator('.hero-actions').getByRole('link', { name: 'Request a walkthrough' })).toHaveAttribute('href', '/contact/#book-demo');
     await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', '#contact');
   } finally {
     await app.close();
@@ -83,10 +83,10 @@ test('A failed booking ends the busy state and keeps the email path', async ({ p
     await page.locator('#book-email').fill('ada@example.test');
     await page.locator('#book-product').selectOption('tradey');
     await form.getByRole('checkbox').check();
-    await form.getByRole('button', { name: 'Request a demo' }).click();
+    await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText('Sales storage is unavailable');
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
-    await expect(form.getByRole('button', { name: 'Request a demo' })).toBeEnabled();
+    await expect(form.getByRole('button', { name: 'Request a walkthrough' })).toBeEnabled();
     await expect(page.getByRole('link', { name: 'Email us' })).toHaveAttribute('href', /^mailto:wp@mrsoftware\.dk\?/);
   } finally {
     await app.close();

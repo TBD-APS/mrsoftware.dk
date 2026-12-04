@@ -110,5 +110,5 @@ export function quoteView(item, state, saveStatus) {
 }
 export function catalogueView(catalog) {
   return [section('Packages', cards(catalog.packages.map(pkg => recordCard(productName(pkg.product) + (pkg.name.toLowerCase() === pkg.product ? '' : ' ' + pkg.name), 'package', pkg.id, [el('p', { className: 'card-meta' }, pkg.monthlyMinor === null ? 'Agreed price for each customer' : money(pkg.monthlyMinor) + '/month', ' · ', pkg.active ? 'Available' : 'Unavailable')])))),
-    section('Public demos', cards(catalog.demos.map(demo => recordCard(productName(demo.id) + ' demo', 'demo', demo.id, [el('p', {}, demo.title), el('p', { className: 'card-meta' }, demo.active ? 'Visible' : 'Hidden')]))))];
+    section('Public walkthroughs', cards(catalog.demos.map(demo => recordCard(productName(demo.id) + ' walkthrough', 'demo', demo.id, [el('p', {}, demo.title), el('p', { className: 'card-meta' }, demo.active ? 'Visible' : 'Hidden')]))))];
 }

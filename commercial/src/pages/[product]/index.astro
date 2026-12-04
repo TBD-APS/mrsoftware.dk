@@ -7,7 +7,7 @@ export function getStaticPaths() { return Object.keys(products).map(product => (
 const { product } = Astro.params;
 const item = products[product];
 ---
-<Layout title={`${item.name} demo`} product={product}>
-  <section class="intro product-intro"><p class="eyebrow">{item.category} / Interactive example</p><h1>{item.name},<br />in your hands.</h1><p class="lead">{item.summary}</p><DemoNotice /><article class="record-card" data-href={item.route}><span class="eyebrow">{item.code}</span><h2><a href={item.route}>{item.title}</a></h2><p>{item.detail}</p><span class="text-link">{item.action} →</span></article></section>
+<Layout title={`${item.name} walkthrough`} product={product}>
+  <section class="intro product-intro"><p class="eyebrow">{item.category}</p><h1>{item.name},<br />in your hands.</h1><p class="lead">{item.summary}</p><DemoNotice /><article class="record-card" data-href={item.route}><span class="eyebrow">{item.code}</span><h2><a href={item.route}>{item.title}</a></h2><p>{item.detail}</p><span class="text-link">{item.action} →</span></article></section>
   {product === 'workslip' && <Scanner />}
 </Layout>

@@ -37,7 +37,7 @@ test('invalid QR images and foreign QR links keep the manual fallback usable', a
   await upload.setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
   await expect(page.locator('#scan-result')).toContainText('could not be read');
   await expect(upload).not.toHaveAttribute('aria-busy', 'true');
-  await page.getByLabel('Material code or demo link').fill('MAT-101');
+  await page.getByLabel('Material code or example link').fill('MAT-101');
   await page.getByRole('button', { name: 'Find material' }).click();
   await expect(page.locator('h1')).toHaveText('Copper pipe 15 mm');
 });
@@ -50,7 +50,7 @@ test('camera denial ends its busy state and leaves image and manual choices', as
   await expect(page.locator('#start-camera')).toBeEnabled();
   await expect(page.locator('#start-camera')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#qr-video')).toBeHidden();
-  await page.getByLabel('Material code or demo link').fill('MAT-101');
+  await page.getByLabel('Material code or example link').fill('MAT-101');
   await page.getByRole('button', { name: 'Find material' }).click();
   await expect(page).toHaveURL(app.base + 'workslip/materials/mat-101/');
 });
@@ -71,7 +71,7 @@ test('a foreign QR detected by the camera stops scanning and offers manual entry
   await expect(page.locator('#scan-result')).toContainText('Use MAT-101');
   await expect(page.locator('#stop-camera')).toBeHidden();
   await expect(page.locator('#start-camera')).toBeEnabled();
-  await page.getByLabel('Material code or demo link').fill('MAT-101');
+  await page.getByLabel('Material code or example link').fill('MAT-101');
   await page.getByRole('button', { name: 'Find material' }).click();
   await expect(page.locator('h1')).toHaveText('Copper pipe 15 mm');
 });

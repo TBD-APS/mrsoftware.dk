@@ -1,7 +1,7 @@
 {
   "id": "/shippy/",
-  "name": "Shippy demo",
-  "short_name": "Shippy demo",
+  "name": "Shippy walkthrough",
+  "short_name": "Shippy",
   "description": "A safe interactive example from MR Software.",
   "lang": "en",
   "start_url": "/shippy/shipments/shp-2048/",
