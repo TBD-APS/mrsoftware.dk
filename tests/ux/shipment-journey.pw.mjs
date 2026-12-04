@@ -5,6 +5,21 @@ import { prepareContext } from './fixtures.mjs';
 const story = 'stories/the-shipment/';
 const danishStory = 'da/' + story;
 
+test('Danish product and story readers can open the Danish shipment demo', async ({ context, page }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base, { signedIn: false });
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    for (const source of ['da/products/shippy/', danishStory]) {
+      await page.goto(base + source);
+      await page.getByRole('link', { name: 'Se en forsendelse i den danske demo', exact: true }).click();
+      await expect(page).toHaveURL(base + 'da/demo/shippy/');
+      await expect(page.locator('html')).toHaveAttribute('lang', 'da');
+      await expect(page.getByRole('heading', { name: 'Forsendelser', exact: true })).toBeVisible();
+    }
+  } finally { await app.close(); }
+});
+
 test('customers enter the shipment journey at the question they need to answer', async ({ context, page }) => {
   const app = await startSite();
   try {

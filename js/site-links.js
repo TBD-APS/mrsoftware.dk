@@ -84,6 +84,16 @@ export const graph = {
       "href": "/products/shippy/#ship-heading"
     },
     {
+      "id": "shippy-demo-entry",
+      "title": "Shippy walkthrough link",
+      "href": "/products/shippy/#product-heading"
+    },
+    {
+      "id": "shippy-walkthrough",
+      "title": "See a shipment in the demo",
+      "href": "/demo/shippy/"
+    },
+    {
       "id": "carrier-context",
       "title": "Carrier integrations",
       "href": "/integrations/#carriers"
@@ -330,6 +340,12 @@ export const graph = {
       {
         "id": "to:shipment-ready",
         "toId": "shipment-ready"
+      }
+    ],
+    "shippy-demo-entry": [
+      {
+        "id": "to:shippy-walkthrough",
+        "toId": "shippy-walkthrough"
       }
     ],
     "carrier-context": [
