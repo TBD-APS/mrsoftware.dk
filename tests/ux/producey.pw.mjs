@@ -42,7 +42,7 @@ test('Producey readiness and contact are clear on arrival', async ({ page, conte
     await expect(hero.locator('.status-state')).toHaveText('In development');
     await expect(hero.locator('.status-state')).toBeInViewport();
     await expect(hero.locator('#availability')).toContainText('The warehouse workflows below are planned');
-    await expect(hero.locator('#availability')).toContainText('a working demo is not available yet');
+    await expect(hero.locator('#availability')).toContainText('a working walkthrough is not available yet');
     await expect(hero.locator('#availability')).toBeInViewport();
     const contact = hero.getByRole('link', { name: 'Talk about Producey', exact: true });
     await expect(contact).toHaveAttribute('href', '/contact/');
