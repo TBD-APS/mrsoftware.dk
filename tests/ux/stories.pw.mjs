@@ -5,7 +5,7 @@ import { prepareContext } from './fixtures.mjs';
 const stories = [
   ['/stories/the-offer/', 'The offer', /From a WhatsApp request to an offer for review/],
   ['/stories/the-job/', 'The job', /The office approves the job record from the field/],
-  ['/stories/the-shipment/', 'The shipment', /Follow a shipment without searching the inbox/],
+  ['/stories/the-shipment/', 'The shipment', /Will both containers be here on Friday/],
   ['/stories/the-choices/', 'The choices', /Why the work stays in the tools you use/],
 ];
 
@@ -23,7 +23,15 @@ test('Each story opens from its name and stays put on reload', async ({ page, co
       await page.locator('.uses').getByRole('link', { name, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      await expect(page.locator('main')).toContainText('not a measured saving');
+      if (path === '/stories/the-shipment/') {
+        await expect(page.locator('main')).toContainText('decided against buying it');
+        await page.locator('.language-switch').click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Kommer begge containere på fredag?' })).toBeVisible();
+        await expect(page.locator('main')).toContainText('valgte ikke at købe løsningen');
+        await page.locator('.language-switch').click();
+      } else {
+        await expect(page.locator('main')).toContainText('not a measured saving');
+      }
       if (path === '/stories/the-offer/') {
         await expect(page.getByRole('region', { name: 'See also' }).getByRole('link', { name: /The job/ })).toHaveAttribute('href', '/stories/the-job/');
       }
