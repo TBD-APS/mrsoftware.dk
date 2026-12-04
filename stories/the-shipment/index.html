@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The shipment | Stories | MR Software</title>
-  <meta name="description" content="Shippy gathers purchase orders, documents, messages and saved shipment status in a walkthrough customer portal.">
+  <meta name="description" content="Why we built Shippy, a portal where customers can check a purchase order, follow a shipment and ask their freight forwarder about a delivery.">
   <link rel="canonical" href="https://mrsoftware.dk/stories/the-shipment/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="The shipment | Stories | MR Software">
-  <meta property="og:description" content="Shippy gathers purchase orders, documents, messages and saved shipment status in a walkthrough customer portal.">
+  <meta property="og:description" content="Why we built Shippy, a portal where customers can check a purchase order, follow a shipment and ask their freight forwarder about a delivery.">
   <meta property="og:url" content="https://mrsoftware.dk/stories/the-shipment/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. One place for every order, shipment and document.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="The shipment | Stories | MR Software">
-  <meta name="twitter:description" content="Shippy gathers purchase orders, documents, messages and saved shipment status in a walkthrough customer portal.">
+  <meta name="twitter:description" content="Why we built Shippy, a portal where customers can check a purchase order, follow a shipment and ask their freight forwarder about a delivery.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
@@ -55,9 +55,8 @@
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/stories/">Stories</a> · The shipment</p>
         <p class="status"><span class="status-state">Shippy</span><span>Preview</span></p>
-        <h1 id="shipment-title">Follow a shipment without searching the inbox.</h1>
-        <p class="lead">A customer creates a purchase order. The assigned forwarder reviews it, adds documents and replies on the same record. Shippy demonstrates this with example records and simulated booking.</p>
-        <p class="story-label">A working day the product is built for. Not a quote from a named customer, and not a measured saving.</p>
+        <h1 id="shipment-title">Will both containers be here on Friday?</h1>
+        <p class="lead">The warehouse manager needs to know how many people to put on the unloading bay. She sends her forwarder a quick email. Answering it takes rather more work.</p>
       </div>
     </section>
 
@@ -66,30 +65,36 @@
         <div class="section-head">
           <p class="label">The day</p>
           <div class="section-copy">
-            <h2 class="heading" id="day-heading">From the purchase order to saved delivery.</h2>
-            <p class="lead">A fictional portal scenario. Booking is simulated; no carrier is contacted. Customs declarations, email intake and invoicing hand-off are not demonstrated.</p>
+            <h2 class="heading" id="day-heading">By the time you can reply</h2>
+            <p class="lead">You open the purchase order in Opter. The shipping line shows that one container has left Shanghai. What about the other one? You message your agent in China on WhatsApp. When the reply comes in, you find the original email in Outlook and let the warehouse manager know.</p>
+            <p class="lead">We built Shippy around the part of that exchange the customer could handle herself. If the shipping line has already reported a departure, why should she have to email you to find out?</p>
           </div>
-        </div>
-        <div class="section-body">
-          <ol class="flow">
-            <li><span class="step-n">01</span><h3>Purchase order</h3><p>Create an order with sample goods and planned delivery.</p></li>
-            <li><span class="step-n">02</span><h3>Review</h3><p>The assigned forwarder approves the order.</p></li>
-            <li><span class="step-n">03</span><h3>Booking</h3><p>A simulated booking stores a walkthrough reference. Nothing goes to a carrier.</p></li>
-            <li><span class="step-n">04</span><h3>Documents</h3><p>Upload files and save links on the order.</p></li>
-            <li><span class="step-n">05</span><h3>Status</h3><p>Read saved milestones and distinguish planned delivery from an observation.</p></li>
-            <li><span class="step-n">06</span><h3>Delivery</h3><p>Record delivery in the walkthrough workflow.</p></li>
-          </ol>
         </div>
       </div>
     </section>
 
-    <section class="section band-paper" aria-labelledby="choice-heading">
+    <section class="section band-paper" aria-labelledby="portal-heading">
       <div class="page-width">
         <div class="section-head">
-          <p class="label">The choice</p>
+          <p class="label">Shippy</p>
           <div class="section-copy">
-            <h2 class="heading" id="choice-heading">Customers and forwarders use the same order record.</h2>
-            <p class="lead">The portal brings the order, its documents and its conversation together. Shippy and Tradey reuse Boney transport packages, with separate product data. Live connections require separate configuration and verification.</p>
+            <h2 class="heading" id="portal-heading">The next time she opens the order herself</h2>
+            <p class="lead">With Opter and carrier tracking connected, Shippy pulls in the purchase order and shows the latest reported milestone alongside it. Your team has an overview of the orders and chooses which dates customers see, such as when goods are ready for pickup and when they are expected in port.</p>
+            <p class="lead">The warehouse manager opens her own list of orders. She can see which shipment is booked, which is in transit and when the shipping line last reported a departure. Nobody has to forward that update.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="conversation-heading">
+      <div class="page-width">
+        <div class="section-head">
+          <p class="label">The conversation</p>
+          <div class="section-copy">
+            <h2 class="heading" id="conversation-heading">“Can we unload both on the same day?”</h2>
+            <p class="lead">That is a question for the forwarder. She writes on the order, so you can see which shipment she means. You check with the agent and reply on the order with the delivery plan. Now she can finish the shift rota.</p>
+            <p class="lead">We also built an Outlook integration for order correspondence. If your customers prefer WhatsApp, we can connect that channel through Meta as part of your setup.</p>
+            <p class="story-label">We developed Shippy for a freight forwarder that ultimately decided against buying it. The public walkthrough uses sample orders and simulated bookings.</p>
             <p class="story-label"><a href="/products/shippy/">Read Shippy</a> · <a href="/contact/">Request a walkthrough</a></p>
           </div>
         </div>
@@ -98,8 +103,8 @@
 
     <section class="section on-light cta-band" aria-labelledby="cta-heading">
       <div class="page-width" data-reveal>
-        <h2 class="heading" id="cta-heading">See Shippy with a shipment like yours.</h2>
-        <p class="lead">Tell us the route, the documents and the systems. We show you the walkthrough.</p>
+        <h2 class="heading" id="cta-heading">Which question keeps coming back to your inbox?</h2>
+        <p class="lead">Tell us what a customer last asked about a shipment. We’ll use that question to show you what the customer could check in Shippy and where your team would take over.</p>
         <div class="contact-actions">
           <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=A%20shipment%20like%20ours">Email us <span class="arrow" aria-hidden="true">→</span></a>
           <a class="button button-secondary" href="/stories/">All stories</a>
