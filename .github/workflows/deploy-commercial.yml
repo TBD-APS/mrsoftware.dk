@@ -35,7 +35,7 @@ concurrency:
 
 jobs:
   validate:
-    if: github.ref == 'refs/heads/main'
+    if: ${{ github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -63,7 +63,7 @@ jobs:
 
   release:
     needs: validate
-    if: github.ref == 'refs/heads/main'
+    if: ${{ github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' }}
     environment: mrsoftware-commercial-production
     permissions:
       contents: read
