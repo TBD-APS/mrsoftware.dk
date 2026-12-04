@@ -130,3 +130,28 @@ References:
 - [Software app rich-result requirements](https://developers.google.com/search/docs/appearance/structured-data/software-app)
 - [Business eligibility](https://support.google.com/business/answer/13763036)
 - [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview)
+
+## SEO desk in the private company backoffice (SAS-723)
+
+The existing commercial app builds `/backoffice/seo/` behind its existing
+private host and Access admission. The website remains the canonical publishing
+source and the SEO workflow stays unchanged. Ship through the protected
+commercial release, preserving live media/voice settings; do not activate or
+remove optional integrations for this route. Verify the signed-in route opens,
+the public demo origin returns 404, signed-out access is denied and the Google
+counts remain absent before import.
+
+The first slice prioritises four existing Danish canonicals. The suggested
+queries are editorial hypotheses, not Search Console query data. Export
+`Pages.csv` in English from Search Console's Web Search / Pages view for
+exactly 28 complete days and enter the actual closing date. The browser
+processes at most 512 KiB, matches exact URLs and keeps nothing after reload.
+The file does not carry dates and the user-provided period cannot be verified
+from it. An omitted row is unknown, not zero. No upload, cookie, crawler
+configuration, new tracking, credential or database is introduced.
+
+Next: confirm the actual Domain property and indexing observations, compare
+equal completed 28-day periods, then evaluate the read-only Search Console API.
+Track qualified requests separately once attribution is approved. For AI search,
+record repeatable customer questions, date, service and citation URLs; neither
+a sampled answer nor the ability to crawl establishes ranking or traffic.
