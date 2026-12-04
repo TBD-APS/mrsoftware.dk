@@ -24,8 +24,9 @@ export function renderLinkSlots(source, graph, socialAccounts = []) {
       if (!graph.places.some(place => place.id === from)) throw new Error(`Unknown related-link source: ${from}`);
       const { startTag, endTag } = node.sourceCodeLocation ?? {};
       if (!startTag || !endTag) throw new Error(`Related-link slot needs a closing tag: ${from}`);
+      const heading = attributes['data-link-list-heading'] ?? 'Use cases';
       const html = compact
-        ? `<h2>${escapeHtml(attributes['data-link-list-heading'] ?? 'Use cases')}</h2>` + linksOn(graph, from).map(({ link, place }) => `<a href="${escapeHtml(place.href)}">${escapeHtml(link.label ?? place.title)}</a>`).join('')
+        ? (heading ? `<h2>${escapeHtml(heading)}</h2>` : '') + linksOn(graph, from).map(({ link, place }) => `<a href="${escapeHtml(place.href)}">${escapeHtml(link.label ?? place.title)}</a>`).join('')
         : renderRelatedLinks(graph, from, { heading: attributes['data-related-heading'] });
       updates.push({ start: startTag.endOffset, end: endTag.startOffset, html });
       return;

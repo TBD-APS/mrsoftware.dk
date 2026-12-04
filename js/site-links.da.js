@@ -50,6 +50,56 @@ export const graph = {
       "summary": "Bookingen og dokumenterne følger forsendelsen."
     },
     {
+      "id": "shipment-journey",
+      "title": "Følg varerne fra A til B",
+      "href": "/da/stories/the-shipment/#shipment-journey"
+    },
+    {
+      "id": "shipment-ready",
+      "title": "Følg varerne fra leverandøren",
+      "href": "/da/stories/the-shipment/#shipment-ready"
+    },
+    {
+      "id": "shipment-transit",
+      "title": "Se, hvad rederiets status betyder",
+      "href": "/da/stories/the-shipment/#shipment-transit"
+    },
+    {
+      "id": "shipment-ramp",
+      "title": "Se, hvordan lageret planlægger varemodtagelsen",
+      "href": "/da/stories/the-shipment/#shipment-ramp"
+    },
+    {
+      "id": "shipment-received",
+      "title": "Se, hvad der bekræfter en levering",
+      "href": "/da/stories/the-shipment/#shipment-received"
+    },
+    {
+      "id": "home-shippy-context",
+      "title": "Shippy på forsiden",
+      "href": "/da/#shippy-title"
+    },
+    {
+      "id": "shippy-shipment-context",
+      "title": "Forsendelsesforløbet i Shippy",
+      "href": "/da/products/shippy/#ship-heading"
+    },
+    {
+      "id": "carrier-context",
+      "title": "Integrationer til transportører",
+      "href": "/da/integrations/#carriers"
+    },
+    {
+      "id": "warehouse-context",
+      "title": "Lagerintegrationer",
+      "href": "/da/integrations/#warehouse"
+    },
+    {
+      "id": "roady-handover-context",
+      "title": "Dokumentation ved overdragelse",
+      "href": "/da/products/roady/#observed-or-planned"
+    },
+    {
       "id": "the-choices",
       "title": "Valgene",
       "href": "/da/stories/the-choices/",
@@ -271,6 +321,36 @@ export const graph = {
     }
   ],
   "links": {
+    "home-shippy-context": [
+      {
+        "id": "to:shipment-journey",
+        "toId": "shipment-journey"
+      }
+    ],
+    "shippy-shipment-context": [
+      {
+        "id": "to:shipment-ready",
+        "toId": "shipment-ready"
+      }
+    ],
+    "carrier-context": [
+      {
+        "id": "to:shipment-transit",
+        "toId": "shipment-transit"
+      }
+    ],
+    "warehouse-context": [
+      {
+        "id": "to:shipment-ramp",
+        "toId": "shipment-ramp"
+      }
+    ],
+    "roady-handover-context": [
+      {
+        "id": "to:shipment-received",
+        "toId": "shipment-received"
+      }
+    ],
     "the-offer": [
       {
         "id": "to:the-job",
