@@ -20,9 +20,16 @@ export function reportLink(row) {
   if (row.scope === 'page') parameters.set('page', '!' + row.subject);
   return 'https://search.google.com/search-console/performance/search-analytics?' + parameters;
 }
-const normalize = text => text.toLocaleLowerCase('da-DK').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const normalize = text => text.toLocaleLowerCase('da-DK').normalize('NFKC')
+  .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/\bhjemme side/g, 'hjemmeside').replace(/\bsøge ord/g, 'søgeord').replace(/\bklik rate/g, 'klikrate');
 const queryTerms = /søgeord|søgeudtryk|søgning|søger på|søgte|forespørgsl|brand|firmanavn|virksomhedsnavn|navnevariant|keyword/;
 const unknownQuery = 'Rapportens søgeord gælder hele domænet. Den indeholder ingen søgeord knyttet til denne side.';
+const comparisonMeasures = [
+  { pattern: /klikrate|klikprocent|ctr/, field: 'ctr', label: '% i klikrate' },
+  { pattern: /placering|position|rang/, field: 'position', label: 'i gennemsnitlig placering' },
+  { pattern: /visning|eksponering|impression/, field: 'impressions', label: 'visninger' },
+];
 function measures(row, question) {
   const name = subjectLabel(row);
   if (row.clicks == null) return `${name} har ingen målt række i perioden.`;
@@ -58,18 +65,19 @@ export function answerQuestion(question, rows, history = []) {
   const paths = pagePaths(phrase);
   const specific = queries.filter(row => question.toLowerCase().includes(`“${row.subject}”`) || question.toLowerCase().includes(`"${row.subject}"`) || phrase === normalize(row.subject) || phrase.includes('søgeordet ' + normalize(row.subject)));
   if (/booking|booket|bookede|konverter|henvendels|omsætning|kunder fik/.test(phrase)) return 'Search Console måler klik i Google. Rapporten oplyser ingen kvalificerede demo-henvendelser eller bookinger.';
-  if (/fremgang|udvikling|forbedr|før og efter|siden udgivelsen|vækst|stigning|ændring|vokset|faldet|steget|forrige/.test(phrase)) {
+  if (/fremgang|udvikling|forbedr|før og efter|siden udgivelsen|vækst|stigning|ændring|vokset|faldet|steget|forrige|sidste periode/.test(phrase)) {
     const earlier = history.find(row => row.end < rows[0].start);
     if (!earlier) return 'Her er kun én måleperiode. En ændring kræver en sammenlignelig måling fra en anden periode.';
     if (queryTerms.test(phrase) && !specific.length) return 'Søgeordene er et udvalg for hele domænet. Rapporten oplyser ingen samlet udvikling for disse søgninger.';
     const targets = specific.length ? specific : paths.length ? rows.filter(row => row.scope === 'page' && paths.includes(row.subject.slice(site.length))) : domain ? [domain] : [];
     if (!targets.length) return 'Den valgte side er ikke målt i begge perioder.';
-    const field = /visning|eksponering/.test(phrase) ? 'impressions' : 'clicks';
-    const label = field === 'clicks' ? 'klik' : 'visninger';
+    const { field, label } = comparisonMeasures.find(measure => measure.pattern.test(phrase)) ?? { field: 'clicks', label: 'klik' };
     return targets.map(now => {
       const before = history.find(row => row.start === earlier.start && row.end === earlier.end && row.scope === now.scope && row.subject === now.subject);
       if (before?.[field] == null || now[field] == null) return `${subjectLabel(now)} mangler målinger i en af perioderne.`;
-      return `${subjectLabel(now)} havde ${metric(before[field])} ${label} i perioden ${periodLabel(before)} og ${metric(now[field])} i perioden ${periodLabel(now)}. Det svarer til ${metric(before[field] / periodDays(before))} og ${metric(now[field] / periodDays(now))} ${label} pr. dag.`;
+      const comparison = `${subjectLabel(now)} havde ${metric(before[field])} ${label} i perioden ${periodLabel(before)} og ${metric(now[field])} ${label} i perioden ${periodLabel(now)}.`;
+      if (field === 'ctr' || field === 'position') return comparison;
+      return comparison + ` Det svarer til ${metric(before[field] / periodDays(before))} og ${metric(now[field] / periodDays(now))} ${label} pr. dag.`;
     }).join(' ');
   }
   if (/hvornår|hvilken periode|hvilke datoer|hvor mange dage|hvilken dato/.test(phrase)) return `Målingen dækker ${periodLabel(rows[0])}, i alt ${periodDays(rows[0])} dage.`;

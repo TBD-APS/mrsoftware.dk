@@ -23,6 +23,7 @@ test('Access protects snapshots, the API keeps missing values, and answers use t
   assert.equal(rows.length, subjects.length);
   assert.equal(periodDays(rows[0]), 13);
   assert.match(reportLink(rows[0]), /start_date=20260201/);
+  assert.match(answerQuestion('Hvor mange visninger havde hjemme siden i perioden?', rows), /Hele mrsoftware.dk havde 340 visninger/);
   assert.match(answerQuestion('Sammenlign Shippy på dansk og engelsk', rows), /dansk havde 0 klik og 11 visninger.*engelsk havde 3 klik og 42 visninger/);
   assert.match(answerQuestion('Hvilke søgeord fandt den danske Shippy-side?', rows), /ingen søgeord knyttet/);
   assert.match(answerQuestion('Hvor mange klik fik søgeordet shippy?', rows), /3 klik/);
@@ -32,6 +33,11 @@ test('Access protects snapshots, the API keeps missing values, and answers use t
   assert.match(answerQuestion('Er visningerne steget siden udgivelsen?', rows), /sammenlignelig måling/);
   const previous = rows.map(row => ({ ...row, start: '2026-01-01', end: '2026-01-14', impressions: 140 }));
   assert.match(answerQuestion('Er visningerne for dansk Shippy steget?', rows, [...rows, ...previous]), /140 visninger.*11.*10 og 0,85 visninger pr. dag/);
+  const withRates = rows.map(row => ({ ...row, ctr: 2.5 }));
+  const earlierRates = previous.map(row => ({ ...row, ctr: 3 }));
+  const rateChange = answerQuestion('Er vores klik rate steget siden sidste periode?', withRates, [...withRates, ...earlierRates]);
+  assert.match(rateChange, /3 % i klikrate.*2,5 % i klikrate/);
+  assert.doesNotMatch(rateChange, /pr. dag/);
   assert.equal((await call('GET', path, undefined, {host: env.DEMO_HOST})).status, 404);
   assert.equal((await call('POST', path, {})).status, 405);
   const anonymous = await createCommercialHarness(t, { verifyIdentity: async () => null });
