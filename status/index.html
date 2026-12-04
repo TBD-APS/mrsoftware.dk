@@ -56,11 +56,28 @@
       <p class="lead">
         This page pings our services directly from your browser and shows whether they respond.
         Each service has to answer with HTTP 200 and a JSON message that identifies the service, not just a
-        generic page. Data refreshes every 60 seconds.
+        generic page. Service checks refresh every 60 seconds.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
+    <section id="versions" aria-labelledby="versions-title"
+      data-version-updated="Last updated"
+      data-version-unreleased="No version released"
+      data-version-unavailable="Could not check the source"
+      data-version-last-known="Last known version"
+      data-version-stale="The daily release list is out of date."
+      data-version-failed="The release list is temporarily unavailable.">
+      <h2 id="versions-title">Release versions</h2>
+      <p>Latest releases verified in production. Updated once a day.</p>
+      <p id="version-update" role="status">Loading release versions…</p>
+      <div class="stat-grid version-grid">
+        <article class="stat" data-version-app="website"><h3>MR Software website</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+        <article class="stat" data-version-app="guessy"><h3>Guessy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+        <article class="stat" data-version-app="saassy"><h3>SaaSy Control Center</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+        <article class="stat" data-version-app="shippy"><h3>Shippy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+      </div>
+    </section>
     <div class="note" id="last-check">Waiting for the first check…</div>
 
     <div class="note">Public plans and the decision on open source over time are on the <a href="/roadmap/">roadmap page →</a></div>
@@ -108,5 +125,6 @@
   </footer>
 
 <script src="/js/status.js" defer></script>
+<script src="/js/app-versions.js" defer></script>
 </body>
 </html>

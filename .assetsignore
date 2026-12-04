@@ -33,6 +33,7 @@ commercial.*
 playwright.*
 website-entry.mjs
 app-version.mjs
+app-versions.mjs
 elevenlabs-webhook.mjs
 vendor/**
 migrations/**

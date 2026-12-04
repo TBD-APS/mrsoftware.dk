@@ -26,4 +26,5 @@ test('the actual bundled production entrypoint serves the shared release identit
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.deepEqual(await response.json(), identity);
   assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/version', { method: 'POST' })).status, 405);
+  assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions', { method: 'POST' })).status, 405);
 });

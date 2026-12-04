@@ -2,6 +2,37 @@ import { test, expect } from '@playwright/test';
 import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
+test('the daily release list distinguishes published, missing and stale versions in both languages', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    const snapshot = {
+      checkedAt: '2026-12-01T07:00:00.000Z', stale: true, apps: {
+        website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
+        guessy: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
+        saassy: { status: 'unreleased' },
+        shippy: { status: 'unavailable' },
+      },
+    };
+    await context.route('**/api/app-versions', route => route.fulfill({ json: snapshot }));
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    for (const [prefix, title, noRelease, stale, lastKnown] of [
+      ['', 'Release versions', 'No version released', 'out of date', 'Last known version'],
+      ['da/', 'Versionsoversigt', 'Ingen udgivet version', 'ikke blevet opdateret', 'Senest kendte version'],
+    ]) {
+      await page.goto(`${base}${prefix}status/#versions`);
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      const versions = page.locator('#versions');
+      await expect(versions.getByRole('status')).toContainText(stale);
+      await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
+      await expect(versions.locator('[data-version-app="guessy"]')).toContainText(lastKnown);
+      await expect(versions.locator('[data-version-app="saassy"]')).toContainText(noRelease);
+      await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
+      expect(await versions.evaluate(section => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally { await app.close(); }
+});
+
 for (const [language, missingRuntime] of [['en', false], ['da', false], ['da', true]]) {
   test(`${language}${missingRuntime ? ' without the locale script' : ''}: service results and completion stay in the selected language`, async ({ page, context }, info) => {
     const app = await startSite();
