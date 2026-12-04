@@ -29,7 +29,7 @@ test('development server accepts host and port and serves the research page', as
     ]);
     const response = await fetch(new URL('research/', address));
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /Research behind the software\./);
+    assert.match(await response.text(), /How we test ideas before building them\./);
   } finally {
     clearTimeout(timer);
     if (child.exitCode === null) {

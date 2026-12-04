@@ -23,28 +23,30 @@ test('product links are available without JavaScript and research is absent from
   } finally { await context.close(); await app.close(); }
 });
 
-test('late fonts keep the hero heading and actions in place', async ({ page, context }) => {
-  const app = await startSite();
-  let releaseFonts;
-  const fonts = new Promise(resolve => { releaseFonts = resolve; });
-  try {
-    await prepareContext(context, app.base);
-    await context.route('**/assets/fonts/*.woff2', async route => { await fonts; await route.fallback(); });
-    await page.goto(publicBase(app.base), { waitUntil: 'domcontentloaded' });
-    const positions = () => page.evaluate(() => ['#hero-heading', '.hero-row'].map(selector => {
-      const box = document.querySelector(selector).getBoundingClientRect();
-      return { top: box.top, height: box.height };
-    }));
-    const before = await positions();
-    releaseFonts();
-    await page.evaluate(async () => { await document.fonts.ready; });
-    const after = await positions();
-    for (let index = 0; index < before.length; index++) {
-      expect(Math.abs(after[index].top - before[index].top), `element ${index} stays in place after fonts load`).toBeLessThanOrEqual(1);
-      expect(Math.abs(after[index].height - before[index].height), `element ${index} keeps its height after fonts load`).toBeLessThanOrEqual(1);
-    }
-  } finally { releaseFonts(); await app.close(); }
-});
+for (const locale of ['', 'da/']) {
+  test(`late fonts keep the hero heading and actions in place: ${locale || '/'}`, async ({ page, context }) => {
+    const app = await startSite();
+    let releaseFonts;
+    const fonts = new Promise(resolve => { releaseFonts = resolve; });
+    try {
+      await prepareContext(context, app.base);
+      await context.route('**/assets/fonts/*.woff2', async route => { await fonts; await route.fallback(); });
+      await page.goto(publicBase(app.base) + locale, { waitUntil: 'domcontentloaded' });
+      const positions = () => page.evaluate(() => ['#hero-heading', '.hero-row'].map(selector => {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return { top: box.top, height: box.height };
+      }));
+      const before = await positions();
+      releaseFonts();
+      await page.evaluate(async () => { await document.fonts.ready; });
+      const after = await positions();
+      for (let index = 0; index < before.length; index++) {
+        expect(Math.abs(after[index].top - before[index].top), `element ${index} stays in place after fonts load`).toBeLessThanOrEqual(1);
+        expect(Math.abs(after[index].height - before[index].height), `element ${index} keeps its height after fonts load`).toBeLessThanOrEqual(1);
+      }
+    } finally { releaseFonts(); await app.close(); }
+  });
+}
 
 for (const journey of homepageJourneys) {
   test(`${journey.task} (${journey.id})`, async ({ page, context }, testInfo) => {
@@ -329,7 +331,7 @@ test('The hero keeps its message and actions visible without waiting for media o
     await context.route('**/assets/hero/*', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
-    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Less chasing. More done.');
+    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Get orders and jobs under control.');
     await expect(page.locator('.make-workflow li')).toHaveCount(3);
     await expect(page.locator('.make-workflow li').last()).toContainText('A person gives the go-ahead');
     await expect(page.getByRole("link", { name: "Finding a document", exact: true })).toHaveAttribute("href", "#shippy-title");
@@ -549,4 +551,26 @@ test('Escape dismisses ticker content and returns focus from Explore integration
   } finally {
     await app.close();
   }
+});
+
+test('Visitors can meet the team from a product page in either language', async ({ browser, page }) => {
+  const app = await startSite();
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+  try {
+    await prepareContext(context, app.base);
+    const visitor = await context.newPage();
+    for (const [language, label, action] of [
+      ['', 'About MR Software', 'Talk to Rasmus and William'],
+      ['/da', 'Om MR Software', 'Tal med Rasmus og William'],
+    ]) {
+      const base = publicBase(app.base);
+      await visitor.goto(new URL(language + '/products/workslip/', base).href);
+      await visitor.getByRole('link', { name: label, exact: true }).click({ timeout: 8_000 });
+      await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
+      const team = visitor.locator('#who');
+      await expect(team.getByRole('heading', { level: 3 })).toHaveText(['Rasmus', 'William']);
+      await team.getByRole('link', { name: action, exact: true }).click({ timeout: 8_000 });
+      await expect(visitor).toHaveURL(new URL(language + '/contact/', base).href);
+    }
+  } finally { await context.close(); await app.close(); }
 });

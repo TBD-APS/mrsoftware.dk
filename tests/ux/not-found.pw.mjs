@@ -58,7 +58,7 @@ test('404 recovery and the four use cases work without JavaScript', async ({ bro
     }
     await footer.getByRole('link', { name: 'Roady', exact: true }).click();
     await expect(noScriptPage).toHaveURL(origin + '/products/roady/');
-    await expect(noScriptPage.getByRole('heading', { name: 'Every handover, in one place.', exact: true })).toBeInViewport();
+    await expect(noScriptPage.getByRole('heading', { name: 'Know what is planned and what happened.', exact: true })).toBeInViewport();
     await expect(noScriptPage.locator('main a[href="/demo/roady/"]').first()).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });

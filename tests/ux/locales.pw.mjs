@@ -67,7 +67,7 @@ test('Danish legal, case and error recovery links work without JavaScript', asyn
     await view.goto(companyBase(app) + 'da/');
     await view.locator('#solutions article[aria-labelledby="producey-title"] h3 a').click();
     await expect(view).toHaveURL(/\/da\/products\/producey\/$/);
-    await expect(view.getByRole('heading', { name: 'Fra fabrikkens lager til afsendelse.' })).toBeVisible();
+    await expect(view.getByRole('heading', { name: 'Følg varerne fra ordre til afsendelse.' })).toBeVisible();
     await view.locator('.footer-legal a[href="/da/privacy-policy/"]').click();
     await expect(view).toHaveURL(/\/da\/privacy-policy\/$/);
     await expect(view.locator('html')).toHaveAttribute('lang', 'da');

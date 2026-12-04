@@ -247,6 +247,26 @@ export const graph = {
       "title": "Stories",
       "href": "/#stories",
       "summary": "Four working days, and the choices behind them."
+    },
+    {
+      "id": "about-company",
+      "title": "About MR Software",
+      "href": "/#who"
+    },
+    {
+      "id": "security-company",
+      "title": "Security",
+      "href": "/sikkerhed-og-dataprivatliv/"
+    },
+    {
+      "id": "public-system-status",
+      "title": "System status",
+      "href": "/status/"
+    },
+    {
+      "id": "company-footer",
+      "title": "Company",
+      "href": "/#foundation"
     }
   ],
   "links": {
@@ -506,7 +526,27 @@ export const graph = {
         "id": "to:the-choices",
         "toId": "the-choices"
       }
+    ],
+    "company-footer": [
+      {
+        "id": "to:about-company",
+        "toId": "about-company"
+      },
+      {
+        "id": "to:contact",
+        "toId": "contact",
+        "label": "Contact us"
+      },
+      {
+        "id": "to:security-company",
+        "toId": "security-company",
+        "label": "Security"
+      },
+      {
+        "id": "to:public-system-status",
+        "toId": "public-system-status",
+        "label": "System status"
+      }
     ]
   }
-}
-;
+};

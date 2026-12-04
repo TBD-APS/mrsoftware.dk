@@ -91,7 +91,8 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.js { scroll-behavior: smooth; }
 body {
   margin: 0;
   color: var(--ink);
@@ -739,7 +740,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html.js { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 .statement-head .eyebrow { justify-content: center; }
@@ -1089,6 +1090,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .product-hero h1, .page-hero h1 { font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif; font-weight: 600; }
 .company-approach article p { max-width: 34ch; }
 .company-approach { gap: var(--s4); }
+.company-people { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); margin-block: var(--s4); max-width: 52rem; }
+.company-people .eyebrow { margin-block: var(--s1) var(--s2); }
 .company-jump-links { margin-block: var(--s4); }
 .company-jump-links a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-on-light); text-underline-offset: 4px; }
 .product-stories { margin-top: var(--s5); padding-block: var(--s4); border-block: 1px solid var(--hairline-light); }
@@ -1102,7 +1105,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .make-contact .button-primary { background: var(--make-dark); border-color: var(--make-dark); color: #fff; border-radius: var(--radius); }
 .make-contact .button-primary:hover { background: var(--make-hover); border-color: var(--make-hover); }
 .make-contact :focus-visible { outline-color: var(--make-dark); }
-.home .workflow-hero .lead,
+/* Keep the supporting copy stable even while the display font loads. */
+.home .workflow-hero .lead { font-family: Arial, sans-serif; }
 .home .workflow-hero .button,
 .make-contact .lead,
 .make-contact .button { font-family: "Space Grotesk", Arial, sans-serif; }

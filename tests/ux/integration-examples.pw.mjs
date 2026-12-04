@@ -64,7 +64,7 @@ test('find Greeny and see how road distance changes emissions', async ({ page, i
     const site = app.base.replace('dashboard.mrsoftware.dk', '127.0.0.1');
     await page.goto(site + 'roadmap/');
     await page.getByRole('link', { name: 'Explore Greeny' }).click();
-    const spotlight = page.getByRole('region', { name: 'See it in a real product: Greeny', exact: true });
+    const spotlight = page.getByRole('region', { name: 'Try the Greeny demo with sample evidence', exact: true });
     await expect(spotlight.getByRole('heading', { level: 2 })).toBeInViewport();
     await expect(spotlight).toContainText('Greeny · Demo');
     await spotlight.getByRole('link', { name: 'Try the freight emissions example' }).click();
