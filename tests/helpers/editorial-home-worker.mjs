@@ -16,10 +16,12 @@ const cms = createHomeEditorialCms({
     return true;
   },
 }, () => true);
-const start = withEditorialHome(request => new Response(request.method === 'HEAD' ? null :
+const staticPage = request => new Response(request.method === 'HEAD' ? null :
   new URL(request.url).pathname === '/da/' ? danish : english, {
   headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"static-version"' },
-}), cms);
+});
+// Independently constructed renderer instances share the same authoritative store.
+const readers = new Map(['first', 'second', 'cold'].map(name => [name, withEditorialHome(staticPage, cms)]));
 const reader = Object.freeze({ subject: 'synthetic-reader', scope: editorialScope, permissions: ['read'] });
 const editor = Object.freeze({ subject: 'synthetic-editor', scope: editorialScope, permissions: ['read', 'edit'] });
 const publisher = Object.freeze({ subject: 'synthetic-publisher', scope: editorialScope, permissions: ['read', 'publish'] });
@@ -36,7 +38,14 @@ export default {
       offline = true;
       return new Response(null, { status: 204 });
     }
-    if (!pathname.startsWith('/__fixture/')) return start(request);
+    if (pathname === '/__fixture/available' && request.method === 'POST') {
+      offline = false;
+      return new Response(null, { status: 204 });
+    }
+    if (!pathname.startsWith('/__fixture/')) {
+      const renderer = readers.get(request.headers.get('X-Fixture-Reader') ?? 'first');
+      return renderer(request);
+    }
     try {
       const [, , protocol, operation] = pathname.split('/');
       const args = await request.json();
