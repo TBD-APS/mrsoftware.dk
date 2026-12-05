@@ -53,8 +53,8 @@ test('manual material lookup rejects foreign URLs and finds the fixed material',
 });
 
 test('pricing sends a real enquiry and shows only its safe receipt', async ({ page, app }) => {
-  await page.goto(app.base + 'pricing/?product=workslip&package=workslip-core#enquiry');
-  await expect(page.locator('#package')).toHaveValue('workslip-core');
+  await page.goto(app.base + 'pricing/?product=shippy&package=shippy-track#enquiry');
+  await expect(page.locator('#package')).toHaveValue('shippy-track');
   await page.getByLabel('Company', { exact: true }).fill('Holm & Co');
   await page.getByLabel('Your name', { exact: true }).fill('Alex Jensen');
   await page.getByLabel('Email', { exact: true }).fill('alex@example.test');

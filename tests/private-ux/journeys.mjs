@@ -12,7 +12,7 @@ export const journeys = [
     done: { route: /\?view=opportunity&id=/, text: [['h1', /Autumn service team/], ['#workspace-result', /Opportunity saved/]], inView: '#workspace-result' } },
   { id: 'save-quote', task: 'Create and preview a saved quote', start: '?view=sales', budget: { clicks: 3, fields: 0 },
     steps: [{ click: 'link', name: 'Service team rollout' }, { click: 'link', name: 'New quote' }, { click: 'button', name: 'Save quote' }],
-    done: { route: /\?view=quote&id=/, text: [['h1', /Workslip Core quote/], ['#workspace-result', /Quote saved/], ['#quote-preview', /DKK 899/]], inView: '#workspace-result' } },
+    done: { route: /\?view=quote&id=/, text: [['h1', /Shippy Track quote/], ['#workspace-result', /Quote saved/], ['#quote-preview', /DKK 1,995/]], inView: '#workspace-result' } },
   { id: 'edit-package', task: 'Update a catalogue package', start: '', budget: { clicks: 3, fields: 1, phone: { clicks: 4 } },
     steps: [{ click: 'link', name: 'Catalogue', on: 'desktop' }, { click: 'button', name: 'More', on: 'phone' }, { click: 'link', name: 'Catalogue', on: 'phone' }, { click: 'link', name: 'Workslip Core' }, { fill: 'Monthly price (DKK)', value: '949' }, { click: 'button', name: 'Save package' }],
     done: { route: /\?view=package&id=workslip-core/, text: [['#workspace-result', /Package saved/]], inView: '#workspace-result' } },

@@ -34,8 +34,8 @@ export const journeys = [
   {
     id: 'package-enquiry', task: 'Choose a package and request a quote', start: 'pricing/',
     budget: { clicks: 3, fields: 3 },
-    steps: [{ click: 'link', name: 'Choose Workslip Core' }, { fill: 'Company', value: 'Holm & Co' }, { fill: 'Your name', value: 'Alex Jensen' }, { fill: 'Email', value: 'alex@example.test' }, { click: 'button', name: 'Request a quote' }],
-    done: { route: /pricing\/\?product=workslip&package=workslip-core#enquiry/, text: [['#enquiry-result', /Request received/]], inView: '#enquiry-result' },
+    steps: [{ click: 'link', name: 'Choose Shippy Track' }, { fill: 'Company', value: 'Holm & Co' }, { fill: 'Your name', value: 'Alex Jensen' }, { fill: 'Email', value: 'alex@example.test' }, { click: 'button', name: 'Request a quote' }],
+    done: { route: /pricing\/\?product=shippy&package=shippy-track#enquiry/, text: [['#enquiry-result', /Request received/]], inView: '#enquiry-result' },
   },
   {
     id: 'reset-demo', task: 'Reset the Workslip example', start: 'workslip/jobs/ws-1042/',

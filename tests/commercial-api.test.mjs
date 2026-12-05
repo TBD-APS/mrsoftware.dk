@@ -9,6 +9,13 @@ const addCustomer = async h => {
   assert.equal(result.status, 201);
   return result.body.item;
 };
+// The shipped catalogue offers only fixed prices. Tests of agreed-price quotes
+// switch an inactive package back on, as an owner would in the backoffice.
+const activatePackage = async (h, id) => {
+  const { catalog } = (await h.call('GET', '/api/catalog')).body;
+  const result = await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => pkg.id === id ? { ...pkg, active: true } : pkg), demos: catalog.demos });
+  assert.equal(result.status, 200);
+};
 const noStore = response => assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
 
 test('Public catalogue supplies initial DKK quote guidance through real D1', async t => {
@@ -18,11 +25,12 @@ test('Public catalogue supplies initial DKK quote guidance through real D1', asy
   const { catalog } = result.body;
   assert.equal(catalog.revision, 1);
   assert.equal(catalog.currency, 'DKK');
-  assert.deepEqual(catalog.packages.map(({ id, monthlyMinor }) => [id, monthlyMinor]), [
-    ['workslip-core', 89900], ['workslip-drift', 189600], ['workslip-complete', 244400], ['tradey-custom', null], ['shippy-custom', null],
+  assert.deepEqual(catalog.packages.map(({ id, monthlyMinor, active }) => [id, monthlyMinor, active]), [
+    ['shippy-track', 199500, true], ['shippy-share', 399500, true], ['shippy-control', 699500, true],
+    ['workslip-core', 89900, false], ['workslip-drift', 189600, false], ['workslip-complete', 244400, false], ['tradey-custom', null, false], ['shippy-custom', null, false],
   ]);
-  assert.ok(catalog.packages[1].includes.includes('KLS'));
-  assert.ok(catalog.packages[2].includes.includes('Employee insights'));
+  assert.ok(catalog.packages[1].includes.includes('Everything in Track'));
+  assert.ok(catalog.packages[2].includes.includes('Everything in Share'));
   assert.deepEqual(catalog.demos.map(demo => demo.id), ['workslip', 'tradey', 'shippy']);
 });
 
@@ -179,7 +187,7 @@ test('Concurrent customer and opportunity edits reject stale revisions without e
 test('Catalogue first-write races use the initial revision and later stale edits conflict', async t => {
   const h = await createCommercialHarness(t);
   const { catalog } = (await h.call('GET', '/api/catalog')).body;
-  const updates = await Promise.all([99900, 109900].map(price => h.call('PUT', '/api/backoffice/catalog', { revision: 1, packages: catalog.packages.map(pkg => ({ ...pkg, monthlyMinor: pkg.id === 'workslip-core' ? price : pkg.monthlyMinor })), demos: catalog.demos })));
+  const updates = await Promise.all([99900, 109900].map(price => h.call('PUT', '/api/backoffice/catalog', { revision: 1, packages: catalog.packages.map(pkg => ({ ...pkg, monthlyMinor: pkg.id === 'shippy-track' ? price : pkg.monthlyMinor })), demos: catalog.demos })));
   assert.deepEqual(updates.map(update => update.status).sort(), [200, 409]);
   const saved = (await h.call('GET', '/api/catalog')).body.catalog;
   assert.equal(saved.revision, 2);
@@ -196,16 +204,16 @@ test('Quotes retain agreed prices and customer/package snapshots after catalogue
   const created = await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, { opportunityId: opportunity.id, setupMinor: 12300 }));
   assert.equal(created.status, 201);
   const original = created.body.item;
-  assert.equal(original.monthlyMinor, 89900);
+  assert.equal(original.monthlyMinor, 199500);
   assert.equal(original.setupMinor, 12300);
   assert.equal(original.currency, 'DKK');
   assert.equal(original.status, 'draft');
   assert.equal(original.snapshot.customer.name, "Example O'Brien Ltd");
-  assert.equal(original.snapshot.package.id, 'workslip-core');
-  assert.equal(original.snapshot.package.monthlyMinor, 89900);
+  assert.equal(original.snapshot.package.id, 'shippy-track');
+  assert.equal(original.snapshot.package.monthlyMinor, 199500);
   assert.equal(original.snapshot.catalogRevision, 1);
   const { catalog } = (await h.call('GET', '/api/catalog')).body;
-  const updatedCatalog = await h.call('PUT', '/api/backoffice/catalog', { revision: 1, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'workslip-core' ? 'Renamed Core' : pkg.name, monthlyMinor: pkg.id === 'workslip-core' ? 99900 : pkg.monthlyMinor })), demos: catalog.demos });
+  const updatedCatalog = await h.call('PUT', '/api/backoffice/catalog', { revision: 1, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'shippy-track' ? 'Renamed Track' : pkg.name, monthlyMinor: pkg.id === 'shippy-track' ? 99900 : pkg.monthlyMinor })), demos: catalog.demos });
   assert.equal(updatedCatalog.status, 200);
   assert.equal((await h.call('PUT', `/api/backoffice/customers/${customer.id}`, { ...customerInput, revision: 1, name: 'Changed customer', contacts: [], notes: 'Changed note' })).status, 200);
   assert.deepEqual((await h.call('GET', `/api/backoffice/quotes/${original.id}`)).body.item, original);
@@ -213,12 +221,12 @@ test('Quotes retain agreed prices and customer/package snapshots after catalogue
   assert.equal(fresh.monthlyMinor, 99900);
   assert.equal(fresh.snapshot.customer.name, 'Changed customer');
   assert.equal(fresh.snapshot.catalogRevision, 2);
-  assert.equal(fresh.snapshot.package.name, 'Renamed Core');
+  assert.equal(fresh.snapshot.package.name, 'Renamed Track');
   const changed = await h.call('PUT', `/api/backoffice/quotes/${original.id}`, { revision: 1, status: 'accepted' });
   assert.equal(changed.status, 200);
   assert.equal(changed.body.item.status, 'accepted');
   assert.deepEqual(changed.body.item.snapshot, original.snapshot);
-  assert.equal(changed.body.item.monthlyMinor, 89900);
+  assert.equal(changed.body.item.monthlyMinor, 199500);
   assert.equal((await h.call('PUT', `/api/backoffice/quotes/${original.id}`, { revision: 1, status: 'sent' })).status, 409);
   assert.equal((await h.call('PUT', `/api/backoffice/quotes/${original.id}`, { revision: 2, status: 'sent', monthlyMinor: 1 })).status, 400);
 });
@@ -226,12 +234,14 @@ test('Quotes retain agreed prices and customer/package snapshots after catalogue
 test('Quote creation validates custom prices, active packages and linked customer/opportunity ownership', async t => {
   const h = await createCommercialHarness(t);
   const customer = await addCustomer(h);
+  assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, { packageId: 'tradey-custom', monthlyMinor: 0 }))).status, 400);
+  await activatePackage(h, 'tradey-custom');
   assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, { packageId: 'tradey-custom' }))).status, 400);
   const agreed = await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, { packageId: 'tradey-custom', monthlyMinor: 0 }));
   assert.equal(agreed.status, 201);
   assert.equal(agreed.body.item.monthlyMinor, 0);
   assert.equal(agreed.body.item.snapshot.package.monthlyMinor, null);
-  for (const overrides of [{ monthlyMinor: -1 }, { monthlyMinor: 1.5 }, { setupMinor: 1e12 }, { packageId: 'missing-package' }, { validUntil: '2030-02-31' }]) {
+  for (const overrides of [{ monthlyMinor: -1 }, { monthlyMinor: 1.5 }, { setupMinor: 1e12 }, { packageId: 'missing-package' }, { packageId: 'workslip-core' }, { validUntil: '2030-02-31' }]) {
     assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, overrides))).status, 400, JSON.stringify(overrides));
   }
   assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(crypto.randomUUID()))).status, 404);
@@ -240,7 +250,7 @@ test('Quote creation validates custom prices, active packages and linked custome
   const opportunity = (await h.call('POST', '/api/backoffice/opportunities', opportunityInput(other.id))).body.item;
   assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id, { opportunityId: opportunity.id }))).status, 400);
   const { catalog } = (await h.call('GET', '/api/catalog')).body;
-  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: 1, packages: catalog.packages.map(pkg => ({ ...pkg, active: false })), demos: catalog.demos })).status, 200);
+  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => ({ ...pkg, active: false })), demos: catalog.demos })).status, 200);
   assert.equal((await h.call('POST', '/api/backoffice/quotes', quoteInput(customer.id))).status, 400);
 });
 
@@ -273,7 +283,7 @@ test('Enquiries create a customer and enquiry opportunity once across exact conc
   assert.equal(state.customers[0].name, input.company);
   assert.equal(state.customers[0].contacts[0].email, input.email);
   assert.equal(state.opportunities[0].customerId, state.customers[0].id);
-  assert.equal(state.opportunities[0].title, 'Workslip enquiry: Core');
+  assert.equal(state.opportunities[0].title, 'Shippy enquiry: Track');
   assert.equal(state.opportunities[0].stage, 'enquiry');
   assert.ok(state.opportunities[0].notes.includes('Please contact us.'));
   assert.equal((await h.call('POST', '/api/enquiries', { ...input, message: 'Changed request' })).status, 409);
@@ -282,11 +292,11 @@ test('Enquiries create a customer and enquiry opportunity once across exact conc
 test('Enquiries use the current catalogue package names and allow no selected package', async t => {
   const h = await createCommercialHarness(t);
   const { catalog } = (await h.call('GET', '/api/catalog')).body;
-  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'tradey-custom' ? 'Tradey Growth' : pkg.name })), demos: catalog.demos })).status, 200);
+  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'shippy-share' ? 'Share Growth' : pkg.name })), demos: catalog.demos })).status, 200);
   for (const [product, packageId, title] of [
-    ['workslip', 'workslip-core', 'Workslip enquiry: Core'],
-    ['tradey', 'tradey-custom', 'Tradey enquiry: Tradey Growth'],
-    ['shippy', 'shippy-custom', 'Shippy enquiry: Shippy'],
+    ['shippy', 'shippy-track', 'Shippy enquiry: Track'],
+    ['shippy', 'shippy-share', 'Shippy enquiry: Share Growth'],
+    ['workslip', null, 'Workslip enquiry'],
     ['tradey', null, 'Tradey enquiry'],
   ]) {
     const input = enquiryInput({ company: `${product} ${packageId ?? 'no package'}`, product, packageId });
@@ -296,6 +306,8 @@ test('Enquiries use the current catalogue package names and allow no selected pa
     const opportunity = state.opportunities.find(item => item.customerId === customer.id);
     assert.equal(opportunity.title, title);
   }
+  // Packages taken off the price list cannot be chosen in a new enquiry.
+  assert.equal((await h.call('POST', '/api/enquiries', enquiryInput({ product: 'workslip', packageId: 'workslip-core' }))).status, 400);
 });
 
 test('Enquiry failures roll back the receipt, rate counter and every sales record', async t => {
@@ -313,12 +325,12 @@ test('Enquiry failures roll back the receipt, rate counter and every sales recor
 test('Maximum-length enquiries and package names stay within editable opportunity field bounds', async t => {
   const h = await createCommercialHarness(t);
   const { catalog } = (await h.call('GET', '/api/catalog')).body;
-  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'workslip-core' ? 'Core ' + 'c'.repeat(195) : pkg.name })), demos: catalog.demos })).status, 200);
+  assert.equal((await h.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(pkg => ({ ...pkg, name: pkg.id === 'shippy-track' ? 'Track ' + 'c'.repeat(194) : pkg.name })), demos: catalog.demos })).status, 200);
   const input = enquiryInput({ message: 'x'.repeat(4000) });
   assert.equal((await h.call('POST', '/api/enquiries', input)).status, 201);
   const { opportunities } = (await h.call('GET', '/api/backoffice/state')).body;
   assert.equal(opportunities[0].notes, input.message);
-  assert.ok(opportunities[0].title.startsWith('Workslip enquiry: Core '));
+  assert.ok(opportunities[0].title.startsWith('Shippy enquiry: Track '));
   assert.ok(opportunities[0].title.length <= 200);
   const opportunity = opportunities[0];
   assert.equal((await h.call('PUT', `/api/backoffice/opportunities/${opportunity.id}`, opportunityInput(opportunity.customerId, { revision: opportunity.revision, title: opportunity.title, stage: opportunity.stage, nextFollowUp: null, notes: input.message }))).status, 200);
@@ -408,6 +420,7 @@ test('Unclassified public enquiries keep one receipt and one actionable Today le
 test('Linked quotes require a classified product matching the package; standalone quotes still work', async t => {
   const h = await createCommercialHarness(t);
   const customer = await addCustomer(h);
+  await activatePackage(h, 'tradey-custom');
   const op = (await h.call('POST', '/api/backoffice/opportunities', opportunityInput(customer.id, { product: 'other' }))).body.item;
   const post = input => h.call('POST', '/api/backoffice/quotes', input);
   const input = quoteInput(customer.id, { opportunityId: op.id });

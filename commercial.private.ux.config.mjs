@@ -21,7 +21,7 @@ export default {
     return [
       { kind: 'Customer', text: 'Holm & Co', route: '?view=customer&id=' + state.customers[0].id, heading: 'h1' },
       { kind: 'Opportunity', text: 'Service team rollout', route: '?view=opportunity&id=' + state.opportunities[0].id, heading: 'h1' },
-      { kind: 'Quote', text: 'Workslip Core quote', route: '?view=quote&id=' + state.quotes[0].id, heading: 'h1' },
+      { kind: 'Quote', text: 'Shippy Track quote', route: '?view=quote&id=' + state.quotes[0].id, heading: 'h1' },
     ];
   },
   everyRecordShows: { selector: '#activity', what: 'its activity history' },

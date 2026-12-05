@@ -14,27 +14,27 @@ test('saved catalogue prices, text and demo availability appear without HTML inj
   updated.demos.find(demo => demo.id === 'shippy').active = false;
   expect((await app.call('PUT', '/api/backoffice/catalog', updated)).status).toBe(200);
   await page.goto(app.base + 'pricing/?product=%3Cscript%3E&package=%3Cimg%3E');
-  await expect(page.locator('#catalog-status')).toContainText('Current starting prices');
+  await expect(page.locator('#catalog-status')).toContainText('Current prices · VAT and setup');
   await expect(page.locator('#package-list')).toContainText('DKK 1,234.50');
   await expect(page.locator('#package-list h2').first()).toHaveText(updated.packages[0].name);
   expect(await page.locator('#package-list img').count()).toBe(0);
   expect(await page.evaluate(() => window.injected)).toBeUndefined();
-  await expect(page.locator('#product')).toHaveValue('workslip');
+  await expect(page.locator('#product')).toHaveValue('shippy');
   await expect(page.locator('#package')).toHaveValue('');
   await page.goto(app.base);
   await expect(page.locator('#catalog-status')).toContainText('Ready to try');
   await expect(page.getByRole('link', { name: 'Try Shippy', exact: true })).toBeHidden();
 });
 
-test('a failed catalogue shows an error beside starting prices and a retry restores live data', async ({ page, app }) => {
+test('a failed catalogue shows an error beside the shipped prices and a retry restores live data', async ({ page, app }) => {
   await page.route('**/api/catalog', route => route.abort('failed'));
   await page.goto(app.base + 'pricing/');
   await expect(page.locator('#catalog-status')).toContainText('could not be checked');
   await expect(page.locator('#catalog-status')).not.toHaveAttribute('aria-busy', 'true');
-  await expect(page.locator('#package-list')).toContainText('DKK 899');
+  await expect(page.locator('#package-list')).toContainText('DKK 1,995');
   await page.unroute('**/api/catalog');
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(page.locator('#catalog-status')).toContainText('Current starting prices');
+  await expect(page.locator('#catalog-status')).toContainText('Current prices · VAT and setup');
   await expect(page.locator('#retry-catalog')).toBeHidden();
 });
 
@@ -50,7 +50,7 @@ test('pending and lost-response retries keep one UUID and one real D1 enquiry', 
     else await route.fulfill({ response });
   });
   try {
-    await page.goto(app.base + 'pricing/?product=workslip&package=workslip-core#enquiry');
+    await page.goto(app.base + 'pricing/?product=shippy&package=shippy-track#enquiry');
     await fillEnquiry(page);
     await page.getByRole('button', { name: 'Request a quote', exact: true }).click();
     await expect(page.locator('#enquiry-form')).toHaveAttribute('aria-busy', 'true');
@@ -112,7 +112,7 @@ test('network quota errors give a clear wait without claiming receipt', async ({
 });
 
 test('a previous receipt is not claimed for a different product and changed form context survives reload', async ({ page, app }) => {
-  await page.goto(app.base + 'pricing/?product=workslip&package=workslip-core#enquiry');
+  await page.goto(app.base + 'pricing/?product=shippy&package=shippy-track#enquiry');
   await fillEnquiry(page);
   await page.getByRole('button', { name: 'Request a quote', exact: true }).click();
   await expect(page.locator('#enquiry-result')).toContainText('Request received');
