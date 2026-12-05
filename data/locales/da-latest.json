@@ -863,5 +863,6 @@
   "Shippy and Tradey share the same transport and tracking parts. The two are separate products with separate data.": "Shippy og Tradey deler de samme transport- og sporingsdele. De to er forskellige produkter med hver deres data.",
   "One base product, the same for every trader.": "Ét grundprodukt, det samme for hver handler.",
   "We are building these workflows on a shared base. The walkthrough covers offer review and order drafts; invoicing and bookkeeping require further work.": "Vi bygger disse arbejdsgange på et fælles grundlag. I gennemgangen kan du se tilbud og ordrekladder; fakturering og bogføring kræver mere arbejde.",
-  "The base is the same. The flows, the rules and the connections are built for each customer.": "Grundlaget er det samme. Arbejdsgangene, reglerne og forbindelserne bygges til hver kunde."
+  "The base is the same. The flows, the rules and the connections are built for each customer.": "Grundlaget er det samme. Arbejdsgangene, reglerne og forbindelserne bygges til hver kunde.",
+  "Tell us which ERP, accounting and transport systems you use. We check what your systems can share and agree which connections your project needs.": "Fortæl os, hvilke ERP-, regnskabs- og transportsystemer I bruger. Vi undersøger, hvad jeres systemer kan dele, og aftaler hvilke forbindelser jeres projekt har brug for."
 }
