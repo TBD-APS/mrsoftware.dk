@@ -25,6 +25,7 @@ qa/**
 .commercial-dist/**
 .astro/**
 commercial/**
+tradey-legal/**
 docs/**
 data/locales/**
 wrangler*
