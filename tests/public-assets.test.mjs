@@ -30,6 +30,8 @@ test('The deployment asset rules exclude docs and QA while preserving public lin
     'docs/qa/check.png': 'must not be published',
     'qa/check.html': 'must not be published',
     'qa/check.png': 'must not be published',
+    'tradey-legal/src/index.js': 'must not be published',
+    'tradey-legal/wrangler.jsonc': 'must not be published',
   };
   for (const [relative, body] of Object.entries(files)) {
     const target = path.join(root, relative);
@@ -52,7 +54,7 @@ test('The deployment asset rules exclude docs and QA while preserving public lin
   assert.equal(links.status, 200);
   assert.deepEqual(await links.json(), { public: true });
 
-  for (const file of Object.keys(files).filter(name => /^(docs|qa)\//.test(name))) {
+  for (const file of Object.keys(files).filter(name => /^(docs|qa|tradey-legal)\//.test(name))) {
     const response = await get('/' + file);
     assert.equal(response.status, 404, file);
     assert.doesNotMatch(await response.text(), /must not be published/);
