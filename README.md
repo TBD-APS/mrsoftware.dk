@@ -155,11 +155,11 @@ under `tools/release-version/boney/`; upgrades replace that complete snapshot.
 ### Daily release overview
 
 `/status/#versions` and `/da/status/#versions` show the most recently published
-stable release for the website, Guessy, SaaSy Control Center and Shippy. These
+stable release for the website, Guessy and Shippy. These
 releases are published after production verification. The status page's separate
 service probes still show current reachability.
 
-The daily **Opdater versionsoversigten** automation reads the four repositories'
+The daily **Opdater versionsoversigten** automation reads the tracked repositories'
 releases through the connected GitHub account and updates `app-versions.json` on
 the `app-version-snapshot` branch. The snapshot contains a check time and a status
 for each app, with its version and publication time when available. It excludes
@@ -171,7 +171,7 @@ An empty successful release lookup shows **No version released**. A failed
 lookup preserves any last known release and identifies the unavailable source.
 The page shows the last update and flags a snapshot older than 36 hours. If the
 schedule stops, inspect the automation and verify it has GitHub read access for
-the four source repositories and write access to the snapshot file before
+the tracked source repositories and write access to the snapshot file before
 resuming it.
 
 ## Development overview on dashboard.mrsoftware.dk

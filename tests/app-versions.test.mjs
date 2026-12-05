@@ -35,7 +35,6 @@ test('only the fixed public route fetches the data branch and publishes a minima
     schemaVersion: 1, checkedAt: '2026-12-04T07:00:00.000Z', stale: true, apps: {
       website: { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
       guessy: { status: 'unavailable', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
-      saassy: { status: 'unreleased' },
       shippy: { status: 'unavailable' },
     },
   });

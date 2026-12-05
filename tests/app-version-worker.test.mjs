@@ -44,7 +44,7 @@ test('the actual bundled production entrypoint serves release identity and reads
   assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions', { method: 'POST' })).status, 405);
   const feed = await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions');
   assert.equal(feed.status, 200);
-  assert.deepEqual(await feed.json(), { schemaVersion: 1, checkedAt, stale: false, apps });
+  assert.deepEqual(await feed.json(), { schemaVersion: 1, checkedAt, stale: false, apps: { website: apps.website, guessy: apps.guessy, shippy: apps.shippy } });
   redirect = true;
   assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions')).status, 503);
   assert.deepEqual(calls, Array(2).fill('https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json'));

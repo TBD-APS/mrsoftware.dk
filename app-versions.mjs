@@ -1,5 +1,5 @@
 const SNAPSHOT_URL = 'https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json';
-const APP_IDS = ['website', 'guessy', 'saassy', 'shippy'];
+const APP_IDS = ['website', 'guessy', 'shippy'];
 const VERSION = /^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
 const MAX_BYTES = 8192;
 
