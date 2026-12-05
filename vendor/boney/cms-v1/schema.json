@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Boney editorial CMS v1 wire definitions",
+  "description": "Select the definition for the operation as documented in README.md.",
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "not": {
+        "const": "00000000-0000-0000-0000-000000000000"
+      }
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{8,100}$"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "tenant",
+        "site"
+      ],
+      "properties": {
+        "product": {
+          "$ref": "#/$defs/identifier"
+        },
+        "tenant": {
+          "$ref": "#/$defs/identifier"
+        },
+        "site": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "entry"
+      ],
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "entry": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "path"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^/(?:[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*(?:/[a-zA-Z0-9_-]+(?:\\.[a-zA-Z0-9_-]+)*)*/?)?(?:#[a-zA-Z0-9_-]+)?$"
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "variant",
+        "alt"
+      ],
+      "properties": {
+        "variant": {
+          "$ref": "#/$defs/identifier"
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        }
+      }
+    },
+    "hero": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "heading",
+        "emphasis",
+        "cta"
+      ],
+      "properties": {
+        "kind": {
+          "const": "hero"
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "emphasis": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "cta": {
+          "$ref": "#/$defs/link"
+        }
+      }
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "heading",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "story"
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "link": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/link"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/media"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "block": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hero"
+        },
+        {
+          "$ref": "#/$defs/story"
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "da": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/block"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "en": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/block"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "da"
+          ],
+          "properties": {
+            "da": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        },
+        {
+          "required": [
+            "en"
+          ],
+          "properties": {
+            "en": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        }
+      ]
+    },
+    "read": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document"
+      ],
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/document"
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "revision"
+      ],
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/document"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "expectedVersion",
+        "idempotencyKey",
+        "content"
+      ],
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/document"
+        },
+        "expectedVersion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/revision"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotencyKey": {
+          "$ref": "#/$defs/key"
+        },
+        "content": {
+          "$ref": "#/$defs/content"
+        }
+      }
+    },
+    "revisionChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "document",
+        "expectedVersion",
+        "idempotencyKey",
+        "revision"
+      ],
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/document"
+        },
+        "expectedVersion": {
+          "$ref": "#/$defs/revision"
+        },
+        "idempotencyKey": {
+          "$ref": "#/$defs/key"
+        },
+        "revision": {
+          "$ref": "#/$defs/revision"
+        }
+      }
+    },
+    "published": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "locale",
+        "block"
+      ],
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/revision"
+        },
+        "locale": {
+          "enum": [
+            "da",
+            "en"
+          ]
+        },
+        "block": {
+          "$ref": "#/$defs/block"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+import { createCms } from '../vendor/boney/cms-v1/worker.mjs';
+
+export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
+const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
+const policy = {
+  blockKind({ scope, entry }) {
+    return Object.keys(editorialScope).every(key => editorialScope[key] === scope[key]) && Object.hasOwn(entries, entry)
+      ? entries[entry]
+      : null;
+  },
+  // This template has no approved public CMS media slot.
+  isPublicVariant: () => false,
+};
+
+export function createHomeEditorialCms(store) {
+  return createCms({ store, policy });
+}
+
+// An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
+export function withEditorialHome(next, cms) {
+  return async (request, env, context) => {
+    const url = new URL(request.url);
+    const locale = url.pathname === '/' ? 'en' : url.pathname === '/da/' ? 'da' : null;
+    if (!locale || url.hostname !== 'mrsoftware.dk' || !['GET', 'HEAD'].includes(request.method))
+      return next(request, env, context);
+
+    // An ETag for the bundled asset cannot also validate a CMS projection.
+    const inputHeaders = new Headers(request.headers);
+    for (const header of ['If-None-Match', 'If-Modified-Since', 'Range', 'If-Range']) inputHeaders.delete(header);
+    const sourceRequest = new Request(request, { headers: inputHeaders });
+    const source = await next(sourceRequest, env, context);
+    if (source.status !== 200 || !source.headers.get('Content-Type')?.startsWith('text/html')) return source;
+
+    const headers = new Headers(source.headers);
+    for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
+    headers.set('Cache-Control', 'no-store');
+    const projections = await Promise.allSettled(Object.keys(entries).map(entry =>
+      cms.readPublished({ scope: editorialScope, entry }, locale)));
+    const [hero, story] = projections.map(result => result.status === 'fulfilled' ? result.value : null);
+    const rewriter = new HTMLRewriter();
+    const render = (selector, text, path) => rewriter.on(selector, {
+      element(element) {
+        element.setInnerContent(text);
+        if (path) element.setAttribute('href', path);
+      },
+    });
+    if (hero) {
+      render('#hero-heading > span', hero.block.heading);
+      render('#hero-heading > em', hero.block.emphasis);
+      render('.workflow-hero .hero-actions > a.button-secondary', hero.block.cta.label, hero.block.cta.path);
+      headers.set('X-Cms-Home-Revision', hero.revision);
+    }
+    if (story) {
+      render('#results-heading', story.block.heading);
+      render('#results .result-caption', story.block.body);
+      if (story.block.link) render('#results a.text-link', story.block.link.label, story.block.link.path);
+      headers.set('X-Cms-Case-Revision', story.revision);
+    }
+    const html = new Response(source.body, { status: source.status, headers });
+    return request.method === 'HEAD' || !hero && !story ? html : rewriter.transform(html);
+  };
+}

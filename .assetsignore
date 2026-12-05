@@ -42,3 +42,4 @@ migrations/**
 .npmrc
 qa/**
 test-results/**
+cms/**
