@@ -74,13 +74,13 @@ test('find reusable Boney modules and the products that use them', async ({ page
     const packages = page.getByRole('navigation', { name: 'Packages' });
     await expect(packages.getByRole('link')).toHaveCount(8);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await page.getByRole('link', { name: 'See what our products share', exact: true }).click();
+    await page.getByRole('link', { name: 'See what the products share', exact: true }).click();
     await expect(page).toHaveURL(/#boney-modules$/);
-    const showcase = page.getByRole('region', { name: 'Building blocks shared by several products', exact: true });
+    const showcase = page.getByRole('region', { name: 'What the products share', exact: true });
     await expect(showcase.getByRole('heading', { level: 2 })).toBeInViewport();
     const outlook = showcase.getByText('Boney.Comms.Outlook', { exact: true });
     await expect(outlook).toBeHidden();
-    await showcase.getByText('Explore the shared modules', { exact: true }).click();
+    await showcase.getByText('See the shared modules', { exact: true }).click();
     await expect(outlook).toBeVisible();
     const productLinks = showcase.getByRole('link', { name: /^(Tradey|MR SAAS’y|Roady)$/ });
     await expect(productLinks).toHaveText(['Tradey', 'Roady', 'MR SAAS’y']);
@@ -113,7 +113,7 @@ test('open a Danish shared feature link, reload it and return to the overview', 
 
 test.describe('Progressive detail without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
-  for (const [locale, summary] of [['', 'Explore features'], ['da/', 'Se funktionerne']]) {
+  for (const [locale, summary] of [['', 'See the features'], ['da/', 'Se funktionerne']]) {
     test(`${locale || 'English'}: explore a package using the keyboard`, async ({ page, context }) => {
       const app = await startSite();
       try {

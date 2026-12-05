@@ -844,5 +844,14 @@
   "See the Workslip walkthrough": "Se Workslip-gennemgangen",
   "How a plumbing business went from paper folders to jobs the office can find, follow and show at an audit.": "Sådan gik en VVS-virksomhed fra papirmapper til sager, kontoret kan finde, følge og vise ved kontrol.",
   "For plumbing businesses, the job record keeps hours, checkpoints and photos together so the office can find the documentation for a quality management system audit.": "For VVS-virksomheder samler sagen timer, kontrolpunkter og billeder, så kontoret kan finde dokumentationen ved KLS-kontrol.",
-  "Read the plumbing customer story": "Læs kundehistorien om VVS og KLS"
+  "Read the plumbing customer story": "Læs kundehistorien om VVS og KLS",
+  "This page shows what we have built, what we are building and what is planned. A feature marked Developed is built, but it may not be live in your setup yet. Follow the links to try what you can.": "Denne side viser, hvad vi har bygget, hvad vi er ved at bygge, og hvad der er planlagt. En funktion med mærkatet Udviklet er bygget, men den er måske ikke i brug i jeres opsætning endnu. Følg linkene for at prøve det, du kan.",
+  "The counts cover published features. They do not measure how many customers use a feature.": "Tallene dækker offentliggjorte funktioner. De siger ikke, hvor mange kunder der bruger en funktion.",
+  "Try the Greeny example": "Prøv Greeny-eksemplet",
+  "See what the products share": "Se hvad produkterne deler",
+  "See features by product": "Se funktioner per produkt",
+  "What the products share": "Det produkterne deler",
+  "The products use the same pieces for sign-in, contacts, documents and tracking. Each product keeps its own data and settings.": "Produkterne bruger de samme dele til log ind, kontakter, dokumenter og sporing. Hvert produkt har sine egne data og indstillinger.",
+  "See the shared modules": "Se de fælles moduler",
+  "See the features": "Se funktionerne"
 }
