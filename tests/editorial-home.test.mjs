@@ -33,7 +33,10 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   assert.deepEqual(await call('read', {}, 'anonymous'), { error: { code: 'sign_in_required' } });
   const freshPage = await send('/');
   assert.equal(freshPage.headers.get('X-Cms-Home-Revision'), null);
-  assert.equal(await freshPage.text(), await readFile(new URL('../index.html', import.meta.url), 'utf8'));
+  const staticHome = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const staticHeading = staticHome.match(/<h1 id="hero-heading">[\s\S]*?<\/h1>/)?.[0];
+  assert.ok(staticHeading, 'the static homepage has a hero heading');
+  assert.equal(await freshPage.text(), staticHome);
   const approved = await change('approve', draft, 'approve-1');
   assert.equal((await send('/da/')).headers.get('X-Cms-Home-Revision'), null);
   const first = await change('publish', approved, 'publish-1');
@@ -85,7 +88,7 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   const fallback = await send('/');
   assert.equal(fallback.headers.get('X-Cms-Home-Revision'), null);
   assert.equal(fallback.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
-  assert.match(await fallback.text(), /Get orders and jobs/);
+  assert.ok((await fallback.text()).includes(staticHeading));
   await send('/__fixture/unavailable', { method: 'POST' });
   const unavailable = await send('/da/');
   assert.ok((await unavailable.text()).includes(caseContent.da.heading));
