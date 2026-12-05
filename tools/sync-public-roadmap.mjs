@@ -124,7 +124,7 @@ function packageSections(packages, issues) {
     sections.push(`    <section class="roadmap-section" aria-labelledby="${anchor}">
       <h2 id="${anchor}">${escape(name)}</h2>
       <details class="roadmap-feature-details">
-        <summary>Explore features<span class="roadmap-count">${developed} developed · ${pending} in the pipeline</span></summary>
+        <summary>See the features<span class="roadmap-count">${developed} developed · ${pending} in the pipeline</span></summary>
 ${rows.length
     ? `      <ul class="roadmap-list">\n${rows.join('\n')}\n      </ul>`
     : '      <p>No features are listed yet.</p>'}

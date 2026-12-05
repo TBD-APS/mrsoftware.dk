@@ -104,95 +104,95 @@
         <p class="breadcrumbs"><a href="/da/">Forside</a> · Forskning</p>
         <p class="label">Vores artikler og projekter</p>
         <h1>Sådan afprøver vi idéer, før vi bygger dem.</h1>
-        <p class="lead">Vores artikler og projekter undersøger, hvordan man bygger kontrolleret AI og konsoliderer kompleks software. Læs forslagene, metoderne og evidensens begrænsninger, og se derefter, hvordan de præger vores måde at arbejde på.</p>
+        <p class="lead">Vi skriver idéer ned, før vi bygger dem. Læs artiklerne, se de regler vi følger, og forstå hvor beviserne holder op.</p>
       </div>
     </div>
 
     <div class="page-body page-width">
-      <div class="note">Artiklerne er forsknings- og designforslag. De udgør ikke klinisk validering, juridisk klassifikation, myndighedsgodkendelse eller gennemført due diligence for kunder.</div>
+      <div class="note">Artiklerne er forsknings- og designforslag. De er ikke klinisk validering, en juridisk klassifikation, regulatorisk godkendelse eller gennemført kundekontrol.</div>
 
       <nav class="toc" aria-label="På denne side">
         <ol>
           <li><a href="#papers">Forskningsartikler</a></li>
-          <li><a href="#principles">Principper</a></li>
-          <li><a href="#decision-gates">Beslutningsporte</a></li>
-          <li><a href="#evaluation">Evaluering</a></li>
+          <li><a href="#principles">Vores regler</a></li>
+          <li><a href="#decision-gates">Sådan beslutter vi</a></li>
+          <li><a href="#evaluation">Sådan måler vi</a></li>
         </ol>
       </nav>
 
       <section id="papers" aria-labelledby="papers-heading">
         <h2 id="papers-heading">Forskningsartikler</h2>
-        <p>Artiklerne omsætter arkitekturvalg til påstande, der kan undersøges og testes. Begge er skrevet på dansk og indeholder metoder, evidensens begrænsninger, referencer og forslag til evalueringsprotokoller.</p>
+        <p>De to artikler beskriver valg, vi overvejer. Begge er på dansk og indeholder metoden, grænserne for beviserne, kilderne og hvordan vi foreslår at teste idéerne.</p>
         <div class="grid">
           <a class="card emphasis research-paper" href="/research/saassy-medical-platform-research-paper.pdf" download>
             <p class="paper-format" id="medical-paper-format">Forskningsforslag · PDF på dansk</p>
             <h3 id="medical-paper-title">SaaSsys som medicinsk softwareplatform</h3>
-            <p><strong>Fra generativ AI til kontrolleret klinisk læring.</strong> Et designvidenskabeligt studie af platformens grænser, regulering, agenters udførelse af opgaver og trinvis evaluering i medicinske arbejdsgange.</p>
-            <p>Foreslår genbrug af kontrolplanet uden at betragte teknisk modenhed som klinisk gyldighed. Begynder med administrative arbejdsgange med lav risiko og indsamling af evidens.</p>
+            <p><strong>Fra generativ AI til kontrolleret klinisk læring.</strong> Vi ser på, hvor systemet slutter, hvem der beslutter, hvordan AI må handle, og hvordan man tester i medicinsk arbejde trin for trin.</p>
+            <p>Vi foreslår at genbruge kontrolsystemet uden at påstå, at det gør softwaren klinisk gyldig. Vi starter med kontorarbejde med lav risiko og samler beviser undervejs.</p>
             <span class="paper-download" aria-hidden="true">Download artiklen <span aria-hidden="true">→</span></span>
           </a>
           <a class="card emphasis research-paper" href="/research/donor-network-consolidation-research-paper.pdf" download>
             <p class="paper-format" id="donor-paper-format">Forskningsforslag · PDF på dansk</p>
             <h3 id="donor-paper-title">Konsolidering af Donor Network</h3>
-            <p><strong>Fra ufærdige projekter til ét sammenhængende donorsystem.</strong> En beslutnings- og migreringsprotokol til at vurdere eksisterende funktionsevne og modernisere uden risikoen ved at skifte alt på én gang.</p>
-            <p>Bruger verificerbar funktionsevne, risiko, integration og ibrugtagning i stedet for en subjektiv færdiggørelsesprocent. Dette er et forslag til en protokol, ikke gennemført intern due diligence.</p>
+            <p><strong>Fra ufærdige projekter til ét sammenhængende donorsystem.</strong> Vi foreslår en måde at beslutte, hvad der skal bevares, og hvordan man flytter sig i trin, i stedet for at udskifte alt på én gang.</p>
+            <p>Vi ser på, hvad der faktisk virker, risiciene, forbindelserne og om folk kan bruge det. Det er et forslag, ikke en afsluttet intern kundekontrol.</p>
             <span class="paper-download" aria-hidden="true">Download artiklen <span aria-hidden="true">→</span></span>
           </a>
         </div>
-        <p>Se den aktuelle evidens fra kodearkivet og kendte huller i testene i <a href="/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">sådan validerer vi os selv</a>.</p>
+        <p>For de aktuelle testresultater og kendte huller, se <a href="/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">hvordan vi tjekker vores arbejde</a>.</p>
       </section>
 
       <section id="principles" aria-labelledby="principles-heading">
-        <h2 id="principles-heading">Principper</h2>
-        <p>Arkitektur er også en model for ansvar. Vi adskiller ejerskab, produktion og godkendelse, så hastighed ikke ubemærket fjerner de kontroller, der gør et system troværdigt.</p>
+        <h2 id="principles-heading">Vores regler</h2>
+        <p>Måden vi bygger på handler også om ansvar. Vi holder ejerskab, produktion og godkendelse adskilt, så fart ikke stille og roligt fjerner de tjek, der gør et system tillidsværdigt.</p>
         <div class="grid">
           <article class="card">
-            <h3>Én ejer, ét autoritativt system</h3>
-            <p>Hvert kritisk objekt har én autoritativ ejer og ét sted, hvor dets tilstand vedligeholdes. Integrationer flytter data; de skaber ikke konkurrerende sandheder.</p>
+            <h3>Én ejer, ét sted at kigge</h3>
+            <p>Alt det vigtige har én ejer og ét sted, hvor tilstanden ligger. Forbindelser flytter data; de skaber ikke en anden version af sandheden.</p>
           </article>
           <article class="card">
-            <h3>Beføjelser holdes adskilt</h3>
-            <p>Den komponent, der udfører arbejdet, kan ikke godkende sin egen produktion. Adgangsrettigheder, gennemgang og frigivelse forbliver udtrykkelige beslutninger.</p>
+            <h3>Den der gør, godkender ikke</h3>
+            <p>Den del, der laver arbejdet, kan ikke godkende sit eget arbejde. Adgang, gennemgang og udgivelse forbliver separate, tydelige beslutninger.</p>
           </article>
           <article class="card">
-            <h3>Testenes bredde frem for antallet af tests</h3>
-            <p>Afprøv kontrakter, fejlforløb, adgangsrettigheder og virkelige brugerrejser. Et større antal tests er ikke evidens, medmindre de relevante risici er dækket.</p>
+            <h3>Tjek det rigtige</h3>
+            <p>Tjek grænsefladerne, fejlene, adgangsreglerne og rigtige brugerforløb. Et højt antal tests siger lidt, hvis de vigtige risici ikke er dækket.</p>
           </article>
           <article class="card">
-            <h3>AI foreslår, mennesker godkender</h3>
-            <p>AI kan lave udkast og anbefalinger uden at give sig selv adgang, godkendelsesret eller ret til at frigive ændringer. Menneskelig gennemgang skal have nok kontekst og tid til at opdage en fejl.</p>
+            <h3>AI foreslår, mennesker beslutter</h3>
+            <p>AI må lave udkast og foreslå, men den kan ikke give sig selv adgang, godkendelse eller ret til at udgive. Mennesker skal have nok kontekst og tid til at fange en fejl.</p>
           </article>
         </div>
       </section>
 
       <section id="decision-gates" aria-labelledby="gates-heading">
-        <h2 id="gates-heading">Beslutningsporte</h2>
-        <p>Hvert trin frembringer evidens til den næste beslutning. En beslutningsport kan føre til fortsættelse, revision eller stop; mængden af kode, der allerede er skrevet, er aldrig i sig selv grundlag for at antage, at porten er passeret.</p>
+        <h2 id="gates-heading">Sådan beslutter vi</h2>
+        <p>Hvert trin giver beviser til den næste beslutning. Vi kan fortsætte, ændre eller stoppe. At skrive mere kode er ikke i sig selv en grund til at fortsætte.</p>
         <ol class="rows">
-          <li><h3>Afdækning</h3><p>Kortlæg arbejdsgange, dataejere, det tilsigtede formål, eksisterende komponenter og ubekendte forhold. Fastlæg et udgangspunkt, før der loves en effekt.</p></li>
-          <li><h3>Fundament</h3><p>Definér kontrakter, adgangsgrænser, revisionshændelser, faste testdata og accepttests, før der tilkobles beføjelser i produktion.</p></li>
-          <li><h3>Skyggetilstand</h3><p>Kør ved siden af den eksisterende arbejdsgang uden selvstændig virkning. Sammenlign resultater, afstem data, og registrér tilsidesættelser, fejl og arbejdsbelastning.</p></li>
-          <li><h3>Konsolidering</h3><p>Bevar verificeret funktionsevne, isolér usikre komponenter, og udfas erstattede løsninger efter udtrykkelige kriterier i stedet for at drive to systemer på ubestemt tid.</p></li>
-          <li><h3>Evaluering og skalering</h3><p>Vurdér de samme mål i forhold til udgangspunktet. Udvid kun, når sikkerhed, kvalitet og brug holder sig inden for de aftalte grænser.</p></li>
+          <li><h3>Kortlæg arbejdet</h3><p>List arbejdsgange, dataejere, formål, eksisterende dele og det vi ikke ved. Fastlæg et udgangspunkt, før du lover et resultat.</p></li>
+          <li><h3>Læg grunden</h3><p>Bliv enige om grænseflader, adgang, logning og tests, før du forbinder noget til rigtigt produktionsarbejde.</p></li>
+          <li><h3>Kør ved siden af</h3><p>Kør ved siden af den nuværende arbejdsgang uden at ændre noget på egen hånd. Sammenlign resultater, tjek data og registrer manuelle indgreb, fejl og arbejdsbyrde.</p></li>
+          <li><h3>Flyt i trin</h3><p>Behold det der virker, læg det usikre til side og udfas de gamle veje efter aftalte kriterier. Vi kører ikke to systemer for evigt.</p></li>
+          <li><h3>Vurder og udvid</h3><p>Mål igen mod udgangspunktet. Udvid kun, når sikkerhed, kvalitet og brug holder sig inden for de grænser vi aftalte.</p></li>
         </ol>
       </section>
 
       <section id="evaluation" aria-labelledby="evaluation-heading">
-        <h2 id="evaluation-heading">Evaluering</h2>
-        <p>Vi evaluerer det sociotekniske system, ikke kun modellens output eller kodedækningen. Målepunkterne defineres før et pilotforløb, versionsstyres sammen med systemet og vurderes samlet, så en forbedring på ét område ikke kan skjule skade på et andet.</p>
+        <h2 id="evaluation-heading">Sådan måler vi</h2>
+        <p>Vi ser på hele måden at arbejde på, ikke kun AI-output eller testtal. Vi aftaler målene før et pilotprojekt og gennemgår dem sammen, så en forbedring et sted ikke skjuler et problem et andet sted.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Evalueringsdimensioner">
           <table>
             <thead><tr><th scope="col">Dimension</th><th scope="col">Evidens, der skal indsamles</th><th scope="col">Beslutningsspørgsmål</th></tr></thead>
             <tbody>
-              <tr><td>Sikkerhed</td><td>Kritiske fejl, nærvedhændelser, tilsidesættelser og hændelsers alvor</td><td>Er stopbetingelser fraværende, og kan mennesker stadig opdage fejl?</td></tr>
-              <tr><td>Datakvalitet</td><td>Fuldstændighed, oprindelse, afstemningsforskelle og uafklarede identiteter</td><td>Kan hvert væsentligt resultat spores til gyldigt input og en ansvarlig ejer?</td></tr>
-              <tr><td>Arbejdsbelastning</td><td>Aktiv behandlingstid, tidsforbrug på gennemgang, afbrydelser og dobbeltindtastning</td><td>Bliver hele arbejdsgangen bedre uden at flytte skjult arbejde til en anden rolle?</td></tr>
-              <tr><td>Ibrugtagning</td><td>Dækning af relevante anvendelser, faktisk brug, frafald og brugernes angivelse af tillid</td><td>Bruges systemet som tilsigtet i de faktiske omgivelser?</td></tr>
-              <tr><td>Vedligeholdelsesvenlighed</td><td>Fejl ved ændringer, evidens for gendannelse, risiko ved afhængigheder og testenes bredde</td><td>Kan systemet ændres uden at svække evidensen eller kontrollerne?</td></tr>
+              <tr><td>Sikkerhed</td><td>Alvorlige fejl, tæt på hændelser, manuelle indgreb og hvor alvorlige hændelser er</td><td>Mangler der stopregler, eller kan folk ikke længere opdage fejl?</td></tr>
+              <tr><td>Datakvalitet</td><td>Fuldstændighed, hvor data kom fra, forskelle fundet ved tjek og uløste identiteter</td><td>Kan hvert vigtigt resultat spores til gyldigt input og en ansvarlig ejer?</td></tr>
+              <tr><td>Arbejdsbelastning</td><td>Aktiv behandlingstid, gennemgangsindsats, afbrydelser og dobbelt indtastning</td><td>Bliver hele arbejdsgangen bedre, eller flyter skjult arbejde til en anden?</td></tr>
+              <tr><td>Ibrugtagning</td><td>Hvor det kunne bruges, hvor det bruges, hvor folk stopper, og hvad de siger de stoler på</td><td>Bliver systemet brugt som tænkt i rigtigt arbejde?</td></tr>
+              <tr><td>Vedligeholdelsesvenlighed</td><td>Fejlede ændringer, beviser på genopretning, afhængighedsrisiko og testdækning</td><td>Kan vi ændre systemet uden at svække beviserne eller kontrollerne?</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="note">Ingen universel tærskel passer til alle produkter. Udgangspunkt, tolerance, stikprøve og stopregler skal aftales for den konkrete arbejdsgang, før resultaterne fortolkes.</p>
+        <p class="note">Der findes ikke én grænse, der passer til alle produkter. Udgangspunkt, tolerance, stikprøve og stopregler skal aftales for arbejdsgangen, før vi tolker resultaterne.</p>
       </section>
     </div>
   </main>

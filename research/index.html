@@ -102,95 +102,95 @@
         <p class="breadcrumbs"><a href="/">Home</a> · Research</p>
         <p class="label">Our papers and projects</p>
         <h1>How we test ideas before building them.</h1>
-        <p class="lead">Our papers and projects examine how to build controlled AI and consolidate complex software. Read the proposals, methods and evidence limits, then see how they inform the way we work.</p>
+        <p class="lead">We write down ideas before we build them. Read the papers, see the rules we follow and understand where the evidence stops.</p>
       </div>
     </div>
 
     <div class="page-body page-width">
-      <div class="note">These papers are research and design proposals. They do not constitute clinical validation, legal classification, regulatory approval or completed customer due diligence.</div>
+      <div class="note">These papers are research and design proposals. They are not clinical validation, a legal classification, regulatory approval or completed customer due diligence.</div>
 
       <nav class="toc" aria-label="On this page">
         <ol>
           <li><a href="#papers">Research papers</a></li>
-          <li><a href="#principles">Principles</a></li>
-          <li><a href="#decision-gates">Decision gates</a></li>
-          <li><a href="#evaluation">Evaluation</a></li>
+          <li><a href="#principles">Our rules</a></li>
+          <li><a href="#decision-gates">How we decide</a></li>
+          <li><a href="#evaluation">How we measure</a></li>
         </ol>
       </nav>
 
       <section id="papers" aria-labelledby="papers-heading">
         <h2 id="papers-heading">Research papers</h2>
-        <p>The papers turn architectural choices into claims that can be inspected and tested. Both are written in Danish and include their methods, evidence limits, references and proposed evaluation protocols.</p>
+        <p>The two papers describe choices we are considering. Both are in Danish and include the method, the limits of the evidence, the references and how we propose to test the ideas.</p>
         <div class="grid">
           <a class="card emphasis research-paper" href="/research/saassy-medical-platform-research-paper.pdf" download>
             <p class="paper-format" id="medical-paper-format">Research proposal · PDF in Danish</p>
             <h3 id="medical-paper-title">SaaSsys as a medical software platform</h3>
-            <p><strong>From generative AI to controlled clinical learning.</strong> A design science study of platform boundaries, regulation, agent execution and phased evaluation in medical workflows.</p>
-            <p>Proposes reuse of the control plane without treating technical maturity as clinical validity. Starts with low-risk administrative workflows and evidence collection.</p>
+            <p><strong>From generative AI to controlled clinical learning.</strong> We look at where the system ends, who decides, how AI may act and how to test in medical work step by step.</p>
+            <p>We propose reusing the control system without claiming it makes the software clinically valid. We start with low-risk office work and collect evidence as we go.</p>
             <span class="paper-download" aria-hidden="true">Download the paper <span aria-hidden="true">→</span></span>
           </a>
           <a class="card emphasis research-paper" href="/research/donor-network-consolidation-research-paper.pdf" download>
             <p class="paper-format" id="donor-paper-format">Research proposal · PDF in Danish</p>
             <h3 id="donor-paper-title">Consolidating Donor Network</h3>
-            <p><strong>From unfinished projects to one coherent donor system.</strong> A decision and migration protocol for assessing existing capabilities and modernising without big-bang risk.</p>
-            <p>Uses verifiable capability, risk, integration and adoption instead of a subjective percentage complete. This is a proposed protocol, not completed internal due diligence.</p>
+            <p><strong>From unfinished projects to one coherent donor system.</strong> We propose a way to decide what to keep and how to move in steps, instead of replacing everything at once.</p>
+            <p>We look at what actually works, the risks, the connections and whether people can use it. This is a proposal, not finished internal due diligence.</p>
             <span class="paper-download" aria-hidden="true">Download the paper <span aria-hidden="true">→</span></span>
           </a>
         </div>
-        <p>For the current repository evidence and known test gaps, see <a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">how we validate ourselves</a>.</p>
+        <p>For the current test results and known gaps, see <a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">how we check our work</a>.</p>
       </section>
 
       <section id="principles" aria-labelledby="principles-heading">
-        <h2 id="principles-heading">Principles</h2>
-        <p>Architecture is also a model of responsibility. We separate ownership, production and approval so that speed does not quietly remove the controls that make a system trustworthy.</p>
+        <h2 id="principles-heading">Our rules</h2>
+        <p>How we build is also about who is responsible. We keep ownership, production and approval apart, so speed does not quietly remove the checks that make a system trustworthy.</p>
         <div class="grid">
           <article class="card">
-            <h3>One owner, one system of record</h3>
-            <p>Every critical object has one authoritative owner and one place where its state is maintained. Integrations move data; they do not create competing truths.</p>
+            <h3>One owner, one place to look</h3>
+            <p>Every important thing has one owner and one place where its state lives. Connections move data; they do not create a second version of the truth.</p>
           </article>
           <article class="card">
-            <h3>Authority stays separate</h3>
-            <p>The component that produces work cannot approve its own production. Permissions, review and release remain explicit decisions.</p>
+            <h3>The doer is not the approver</h3>
+            <p>The part that produces work cannot approve its own work. Access, review and release stay as separate, explicit decisions.</p>
           </article>
           <article class="card">
-            <h3>Test breadth over test count</h3>
-            <p>Exercise contracts, failure paths, permissions and real user journeys. A larger test total is not evidence unless the relevant risks are covered.</p>
+            <h3>Test the right things</h3>
+            <p>Test the interfaces, the failures, the access rules and real user journeys. A big test count says little if the important risks are not covered.</p>
           </article>
           <article class="card">
-            <h3>AI proposes, people authorize</h3>
-            <p>AI can draft and recommend without granting itself access, approval or release rights. Human review must have enough context and time to catch an error.</p>
+            <h3>AI proposes, people decide</h3>
+            <p>AI may draft and suggest, but it cannot give itself access, approval or the right to release. People need enough context and time to catch a mistake.</p>
           </article>
         </div>
       </section>
 
       <section id="decision-gates" aria-labelledby="gates-heading">
-        <h2 id="gates-heading">Decision gates</h2>
-        <p>Each stage produces evidence for the next decision. A gate can lead to continuation, revision or a stop; passing is never assumed from the amount of code already written.</p>
+        <h2 id="gates-heading">How we decide</h2>
+        <p>Each step produces evidence for the next decision. We can continue, revise or stop. Writing more code is not a reason to continue by itself.</p>
         <ol class="rows">
-          <li><h3>Discovery</h3><p>Inventory workflows, data owners, intended purpose, existing components and unknowns. Establish a baseline before promising an effect.</p></li>
-          <li><h3>Foundation</h3><p>Define contracts, access boundaries, audit events, fixtures and acceptance tests before connecting production authority.</p></li>
-          <li><h3>Shadow mode</h3><p>Run beside the existing workflow without autonomous effect. Compare outputs, reconcile data and record overrides, failures and workload.</p></li>
-          <li><h3>Consolidation</h3><p>Preserve verified capabilities, isolate uncertain components and retire replaced paths against explicit criteria rather than running two systems indefinitely.</p></li>
-          <li><h3>Evaluation and scaling</h3><p>Review the same measures against baseline. Expand only when safety, quality and use remain within the agreed limits.</p></li>
+          <li><h3>Map the work</h3><p>List the workflows, data owners, purpose, existing pieces and what we do not know. Set a baseline before promising a result.</p></li>
+          <li><h3>Lay the groundwork</h3><p>Agree the interfaces, access, logs and tests before connecting anything to real production work.</p></li>
+          <li><h3>Run alongside</h3><p>Run next to the current workflow without changing anything on its own. Compare results, check the data and record overrides, failures and workload.</p></li>
+          <li><h3>Move over in steps</h3><p>Keep what works, set aside what is uncertain and retire the old paths against agreed criteria. We do not run two systems forever.</p></li>
+          <li><h3>Evaluate and expand</h3><p>Measure against the baseline again. Expand only when safety, quality and use stay within the limits we agreed.</p></li>
         </ol>
       </section>
 
       <section id="evaluation" aria-labelledby="evaluation-heading">
-        <h2 id="evaluation-heading">Evaluation</h2>
-        <p>We evaluate the sociotechnical system, not only model output or code coverage. Measures are defined before a pilot, versioned with the system and reviewed together so an improvement in one dimension cannot hide harm in another.</p>
+        <h2 id="evaluation-heading">How we measure</h2>
+        <p>We look at the whole way of working, not only the AI output or the test numbers. We agree the measures before a pilot and review them together, so an improvement in one area cannot hide a problem in another.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Evaluation dimensions">
           <table>
             <thead><tr><th scope="col">Dimension</th><th scope="col">Evidence to collect</th><th scope="col">Decision question</th></tr></thead>
             <tbody>
-              <tr><td>Safety</td><td>Critical errors, near misses, overrides and incident severity</td><td>Are stop conditions absent, and can people still detect failure?</td></tr>
-              <tr><td>Data quality</td><td>Completeness, provenance, reconciliation differences and unresolved identities</td><td>Can every material output be traced to valid input and an accountable owner?</td></tr>
-              <tr><td>Workload</td><td>Active handling time, review effort, interruptions and duplicate entry</td><td>Does the whole workflow improve without moving hidden work to another role?</td></tr>
-              <tr><td>Adoption</td><td>Eligible-use coverage, actual use, abandonment and user-reported trust</td><td>Is the system used as intended in the real setting?</td></tr>
-              <tr><td>Maintainability</td><td>Change failure, recovery evidence, dependency risk and test breadth</td><td>Can the system change without weakening its evidence or controls?</td></tr>
+              <tr><td>Safety</td><td>Serious errors, near misses, overrides and how bad incidents are</td><td>Are stop conditions missing, or can people no longer spot failures?</td></tr>
+              <tr><td>Data quality</td><td>Completeness, where data came from, differences found when checking it and unresolved identities</td><td>Can every important result be traced to valid input and an accountable owner?</td></tr>
+              <tr><td>Workload</td><td>Active handling time, review effort, interruptions and double entry</td><td>Does the whole workflow improve, or does hidden work move to someone else?</td></tr>
+              <tr><td>Adoption</td><td>Where it could be used, where it is used, where people stop and what they say they trust</td><td>Is the system used as intended in real work?</td></tr>
+              <tr><td>Maintainability</td><td>Failed changes, recovery evidence, dependency risk and test breadth</td><td>Can we change the system without weakening its evidence or controls?</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="note">No universal threshold fits every product. The baseline, tolerance, sample and stop rules must be agreed for the specific workflow before results are interpreted.</p>
+        <p class="note">There is no single threshold that fits every product. The baseline, tolerance, sample and stop rules must be agreed for the workflow before we interpret the results.</p>
       </section>
     </div>
   </main>

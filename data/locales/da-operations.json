@@ -945,5 +945,9 @@
   "Clinic support assistant": "Klinikkens supportassistent",
   "Open support from the clinic dashboard and get help with the workspace.": "Åbn support fra klinikkens dashboard, og få hjælp til arbejdsområdet.",
   "MitID integration": "MitID-integration",
-  "Add MitID to the clinic integration options.": "Tilføj MitID til klinikkens integrationsmuligheder."
+  "Add MitID to the clinic integration options.": "Tilføj MitID til klinikkens integrationsmuligheder.",
+  "Tell us what you use and what needs to move between systems. We check which interfaces are available and agree what the connection should do. The examples below are samples, not live connections.": "Fortæl os, hvad I bruger, og hvad der skal flyttes mellem systemerne. Vi undersøger, hvilke grænseflader der findes, og aftaler hvad forbindelsen skal gøre. Eksemplerne nedenfor er prøver, ikke forbindelser i drift.",
+  "Try Greeny": "Prøv Greeny",
+  "The systems we connect to.": "De systemer vi forbinder til.",
+  "We build the connection using the interface your system already offers.": "Vi bygger forbindelsen med den grænseflade, jeres system allerede tilbyder."
 }

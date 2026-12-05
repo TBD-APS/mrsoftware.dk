@@ -43,8 +43,8 @@ for (const language of ['en', 'da']) {
 
       const landscape = page.getByRole('region', { name: language === 'da' ? '.NET-testprojekter (xUnit)' : '.NET (xUnit) test projects' });
       await expect(landscape.getByRole('columnheader')).toHaveText(language === 'da'
-        ? ['Projekt', 'Tests', 'Kan springes over', 'Dækker']
-        : ['Project', 'Tests', 'Skippable', 'Covers']);
+        ? ['Projekt', 'Tests', 'Kan springes over', 'Hvad den dækker']
+        : ['Project', 'Tests', 'Can be skipped', 'What it covers']);
       // Number headers sit over their right-aligned numbers.
       expect(await landscape.locator('thead th').evaluateAll(cells => cells.map(cell => getComputedStyle(cell).textAlign))).toEqual(['left', 'right', 'right', 'left']);
 
