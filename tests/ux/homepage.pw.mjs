@@ -105,8 +105,9 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     // The homepage presents the four selected use cases.
     await expect(solutions.locator('.cards > article h3')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
     await expect(solutions.getByRole('link', { name: 'Integrations', exact: true })).toHaveCount(0);
-    await expect(page.locator('#results')).toContainText('Workslip · Live');
-    await expect(page.locator('#results')).toContainText('Photos, time and checks stay with the job');
+    await expect(page.locator('#results')).toContainText('Workslip · Customer story');
+    await expect(page.locator('#results')).toContainText('Technicians record the work, hours and checks once on site.');
+    await expect(page.locator('#results figcaption')).toContainText('with a fictional job');
     // KR-03: the former medians lack a measurement source; do not republish or extrapolate them.
     await expect(page.locator('main')).not.toContainText(/3 min|4[.,]6 days|2 h 30 min|15 min|Potential per/);
     await expect(page.locator('#results .metric-value, #results .potential')).toHaveCount(0);

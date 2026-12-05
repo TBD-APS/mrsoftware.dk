@@ -59,7 +59,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
     expect(seen[0].body.requestId).toMatch(/^[0-9a-f-]{36}$/i);
 
     await page.goto(publicBase(app.base));
-    await expect(page.locator('.hero-actions').getByRole('link', { name: 'Request a walkthrough' })).toHaveAttribute('href', '/contact/#book-demo');
+    await expect(page.locator('.workflow-hero .hero-actions').getByRole('link', { name: 'Request a walkthrough' })).toHaveAttribute('href', '/contact/#book-demo');
     await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', '#contact');
   } finally {
     await app.close();
