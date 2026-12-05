@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How we validate ourselves | MR Software</title>
-  <meta name="description" content="MR Software shows openly how it validates itself: test landscape, CI gates, code coverage, repository protection, documentation integrity and known gaps. All numbers verified on 12-09-2026.">
+  <meta name="description" content="What MR Software tests before a change is released: automated tests, checks on every change, code coverage and the gaps we still have. All numbers checked on 12 September 2026.">
   <link rel="canonical" href="https://mrsoftware.dk/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="How we validate ourselves | MR Software">
-  <meta property="og:description" content="MR Software shows openly how it validates itself: test landscape, CI gates, code coverage, repository protection, documentation integrity and known gaps. All numbers verified on 12-09-2026.">
+  <meta property="og:description" content="What MR Software tests before a change is released: automated tests, checks on every change, code coverage and the gaps we still have. All numbers checked on 12 September 2026.">
   <meta property="og:url" content="https://mrsoftware.dk/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. One place for every order, shipment and document.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="How we validate ourselves | MR Software">
-  <meta name="twitter:description" content="MR Software shows openly how it validates itself: test landscape, CI gates, code coverage, repository protection, documentation integrity and known gaps. All numbers verified on 12-09-2026.">
+  <meta name="twitter:description" content="What MR Software tests before a change is released: automated tests, checks on every change, code coverage and the gaps we still have. All numbers checked on 12 September 2026.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
@@ -51,137 +51,116 @@
     <div class="page-hero on-dark">
       <div class="page-width">
       <p class="breadcrumbs"><a href="/">Home</a> · <a href="/sikkerhed-og-dataprivatliv/">Security &amp; data privacy</a> · How we validate ourselves</p>
-      <p class="label">Self-validation · artefact</p>
+      <p class="label">Self-check · open numbers</p>
       <h1>What we test before we ship.</h1>
       <p class="lead">
-        We show how we keep our own code honest. This artefact is an extract of our self-assessment:
-        which tests we run, which gates every change has to pass, how good the coverage is, and which
-        gaps we know about.
+        Before a change reaches you, it has to pass our tests. This page shows what we test, what the
+        tests found and what we have not covered yet — with numbers you can check.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
-    <div class="note">All numbers on this page were verified directly against the code and running pipelines on
-    <strong>12-09-2026</strong>. The source code is in a private repository; the artefact is updated when
-    the numbers move significantly.</div>
+    <div class="note">All numbers on this page were checked directly against the code and the running
+    pipelines on <strong>12 September 2026</strong>. The source code is private; this page is updated
+    when the numbers change.</div>
 
-    <nav class="toc">
-      <ol>
-        <li><a href="#princippet">The principle: evidence over trust</a></li>
-        <li><a href="#testlandskab">The test landscape</a></li>
-        <li><a href="#ci-gates">Gate checks on every single change</a></li>
-        <li><a href="#repo-beskyttelse">Repository protection &amp; environments</a></li>
-        <li><a href="#daekning">Code coverage</a></li>
-        <li><a href="#dokumentation">Documentation integrity</a></li>
-        <li><a href="#webstatus">Web surfaces: what is tested, and why</a></li>
-        <li><a href="#huller">Known gaps, stated openly</a></li>
-        <li><a href="#research">Research and operating model</a></li>
-      </ol>
+    <nav class="page-jumps" aria-label="On this page">
+      <a href="#what-we-check">What we check</a>
+      <a href="#results">What the tests show</a>
+      <a href="#missing">What is still missing</a>
     </nav>
 
-    <section id="princippet">
-      <h2>The principle: evidence over trust</h2>
-      <p>MR SAAS'y is built on the idea that a system should be able to prove that it works, not just run.
-      That applies to our own development too:</p>
-      <ul>
-        <li><strong>No change lands without evidence.</strong> A pull request is not done until its
-        tests, analysis and deploy risk check are green.</li>
-        <li><strong>Recovery is conservative.</strong> If the history cannot prove that an action is
-        safe to repeat, the system refuses to repeat it automatically.</li>
-        <li><strong>Failure states are visible.</strong> The status system separates "not configured"
-        (yellow) from active failures (red), so operators don't mistake an opt-out for a broken service.</li>
-        <li><strong>The numbers are real.</strong> Everything on this page is measured, not a target.</li>
-      </ul>
-    </section>
-
-    <section id="testlandskab">
-      <h2>The test landscape</h2>
-      <p>The tests live in three layers. <strong>804</strong> non-skippable automated tests run every time
-      the gate runs; a further <strong>23</strong> integration tests are environment-gated (they need an
-      actual database or external service and only run where that configuration is present).</p>
+    <section id="what-we-check">
+      <h2>What we check</h2>
+      <p>Every change is tested automatically before anyone can release it. The tests cover the rules,
+      the pages and the release process.</p>
 
       <div class="stat-grid">
         <div class="stat ok"><div class="value">1005</div><div class="label">automated tests in total</div></div>
-        <div class="stat ok"><div class="value">804</div><div class="label">run on every gate</div></div>
-        <div class="stat warn"><div class="value">23</div><div class="label">environment-gated (opt-in)</div></div>
-        <div class="stat ok"><div class="value">176</div><div class="label">web tests, all green</div></div>
+        <div class="stat ok"><div class="value">804</div><div class="label">run on every change</div></div>
+        <div class="stat warn"><div class="value">23</div><div class="label">need a database to run</div></div>
+        <div class="stat ok"><div class="value">176</div><div class="label">browser tests, all green</div></div>
       </div>
 
-      <h3>.NET (xUnit)</h3>
+      <p><strong>804</strong> tests run on every change and cannot be skipped. <strong>23</strong> more
+      need a real database or an external service, so they only run where that is set up. The
+      <strong>176</strong> browser tests check how the pages behave.</p>
+
+      <h3>Tests in .NET</h3>
+      <p>Five projects test the contracts, the control centre, the core and the integrations. Together
+      they make <strong>827</strong> tests.</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label=".NET (xUnit) test projects"><table>
-        <thead><tr><th scope="col">Project</th><th scope="col" class="num">Tests</th><th scope="col" class="num">Skippable</th><th scope="col">Covers</th></tr></thead>
+        <thead><tr><th scope="col">Project</th><th scope="col" class="num">Tests</th><th scope="col" class="num">Can be skipped</th><th scope="col">What it covers</th></tr></thead>
         <tbody>
           <tr><td>Contracts</td><td class="num">37</td><td class="num">0</td><td>Contracts and capabilities</td></tr>
-          <tr><td>ControlCenter</td><td class="num">356</td><td class="num">1</td><td>Web/API behaviour</td></tr>
-          <tr><td>Core</td><td class="num">344</td><td class="num">0</td><td>MOTOR domain</td></tr>
-          <tr><td>Integration</td><td class="num">87</td><td class="num">22</td><td>Event store + outbox against real engines</td></tr>
+          <tr><td>ControlCenter</td><td class="num">356</td><td class="num">1</td><td>Web and API behaviour</td></tr>
+          <tr><td>Core</td><td class="num">344</td><td class="num">0</td><td>The core domain</td></tr>
+          <tr><td>Integration</td><td class="num">87</td><td class="num">22</td><td>The event store and outbox against real engines</td></tr>
           <tr><td>PostHog</td><td class="num">3</td><td class="num">0</td><td>Telemetry adapter</td></tr>
         </tbody>
       </table></div>
-      <p class="note ok">Integration tests run against real engines: PostgreSQL (Marten) by default
-      and KurrentDB as an opt-in legacy store (ADR-013). They run in CI and can be run locally on demand.</p>
+      <p class="note ok">The integration tests run against a real PostgreSQL database. KurrentDB is an
+      optional older store (ADR-013). They run automatically and can also be started locally.</p>
 
-      <h3>Web (Vitest)</h3>
-      <p><strong>42</strong> test files with <strong>176</strong> tests: page behaviour (React Testing Library),
-      projections and pure functions/validation models. Type checking (TypeScript) passes with no errors.</p>
+      <h3>Tests in the browser</h3>
+      <p><strong>176</strong> tests in <strong>42</strong> files check how the pages behave and the rules
+      behind them. The TypeScript check passes with no errors.</p>
 
-      <h3>Release tooling (Node)</h3>
-      <p><strong>25</strong> test cases cover deploy configuration and deploy risk classification,
-      the code that judges whether a change is safe to deploy.</p>
+      <h3>Tests for the release process</h3>
+      <p><strong>25</strong> tests cover the code that judges whether a change is safe to release.</p>
     </section>
 
-    <section id="ci-gates">
-      <h2>Gate checks on every single change</h2>
-      <p>Every pull request has to pass the following checks before it can be merged (enforced by repository protection):</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Checks every pull request must pass"><table>
-        <thead><tr><th scope="col">Check</th><th scope="col">What it catches</th><th scope="col">Status</th></tr></thead>
+    <section id="results">
+      <h2>What the tests show</h2>
+      <p>These are the results from the same day. A green check means it passes right now; it is not a
+      promise about the future.</p>
+
+      <h3>Every change must pass the same checks</h3>
+      <p>A change cannot be merged until all of these are green:</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Checks every change must pass"><table>
+        <thead><tr><th scope="col">Check name</th><th scope="col">What it catches</th><th scope="col">Status</th></tr></thead>
         <tbody>
-          <tr><td>Analyze (C#)</td><td>Static analysis of .NET code</td><td><span class="badge ok">GREEN</span></td></tr>
-          <tr><td>Analyze (TypeScript/JS, Python)</td><td>Static analysis of web and script code</td><td><span class="badge ok">GREEN</span></td></tr>
-          <tr><td>.NET test suites</td><td>804+ tests, from contracts to integration</td><td><span class="badge ok">GREEN</span></td></tr>
-          <tr><td>Control Center web</td><td>176 web tests + type checking</td><td><span class="badge ok">GREEN</span></td></tr>
-          <tr><td>Workers Builds</td><td>Cloudflare Worker builds</td><td><span class="badge ok">GREEN</span></td></tr>
-          <tr><td>Cloudflare Pages</td><td>Web build + deploy</td><td><span class="badge warn">RED ON MAIN</span> (see #gaps)</td></tr>
-          <tr><td>request-copilot-review</td><td>An extra reviewer perspective</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>Analyze (C#)</td><td>Problems in the .NET code</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>Analyze (TypeScript/JS, Python)</td><td>Problems in the web and script code</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>.NET test suites</td><td>804+ tests, from contracts to integrations</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>Control Center web</td><td>176 browser tests and type checking</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>Workers Builds</td><td>The Cloudflare Worker builds</td><td><span class="badge ok">GREEN</span></td></tr>
+          <tr><td>Cloudflare Pages</td><td>The web build and deploy</td><td><span class="badge warn">RED ON MAIN</span> (see below)</td></tr>
+          <tr><td>request-copilot-review</td><td>An extra reviewer looks at the change</td><td><span class="badge ok">GREEN</span></td></tr>
         </tbody>
       </table></div>
-      <p>Locally (and in CI) the gate can run at three levels: <strong>fast</strong> (contracts + type and
-      script checks), <strong>ci</strong> (the .NET and web suites that don't need locked ports) and
-      <strong>full</strong> (everything, including the environment-gated integration tests with throwaway databases).
-      The suite also has sandbox and security checks.</p>
-    </section>
+      <p>The same gate can run at three levels: <strong>fast</strong> (contracts and script checks),
+      <strong>ci</strong> (the suites that do not need fixed ports) and <strong>full</strong> (everything,
+      including the database tests on throwaway databases).</p>
 
-    <section id="repo-beskyttelse">
-      <h2>Repository protection &amp; environments</h2>
-      <p>The main branch is protected by a ruleset ("MR SAAS'y main protection", id
-      <code>21150004</code>), which is continuously reconciled by an idempotent reconciler:</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Main branch ruleset"><table>
+      <h3>The main branch is protected</h3>
+      <p>The main branch only accepts squashed merges, and every required check must be green on the
+      newest commit. Only the organisation admin and one named role can bypass the rules.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Rules for the main branch"><table>
         <thead><tr><th scope="col">Rule</th><th scope="col">Value</th></tr></thead>
         <tbody>
           <tr><td>Merge method</td><td>Squash only</td></tr>
-          <tr><td>Required checks</td><td>All of the above green on the latest head</td></tr>
-          <tr><td>Code coverage</td><td>≥ 35 % (max. drop 80 pp.)</td></tr>
-          <tr><td>Bypass</td><td>Only the organisation admin + one named role level</td></tr>
+          <tr><td>Required checks</td><td>All of the above green on the newest commit</td></tr>
+          <tr><td>Code coverage</td><td>At least 35 %</td></tr>
+          <tr><td>Bypass</td><td>Only the organisation admin and one named role</td></tr>
         </tbody>
       </table></div>
-      <p>Deploy work goes through protected environments. Only high-risk deploys wait for the owner's approval:</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Protected deploy environments"><table>
-        <thead><tr><th scope="col">Environment</th><th scope="col">Approval before deploy</th><th scope="col">Branch policy</th><th scope="col">Risk</th></tr></thead>
+      <p>A high-risk release waits for the owner's approval. Low and medium risk do not.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Approval before a release"><table>
+        <thead><tr><th scope="col">Environment</th><th scope="col">Approval before release</th><th scope="col">Branch</th><th scope="col">Risk</th></tr></thead>
         <tbody>
-          <tr><td><code>live-low</code></td><td>None</td><td>Protected</td><td>Low risk</td></tr>
-          <tr><td><code>live-medium</code></td><td>None</td><td>Protected</td><td>Medium risk</td></tr>
-          <tr><td><code>live-high</code></td><td>Owner approval</td><td>Protected</td><td>High risk</td></tr>
+          <tr><td><code>live-low</code></td><td>None</td><td>Protected</td><td>Low</td></tr>
+          <tr><td><code>live-medium</code></td><td>None</td><td>Protected</td><td>Medium</td></tr>
+          <tr><td><code>live-high</code></td><td>Owner approval</td><td>Protected</td><td>High</td></tr>
         </tbody>
       </table></div>
-      <p class="note ok">The reconciler's <code>--verify</code> mode is green: the ruleset and environments match
-      the desired state exactly, so the configuration does not drift unnoticed.</p>
-    </section>
+      <p class="note ok">A check runs on every change and reports green: the rules and the environments
+      still match what we agreed, so nothing drifts unnoticed.</p>
 
-    <section id="daekning">
-      <h2>Code coverage</h2>
-      <p>Coverage is measured in CI (latest full report) and gives an honest picture: the core is well covered,
-      while new or thin layers are lower. The minimum is enforced by the ruleset (35 %).</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Code coverage by area"><table>
+      <h3>How much of the code the tests touch</h3>
+      <p>Coverage shows how much of the code the tests actually run. The core is well covered; newer
+      and thinner layers are lower. The minimum is 35 %.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Test coverage by area"><table>
         <thead><tr><th scope="col">Area</th><th scope="col" class="num">Lines</th><th scope="col" class="num">Branches</th></tr></thead>
         <tbody>
           <tr><td>ControlCenter + Core + Contracts</td><td class="num">54.2 %</td><td class="num">37.0 %</td></tr>
@@ -190,67 +169,61 @@
           <tr><td>PostHog adapter</td><td class="num">6.4 %</td><td class="num">6.0 %</td></tr>
         </tbody>
       </table></div>
-      <p class="note warn">The low numbers for Contracts and PostHog are perhaps the most exposed
-      places; being low does not mean they are down, it means they need more tests.
-      It is on our open improvement plan.</p>
-    </section>
+      <p class="note warn">The lowest numbers are Contracts (24.9 %) and the PostHog adapter (6.4 %).
+      Low coverage does not mean the code is broken; it means we need more tests there. It is on our
+      improvement plan.</p>
 
-    <section id="dokumentation">
-      <h2>Documentation integrity</h2>
-      <p>We treat documentation as code: an internal link check validates every relative reference,
-      and decisions are recorded in two ADR series (platform + architecture).</p>
+      <h3>Documentation</h3>
+      <p>We check our documentation the same way we check code. Every internal link is verified, and
+      every important decision is written down.</p>
       <ul>
-        <li><strong>0</strong> broken internal documentation links (117 checked across the repo).</li>
-        <li><strong>26</strong> decision records (ADRs); new changes have to cite the right series.</li>
-        <li><strong>99</strong> documentation files in <code>docs/</code>, including a solid onboarding guide (CONTRIBUTING.md).</li>
-        <li>A documentation clean-up in 2026 moved the wording from a legacy event store to the
-        current PostgreSQL/Marten default (ADR-013): 142 → 109 mentions, and the rest are deliberate
-        (history, opt-in mechanics, configuration).</li>
-        <li>No loose TODO/TBD markers in the documentation (only the repo name <code>TBD-APS</code> is a false
-        positive).</li>
+        <li><strong>0</strong> broken internal links (117 checked).</li>
+        <li><strong>26</strong> decision records. A new change has to point to the right record.</li>
+        <li><strong>99</strong> documentation files, including an onboarding guide (CONTRIBUTING.md).</li>
+        <li>A clean-up in 2026 moved the wording from an older event store to the current PostgreSQL
+        default (ADR-013): 142 → 109 mentions, and the rest are deliberate.</li>
+        <li>No loose TODO or TBD markers. The only hit is the repository name <code>TBD-APS</code>.</li>
       </ul>
-    </section>
 
-    <section id="webstatus">
-      <h2>Web surfaces: what is tested, and why</h2>
-      <p>We commit to measuring every web surface. Status as of 12-09-2026:</p>
-      <div class="table-wrap" tabindex="0" role="region" aria-label="Test coverage per web surface"><table>
-        <thead><tr><th scope="col">Surface</th><th scope="col">Test coverage</th></tr></thead>
+      <h3>Web surfaces</h3>
+      <p>Every web surface is measured. Some have their own page tests. The rest are thin views whose
+      real logic lives in shared modules that are tested.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Page tests per web surface"><table>
+        <thead><tr><th scope="col">Surface</th><th scope="col">Page tests</th></tr></thead>
         <tbody>
           <tr><td>Missions, actions, error returns, pull requests, billing</td><td><span class="badge ok">Page tests</span></td></tr>
-          <tr><td>Feature flags (new in 2026)</td><td><span class="badge ok">6 tests</span>: scope, toggle permissions, payload</td></tr>
-          <tr><td>Overview, agents, approvals, agent health, settings, temporal replay, harness history, AI nurse</td><td><span class="badge warn">No page-specific tests</span></td></tr>
+          <tr><td>Feature flags (new in 2026)</td><td><span class="badge ok">6 tests</span>: scope, who may switch, payload</td></tr>
+          <tr><td>Overview, agents, approvals, agent health, settings, replay history, AI nurse</td><td><span class="badge warn">No page tests</span></td></tr>
         </tbody>
       </table></div>
-      <p class="note">The untested surfaces are thin views: their real logic lives in shared,
-      tested modules (status taxonomy, projections, API contracts). Page-specific render tests would
-      be brittle with little benefit, so they are deliberately not written. We reassess when a surface
-      gets real logic.</p>
+      <p class="note">We do not write page tests for thin views that only display shared logic. They
+      would break often and catch little. We look again when a surface gets logic of its own.</p>
     </section>
 
-    <section id="huller">
-      <h2>Known gaps, stated openly</h2>
-      <p>Self-validation is only worth something if it shows what went wrong. Right now these items are open:</p>
+    <section id="missing">
+      <h2>What is still missing</h2>
+      <p>A self-check is only worth something if it also shows what is not good enough. These items are
+      open right now:</p>
       <ul>
-        <li><strong>The Cloudflare Pages deploy is red on main</strong> (as of 12-09-2026). The deployment of
-        that web surface fails in CI while the fix is worked on in a separate branch
-        (<code>fix/cloudflare-factory-isolation</code>). We have chosen to show it, not hide it.</li>
-        <li><strong>Coverage gaps</strong> in Contracts (24.9 %) and the PostHog adapter (6.4 %).</li>
-        <li><strong>8 thin web surfaces</strong> without page-specific tests (see above).</li>
-        <li><strong>Unused projects</strong>: a Cosmos project has no references or tests and
-        is a candidate for removal.</li>
+        <li><strong>The Cloudflare Pages deploy is red on main</strong> (as of 12 September 2026). That
+        web surface fails in CI while the fix is worked on in a separate branch
+        (<code>fix/cloudflare-factory-isolation</code>). We show it instead of hiding it.</li>
+        <li><strong>Coverage is low</strong> in Contracts (24.9 %) and the PostHog adapter (6.4 %).</li>
+        <li><strong>8 thin web surfaces</strong> have no page tests of their own (see above).</li>
+        <li><strong>An unused project</strong>: a Cosmos project has no references and no tests, and is a
+        candidate for removal.</li>
       </ul>
-      <p>Our approach is to close gaps in order of priority, not to claim there are none.
-      This artefact is updated when the numbers change.</p>
+      <p>We close the gaps in priority order. This page is updated when the numbers change.</p>
     </section>
 
     <section id="research">
-      <h2>Research and operating model</h2>
-      <p>The self-validation evidence sits beside a wider operating model: explicit ownership, separate
-      production and approval, staged decision gates and evaluation across safety, data quality, workload,
-      adoption and maintainability.</p>
-      <p><a href="/research/">Read the principles, decision gates and research papers</a>. The papers are
-      research and design proposals, not clinical validation or completed customer due diligence.</p>
+      <h2>Research and how we work</h2>
+      <p>Our self-check sits next to a wider way of working: a named owner for every area, production
+      kept apart from approval, decisions taken in steps, and an evaluation of safety, data quality,
+      workload, adoption and maintainability.</p>
+      <p><a href="/research/">Read the principles, the decision steps and the research papers</a>. The
+      papers are research and design proposals, not clinical validation or completed customer due
+      diligence.</p>
     </section>
     </div>
   </main>
