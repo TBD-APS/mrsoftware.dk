@@ -1,0 +1,57 @@
+import schema from '../vendor/boney/cms-v1/schema.json' with { type: 'json' };
+import { CmsError } from '../vendor/boney/cms-v1/worker.js';
+import { object, operations } from './editorial-operations.mjs';
+
+const supportedVersions = ['2025-11-25', '2025-06-18'];
+const prefix = 'cms_v1_';
+const tools = Array.from(operations, ([operation, { permission, schema: definition, description }]) => {
+  const write = permission !== 'read';
+  const base = schema.$defs[definition];
+  return {
+    name: prefix + operation,
+    description: write ? `${description} Show the preview to the person and wait for their explicit confirmation before using the token.` : description,
+    inputSchema: {
+      ...base, $defs: schema.$defs,
+      ...(write && {
+        required: base.required.filter(key => key !== 'idempotencyKey'),
+        properties: { ...base.properties, confirmationToken: { type: 'string', maxLength: 80 } },
+      }),
+    },
+    annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: true, openWorldHint: false },
+  };
+});
+
+export async function handleEditorialMcp(message, call, protocolVersion, respond) {
+  const error = (code, message, id = null, status = 200) => respond({ jsonrpc: '2.0', id, error: { code, message } }, status);
+  if (protocolVersion !== null && !supportedVersions.includes(protocolVersion)) {
+    return error(-32600, 'Unsupported MCP protocol version', null, 400);
+  }
+  if (!object(message) || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+    return error(-32600, 'Invalid Request', null, 400);
+  }
+  if (!Object.hasOwn(message, 'id') && message.method.startsWith('notifications/')) return respond(null, 202);
+  const { id, method, params } = message;
+  if (typeof id !== 'string' && !Number.isSafeInteger(id)) return error(-32600, 'Invalid Request', null, 400);
+  const success = result => respond({ jsonrpc: '2.0', id, result });
+  if (method === 'initialize') {
+    if (typeof params?.protocolVersion !== 'string') return error(-32602, 'Invalid params', id);
+    return success({
+      protocolVersion: supportedVersions.includes(params.protocolVersion) ? params.protocolVersion : supportedVersions[0],
+      capabilities: { tools: {} }, serverInfo: { name: 'mrsoftware-editorial-cms', version: '1.0.0' },
+    });
+  }
+  if (method === 'ping') return success({});
+  if (method === 'tools/list') return success({ tools });
+  if (method !== 'tools/call') return error(-32601, 'Method not found', id);
+  if (typeof params?.name !== 'string' || !params.name.startsWith(prefix) || !object(params.arguments)) {
+    return error(-32602, 'Invalid params', id);
+  }
+  try {
+    const result = await call('mcp', params.name.slice(prefix.length), params.arguments);
+    return success({ content: [{ type: 'text', text: JSON.stringify(result) }] });
+  } catch (exception) {
+    if (!(exception instanceof CmsError)) throw exception;
+    const result = { error: { code: exception.code } };
+    return success({ isError: true, content: [{ type: 'text', text: JSON.stringify(result) }] });
+  }
+}

@@ -1,6 +1,6 @@
 # Editorial CMS contract source
 
 Copied from `contracts/cms/v1` at Boney commit
-`702ab4836ed86f20fd605e2a07b25e50c02f5eb9`. The Worker implementation,
+`c6bd02ed50778952f29497a2cc6f430d69d8aab5`. The Worker implementation,
 schema and synthetic fixtures form one versioned snapshot. Use the files
 together when updating this adapter.

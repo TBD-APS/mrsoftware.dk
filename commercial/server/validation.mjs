@@ -138,10 +138,10 @@ function active(value) {
   return value;
 }
 
-export async function readJson(request) {
-  const limit = 65536;
+export async function readJson(request, { limit = 65536, parse = JSON.parse, oversizeStatus = 400 } = {}) {
+  const tooLarge = () => { throw new HttpError(oversizeStatus, 'Request body is too large.'); };
   const declaredLength = request.headers.get('Content-Length');
-  if (declaredLength && Number(declaredLength) > limit) invalid('Request body is too large.');
+  if (declaredLength && Number(declaredLength) > limit) tooLarge();
   if (!request.body) invalid('A JSON request body is required.');
   const reader = request.body.getReader();
   let size = 0;
@@ -153,14 +153,14 @@ export async function readJson(request) {
       size += value.byteLength;
       if (size > limit) {
         await reader.cancel();
-        invalid('Request body is too large.');
+        tooLarge();
       }
       chunks.push(value);
     }
     const bytes = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    return parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch (error) {
     if (error instanceof HttpError) throw error;
     invalid('Request body must be valid JSON.');

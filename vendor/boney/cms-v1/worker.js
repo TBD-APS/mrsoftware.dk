@@ -34,6 +34,7 @@ const inputs = new Map([
   ['approve', ['document', 'expectedVersion', 'idempotencyKey', 'revision']],
   ['publish', ['document', 'expectedVersion', 'idempotencyKey', 'revision']],
   ['rollback', ['document', 'expectedVersion', 'idempotencyKey', 'revision', 'expectedPublishedRevision', 'reason']],
+  ['withdraw', ['document', 'expectedVersion', 'idempotencyKey', 'expectedPublishedRevision', 'reason']],
 ]);
 
 function canonical(value) {
@@ -96,7 +97,8 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
   async function dispatch(action, args, resolveGrant, confirmed) {
     require(inputs.has(action), 'unknown_operation');
     require(shape(args, inputs.get(action), action === 'draft' ? ['reason'] : []), 'invalid_request');
-    const { document, revision } = args;
+    const { document } = args;
+    const revision = action === 'withdraw' ? args.expectedPublishedRevision : args.revision;
     checkAddress(document);
     const actor = await resolveGrant(document.scope);
     require(typeof actor?.subject === 'string' && actor.subject.trim(), 'sign_in_required');
@@ -124,9 +126,10 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
 
     require(confirmed, 'confirmation_required');
     const { expectedVersion, expectedPublishedRevision = null, idempotencyKey: key, reason = null } = args;
+    const guardsPublic = action === 'rollback' || action === 'withdraw';
     require(idempotencyKey(key) && (revisionId(expectedVersion) || action === 'draft' && expectedVersion === null) &&
       (action === 'draft' || revisionId(revision)) && (reason === null || text(reason, 240)) &&
-      (action !== 'rollback' || revisionId(expectedPublishedRevision) && text(reason, 240)), 'invalid_request');
+      (!guardsPublic || revisionId(expectedPublishedRevision) && text(reason, 240)), 'invalid_request');
     const feature = action === 'draft' ? 'cms.authoring' : 'cms.publish';
     require(await policy.isEnabled?.(document, feature) === true, 'feature_disabled');
     const content = action === 'draft' && args.content != null
@@ -144,7 +147,7 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
         require(existing.fingerprint === fingerprint, 'idempotency_key_reused');
         return structuredClone(existing.result);
       }
-      require(state.version === expectedVersion && (action !== 'rollback' || state.published === expectedPublishedRevision), 'stale_version');
+      require(state.version === expectedVersion && (!guardsPublic || state.published === expectedPublishedRevision), 'stale_version');
       const at = now();
       const next = transition(document, state, action, revision, args.content, actor.subject, at, reason);
       const result = { version: crypto.randomUUID(), revision: next.revision, publishedRevision: next.state.published };
@@ -165,8 +168,10 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
         content: structuredClone({ da: null, en: null, ...content }) };
       return { revision: id, state: { ...state, draft: id, revisions: [...state.revisions, draft] } };
     }
+    if (action === 'withdraw') return { revision, state: { ...state, published: null, approved: null } };
     const target = find(state, revision);
     require(target, 'revision_not_found');
+    require(!state.audit.some(item => item.action === 'withdraw' && item.revision === revision), 'withdrawn_revision');
     checkContent(document, target.content, true);
     if (action === 'rollback') {
       require(state.published !== revision && state.audit.some(item => item.action === 'publish' && item.revision === revision),
@@ -186,6 +191,13 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
 
   return {
     readPublished,
+    async readPublic(document, locale) {
+      try { return await readPublished(document, locale); }
+      catch (error) {
+        if (error instanceof CmsError && (error.code === 'store_unavailable' || error.code === 'invalid_content')) return null;
+        throw error;
+      }
+    },
     callApi: (action, args, grant) => dispatch(action, args, grant, true),
     callMcp: (tool, args, grant, confirmed) => {
       require(tool.startsWith('cms_v1_'), 'unknown_operation');

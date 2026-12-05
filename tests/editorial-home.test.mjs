@@ -45,7 +45,9 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
     const response = await send(route, { headers: { 'If-None-Match': '"static-version"' } });
     assert.equal(response.headers.get('X-Cms-Home-Revision'), first.revision);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    assert.ok((await response.text()).includes(fixtures.hero[locale].heading));
+    const html = await response.text();
+    assert.ok(html.includes(fixtures.hero[locale].heading));
+    assert.ok(html.includes(`href="${fixtures.hero[locale].cta.path}">${fixtures.hero[locale].cta.label}</a>`));
   }
   const changed = {
     da: { ...fixtures.hero.da, heading: 'En nyere godkendt overskrift' },
@@ -95,7 +97,9 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   await send('/__fixture/available', { method: 'POST' });
   for (const reader of ['first', 'second', 'cold']) await serving(reader, first.revision, fixtures.hero);
   const caseDocument = { ...document, entry: 'workslip-case' };
-  const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, block]));
+  const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, {
+    ...block, link: { label: block.heading, path: fixtures.hero[locale].cta.path },
+  }]));
   const caseDraft = await call('draft', { document: caseDocument, expectedVersion: null, idempotencyKey: 'case-001', content: caseContent });
   const caseApproval = await call('approve', {
     document: caseDocument, expectedVersion: caseDraft.version, revision: caseDraft.revision, idempotencyKey: 'case-002',
@@ -105,7 +109,9 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   }, 'publisher');
   const pageWithCase = await send('/da/');
   assert.equal(pageWithCase.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
-  assert.ok((await pageWithCase.text()).includes(caseContent.da.heading));
+  const caseHtml = await pageWithCase.text();
+  assert.ok(caseHtml.includes(caseContent.da.body));
+  assert.ok(caseHtml.includes(`href="${caseContent.da.link.path}">${caseContent.da.link.label}</a>`));
   for (const { entry, content } of fixtures.invalid) {
     const invalid = entry === 'home' ? document : caseDocument;
     const current = await call('read', { document: invalid });

@@ -1,4 +1,5 @@
 import { createCms } from '../vendor/boney/cms-v1/worker.js';
+import { createD1EditorialStore } from './d1-store.mjs';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
@@ -20,7 +21,7 @@ export function createHomeEditorialCms(store, isEnabled) {
 export function withEditorialHome(next, cms) {
   async function read(entry, locale) {
     try {
-      return await cms.readPublished({ scope: editorialScope, entry }, locale);
+      return await cms.readPublic({ scope: editorialScope, entry }, locale);
     } catch {
       // Only a current authoritative read may authorize public content. A prior
       // revision may have been rolled back or withdrawn in another instance.
@@ -55,16 +56,32 @@ export function withEditorialHome(next, cms) {
     if (hero) {
       render('#hero-heading > span', hero.block.heading);
       render('#hero-heading > em', hero.block.emphasis);
-      render('.workflow-hero .hero-actions > a.button-secondary', hero.block.cta.label, hero.block.cta.path);
+      render('.workflow-hero .hero-actions > a.button-primary', hero.block.cta.label, hero.block.cta.path);
       headers.set('X-Cms-Home-Revision', hero.revision);
     }
     if (story) {
       render('#results-heading', story.block.heading);
-      render('#results .result-caption', story.block.body);
-      if (story.block.link) render('#results a.text-link', story.block.link.label, story.block.link.path);
+      let firstParagraph = true;
+      rewriter.on('#results .copy > p.lead', {
+        element(element) {
+          if (firstParagraph) element.setInnerContent(story.block.body);
+          else element.remove();
+          firstParagraph = false;
+        },
+      });
+      if (story.block.link) render('#results .text-link > a', story.block.link.label, story.block.link.path);
+      else rewriter.on('#results .text-link', { element(element) { element.remove(); } });
       headers.set('X-Cms-Case-Revision', story.revision);
     }
     const html = new Response(source.body, { status: source.status, headers });
     return request.method === 'HEAD' || !hero && !story ? html : rewriter.transform(html);
+  };
+}
+
+export function withStoredEditorialHome(next) {
+  return (request, env, context) => {
+    if (env.CMS_PUBLIC_ENABLED !== 'true') return next(request, env, context);
+    const cms = createHomeEditorialCms(createD1EditorialStore(env.EDITORIAL_CMS));
+    return withEditorialHome(next, cms)(request, env, context);
   };
 }
