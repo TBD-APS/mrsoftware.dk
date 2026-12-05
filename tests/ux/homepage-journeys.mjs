@@ -1,5 +1,12 @@
 export const homepageJourneys = [
   {
+    id: 'understand-configured-suite',
+    task: 'Understand Authy and the customer-specific product suite',
+    budget: 1,
+    target: '#foundation',
+    expectedHeading: /One suite, configured for your business/,
+  },
+  {
     id: 'understand-company',
     task: 'Understand MR Software on arrival',
     budget: 0,

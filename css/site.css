@@ -1171,3 +1171,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .workslip-step { max-width: 660px; }
   .workslip-frame { aspect-ratio: auto; }
 }
+
+/* Customer configuration uses the existing company cards at both widths. */
+.authy-suite { margin-top: 3rem; }
+.authy-suite > h3 { font-size: clamp(1.5rem, 3vw, 2rem); }
+.authy-suite > p { max-width: 70ch; }
