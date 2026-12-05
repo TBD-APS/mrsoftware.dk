@@ -128,11 +128,13 @@ does not authorize them.
    Worker/domain release permissions plus D1/Access read permissions for
    preflight. Remove inherited production secrets rather than silently falling
    back to them. Keep login lists out of static assets and committed examples.
-3. Rasmus merges the reviewed stack. Dispatch **Release owner-merged commercial
-   app** on exact current `main`, explicitly choosing `initial` for the first
-   release. The existing `verifyRelease()` checks the exact PR/main SHA and
-   Rasmus's immutable merger id. Preflight only reads dedicated D1/schema,
-   Access app/audience/exact policy and fresh Worker collision evidence. An
+3. Rasmus merges the reviewed stack and starts a fresh **Release owner-merged
+   commercial app** dispatch on exact current `main`, choosing `update` for an
+   existing Worker and `initial` for the first release. Both jobs require the
+   original attempt. After an uncertain outcome, reconcile the receipt before
+   starting another dispatch. The existing `verifyRelease()` checks the exact
+   PR/main SHA and Rasmus's immutable merger id. Preflight only reads dedicated
+   D1/schema, Access app/audience/exact policy and fresh Worker collision evidence. An
    existing Worker stops initial mode; inspect it before selecting `update`.
 4. Verify the commercial receipt: exact uploaded version at 100% traffic and
    successful GET-only smoke of public catalogue, compiled pages/dependencies,
