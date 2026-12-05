@@ -34,7 +34,16 @@ export function withEditorialHome(next, cms) {
     }
     const cached = lastPublished.get(key);
     if (cached && cached.sequence > sequence) return cached.published;
-    lastPublished.set(key, { sequence, published });
+    if (published) {
+      lastPublished.set(key, { sequence, published });
+    } else {
+      // Both locales share a publication pointer. Clear stale fallbacks for this entry.
+      for (const language of ['da', 'en']) {
+        const sibling = language + '/' + entry;
+        if ((lastPublished.get(sibling)?.sequence ?? 0) <= sequence)
+          lastPublished.set(sibling, { sequence, published: null });
+      }
+    }
     return published;
   }
 

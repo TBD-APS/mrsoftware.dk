@@ -90,6 +90,7 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   const unavailable = await send('/da/');
   assert.ok((await unavailable.text()).includes(caseContent.da.heading));
   assert.equal(unavailable.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.equal(unavailable.headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await runtime.dispatchFetch('https://dashboard.mrsoftware.dk/')).headers.get('ETag'), '"static-version"');
 });
