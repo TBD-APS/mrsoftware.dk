@@ -28,6 +28,10 @@ const grants = new Map([['reader', reader], ['editor', editor], ['publisher', pu
 export default {
   async fetch(request) {
     const { pathname } = new URL(request.url);
+    if (pathname === '/__fixture/corrupt' && request.method === 'POST') {
+      state.get('home-hero').published = 'missing';
+      return new Response(null, { status: 204 });
+    }
     if (pathname === '/__fixture/unavailable' && request.method === 'POST') {
       offline = true;
       return new Response(null, { status: 204 });

@@ -31,12 +31,13 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   const draft = await call('draft', { expectedVersion: null, idempotencyKey: 'draft-001', content: fixtures.hero });
   assert.equal((await call('preview', { revision: draft.revision }, 'reader', 'mcp')).locales[0].proposed.heading, fixtures.hero.da.heading);
   assert.deepEqual(await call('read', {}, 'anonymous'), { error: { code: 'sign_in_required' } });
-  assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
+  const freshPage = await send('/');
+  assert.equal(freshPage.headers.get('X-Cms-Home-Revision'), null);
+  assert.equal(await freshPage.text(), await readFile(new URL('../index.html', import.meta.url), 'utf8'));
   const approved = await change('approve', draft, 'approve-1');
   assert.equal((await send('/da/')).headers.get('X-Cms-Home-Revision'), null);
   const first = await change('publish', approved, 'publish-1');
   assert.deepEqual(first, await change('publish', approved, 'publish-1'));
-  const staticEnglish = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   for (const [locale, route] of [['da', '/da/'], ['en', '/']]) {
     const response = await send(route, { headers: { 'If-None-Match': '"static-version"' } });
     assert.equal(response.headers.get('X-Cms-Home-Revision'), first.revision);
@@ -80,9 +81,15 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
     }), { error: { code: 'invalid_content' } });
   }
 
-  await send('/__fixture/unavailable', { method: 'POST' });
+  await send('/__fixture/corrupt', { method: 'POST' });
   const fallback = await send('/');
   assert.equal(fallback.headers.get('X-Cms-Home-Revision'), null);
-  assert.equal(await fallback.text(), staticEnglish);
+  assert.equal(fallback.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.match(await fallback.text(), /Get orders and jobs/);
+  await send('/__fixture/unavailable', { method: 'POST' });
+  const unavailable = await send('/da/');
+  assert.ok((await unavailable.text()).includes(caseContent.da.heading));
+  assert.equal(unavailable.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await runtime.dispatchFetch('https://dashboard.mrsoftware.dk/')).headers.get('ETag'), '"static-version"');
 });

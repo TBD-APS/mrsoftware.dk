@@ -1,4 +1,4 @@
-import { createCms } from '../vendor/boney/cms-v1/worker.js';
+import { CmsError, createCms } from '../vendor/boney/cms-v1/worker.js';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
@@ -18,6 +18,26 @@ export function createHomeEditorialCms(store, isEnabled) {
 
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
 export function withEditorialHome(next, cms) {
+  const lastPublished = new Map();
+  let attempt = 0;
+
+  async function read(entry, locale, sequence) {
+    const key = locale + '/' + entry;
+    let published;
+    try {
+      published = await cms.readPublished({ scope: editorialScope, entry }, locale);
+    } catch (error) {
+      // A refused revision must fall back to the template. A store outage may use already validated public copy.
+      if (!(error instanceof CmsError) || error.code === 'store_unavailable')
+        return lastPublished.get(key)?.published ?? null;
+      published = null;
+    }
+    const cached = lastPublished.get(key);
+    if (cached && cached.sequence > sequence) return cached.published;
+    lastPublished.set(key, { sequence, published });
+    return published;
+  }
+
   return async (request, env, context) => {
     const url = new URL(request.url);
     const locale = url.pathname === '/' ? 'en' : url.pathname === '/da/' ? 'da' : null;
@@ -34,9 +54,8 @@ export function withEditorialHome(next, cms) {
     const headers = new Headers(source.headers);
     for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
     headers.set('Cache-Control', 'no-store');
-    const projections = await Promise.allSettled(Object.keys(entries).map(entry =>
-      cms.readPublished({ scope: editorialScope, entry }, locale)));
-    const [hero, story] = projections.map(result => result.status === 'fulfilled' ? result.value : null);
+    const sequence = ++attempt;
+    const [hero, story] = await Promise.all(Object.keys(entries).map(entry => read(entry, locale, sequence)));
     const rewriter = new HTMLRewriter();
     const render = (selector, text, path) => rewriter.on(selector, {
       element(element) {

@@ -9,8 +9,9 @@ variant and a template slot before this adapter accepts it.
 
 The published revision for each block is carried in its own response header.
 The opt-in handler uses uncached HTML and omits static validators so an asset
-ETag cannot hide a content change. Empty, invalid or unavailable content uses
-the bundled page for that block.
+ETag cannot hide a content change. A Worker with a prior valid public result
+can use it during a temporary store outage. Cold or invalid content uses the
+bundled page. The fallback holds one result per confirmed entry and locale.
 
 Run `node --test tests/editorial-home.test.mjs` after a normal dependency
 installation. The test runs a bundled Worker with synthetic, process-local
