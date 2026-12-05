@@ -1,0 +1,14 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "tradey-legal",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-05",
+  "account_id": "9dd0c66615faab3122f01b14ebe3bbdd",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "tradey.cloud/privacy-policy*", "zone_name": "tradey.cloud" },
+    { "pattern": "tradey.cloud/terms-of-service*", "zone_name": "tradey.cloud" },
+    { "pattern": "tradey.cloud/data-deletion*", "zone_name": "tradey.cloud" }
+  ]
+}
