@@ -75,6 +75,7 @@ if (form && result) {
       form.reset();
       result.textContent = translate(received).replace('{reference}', () => payload.reference);
       pending = null;
+      (window.dataLayer ??= []).push({ event: 'demo_enquiry_submitted' });
     } catch {
       result.textContent = translate(unconfirmed);
     } finally {
