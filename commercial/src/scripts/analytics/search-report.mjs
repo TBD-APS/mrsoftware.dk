@@ -86,7 +86,10 @@ export function answerQuestion(question, rows, history = []) {
     if (paths.length) return unknownQuery;
     if (/uden|ikke brand|non brand/.test(phrase)) return 'Rapporten indeholder udvalgte søgeord. Det samlede antal klik og visninger fra søgninger uden virksomheds- eller produktnavne er ukendt.';
     const named = queries.filter(row => normalize(row.subject).replaceAll(' ', '') === 'mrsoftware');
-    if (/firmanavn|virksomhedsnavn|navnevariant|brand/.test(phrase) && named.length) return `De viste varianter af MR Software gav tilsammen ${metric(named.reduce((sum, row) => sum + row.clicks, 0))} klik på hele domænet.`;
+    if (/firmanavn|virksomhedsnavn|navnevariant|brand/.test(phrase) && named.length) {
+      if (named.some(row => row.clicks == null)) return 'Det samlede antal klik for de viste varianter af MR Software er ukendt, fordi nogle klikmålinger mangler.';
+      return `De viste varianter af MR Software gav tilsammen ${metric(named.reduce((sum, row) => sum + row.clicks, 0))} klik på hele domænet.`;
+    }
     if (!queries.length) return 'Der er ingen søgeord i denne måling.';
     const ranked = [...queries].sort((a,b) => /visning|eksponering/.test(phrase) ? b.impressions - a.impressions : b.clicks - a.clicks);
     return 'På hele domænet omfatter målingen ' + ranked.slice(0, 5).map(row => `“${row.subject}” (${metric(row.clicks)} klik, ${metric(row.impressions)} visninger)`).join(', ') + '.';
