@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/css/mini-demo.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/development-overview.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/development-overview.js" defer></script>
   <script type="application/ld+json">
 {
@@ -98,7 +99,7 @@
   <main id="main">
     <section class="hero workflow-hero" aria-labelledby="hero-heading">
       <div class="page-width">
-        <div class="hero-grid">
+        <div class="hero-grid editorial-hero-grid">
           <div class="hero-copy">
             <p class="label">Softwarehus i Aarhus</p>
             <h1 id="hero-heading"><span>Software til VVS</span> <em>og fragt.</em></h1>
@@ -109,8 +110,16 @@
                 <div id="try-mini-demo" class="hero-demo-link" data-link-list-from="home-demo-entry" data-link-list-heading=""><a href="/da/demo/#mini-demo">Prøv den korte gennemgang</a></div>
               </div>
             </div>
+            <nav id="customer-stories" class="make-workflow hero-case-links" aria-label="Kundecases" data-link-list-from="home-customer-paths" data-link-list-heading=""><a href="/da/stories/the-job/">VVS: Timer og KLS-dokumentation fra montøren</a><a href="/da/stories/the-shipment/">Fragt: Overblik over forsendelser uden jagt i mailtråde</a></nav>
           </div>
-          <nav id="customer-stories" class="make-workflow hero-case-links" aria-label="Kundecases" data-link-list-from="home-customer-paths" data-link-list-heading=""><a href="/da/stories/the-job/">VVS: Timer og KLS-dokumentation fra montøren</a><a href="/da/stories/the-shipment/">Fragt: Overblik over forsendelser uden jagt i mailtråde</a></nav>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/home-compact.cc7ae4466ecd.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/home-wide.f1c7605de7cc.webp" width="1120" height="700" alt="Illustration af en trailer ved en læsserampe" decoding="async" fetchpriority="high">
+              </picture>
+            </div>
+          </figure>
         </div>
         <div class="company-jump-links contact-actions"><a href="#foundation">Hvorfor vælge os?</a><a href="#who">Mød Rasmus og William</a></div>
       </div>

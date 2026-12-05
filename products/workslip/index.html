@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -90,7 +92,7 @@
     <section class="product-hero on-dark page-hero" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/#solutions">Use cases</a> · Workslip</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Live</span><span>Trades and field service</span></p>
             <h1 class="blur-in" id="product-heading"><span style="--i:0">Record</span> <span style="--i:1">work</span> <span style="--i:2">on</span> <span style="--i:3">site.</span> <span style="--i:4">Approve</span> <span style="--i:5">it</span> <span style="--i:6">in</span> <span style="--i:7">the</span> <span style="--i:8">office.</span></h1>
@@ -105,16 +107,28 @@
               <a class="button button-secondary" href="/contact/#book-demo">Request a walkthrough</a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="workslip" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Workslip · Job timeline</strong></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-recorded"><strong>Job created</strong><span>Office, 08:12</span></li>
-              <li class="is-recorded"><strong>Checklist completed</strong><span>On site, 10:40</span></li>
-              <li class="is-recorded"><strong>6 photos attached</strong><span>On site, 10:42</span></li>
-              <li class="is-next"><strong>Approval</strong><span>Waiting for the office</span></li>
-            </ol>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/workslip.b947ad7efd3a.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/workslip-compact.4efe8011ca9e.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp" width="1120" height="700" alt="Illustration of a tradesperson holding a phone and a clipboard beside exposed pipes" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
+              <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <figcaption class="hero-media-caption" id="hero-film-caption">A short illustration of a tradesperson recording work on a phone.</figcaption>
+            <p class="hero-media-error" role="status" data-label-video-error="The clip could not be played. Try again."></p>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="workslip" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Workslip · Job timeline</strong></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-recorded"><strong>Job created</strong><span>Office, 08:12</span></li>
+            <li class="is-recorded"><strong>Checklist completed</strong><span>On site, 10:40</span></li>
+            <li class="is-recorded"><strong>6 photos attached</strong><span>On site, 10:42</span></li>
+            <li class="is-next"><strong>Approval</strong><span>Waiting for the office</span></li>
+          </ol>
+        </figure>
         <div class="commercial-entrypoints" data-related-from="workslip" data-related-heading="Try it yourself"><section class="related-links" aria-labelledby="related-workslip"><h2 id="related-workslip">Try it yourself</h2><ul><li><a class="related-link" href="/demos/workslip/"><span class="related-link-title">Try Workslip</span><span class="related-link-summary">Open an interactive example with safe sample records.</span></a></li><li><a class="related-link" href="/pricing/workslip/"><span class="related-link-title">To be agreed</span><span class="related-link-summary">Compare options and request a quote.</span></a></li><li><a class="related-link" href="/stories/the-job/"><span class="related-link-title">Read the plumbing customer story</span><span class="related-link-summary">The office sees what the field already recorded.</span></a></li></ul></section></div>
       </div>
     </section>

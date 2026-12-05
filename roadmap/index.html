@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/visual-workflows.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/site.js" defer></script>
   <script src="/js/roadmap.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -54,14 +55,26 @@
   <main id="main">
     <div class="page-hero on-light roadmap-hero">
       <div class="page-width">
-        <h1>See what is built and what comes next.</h1>
-        <p class="lead">This page shows what we have built, what we are building and what is planned. A feature marked Developed is built, but it may not be live in your setup yet. Follow the links to try what you can.</p>
-        <p class="roadmap-note">The counts cover published features. They do not measure how many customers use a feature.</p>
-        <nav class="roadmap-jumps" aria-label="Roadmap sections">
-          <a href="#greeny-showcase">Try the Greeny example</a>
-          <a href="#boney-modules">See what the products share</a>
-          <a href="#roadmap-packages">See features by product</a>
-        </nav>
+        <div class="editorial-hero-grid">
+          <div>
+            <h1>See what is built and what comes next.</h1>
+            <p class="lead">This page shows what we have built, what we are building and what is planned. A feature marked Developed is built, but it may not be live in your setup yet. Follow the links to try what you can.</p>
+            <p class="roadmap-note">The counts cover published features. They do not measure how many customers use a feature.</p>
+            <nav class="roadmap-jumps" aria-label="Roadmap sections">
+              <a href="#greeny-showcase">Try the Greeny example</a>
+              <a href="#boney-modules">See what the products share</a>
+              <a href="#roadmap-packages">See features by product</a>
+            </nav>
+          </div>
+          <figure class="hero-media" aria-hidden="true">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/roadmap-compact.f4e90816736b.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/roadmap-wide.e33ae025b466.webp" width="1120" height="700" alt="" decoding="async">
+              </picture>
+            </div>
+          </figure>
+        </div>
       </div>
     </div>
     <div class="roadmap-body page-width">

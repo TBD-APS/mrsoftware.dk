@@ -330,7 +330,7 @@ test('The hero keeps its message and actions visible without waiting for media o
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
-    await context.route('**/assets/hero/*', route => route.abort());
+    await context.route('**/assets/hero/**', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
     await expect(page.locator('#hero-heading')).toHaveAccessibleName('Software for plumbing and freight.');

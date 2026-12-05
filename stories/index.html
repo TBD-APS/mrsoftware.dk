@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/stories/">
@@ -54,9 +55,21 @@
     <section class="product-hero on-dark page-hero" aria-labelledby="stories-title">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · Stories</p>
-        <h1 id="stories-title">See how the work moves from person to person.</h1>
-        <p class="lead">A buyer writes. A technician is on site. A trailer is already on the road. The software is built to be there for that day, and to keep the record in one place.</p>
-        <p class="story-label">These are the working days the products are built for. They are not a quote from a named customer, and they are not a measured saving.</p>
+        <div class="editorial-hero-grid">
+          <div>
+            <h1 id="stories-title">See how the work moves from person to person.</h1>
+            <p class="lead">A buyer writes. A technician is on site. A trailer is already on the road. The software is built to be there for that day, and to keep the record in one place.</p>
+            <p class="story-label">These are the working days the products are built for. They are not a quote from a named customer, and they are not a measured saving.</p>
+          </div>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/stories-compact.e8369cde0bea.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/stories-wide.a23c7f6e08b3.webp" width="1120" height="700" alt="Illustration of two colleagues passing paperwork across a workbench" decoding="async">
+              </picture>
+            </div>
+          </figure>
+        </div>
       </div>
     </section>
 

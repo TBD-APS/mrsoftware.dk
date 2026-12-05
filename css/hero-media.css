@@ -1,0 +1,76 @@
+.editorial-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4);
+}
+
+.home .workflow-hero .editorial-hero-grid { gap: var(--s4) clamp(24px, 4vw, 64px); }
+.editorial-hero-grid .hero-case-links { margin-block-start: var(--s3); padding: 0; border: 0; background: transparent; }
+.editorial-hero-grid .hero-case-links a { min-height: 44px; padding-block: 8px; }
+.product-hero .editorial-hero-grid + .product-timeline { margin-block-start: var(--s5); }
+
+.hero-media { min-width: 0; margin: 0; }
+.hero-media-frame {
+  position: relative;
+  aspect-ratio: 8 / 5;
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.hero-media-frame picture, .hero-media-frame img, .hero-media-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.hero-media-frame img { object-fit: cover; }
+.hero-media-frame video {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  background: var(--ink);
+}
+.hero-media-play {
+  position: absolute;
+  inset-block-end: var(--s2);
+  inset-inline-start: var(--s2);
+  padding-inline: var(--s2);
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--hairline-dark-strong);
+  cursor: pointer;
+}
+.hero-media-play[aria-disabled="true"] { cursor: progress; }
+.hero-media-play-icon {
+  width: .625rem;
+  height: .75rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.hero-media [hidden] { display: none; }
+.hero-media-caption, .hero-media-error {
+  color: var(--muted-on-light);
+  font-size: .875rem;
+  margin-block-start: var(--s1);
+}
+.hero-media-error:empty { margin: 0; }
+
+@media (min-width: 861px) {
+  .editorial-hero-grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 64px); }
+}
+@media (min-width: 1001px) {
+  .editorial-hero-grid + .product-timeline .product-timeline-stages {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--s2);
+  }
+  .editorial-hero-grid + .product-timeline .product-timeline-stages li + li { margin: 0; }
+  .editorial-hero-grid + .product-timeline .product-timeline-stages li + li::after { content: none; }
+}
+@media (max-width: 760px) {
+  .hero-media-frame { aspect-ratio: 4 / 3; }
+  .hero-media-play { inset-block-start: var(--s2); inset-block-end: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-media-play { transition: none; }
+}

@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -90,7 +92,7 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/#solutions">Use cases</a> · Shippy</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Preview</span><span>Freight forwarding</span></p>
             <h1 class="blur-in" id="product-heading"><span style="--i:0">Keep</span> <span style="--i:1">shipping</span> <span style="--i:2">documents</span> <span style="--i:3">with</span> <span style="--i:4">the</span> <span style="--i:5">shipment.</span></h1>
@@ -106,16 +108,28 @@
               <a class="button button-secondary" href="/integrations/">See integrations</a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="shippy" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Shippy · Purchase order timeline</strong></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-recorded"><strong>Order received</strong><span>Sample order</span></li>
-              <li class="is-recorded"><strong>Approval</strong><span>Assigned forwarder</span></li>
-              <li class="is-current"><strong>Booked</strong><span>Simulated</span></li>
-              <li class="is-next"><strong>Delivered</strong><span>Planned</span></li>
-            </ol>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/shippy.b4a9a75d7251.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp" width="1120" height="700" alt="Illustration of a crane lifting a container at a freight terminal" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
+              <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <figcaption class="hero-media-caption" id="hero-film-caption">A container is lowered onto a truck. A check mark illustrates a shipment update.</figcaption>
+            <p class="hero-media-error" role="status" data-label-video-error="The clip could not be played. Try again."></p>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="shippy" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Shippy · Purchase order timeline</strong></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-recorded"><strong>Order received</strong><span>Sample order</span></li>
+            <li class="is-recorded"><strong>Approval</strong><span>Assigned forwarder</span></li>
+            <li class="is-current"><strong>Booked</strong><span>Simulated</span></li>
+            <li class="is-next"><strong>Delivered</strong><span>Planned</span></li>
+          </ol>
+        </figure>
         <div class="commercial-entrypoints" data-related-from="shippy" data-related-heading="Try it yourself"><section class="related-links" aria-labelledby="related-shippy"><h2 id="related-shippy">Try it yourself</h2><ul><li><a class="related-link" href="/demos/shippy/"><span class="related-link-title">Try Shippy</span><span class="related-link-summary">Open an interactive example with safe sample records.</span></a></li><li><a class="related-link" href="/pricing/shippy/"><span class="related-link-title">To be agreed</span><span class="related-link-summary">Compare options and request a quote.</span></a></li></ul></section></div>
       </div>
     </section>

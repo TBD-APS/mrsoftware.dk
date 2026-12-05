@@ -22,6 +22,8 @@
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site.js" defer></script>
   <script src="/js/integration-examples.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -53,13 +55,29 @@
     <section class="product-hero on-dark page-hero" aria-labelledby="integrations-title">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · Integrations</p>
-        <p class="pill">Trading and shipping</p>
-        <h1 class="blur-in" id="integrations-title"><span style="--i:0">Connect</span> <span style="--i:1">the</span> <span style="--i:2">systems</span> <span style="--i:3">you</span> <span style="--i:4">already</span> <span style="--i:5">use.</span></h1>
-        <p class="lead">Tell us what you use and what needs to move between systems. We check which interfaces are available and agree what the connection should do. The examples below are samples, not live connections.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#greeny-example">Try Greeny</a>
-          <a class="button button-secondary" href="#examples">Try Excel and Outlook</a>
-          <a class="button button-secondary" href="#categories">See what we connect to</a>
+        <div class="editorial-hero-grid">
+          <div>
+            <p class="pill">Trading and shipping</p>
+            <h1 class="blur-in" id="integrations-title"><span style="--i:0">Connect</span> <span style="--i:1">the</span> <span style="--i:2">systems</span> <span style="--i:3">you</span> <span style="--i:4">already</span> <span style="--i:5">use.</span></h1>
+            <p class="lead">Tell us what you use and what needs to move between systems. We check which interfaces are available and agree what the connection should do. The examples below are samples, not live connections.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#greeny-example">Try Greeny</a>
+              <a class="button button-secondary" href="#examples">Try Excel and Outlook</a>
+              <a class="button button-secondary" href="#categories">See what we connect to</a>
+            </div>
+          </div>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/integrations.27a7d55aca37.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/integrations-compact.254b56bbb78c.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/integrations-wide.74dbb82e051f.webp" width="1120" height="700" alt="Illustration of warehouse equipment exchanging data with a workstation" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
+              <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <figcaption class="hero-media-caption" id="hero-film-caption">Points of light illustrate an update moving between equipment and a warehouse system.</figcaption>
+            <p class="hero-media-error" role="status" data-label-video-error="The clip could not be played. Try again."></p>
+          </figure>
         </div>
         <div class="hub"><svg viewBox="0 0 1200 380" aria-hidden="true"><path class="hub-line" d="M330 64 C 450 64, 430 190, 500 190"/><rect class="hub-node" x="30" y="40" width="300" height="48" rx="12"/><text x="50" y="70">ERP and order management</text><path class="hub-line" d="M330 148 C 450 148, 430 190, 500 190"/><rect class="hub-node" x="30" y="124" width="300" height="48" rx="12"/><text x="50" y="154">Accounting and invoicing</text><path class="hub-line" d="M330 232 C 450 232, 430 190, 500 190"/><rect class="hub-node" x="30" y="208" width="300" height="48" rx="12"/><text x="50" y="238">Carriers and shipping lines</text><path class="hub-line" d="M330 316 C 450 316, 430 190, 500 190"/><rect class="hub-node" x="30" y="292" width="300" height="48" rx="12"/><text x="50" y="322">Freight forwarders</text><path class="hub-line" d="M700 190 C 770 190, 750 64, 870 64"/><rect class="hub-node" x="870" y="40" width="300" height="48" rx="12"/><text x="890" y="70">Customs and trade documents</text><path class="hub-line" d="M700 190 C 770 190, 750 148, 870 148"/><rect class="hub-node" x="870" y="124" width="300" height="48" rx="12"/><text x="890" y="154">Warehouse and inventory</text><path class="hub-line" d="M700 190 C 770 190, 750 232, 870 232"/><rect class="hub-node" x="870" y="208" width="300" height="48" rx="12"/><text x="890" y="238">Email and messaging</text><path class="hub-line" d="M700 190 C 770 190, 750 316, 870 316"/><rect class="hub-node" x="870" y="292" width="300" height="48" rx="12"/><text x="890" y="322">Files and spreadsheets</text><rect class="hub-core" x="500" y="150" width="200" height="80" rx="12"/><text class="hub-core-text" x="600" y="196" text-anchor="middle">Your workflow</text></svg></div>
       </div>
