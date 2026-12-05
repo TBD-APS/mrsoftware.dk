@@ -9,11 +9,11 @@ on:
         type: choice
         options: [initial, update]
       media_mode:
-        description: Base-only updates are allowed only if live YouTube media bindings are absent
+        description: Base-only stops if live YouTube media bindings exist; choose configured only to activate media
         required: true
-        default: configured
+        default: base-only
         type: choice
-        options: [configured, base-only]
+        options: [base-only, configured]
       voice_mode:
         description: Enable only the bounded private sales voice pilot
         required: true
