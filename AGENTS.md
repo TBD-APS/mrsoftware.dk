@@ -31,3 +31,9 @@ drop storage.
 When a feature passes the relevant production checks, deploy it through the approved product release path and verify the exact serving revision and risk-appropriate runtime smoke. Report merge, deployment and runtime verification separately. Stop for a concrete blocker and state exactly what is missing. Keep project-specific permissions and release approvals; this guidance grants no access.
 
 Use the [website delivery runbook](README.md#deployment). Keep the existing owner-merge/production environment controls and the separation between the public site, private dashboard and commercial app.
+
+## CI/CD
+
+- Retry failed jobs with `gh run rerun <run-id> --failed` when the revision, inputs and successful evidence are reusable. Use a fresh run for a changed revision or inputs. Keep required downstream validation, approvals and artifact provenance.
+- Run the checks affected by the verified change and its dependencies. Use the full applicable set when impact is uncertain. Cancel obsolete automatic PR validation where it is safe to replace.
+- Build the product with the pinned Boney packages it consumes. For a pinned source integration, verify the revision and build the referenced projects. Keep required check names and the approved release path.
