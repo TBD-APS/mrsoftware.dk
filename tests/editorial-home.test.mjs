@@ -46,11 +46,19 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   const changed = { ...fixtures.hero, en: { ...fixtures.hero.en, heading: 'A newer approved heading' } };
   const second = await call('draft', { expectedVersion: first.version, idempotencyKey: 'draft-002', content: changed });
   const secondApproval = await change('approve', second, 'approve-2');
-  const secondPublish = await change('publish', secondApproval, 'publish-2');
+  const latest = await call('draft', {
+    expectedVersion: secondApproval.version, idempotencyKey: 'draft-003', content: fixtures.hero, reason: 'Keep for later',
+  });
+  const secondPublish = await change('publish', latest, 'publish-2', second.revision);
   assert.match(await (await send('/')).text(), /A newer approved heading/);
-  const latest = await call('draft', { expectedVersion: secondPublish.version, idempotencyKey: 'draft-003', content: fixtures.hero });
-  await change('rollback', latest, 'rollback-1', first.revision);
-  assert.equal((await call('read', {}, 'reader')).draft.id, latest.revision);
+  await call('rollback', {
+    expectedVersion: secondPublish.version, expectedPublishedRevision: second.revision,
+    revision: first.revision, idempotencyKey: 'rollback-1', reason: 'Restore initial copy',
+  }, 'publisher', 'mcp');
+  const history = await call('read', {}, 'reader');
+  assert.equal(history.draft.info.id, latest.revision);
+  assert.equal(history.draft.info.parent, second.revision);
+  assert.equal(history.audit.at(-1).reason, 'Restore initial copy');
   assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), first.revision);
   const caseDocument = { ...document, entry: 'workslip-case' };
   const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, block]));

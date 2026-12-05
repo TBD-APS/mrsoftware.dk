@@ -21,8 +21,9 @@ static fallback.
 Production integration requires a transactional editorial store and a verified
 identity mapping for this site's editor and publisher grants in the existing
 backoffice. The current dashboard verifier returns an access decision and
-cannot resolve those grants by itself. The synthetic entrypoint stays in the
-test directory. After integration, verify publication and rollback at the
+cannot resolve those grants by itself. The existing Vite backoffice's local CTA
+editor updates checked-in files. It needs the versioned API before it can manage
+the runtime content. The synthetic entrypoint stays in the test directory. After integration, verify publication and rollback at the
 public URLs using the serving revision and the approved release path.
 
 `data/locales/pages.json` is the website route catalogue. This proof covers

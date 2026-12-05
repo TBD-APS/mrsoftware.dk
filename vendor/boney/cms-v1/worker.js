@@ -33,7 +33,7 @@ const inputs = new Map([
   ['draft', ['document', 'expectedVersion', 'idempotencyKey', 'content']],
   ['approve', ['document', 'expectedVersion', 'idempotencyKey', 'revision']],
   ['publish', ['document', 'expectedVersion', 'idempotencyKey', 'revision']],
-  ['rollback', ['document', 'expectedVersion', 'idempotencyKey', 'revision']],
+  ['rollback', ['document', 'expectedVersion', 'idempotencyKey', 'revision', 'expectedPublishedRevision', 'reason']],
 ]);
 
 function canonical(value) {
@@ -43,7 +43,14 @@ function canonical(value) {
 }
 
 const empty = () => ({ version: null, draft: null, approved: null, published: null, revisions: [], audit: [], receipts: [] });
-const find = (state, id) => state.revisions.find(item => item.id === id) ?? null;
+function find(state, id) {
+  const found = state.revisions.find(item => item.info.id === id) ?? null;
+  require(!found || found.info.schemaVersion === 'v1', 'invalid_content');
+  return found;
+}
+const diff = (before, proposed) => locales.map(locale => ({
+  locale, published: before?.[locale] ?? null, proposed: proposed[locale] ?? null,
+}));
 
 export function createCms({ store, policy, now = () => new Date().toISOString() }) {
   function checkAddress(document) {
@@ -83,12 +90,12 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
     const published = find(state, state.published);
     require(published, 'invalid_content');
     checkContent(document, published.content, true);
-    return { revision: published.id, locale, block: structuredClone(published.content[locale]) };
+    return { revision: published.info.id, locale, block: structuredClone(published.content[locale]) };
   }
 
   async function dispatch(action, args, resolveGrant, confirmed) {
     require(inputs.has(action), 'unknown_operation');
-    require(shape(args, inputs.get(action)), 'invalid_request');
+    require(shape(args, inputs.get(action), action === 'draft' ? ['reason'] : []), 'invalid_request');
     const { document, revision } = args;
     checkAddress(document);
     const actor = await resolveGrant(document.scope);
@@ -101,30 +108,32 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
       const state = (await store.read(document)) ?? empty();
       if (action === 'read') return structuredClone({
         version: state.version, draft: find(state, state.draft), approvedRevision: state.approved,
-        publishedRevision: state.published, audit: state.audit.slice(-50),
+        publishedRevision: state.published, audit: state.audit.slice(-50), history: state.revisions.slice(-50).map(item => item.info),
       });
       const proposal = find(state, revision);
       require(proposal, 'revision_not_found');
       checkContent(document, proposal.content, false);
       const current = find(state, state.published);
-      const diff = locales.map(locale => ({
-        locale, published: current?.content[locale] ?? null, proposed: proposal.content[locale] ?? null,
-      }));
-      return structuredClone({ version: state.version, revision, locales: diff,
-        missingLocales: diff.filter(item => item.proposed === null).map(item => item.locale) });
+      const preview = diff(current?.content, proposal.content);
+      const parent = find(state, proposal.info.parent);
+      require(proposal.info.parent === null || parent, 'invalid_content');
+      return structuredClone({ version: state.version, revision, locales: preview,
+        missingLocales: preview.filter(item => item.proposed === null).map(item => item.locale),
+        info: proposal.info, parentDiff: diff(parent?.content, proposal.content) });
     }
 
     require(confirmed, 'confirmation_required');
-    const { expectedVersion, idempotencyKey: key } = args;
+    const { expectedVersion, expectedPublishedRevision = null, idempotencyKey: key, reason = null } = args;
     require(idempotencyKey(key) && (revisionId(expectedVersion) || action === 'draft' && expectedVersion === null) &&
-      (action === 'draft' || revisionId(revision)), 'invalid_request');
+      (action === 'draft' || revisionId(revision)) && (reason === null || text(reason, 240)) &&
+      (action !== 'rollback' || revisionId(expectedPublishedRevision) && text(reason, 240)), 'invalid_request');
     const feature = action === 'draft' ? 'cms.authoring' : 'cms.publish';
     require(await policy.isEnabled?.(document, feature) === true, 'feature_disabled');
     const content = action === 'draft' && args.content != null
       ? { da: null, en: null, ...args.content }
       : null;
     // Include only normalized business arguments. Trust the host for confirmation and subject identity.
-    const payload = new TextEncoder().encode(JSON.stringify(canonical({ action, expectedVersion, revision: revision ?? null, content })));
+    const payload = new TextEncoder().encode(JSON.stringify(canonical({ action, expectedVersion, revision: revision ?? null, content, reason, expectedPublishedRevision })));
     const fingerprint = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', payload)), byte =>
       byte.toString(16).padStart(2, '0')).join('');
 
@@ -135,24 +144,26 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
         require(existing.fingerprint === fingerprint, 'idempotency_key_reused');
         return structuredClone(existing.result);
       }
-      require(state.version === expectedVersion, 'stale_version');
-      const next = transition(document, state, action, revision, args.content);
+      require(state.version === expectedVersion && (action !== 'rollback' || state.published === expectedPublishedRevision), 'stale_version');
+      const at = now();
+      const next = transition(document, state, action, revision, args.content, actor.subject, at, reason);
       const result = { version: crypto.randomUUID(), revision: next.revision, publishedRevision: next.state.published };
       if (await store.compareExchange(document, state.version, {
         ...next.state, version: result.version,
-        audit: [...state.audit, { action, revision: result.revision, actor: actor.subject, at: now() }],
+        audit: [...state.audit, { action, revision: result.revision, actor: actor.subject, at, reason }],
         receipts: [...state.receipts, { actor: actor.subject, key, fingerprint, result }],
       })) return structuredClone(result);
     }
     throw new CmsError('write_conflict');
   }
 
-  function transition(document, state, action, revision, content) {
+  function transition(document, state, action, revision, content, actor, at, reason) {
     if (action === 'draft') {
       checkContent(document, content, false);
       const id = crypto.randomUUID();
-      const draft = { id, content: structuredClone({ da: null, en: null, ...content }) };
-      return { revision: id, state: { ...state, draft: id, approved: null, revisions: [...state.revisions, draft] } };
+      const draft = { info: { id, schemaVersion: "v1", parent: state.draft, actor, at, reason },
+        content: structuredClone({ da: null, en: null, ...content }) };
+      return { revision: id, state: { ...state, draft: id, revisions: [...state.revisions, draft] } };
     }
     const target = find(state, revision);
     require(target, 'revision_not_found');
@@ -162,14 +173,15 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
         'invalid_transition');
       return { revision, state: { ...state, published: revision, approved: null } };
     }
-    require(state.draft === revision, 'stale_revision');
     if (action === 'approve') {
+      require(state.draft === revision, 'stale_revision');
       require(state.approved !== revision, 'invalid_transition');
       return { revision, state: { ...state, approved: revision } };
     }
+    require(state.approved === revision || state.draft === revision, 'stale_revision');
     require(state.approved === revision, 'approval_required');
     require(state.published !== revision, 'invalid_transition');
-    return { revision, state: { ...state, published: revision } };
+    return { revision, state: { ...state, published: revision, approved: null } };
   }
 
   return {

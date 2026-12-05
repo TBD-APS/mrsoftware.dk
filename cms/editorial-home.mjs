@@ -1,4 +1,4 @@
-import { createCms } from '../vendor/boney/cms-v1/worker.mjs';
+import { createCms } from '../vendor/boney/cms-v1/worker.js';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
