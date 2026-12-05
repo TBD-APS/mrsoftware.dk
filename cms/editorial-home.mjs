@@ -12,8 +12,8 @@ const policy = {
   isPublicVariant: () => false,
 };
 
-export function createHomeEditorialCms(store) {
-  return createCms({ store, policy });
+export function createHomeEditorialCms(store, isEnabled) {
+  return createCms({ store, policy: { ...policy, isEnabled } });
 }
 
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.

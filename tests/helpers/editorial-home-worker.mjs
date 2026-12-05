@@ -15,7 +15,7 @@ const cms = createHomeEditorialCms({
     state.set(document.entry, next);
     return true;
   },
-});
+}, () => true);
 const start = withEditorialHome(request => new Response(request.method === 'HEAD' ? null :
   new URL(request.url).pathname === '/da/' ? danish : english, {
   headers: { 'Content-Type': 'text/html; charset=utf-8', ETag: '"static-version"' },

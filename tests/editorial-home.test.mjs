@@ -48,7 +48,9 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   const secondApproval = await change('approve', second, 'approve-2');
   const secondPublish = await change('publish', secondApproval, 'publish-2');
   assert.match(await (await send('/')).text(), /A newer approved heading/);
-  await change('rollback', secondPublish, 'rollback-1', first.revision);
+  const latest = await call('draft', { expectedVersion: secondPublish.version, idempotencyKey: 'draft-003', content: fixtures.hero });
+  await change('rollback', latest, 'rollback-1', first.revision);
+  assert.equal((await call('read', {}, 'reader')).draft.id, latest.revision);
   assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), first.revision);
   const caseDocument = { ...document, entry: 'workslip-case' };
   const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, block]));

@@ -118,6 +118,8 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
     const { expectedVersion, idempotencyKey: key } = args;
     require(idempotencyKey(key) && (revisionId(expectedVersion) || action === 'draft' && expectedVersion === null) &&
       (action === 'draft' || revisionId(revision)), 'invalid_request');
+    const feature = action === 'draft' ? 'cms.authoring' : 'cms.publish';
+    require(await policy.isEnabled?.(document, feature) === true, 'feature_disabled');
     const content = action === 'draft' && args.content != null
       ? { da: null, en: null, ...args.content }
       : null;
