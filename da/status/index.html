@@ -56,11 +56,27 @@
       <p class="label">MR Software</p>
       <h1>Systemstatus</h1>
       <p class="lead">
-        Denne side sender forespørgsler til vores tjenester direkte fra din browser og viser, om de svarer. Hver tjeneste skal svare med HTTP 200 og en JSON-besked, der identificerer tjenesten, ikke blot en generisk side. Data opdateres hvert 60. sekund.
+        Denne side sender forespørgsler til vores tjenester direkte fra din browser og viser, om de svarer. Hver tjeneste skal svare med HTTP 200 og en JSON-besked, der identificerer tjenesten, ikke blot en generisk side. Tjenesternes status tjekkes hvert 60. sekund.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
+    <section id="versions" aria-labelledby="versions-title"
+      data-version-updated="Senest opdateret"
+      data-version-unreleased="Ingen udgivet version"
+      data-version-unavailable="Kilden kunne ikke kontrolleres"
+      data-version-last-known="Senest kendte version"
+      data-version-stale="Versionsoversigten er ikke blevet opdateret som planlagt."
+      data-version-failed="Versionsoversigten er midlertidigt utilgængelig.">
+      <h2 id="versions-title">Versionsoversigt</h2>
+      <p>Seneste udgivelser verificeret i produktion. Opdateres én gang i døgnet.</p>
+      <p id="version-update" role="status">Henter versionsnumre…</p>
+      <div class="stat-grid version-grid">
+        <article class="stat" data-version-app="website"><h3>MR Softwares hjemmeside</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+        <article class="stat" data-version-app="guessy"><h3>Guessy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+        <article class="stat" data-version-app="shippy"><h3>Shippy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+      </div>
+    </section>
     <div class="note" id="last-check">Venter på den første kontrol…</div>
 
     <div class="note">Offentlige planer og beslutningen om open source på sigt findes på <a href="/da/roadmap/">siden med udviklingsplanen →</a></div>
@@ -79,8 +95,6 @@
         </thead>
         <tbody role="rowgroup">
           <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Tjeneste</span>mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Slutpunkt</span><code>/ping.json</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">Hvad det beviser</span>Websitet svarer med en kort hostingstatus.</td></tr>
-          <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Tjeneste</span>saassy.mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Slutpunkt</span><code>/ping</code> og <code>/api/saassy/health</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">Hvad det beviser</span>Produktionsfrontenden til MR SAAS'y er oppe; driftskontrollen melder <em>ready</em> for model, kaldsgrænse og Cloudflare OAuth.</td></tr>
-          <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Tjeneste</span>dev.mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Slutpunkt</span><code>/ping</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">Hvad det beviser</span>Udviklingsinstansen af Control Center svarer.</td></tr>
           <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Tjeneste</span>www.mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Slutpunkt</span><code>/</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">Hvad det beviser</span>Det statiske GitHub Pages-website (Workslip) svarer. En vært uden dynamisk driftskontrol.</td></tr>
         </tbody>
       </table></div>
@@ -107,5 +121,6 @@
   </footer>
 
 <script src="/js/status.js" defer></script>
+<script src="/js/app-versions.js" defer></script>
 </body>
 </html>

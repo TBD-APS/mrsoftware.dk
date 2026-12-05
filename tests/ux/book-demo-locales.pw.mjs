@@ -45,6 +45,62 @@ async function fillForm(page) {
 }
 
 for (const language of ['en', 'da']) {
+  test(`${language}: homepage stories preselect an editable workspace`, async ({ page, context }) => {
+    const app = await startSite();
+    const seen = [];
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + (language === 'da' ? 'da/' : '');
+    const requestLabel = language === 'da' ? 'Bed om en gennemgang' : 'Request a walkthrough';
+    try {
+      await prepareContext(context, app.base);
+      await mockEnquiries(page, async (route, headers, body) => {
+        seen.push(body);
+        await route.fulfill({ status: 201, json: { received: true, reference }, headers });
+      });
+
+      await page.goto(base);
+      const hero = page.locator('.workflow-hero');
+      await expect(hero.getByRole('link', { name: requestLabel })).toBeInViewport({ ratio: 1 });
+      for (const [story, product] of [['the-job', 'workslip'], ['the-shipment', 'shippy']]) {
+        const path = hero.locator(`a[href$="/stories/${story}/"]`);
+        await expect(path).toBeInViewport({ ratio: 1 });
+        await path.focus();
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(base + `stories/${story}/`);
+        await page.locator('.story-walkthrough-cta').getByRole('link', { name: requestLabel }).click();
+        await expect(page).toHaveURL(base + `contact/#book-demo-${product}`);
+        await expect(page.locator('#book-demo-heading')).toBeInViewport();
+        await expect(page.locator('#book-product')).toHaveValue(product);
+        await expect(page.locator('#book-company')).toHaveValue('');
+        await expect(page.locator('#book-demo-form').getByRole('checkbox')).not.toBeChecked();
+        if (product === 'shippy') {
+          await fillForm(page);
+          await page.getByRole('button', { name: requestLabel }).click();
+          await expect(page.locator('#book-demo-result')).toHaveText(copy[language].received);
+          expect(seen).toHaveLength(1);
+          expect(seen[0]).toMatchObject({ product: 'other', email: 'ada@example.test' });
+        }
+        await page.goto(base);
+      }
+
+      const proof = page.locator('#results');
+      const screenshot = proof.getByRole('img');
+      await screenshot.scrollIntoViewIfNeeded();
+      await expect(screenshot).toHaveJSProperty('complete', true);
+      expect(await screenshot.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+      expect(await proof.evaluate(section => section.nextElementSibling.id)).toBe('solutions');
+      await proof.getByRole('link').click();
+      await expect(page).toHaveURL(base + 'stories/the-job/');
+
+      for (const address of ['#book-demo', '?product=unknown#book-demo', '#book-demo-tradey']) {
+        await page.goto(base + 'contact/' + address);
+        await expect(page.locator('#book-product')).toHaveValue('');
+        await expect(page.locator('#book-product option[value="other"]')).toBeEnabled();
+        await page.goto(base);
+      }
+      expect(seen).toHaveLength(1);
+    } finally { await app.close(); }
+  });
+
   test(`${language}: sending and receipt use the page language and preserve the reference`, async ({ page, context }, info) => {
     const app = await startSite();
     const seen = [];

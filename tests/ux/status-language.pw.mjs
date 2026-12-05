@@ -2,6 +2,37 @@ import { test, expect } from '@playwright/test';
 import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
+test('the daily release list distinguishes published, missing and stale versions in both languages', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    const snapshot = {
+      checkedAt: '2026-12-01T07:00:00.000Z', stale: true, apps: {
+        website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
+        guessy: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
+        shippy: { status: 'unreleased' },
+      },
+    };
+    await context.route('**/api/app-versions', route => route.fulfill({ json: snapshot }));
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    for (const [prefix, title, noRelease, stale, lastKnown] of [
+      ['', 'Release versions', 'No version released', 'out of date', 'Last known version'],
+      ['da/', 'Versionsoversigt', 'Ingen udgivet version', 'ikke blevet opdateret', 'Senest kendte version'],
+    ]) {
+      await page.goto(`${base}${prefix}status/#versions`);
+      await expect(page.getByRole('heading', { name: title })).toBeVisible();
+      const versions = page.locator('#versions');
+      await expect(versions.getByRole('status')).toContainText(stale);
+      await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
+      await expect(versions.locator('[data-version-app="guessy"]')).toContainText(lastKnown);
+      await expect(versions.locator('[data-version-app="shippy"]')).toContainText(noRelease);
+      await expect(versions.locator('[data-version-app="saassy"]')).toHaveCount(0);
+      await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
+      expect(await versions.evaluate(section => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+    }
+  } finally { await app.close(); }
+});
+
 for (const [language, missingRuntime] of [['en', false], ['da', false], ['da', true]]) {
   test(`${language}${missingRuntime ? ' without the locale script' : ''}: service results and completion stay in the selected language`, async ({ page, context }, info) => {
     const app = await startSite();
@@ -9,10 +40,14 @@ for (const [language, missingRuntime] of [['en', false], ['da', false], ['da', t
       await prepareContext(context, app.base);
       if (missingRuntime) await context.route('**/js/site-locale.da.js', route => route.abort());
       let failures = false;
-      await context.route(/\/ping(?:\.json)?$|\/api\/saassy\/health$|^https:\/\/www\.mrsoftware\.dk\/$/, route => {
+      const unwantedProbes = [];
+      await context.route(/^https:\/\/(?:saassy|dev)\.mrsoftware\.dk\//, route => {
+        unwantedProbes.push(route.request().url());
+        return route.abort();
+      });
+      await context.route(/\/ping\.json$|^https:\/\/www\.mrsoftware\.dk\/$/, route => {
         const url = new URL(route.request().url());
-        if (failures && url.hostname === 'dev.mrsoftware.dk') return route.abort();
-        const status = failures && url.pathname.endsWith('/health') ? 503 : 200;
+        const status = failures && url.pathname === '/ping.json' ? 503 : 200;
         return route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: '{"status":"ok"}' });
       });
       const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
@@ -20,24 +55,23 @@ for (const [language, missingRuntime] of [['en', false], ['da', false], ['da', t
         failures = failed;
         await page.goto(base + (language === 'da' ? 'da/' : '') + 'status/');
         const last = page.locator('#last-check');
-        const count = failed ? '2/4' : '4/4';
+        const count = failed ? '1/2' : '2/2';
         await expect(last).toHaveText(language === 'da'
           ? new RegExp(`^Seneste kontrol: .* ${count} tjenester svarede korrekt\\.$`)
           : new RegExp(`^Last check: .* ${count} services responded correctly\\.$`));
-        await expect(page.locator('#svc-mrsoftware .value')).toHaveText('OK');
+        await expect(page.locator('#svc-mrsoftware .value')).toHaveText(failed ? (language === 'da' ? 'Nede' : 'Down') : 'OK');
         await expect(page.locator('#svc-www .value')).toHaveText('OK');
-        for (const id of ['saassy', 'dev']) await expect(page.locator(`#svc-${id} .value`)).toHaveText(failed ? (language === 'da' ? 'Nede' : 'Down') : 'OK');
-        if (failed) {
-          await expect(page.locator('#svc-dev .label')).toContainText(language === 'da' ? 'ping kan ikke nås' : 'probe unreachable');
-          await expect(page.locator('#svc-saassy .label')).toContainText(language === 'da' ? 'statuskontrol HTTP 503' : 'health HTTP 503');
-        }
+        await expect(page.locator('#services .stat')).toHaveCount(2);
+        await expect(page.locator('.status-services tbody tr')).toHaveCount(2);
+        expect(unwantedProbes).toEqual([]);
+        if (failed) await expect(page.locator('#svc-mrsoftware .label')).toContainText(language === 'da' ? 'ping HTTP 503' : 'probe HTTP 503');
       }
       // Every monitored service remains readable without panning a table on a phone.
-      const table = page.locator('.table-wrap');
+      const table = page.locator('.status-services-wrap');
       expect(await table.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
       if (info.project.name === 'phone') {
         const labels = page.locator('.status-field-label');
-        await expect(labels).toHaveText(Array(4).fill(language === 'da'
+        await expect(labels).toHaveText(Array(2).fill(language === 'da'
           ? ['Tjeneste', 'Slutpunkt', 'Hvad det beviser']
           : ['Service', 'Endpoint', 'What it proves']).flat());
         const viewport = page.viewportSize();

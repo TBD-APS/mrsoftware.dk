@@ -11,7 +11,7 @@ const next = '22222222-2222-4222-8222-222222222222';
 const previous = '11111111-1111-4111-8111-111111111111';
 const releaseEnv = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 'b'.repeat(40), CLOUDFLARE_ACCOUNT_ID: '9dd0c66615faab3122f01b14ebe3bbdd', CLOUDFLARE_API_TOKEN: 'synthetic-token', COMMERCIAL_D1_DATABASE_ID: databaseId, COMMERCIAL_ACCESS_APP_ID: applicationId, COMMERCIAL_ACCESS_ISSUER: 'https://release-fixture.cloudflareaccess.com', COMMERCIAL_ACCESS_AUDIENCE: 'a'.repeat(64), COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk', COMMERCIAL_RELEASE_MODE: 'initial' };
 const firstMigration = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes'];
-const tables = [...firstMigration, 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers'];
+const tables = [...firstMigration, 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 async function implementation(name, file = 'deploy-commercial.mjs') {
   const module = await import('../tools/' + file).catch(() => ({}));
   assert.equal(typeof module[name], 'function', `${name} must guard the commercial release`);
@@ -66,7 +66,7 @@ test('commercial preflight refuses a database without the website-check migratio
 
 test('commercial preflight refuses incomplete channel migrations', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  for (const missing of ['sales_quote_receipts', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers']) {
+  for (const missing of ['sales_quote_receipts', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics']) {
     const schema = tables.filter(name => name !== missing).map(name => ({ name }));
     await assert.rejects(preflight(releaseEnv, { request: cloudflareRead(releaseEnv, { query: [{ success: true, results: schema }] }) }), /Apply the approved sales migrations/);
   }

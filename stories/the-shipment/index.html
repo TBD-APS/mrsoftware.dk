@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/shipment-journey.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/stories/the-shipment/">
@@ -57,7 +58,93 @@
         <p class="status"><span class="status-state">Shippy</span><span>Preview</span></p>
         <h1 id="shipment-title">Will both containers be here on Friday?</h1>
         <p class="lead">The warehouse manager needs to know how many people to put on the unloading bay. She sends her forwarder a quick email. Answering it takes rather more work.</p>
+        <p class="story-label"><a href="#shipment-journey">Follow the goods from A to B</a></p>
       </div>
+    </section>
+
+    <section class="shipment-journey" id="shipment-journey" aria-labelledby="journey-heading">
+      <div class="page-width shipment-journey-intro">
+        <p class="label">A sample shipment</p>
+        <h2 class="heading" id="journey-heading">From the supplier to the unloading bay.</h2>
+        <p class="lead">Two containers share one purchase order. Follow the goods and see what the warehouse manager knows at each handover.</p>
+        <nav class="shipment-stage-nav" aria-label="Stages of the shipment">
+          <a href="#shipment-ready">At the supplier</a>
+          <a href="#shipment-transit">In transit</a>
+          <a href="#shipment-ramp">Planning the bay</a>
+          <a href="#shipment-received">Receiving the goods</a>
+        </nav>
+      </div>
+
+      <section class="shipment-stage" id="shipment-ready" aria-labelledby="shipment-ready-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/ready-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/ready.webp" alt="A worker secures cartons on a pallet at the supplier" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Supplier</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Forwarder</span></p>
+            <h3 id="shipment-ready-heading">Which goods are ready to collect?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>What moves</dt><dd>The supplier packs the goods for two containers and gives the forwarder the packing list.</dd></div>
+            <div><dt>What travels with it</dt><dd>The purchase order, packing list and planned pickup can be kept together in Shippy.</dd></div>
+            <div><dt>The next decision</dt><dd>The forwarder checks what is ready and agrees when the goods can be collected.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-transit" aria-labelledby="shipment-transit-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/transit-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/transit.webp" alt="A container being lifted at a freight terminal" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Shipping line</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Shippy</span></p>
+            <h3 id="shipment-transit-heading">Have both containers left?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>Reported by the shipping line</dt><dd>Container A has left Shanghai.</dd></div>
+            <div><dt>Planned</dt><dd>Container B is booked. Its departure is still unconfirmed.</dd></div>
+            <div><dt>The next decision</dt><dd>Check the reported milestone on the order. Ask the forwarder about the other container before planning for both.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-ramp" aria-labelledby="shipment-ramp-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/ramp-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/ramp.webp" alt="A warehouse colleague checks a carton on the unloading bay" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Forwarder</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Warehouse manager</span></p>
+            <h3 id="shipment-ramp-heading">How many people do we need on Friday?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>What travels with it</dt><dd>The forwarder replies on the order with the planned delivery slot for container A. The slot for B remains open.</dd></div>
+            <div><dt>The next decision</dt><dd>The warehouse manager can staff the bay for A and keep time in reserve for B.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-received" aria-labelledby="shipment-received-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/received-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/received.webp" alt="A sealed carton is handed to the person receiving it" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Receiving team</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Shipment record</span></p>
+            <h3 id="shipment-received-heading">What confirms that the goods arrived?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>What moves</dt><dd>The receiving team unloads and checks the goods from container A.</dd></div>
+            <div><dt>What travels with it</dt><dd>The recorded receipt for A is added to the order. The status of B stays separate.</dd></div>
+            <div><dt>The next decision</dt><dd>Work with the goods that have arrived and follow up on the remaining container.</dd></div>
+          </dl>
+        </div>
+      </section>
     </section>
 
     <section class="section" aria-labelledby="day-heading">
@@ -95,7 +182,7 @@
             <p class="lead">That is a question for the forwarder. She writes on the order, so you can see which shipment she means. You check with the agent and reply on the order with the delivery plan. Now she can finish the shift rota.</p>
             <p class="lead">We also built an Outlook integration for order correspondence. If your customers prefer WhatsApp, we can connect that channel through Meta as part of your setup.</p>
             <p class="story-label">We developed Shippy for a freight forwarder that ultimately decided against buying it. The public walkthrough uses sample orders and simulated bookings.</p>
-            <p class="story-label"><a href="/products/shippy/">Read Shippy</a> · <a href="/contact/">Request a walkthrough</a></p>
+            <p class="story-label"><a href="/products/shippy/">Read Shippy</a> · <span data-link-list-from="shippy-demo-entry" data-link-list-heading=""><a href="/demo/shippy/">See a shipment in the demo</a></span> · <span data-link-list-from="shippy-story-request" data-link-list-heading=""><a href="/contact/#book-demo-shippy">Request a walkthrough</a></span></p>
           </div>
         </div>
       </div>
@@ -106,7 +193,8 @@
         <h2 class="heading" id="cta-heading">Which question keeps coming back to your inbox?</h2>
         <p class="lead">Tell us what a customer last asked about a shipment. We’ll use that question to show you what the customer could check in Shippy and where your team would take over.</p>
         <div class="contact-actions">
-          <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=A%20shipment%20like%20ours">Email us <span class="arrow" aria-hidden="true">→</span></a>
+          <span class="story-walkthrough-cta" data-link-list-from="shippy-story-request" data-link-list-heading=""><a href="/contact/#book-demo-shippy">Request a walkthrough</a></span>
+          <a class="button button-secondary" href="mailto:wp@mrsoftware.dk?subject=A%20shipment%20like%20ours">Email us <span class="arrow" aria-hidden="true">→</span></a>
           <a class="button button-secondary" href="/stories/">All stories</a>
         </div>
       </div>
@@ -128,5 +216,6 @@
     </div>
   </footer>
   <script type="module" src="/js/related.js"></script>
+  <script type="module" src="/js/shipment-journey.js"></script>
 </body>
 </html>

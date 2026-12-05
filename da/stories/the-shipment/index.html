@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/shipment-journey.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -59,7 +60,93 @@
         <p class="status"><span class="status-state">Shippy</span><span>Gennemgang</span></p>
         <h1 id="shipment-title">Kommer begge containere på fredag?</h1>
         <p class="lead">Den lageransvarlige skal lægge vagtplanen. Er der to containere at tømme fredag, eller skal hun også sætte folk på rampen mandag? Hun sender sin speditør en kort mail.</p>
+        <p class="story-label"><a href="#shipment-journey">Følg varerne fra A til B</a></p>
       </div>
+    </section>
+
+    <section class="shipment-journey" id="shipment-journey" aria-labelledby="journey-heading">
+      <div class="page-width shipment-journey-intro">
+        <p class="label">En eksempelforsendelse</p>
+        <h2 class="heading" id="journey-heading">Fra leverandøren til rampen.</h2>
+        <p class="lead">To containere hører til samme indkøbsordre. Følg varerne, og se, hvad lagerlederen ved ved hver overdragelse.</p>
+        <nav class="shipment-stage-nav" aria-label="Forsendelsens trin">
+          <a href="#shipment-ready">Hos leverandøren</a>
+          <a href="#shipment-transit">Under transport</a>
+          <a href="#shipment-ramp">Planlægning af rampen</a>
+          <a href="#shipment-received">Varemodtagelse</a>
+        </nav>
+      </div>
+
+      <section class="shipment-stage" id="shipment-ready" aria-labelledby="shipment-ready-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/ready-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/ready.webp" alt="En medarbejder sikrer papkasser på en palle hos leverandøren" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Leverandør</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Speditør</span></p>
+            <h3 id="shipment-ready-heading">Hvilke varer er klar til afhentning?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>Det, der flyttes</dt><dd>Leverandøren pakker varerne til to containere og giver speditøren pakkelisten.</dd></div>
+            <div><dt>Oplysninger, der følger med</dt><dd>Indkøbsordren, pakkelisten og den planlagte afhentning kan samles i Shippy.</dd></div>
+            <div><dt>Næste beslutning</dt><dd>Speditøren tjekker, hvad der er klar, og aftaler, hvornår varerne kan afhentes.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-transit" aria-labelledby="shipment-transit-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/transit-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/transit.webp" alt="En container bliver løftet på en fragtterminal" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Rederi</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Shippy</span></p>
+            <h3 id="shipment-transit-heading">Er begge containere afsendt?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>Meldt af rederiet</dt><dd>Container A er afsejlet fra Shanghai.</dd></div>
+            <div><dt>Planlagt</dt><dd>Container B er booket. Afgangen er endnu ikke bekræftet.</dd></div>
+            <div><dt>Næste beslutning</dt><dd>Se den meldte afgang på ordren. Spørg speditøren om den anden container, før I planlægger efter begge.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-ramp" aria-labelledby="shipment-ramp-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/ramp-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/ramp.webp" alt="En lagermedarbejder kontrollerer en kasse ved rampen" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Speditør</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Lagerleder</span></p>
+            <h3 id="shipment-ramp-heading">Hvor mange skal vi sætte på rampen fredag?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>Oplysninger, der følger med</dt><dd>Speditøren svarer på ordren med det planlagte leveringstidspunkt for container A. Tiden for B er stadig åben.</dd></div>
+            <div><dt>Næste beslutning</dt><dd>Lagerlederen kan sætte folk på rampen til A og holde tid af til B.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="shipment-stage" id="shipment-received" aria-labelledby="shipment-received-heading">
+        <picture>
+          <source media="(max-width: 720px)" srcset="/assets/images/stories/shipment/received-mobile.webp" width="900" height="1125">
+          <img src="/assets/images/stories/shipment/received.webp" alt="En lukket papkasse bliver overdraget til modtageren" width="2240" height="1260" loading="lazy" decoding="async">
+        </picture>
+        <div class="page-width shipment-stage-copy">
+          <div>
+            <p class="shipment-handoff"><span>Varemodtagelsen</span><span class="shipment-handoff-line" aria-hidden="true"></span><span>Forsendelsens status</span></p>
+            <h3 id="shipment-received-heading">Hvad bekræfter, at varerne er kommet frem?</h3>
+          </div>
+          <dl class="shipment-facts">
+            <div><dt>Det, der flyttes</dt><dd>Varemodtagelsen losser og kontrollerer varerne fra container A.</dd></div>
+            <div><dt>Oplysninger, der følger med</dt><dd>Modtagelsen af A registreres på ordren. B har sin egen status.</dd></div>
+            <div><dt>Næste beslutning</dt><dd>Gå videre med de modtagne varer, og følg op på den anden container.</dd></div>
+          </dl>
+        </div>
+      </section>
     </section>
 
     <section class="section" aria-labelledby="day-heading">
@@ -97,7 +184,7 @@
             <p class="lead">Det spørgsmål er der stadig brug for en speditør til. Hun skriver direkte på ordren, så du ved, hvilken forsendelse hun mener. Du afklarer med agenten, om leveringen skal deles, og svarer på ordren. Nu kan hun lægge vagtplanen.</p>
             <p class="lead">Vi har også bygget en Outlook-integration til korrespondancen om ordren. Foretrækker jeres kunder WhatsApp, kan vi som Meta-udbyder koble den kanal på jeres løsning.</p>
             <p class="story-label">Vi udviklede Shippy til en speditørvirksomhed, som i sidste ende valgte ikke at købe løsningen. I den åbne demo kan I prøve arbejdsgangen med eksempelordrer og simulerede bookinger.</p>
-            <p class="story-label"><a href="/da/products/shippy/">Læs om Shippy</a> · <a href="/da/contact/">Book en gennemgang</a></p>
+            <p class="story-label"><a href="/da/products/shippy/">Læs om Shippy</a> · <span data-link-list-from="shippy-demo-entry" data-link-list-heading=""><a href="/da/demo/shippy/">Se en forsendelse i den danske demo</a></span> · <span data-link-list-from="shippy-story-request" data-link-list-heading=""><a href="/da/contact/#book-demo-shippy">Bed om en gennemgang</a></span></p>
           </div>
         </div>
       </div>
@@ -108,7 +195,8 @@
         <h2 class="heading" id="cta-heading">Hvilket spørgsmål går igen i jeres indbakke?</h2>
         <p class="lead">Fortæl os, hvad en kunde sidst spurgte om på en forsendelse. Så viser vi jer, hvad kunden selv ville kunne finde i Shippy, og hvor I som speditør ville tage over.</p>
         <div class="contact-actions">
-          <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=En%20forsendelse%20som%20vores">Skriv til os <span class="arrow" aria-hidden="true">→</span></a>
+          <span class="story-walkthrough-cta" data-link-list-from="shippy-story-request" data-link-list-heading=""><a href="/da/contact/#book-demo-shippy">Bed om en gennemgang</a></span>
+          <a class="button button-secondary" href="mailto:wp@mrsoftware.dk?subject=En%20forsendelse%20som%20vores">Skriv til os <span class="arrow" aria-hidden="true">→</span></a>
           <a class="button button-secondary" href="/da/stories/">Alle historier</a>
         </div>
       </div>
@@ -130,5 +218,6 @@
     </div>
   </footer>
   <script type="module" src="/js/related.js"></script>
+  <script type="module" src="/js/shipment-journey.js"></script>
 </body>
 </html>

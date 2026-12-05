@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+
+const fixtures = JSON.parse(await readFile(new URL('../vendor/boney/cms-v1/fixtures.json', import.meta.url)));
+const document = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
+
+test('Worker previews and serves exact localized revisions, rolls back and falls back to static content', async t => {
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL('./helpers/editorial-home-worker.mjs', import.meta.url))],
+    loader: { '.html': 'text' }, bundle: true, format: 'esm', platform: 'browser', write: false,
+  });
+  const runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true, script: bundle.outputFiles[0].text, compatibilityDate: '2026-09-02',
+  }));
+  t.after(() => runtime.dispose());
+  const send = (path, init) => runtime.dispatchFetch('https://mrsoftware.dk' + path, init);
+  const call = async (operation, args, actor = 'editor', protocol = 'api') => {
+    const name = protocol === 'api' ? operation : 'cms_v1_' + operation;
+    return (await send('/__fixture/' + protocol + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: actor, 'X-Fixture-Confirmed': 'yes' },
+      body: JSON.stringify({ document, ...args }),
+    })).json();
+  };
+  const change = (operation, prior, id, revision = prior.revision) =>
+    call(operation, { expectedVersion: prior.version, idempotencyKey: id, revision }, 'publisher', 'mcp');
+  const draft = await call('draft', { expectedVersion: null, idempotencyKey: 'draft-001', content: fixtures.hero });
+  assert.equal((await call('preview', { revision: draft.revision }, 'reader', 'mcp')).locales[0].proposed.heading, fixtures.hero.da.heading);
+  assert.deepEqual(await call('read', {}, 'anonymous'), { error: { code: 'sign_in_required' } });
+  const freshPage = await send('/');
+  assert.equal(freshPage.headers.get('X-Cms-Home-Revision'), null);
+  const staticHome = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const staticHeading = staticHome.match(/<h1 id="hero-heading">[\s\S]*?<\/h1>/)?.[0];
+  assert.ok(staticHeading, 'the static homepage has a hero heading');
+  assert.equal(await freshPage.text(), staticHome);
+  const approved = await change('approve', draft, 'approve-1');
+  assert.equal((await send('/da/')).headers.get('X-Cms-Home-Revision'), null);
+  const first = await change('publish', approved, 'publish-1');
+  assert.deepEqual(first, await change('publish', approved, 'publish-1'));
+  for (const [locale, route] of [['da', '/da/'], ['en', '/']]) {
+    const response = await send(route, { headers: { 'If-None-Match': '"static-version"' } });
+    assert.equal(response.headers.get('X-Cms-Home-Revision'), first.revision);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.ok((await response.text()).includes(fixtures.hero[locale].heading));
+  }
+  const changed = { ...fixtures.hero, en: { ...fixtures.hero.en, heading: 'A newer approved heading' } };
+  const second = await call('draft', { expectedVersion: first.version, idempotencyKey: 'draft-002', content: changed });
+  const secondApproval = await change('approve', second, 'approve-2');
+  const latest = await call('draft', {
+    expectedVersion: secondApproval.version, idempotencyKey: 'draft-003', content: fixtures.hero, reason: 'Keep for later',
+  });
+  const secondPublish = await change('publish', latest, 'publish-2', second.revision);
+  assert.match(await (await send('/')).text(), /A newer approved heading/);
+  await call('rollback', {
+    expectedVersion: secondPublish.version, expectedPublishedRevision: second.revision,
+    revision: first.revision, idempotencyKey: 'rollback-1', reason: 'Restore initial copy',
+  }, 'publisher', 'mcp');
+  const history = await call('read', {}, 'reader');
+  assert.equal(history.draft.info.id, latest.revision);
+  assert.equal(history.draft.info.parent, second.revision);
+  assert.equal(history.audit.at(-1).reason, 'Restore initial copy');
+  assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), first.revision);
+  const caseDocument = { ...document, entry: 'workslip-case' };
+  const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, block]));
+  const caseDraft = await call('draft', { document: caseDocument, expectedVersion: null, idempotencyKey: 'case-001', content: caseContent });
+  const caseApproval = await call('approve', {
+    document: caseDocument, expectedVersion: caseDraft.version, revision: caseDraft.revision, idempotencyKey: 'case-002',
+  }, 'publisher');
+  await call('publish', {
+    document: caseDocument, expectedVersion: caseApproval.version, revision: caseDraft.revision, idempotencyKey: 'case-003',
+  }, 'publisher');
+  const pageWithCase = await send('/da/');
+  assert.equal(pageWithCase.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.ok((await pageWithCase.text()).includes(caseContent.da.heading));
+  for (const { entry, content } of fixtures.invalid) {
+    const invalid = entry === 'home' ? document : caseDocument;
+    const current = await call('read', { document: invalid });
+    assert.deepEqual(await call('draft', {
+      document: invalid, expectedVersion: current.version, idempotencyKey: 'invalid-01', content,
+    }), { error: { code: 'invalid_content' } });
+  }
+
+  await send('/__fixture/corrupt', { method: 'POST' });
+  const fallback = await send('/');
+  assert.equal(fallback.headers.get('X-Cms-Home-Revision'), null);
+  assert.equal(fallback.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.ok((await fallback.text()).includes(staticHeading));
+  await send('/__fixture/unavailable', { method: 'POST' });
+  const unavailable = await send('/da/');
+  assert.ok((await unavailable.text()).includes(caseContent.da.heading));
+  assert.equal(unavailable.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.equal(unavailable.headers.get('X-Cms-Home-Revision'), null);
+  assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
+  assert.equal((await runtime.dispatchFetch('https://dashboard.mrsoftware.dk/')).headers.get('ETag'), '"static-version"');
+});

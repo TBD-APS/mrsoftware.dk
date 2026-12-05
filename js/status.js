@@ -12,8 +12,6 @@ document.addEventListener('DOMContentLoaded', function () {
   var translate = function (value) { return container.dataset[labelKeys[value]] || value; };
   var SERVICES = [
     { id: 'mrsoftware', name: 'mrsoftware.dk', probe: '/ping.json', self: true },
-    { id: 'saassy', name: 'saassy.mrsoftware.dk', probe: 'https://saassy.mrsoftware.dk/ping', health: 'https://saassy.mrsoftware.dk/api/saassy/health' },
-    { id: 'dev', name: 'dev.mrsoftware.dk', probe: 'https://dev.mrsoftware.dk/ping' },
     { id: 'www', name: 'www.mrsoftware.dk', probe: 'https://www.mrsoftware.dk/', static: true }
   ];
   var lastCheck = document.getElementById('last-check');

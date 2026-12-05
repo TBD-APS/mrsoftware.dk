@@ -1,0 +1,18 @@
+{
+  "hero": {
+    "da": { "kind": "hero", "heading": "Få overblik", "emphasis": "over dagens arbejde.", "cta": { "label": "Book en demo", "path": "/da/demo/#bestil" } },
+    "en": { "kind": "hero", "heading": "See the whole job", "emphasis": "in one place.", "cta": { "label": "Book a demo", "path": "/demo/" } }
+  },
+  "story": {
+    "da": { "kind": "story", "heading": "Et bedre overblik", "body": "Se, hvordan holdet arbejder.", "media": { "variant": "fixture-card", "alt": "Holdet på arbejde" } },
+    "en": { "kind": "story", "heading": "A clearer view", "body": "See how the team works.", "media": { "variant": "fixture-card", "alt": "The team at work" } }
+  },
+  "invalid": [
+    { "entry": "home", "content": { "da": { "kind": "hero", "heading": "<b>Hello</b>", "emphasis": "there", "cta": { "label": "Go", "path": "/demo/" } } } },
+    { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "//example.invalid/" } } } },
+    { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "/%2Fexample.invalid/" } } } },
+    { "entry": "home", "content": { "da": { "kind": "story", "heading": "Story", "body": "Wrong kind for home." } } },
+    { "entry": "case", "content": { "da": { "kind": "story", "heading": "Story", "body": "Example", "media": { "variant": "another-site-card", "alt": "Example" } } } },
+    { "entry": "case", "content": { "da": { "kind": "story", "heading": "Story", "body": "Example", "media": { "variant": "fixture-card", "alt": " " } } } }
+  ]
+}

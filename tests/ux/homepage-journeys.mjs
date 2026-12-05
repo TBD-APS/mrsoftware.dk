@@ -4,7 +4,7 @@ export const homepageJourneys = [
     task: 'Understand MR Software on arrival',
     budget: 0,
     target: null,
-    expectedHeading: /Get orders and jobs under control/,
+    expectedHeading: /Software for plumbing and freight/,
   },
   {
     id: 'find-solutions',
@@ -18,7 +18,7 @@ export const homepageJourneys = [
     task: 'See the Workslip workflow',
     budget: 1,
     target: '#results',
-    expectedHeading: /From the job on site to approval in the office/,
+    expectedHeading: /From paper jobs to searchable KLS records/,
   },
   {
     id: 'start-contact',

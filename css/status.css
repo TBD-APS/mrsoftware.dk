@@ -1,4 +1,9 @@
 .status-field-label { display: none; }
+#versions { margin-top: 0; scroll-margin-top: var(--s6); }
+.version-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.version-grid .stat h3 { margin-top: 0; }
+.version-grid .value { overflow-wrap: anywhere; }
+.version-detail, #version-update { color: var(--muted-on-light); }
 
 @media (max-width: 639px) {
   .status-services-wrap { overflow: visible; }

@@ -38,6 +38,10 @@ test('compact link lists use the catalogue and escape names before scripts run',
   assert.doesNotMatch(result, /Old links/);
   assert.ok(result.endsWith('</div><p>Keep this</p></footer>'));
   assert.equal(renderLinkSlots(result, catalogue), result);
+  assert.equal(
+    renderLinkSlots('<p data-link-list-from="cases" data-link-list-heading=""></p>', catalogue),
+    '<p data-link-list-from="cases" data-link-list-heading=""><a href="/example/">One &amp; more</a></p>',
+  );
 });
 
 test('prerendering includes public footer lists on the 404 page, sitemap-only pages and demo snapshots', async t => {
