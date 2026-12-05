@@ -45,7 +45,7 @@ async function wrangler(args) {
   } finally { await rm(directory, { recursive: true, force: true }); }
 }
 
-export async function productionSmoke(request = fetch, expected) {
+export async function productionSmoke(request = fetch, expected, { previousRevision, pause = delay } = {}) {
   const results = [];
   for (const [url, statuses] of [
     ['https://mrsoftware.dk/', [200]],
@@ -61,13 +61,20 @@ export async function productionSmoke(request = fetch, expected) {
   }
   if (!expected || !/^[a-f0-9]{40}$/.test(expected.revision ?? '') || !/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/.test(expected.version ?? '')) throw Error('The expected app version and full revision are required');
   const url = 'https://mrsoftware.dk/api/version';
-  const response = await request(url, { redirect: 'manual', signal: AbortSignal.timeout(3000), headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } });
-  if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) throw Error('The public version endpoint must answer JSON directly');
-  const text = await response.text();
-  if (Buffer.byteLength(text) > 16384) throw Error('The public version response is too large');
-  const identity = JSON.parse(text);
-  if (identity?.version !== expected.version || identity?.revision !== expected.revision) throw Error('Production does not report the expected app version and commit');
-  results.push({ url, status: response.status });
+  const delays = [1000, 3000, 10000, 20000];
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(url, { redirect: 'manual', signal: AbortSignal.timeout(3000), headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } });
+    if (response.status !== 200 || !/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) throw Error('The public version endpoint must answer JSON directly');
+    const text = await response.text();
+    if (Buffer.byteLength(text) > 16384) throw Error('The public version response is too large');
+    const identity = JSON.parse(text);
+    if (identity?.version === expected.version && identity?.revision === expected.revision) {
+      results.push({ url, status: response.status });
+      break;
+    }
+    if (!previousRevision || previousRevision === expected.revision || identity?.revision !== previousRevision || attempt >= delays.length) throw Error('Production does not report the expected app version and commit');
+    await pause(delays[attempt]);
+  }
   return results;
 }
 
@@ -78,7 +85,7 @@ function versionNotVisible(error) {
 export async function deployProduction(env = process.env, {
   authorize = verifyRelease, readDeployments = () => deployments(env), run = wrangler,
   waitForVersion = versionId => waitForWorkerVersion(env, WORKER, versionId),
-  smoke = expected => productionSmoke(fetch, expected), readiness = commercialReadiness, sleep = delay, receiptPath = '.local/release-receipt.json',
+  smoke = (expected, previousRevision) => productionSmoke(fetch, expected, { previousRevision }), readiness = commercialReadiness, sleep = delay, receiptPath = '.local/release-receipt.json',
 } = {}) {
   if (env.GITHUB_ACTIONS !== 'true' || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') || !env.DASHBOARD_SNAPSHOT_DIR) {
     throw Error('Production requires the release Action, environment credentials and an approved private snapshot');
@@ -119,7 +126,8 @@ export async function deployProduction(env = process.env, {
     if (confirmation.length !== 1) throw Error('Wrangler did not confirm the deployment');
     receipt.deploymentId = confirmation[0].deployment_id; await save();
     await confirmWorkerDeployment({ read: readDeployments, previousId: previous.id, deploymentId: receipt.deploymentId, versionId: receipt.versionId, pause: sleep });
-    receipt.smoke = await smoke({ version: env.APP_VERSION, revision: env.GITHUB_SHA }); receipt.state = 'verified'; await save();
+    const previousRevision = /^GitHub main ([a-f0-9]{40})$/.exec(previous.annotations?.['workers/message'] ?? '')?.[1];
+    receipt.smoke = await smoke({ version: env.APP_VERSION, revision: env.GITHUB_SHA }, previousRevision); receipt.state = 'verified'; await save();
     return receipt;
   } catch (error) {
     receipt.state = 'uncertain'; await save();

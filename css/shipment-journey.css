@@ -1,0 +1,71 @@
+.shipment-journey, .shipment-stage { scroll-margin-block-start: calc(var(--header-h) + var(--s2)); }
+.shipment-journey { padding-block: var(--s5) var(--s4); background: var(--paper-raised); }
+.shipment-journey-intro .lead { max-width: 62ch; }
+.shipment-stage-nav { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s3) 0; }
+.shipment-stage-nav a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: var(--s2);
+  border: 1px solid var(--hairline-dark);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: var(--fs-small) var(--mono);
+  text-decoration: none;
+}
+.shipment-stage-nav a:hover { border-color: var(--accent); color: var(--accent); }
+.shipment-stage-nav a[aria-current] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.shipment-stage[hidden] { display: none; }
+.shipment-stage picture, .shipment-stage img { display: block; width: 100%; }
+.shipment-stage img { height: clamp(26rem, 76svh, 58rem); object-fit: cover; background: var(--paper); }
+.shipment-stage-copy {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  gap: var(--s3) var(--s6);
+  padding-block: var(--s4);
+}
+.shipment-stage-copy h3 { margin: 0; font: var(--fs-heading) / 1.08 var(--serif); }
+.shipment-handoff {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0 0 var(--s2);
+  color: var(--muted-on-light);
+  font: var(--fs-small) var(--mono);
+}
+.shipment-handoff-line { position: relative; flex: 0 0 2.5rem; height: 1px; background: var(--accent); }
+.shipment-handoff-line::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0 auto auto;
+  width: 7px;
+  height: 7px;
+  border-top: 1px solid var(--accent);
+  border-right: 1px solid var(--accent);
+  transform: rotate(45deg);
+}
+.shipment-facts { margin: 0; }
+.shipment-facts div { padding: var(--s2) 0; border-top: 1px solid var(--hairline-light); }
+.shipment-facts dt { color: var(--ink); font-weight: 600; }
+.shipment-facts dd { margin: 0; color: var(--muted-on-light); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shipment-journey[data-enhanced] .shipment-handoff-line::before {
+    position: absolute;
+    inset: -3px 0 auto auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    content: '';
+    animation: shipment-update 700ms var(--ease) both;
+  }
+  @keyframes shipment-update { from { inset-inline-end: calc(100% - 7px); } }
+}
+
+@media (max-width: 720px) {
+  .shipment-journey { padding-block-start: var(--s4); }
+  .shipment-stage img { height: auto; aspect-ratio: 4 / 5; }
+  .shipment-stage-copy { grid-template-columns: minmax(0, 1fr); }
+}

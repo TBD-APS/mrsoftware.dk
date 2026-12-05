@@ -1,7 +1,8 @@
 import { build } from 'astro';
 import QRCode from 'qrcode';
-import { mkdir, readFile, writeFile, cp } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, cp, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,6 +144,23 @@ self.addEventListener('fetch', event => {
 export async function buildCommercial() {
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
+  // These assets belong to the authenticated host. Load the speech runtime only on explicit microphone activation.
+  const runtime = path.join(outputDir, 'backoffice/analytics-runtime');
+  const transformersEntry = fileURLToPath(import.meta.resolve('@huggingface/transformers'));
+  const transformersDist = path.dirname(transformersEntry);
+  const resolveOnnxAsset = createRequire(transformersEntry).resolve;
+  const wasmName = 'ort-wasm-simd-threaded.wasm';
+  const wasmPath = resolveOnnxAsset(`onnxruntime-web/${wasmName}`);
+  // Dictation uses the CPU build. The GPU binaries exceed Cloudflare's 25 MiB static asset limit.
+  if ((await stat(wasmPath)).size > 25 * 1024 * 1024) throw new Error(`${wasmName} exceeds Cloudflare's 25 MiB static asset limit`);
+  await mkdir(runtime, { recursive: true });
+  await cp(path.join(transformersDist, 'transformers.min.js'), path.join(runtime, 'transformers.min.js'));
+  await cp(resolveOnnxAsset('onnxruntime-web/ort-wasm-simd-threaded.mjs'), path.join(runtime, 'ort-wasm-simd-threaded.mjs'));
+  await cp(wasmPath, path.join(runtime, wasmName));
+  await cp(fileURLToPath(import.meta.resolve('@mr-software/voice/worklet')), path.join(runtime, 'dictation-processor.js'));
+  await cp(path.join(transformersDist, '../LICENSE'), path.join(runtime, 'transformers-LICENSE.txt'));
+  await cp(path.join(root, 'vendor/onnxruntime/LICENSE'), path.join(runtime, 'onnxruntime-LICENSE.txt'));
+  await cp(path.join(root, 'commercial/src/scripts/analytics/dictation-worker.mjs'), path.join(runtime, 'dictation-worker.mjs'));
   await generateServiceWorkers();
   await writeCommercialAssetPolicy(outputDir, path.join(root, '.local/commercial-asset-policy.json'));
 }

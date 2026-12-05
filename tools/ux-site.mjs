@@ -5,7 +5,7 @@ import path from 'node:path';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { verifyTestAccess, testToken } from '../tests/ux/access-fixture.mjs';
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
-import { publicCommercialEntry } from '../website-entry.mjs';
+import { publicWebsiteEntry } from '../website-entry.mjs';
 
 export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot } = {}) {
   const root = path.resolve(publicRoot ?? fileURLToPath(new URL('../', import.meta.url))) + path.sep;
@@ -38,7 +38,7 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
         response.end(Buffer.from(await result.arrayBuffer()));
         return;
       }
-      const entry = publicCommercialEntry(new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method }));
+      const entry = publicWebsiteEntry(new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method }));
       if (entry) { response.writeHead(entry.status, Object.fromEntries(entry.headers)); response.end(); return; }
       const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       const filename = path.resolve(root, relative + (url.pathname.endsWith('/') ? 'index.html' : ''));

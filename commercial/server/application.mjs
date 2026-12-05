@@ -145,6 +145,21 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           return fromCompany ? companyEnquiryCors(response) : response;
         }
 
+        if (path === '/api/backoffice/seo/reports') {
+          if (request.method !== 'GET') methodNotAllowed();
+          const { results } = await env.DB.prepare(`
+            WITH periods AS (
+              SELECT DISTINCT period_end, period_start FROM seo_search_metrics
+              ORDER BY period_end DESC, period_start DESC LIMIT 12
+            )
+            SELECT m.period_start AS start, m.period_end AS end, m.scope, m.subject,
+                   m.clicks, m.impressions, m.ctr, m.position, m.note
+            FROM seo_search_metrics m JOIN periods USING (period_end, period_start)
+            ORDER BY m.period_end DESC, m.period_start DESC, m.scope, m.subject
+          `).all();
+          return json({ rows: results, sessionScope: actor.sub });
+        }
+
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
           return json({ email: actor.email, ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });

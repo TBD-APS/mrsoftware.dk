@@ -49,6 +49,66 @@ export const graph = {
       "summary": "The booking and the documents stay with the shipment."
     },
     {
+      "id": "shipment-journey",
+      "title": "Follow the goods from A to B",
+      "href": "/stories/the-shipment/#shipment-journey"
+    },
+    {
+      "id": "shipment-ready",
+      "title": "Follow the goods from the supplier",
+      "href": "/stories/the-shipment/#shipment-ready"
+    },
+    {
+      "id": "shipment-transit",
+      "title": "See a carrier update in context",
+      "href": "/stories/the-shipment/#shipment-transit"
+    },
+    {
+      "id": "shipment-ramp",
+      "title": "See how the warehouse plans receipt",
+      "href": "/stories/the-shipment/#shipment-ramp"
+    },
+    {
+      "id": "shipment-received",
+      "title": "See what confirms a delivery",
+      "href": "/stories/the-shipment/#shipment-received"
+    },
+    {
+      "id": "home-shippy-context",
+      "title": "Shippy on the homepage",
+      "href": "/#shippy-title"
+    },
+    {
+      "id": "shippy-shipment-context",
+      "title": "Shippy shipment workflow",
+      "href": "/products/shippy/#ship-heading"
+    },
+    {
+      "id": "shippy-demo-entry",
+      "title": "Shippy walkthrough link",
+      "href": "/products/shippy/#product-heading"
+    },
+    {
+      "id": "shippy-walkthrough",
+      "title": "See a shipment in the demo",
+      "href": "/demo/shippy/"
+    },
+    {
+      "id": "carrier-context",
+      "title": "Carrier integrations",
+      "href": "/integrations/#carriers"
+    },
+    {
+      "id": "warehouse-context",
+      "title": "Warehouse integrations",
+      "href": "/integrations/#warehouse"
+    },
+    {
+      "id": "roady-handover-context",
+      "title": "Transport handover evidence",
+      "href": "/products/roady/#observed-or-planned"
+    },
+    {
       "id": "the-choices",
       "title": "The choices",
       "href": "/stories/the-choices/",
@@ -267,9 +327,75 @@ export const graph = {
       "id": "company-footer",
       "title": "Company",
       "href": "/#foundation"
+    },
+    {
+      "id": "home-customer-paths",
+      "title": "Customer stories",
+      "href": "/#customer-stories"
+    },
+    {
+      "id": "home-workslip-proof",
+      "title": "Workslip customer story on the homepage",
+      "href": "/#results"
+    },
+    {
+      "id": "workslip-story-request",
+      "title": "Request a walkthrough from the plumbing story",
+      "href": "/stories/the-job/#cta-heading"
+    },
+    {
+      "id": "shippy-story-request",
+      "title": "Request a walkthrough from the freight story",
+      "href": "/stories/the-shipment/#cta-heading"
+    },
+    {
+      "id": "contact-workslip",
+      "title": "Request a Workslip walkthrough",
+      "href": "/contact/#book-demo-workslip"
+    },
+    {
+      "id": "contact-shippy",
+      "title": "Request a Shippy walkthrough",
+      "href": "/contact/#book-demo-shippy"
     }
   ],
   "links": {
+    "home-shippy-context": [
+      {
+        "id": "to:shipment-journey",
+        "toId": "shipment-journey"
+      }
+    ],
+    "shippy-shipment-context": [
+      {
+        "id": "to:shipment-ready",
+        "toId": "shipment-ready"
+      }
+    ],
+    "shippy-demo-entry": [
+      {
+        "id": "to:shippy-walkthrough",
+        "toId": "shippy-walkthrough"
+      }
+    ],
+    "carrier-context": [
+      {
+        "id": "to:shipment-transit",
+        "toId": "shipment-transit"
+      }
+    ],
+    "warehouse-context": [
+      {
+        "id": "to:shipment-ramp",
+        "toId": "shipment-ramp"
+      }
+    ],
+    "roady-handover-context": [
+      {
+        "id": "to:shipment-received",
+        "toId": "shipment-received"
+      }
+    ],
     "the-offer": [
       {
         "id": "to:the-job",
@@ -556,6 +682,40 @@ export const graph = {
         "toId": "public-system-status",
         "label": "System status"
       }
+    ],
+    "home-customer-paths": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Plumbing: hours and KLS records from the field"
+      },
+      {
+        "id": "to:the-shipment",
+        "toId": "the-shipment",
+        "label": "Freight: track shipments without digging through email"
+      }
+    ],
+    "home-workslip-proof": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Read the plumbing customer story"
+      }
+    ],
+    "workslip-story-request": [
+      {
+        "id": "to:contact-workslip",
+        "toId": "contact-workslip",
+        "label": "Request a walkthrough"
+      }
+    ],
+    "shippy-story-request": [
+      {
+        "id": "to:contact-shippy",
+        "toId": "contact-shippy",
+        "label": "Request a walkthrough"
+      }
     ]
   }
-};
+}
+;
