@@ -1,4 +1,6 @@
 import { createApplication } from './server/application.mjs';
 import { wrapCommercialApplication } from './server/assets.mjs';
+import { withEditorialBackoffice } from '../cms/editorial-backoffice.mjs';
 
-export default wrapCommercialApplication(createApplication());
+const application = wrapCommercialApplication(createApplication());
+export default { fetch: withEditorialBackoffice(application.fetch) };

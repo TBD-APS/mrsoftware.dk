@@ -1,0 +1,50 @@
+import { CmsError } from '../vendor/boney/cms-v1/worker.js';
+
+const readSql = `SELECT version, state FROM editorial_documents_v1
+  WHERE product = ? AND tenant = ? AND site = ? AND entry = ?`;
+const insertSql = `INSERT INTO editorial_documents_v1 (product, tenant, site, entry, version, state)
+  VALUES (?, ?, ?, ?, ?, ?)
+  ON CONFLICT (product, tenant, site, entry) DO NOTHING`;
+const updateSql = `UPDATE editorial_documents_v1 SET version = ?, state = ?
+  WHERE product = ? AND tenant = ? AND site = ? AND entry = ? AND version = ?`;
+
+const address = ({ scope: { product, tenant, site }, entry }) => [product, tenant, site, entry];
+
+export function createD1EditorialStore(database) {
+  return {
+    async read(document) {
+      let row;
+      try {
+        // A new primary read for every pointer lookup, even with read replication enabled.
+        row = await database.withSession('first-primary').prepare(readSql).bind(...address(document)).first();
+      } catch {
+        throw new CmsError('store_unavailable');
+      }
+      if (row === null) return null;
+      try {
+        const state = JSON.parse(row.state);
+        if (state.version !== row.version || !['revisions', 'audit', 'receipts'].every(key => Array.isArray(state[key]))) {
+          throw new CmsError('invalid_content');
+        }
+        return state;
+      } catch {
+        throw new CmsError('invalid_content');
+      }
+    },
+    async compareExchange(document, expectedVersion, next) {
+      try {
+        // State, public pointer, immutable revisions, audit and receipts commit in one SQL write.
+        const keys = address(document);
+        const values = [next.version, JSON.stringify(next)];
+        const statement = expectedVersion === null
+          ? database.prepare(insertSql).bind(...keys, ...values)
+          : database.prepare(updateSql).bind(...values, ...keys, expectedVersion);
+        const result = await statement.run();
+        if (result.success && [0, 1].includes(result.meta?.changes)) return result.meta.changes === 1;
+      } catch {
+        throw new CmsError('store_unavailable');
+      }
+      throw new CmsError('store_unavailable');
+    },
+  };
+}

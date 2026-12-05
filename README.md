@@ -72,6 +72,8 @@ inbox, signing secret and exact module version configured. See
 
 ## Deployment
 
+[Website editorial CMS activation](docs/editorial-cms.md)
+
 The site runs on the existing Cloudflare Worker `mrsoftware`. Production releases
 follow **pull request → Rasmus merges → Deploy owner-merged website Action**.
 Do not deploy from local Wrangler. The Action checks GitHub's merged-PR evidence
