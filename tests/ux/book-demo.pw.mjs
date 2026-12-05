@@ -39,6 +39,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toBeHidden();
     expect(seen).toEqual([]);
+    expect(await page.evaluate(() => window.dataLayer ?? [])).toEqual([]);
 
     await page.locator('#book-company').fill('North Quay');
     await page.locator('#book-name').fill('Ada Prospect');
@@ -50,6 +51,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText(reference);
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
+    expect(await page.evaluate(() => window.dataLayer)).toEqual([{ event: 'demo_enquiry_submitted' }]);
     expect(seen).toHaveLength(1);
     expect(seen[0].method).toBe('POST');
     expect(seen[0].headers['x-requested-with']).toBe('MRSoftware');
@@ -86,6 +88,7 @@ test('A failed booking ends the busy state and keeps the email path', async ({ p
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText('Sales storage is unavailable');
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
+    expect(await page.evaluate(() => window.dataLayer ?? [])).toEqual([]);
     await expect(form.getByRole('button', { name: 'Request a walkthrough' })).toBeEnabled();
     await expect(page.getByRole('link', { name: 'Email us' })).toHaveAttribute('href', /^mailto:wp@mrsoftware\.dk\?/);
   } finally {
