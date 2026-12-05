@@ -853,5 +853,15 @@
   "What the products share": "Det produkterne deler",
   "The products use the same pieces for sign-in, contacts, documents and tracking. Each product keeps its own data and settings.": "Produkterne bruger de samme dele til log ind, kontakter, dokumenter og sporing. Hvert produkt har sine egne data og indstillinger.",
   "See the shared modules": "Se de fælles moduler",
-  "See the features": "Se funktionerne"
+  "See the features": "Se funktionerne",
+  "A transport workspace: a searchable overview, maps of saved stops, and events that show whether a stop was planned or observed. The walkthrough connects to no customer system.": "Et transportarbejdsområde: et søgbart overblik, kort over gemte stop og hændelser, der viser, om et stop var planlagt eller observeret. Gennemgangen er ikke forbundet til noget kundesystem.",
+  "Roady is the transport workspace for vehicle logistics. It keeps a transport, its saved stops and the events that show whether a stop was observed or only planned.": "Roady er transportarbejdsområdet til godstransport med køretøjer. Det samler en transport, de gemte stop og de hændelser, der viser, om et stop blev observeret eller kun planlagt.",
+  "Shippy gives customers and their assigned forwarders one place for purchase orders, documents and shipment status. The walkthrough uses example records and a simulated booking; nothing is sent to a carrier.": "Shippy giver kunder og deres tildelte speditører ét sted til indkøbsordrer, dokumenter og forsendelsesstatus. Gennemgangen bruger eksempeldata og en simuleret booking; der sendes intet til et transportfirma.",
+  "You can try Shippy as a walkthrough. Shippy and Tradey share the same transport and tracking parts, but they are separate products with separate data.": "Du kan prøve Shippy som en gennemgang. Shippy og Tradey deler de samme transport- og sporingsdele, men de er forskellige produkter med hver deres data.",
+  "Customers and assigned forwarders with access can see saved milestones on their orders.": "Kunder og tildelte speditører med adgang kan se gemte milepæle på deres ordrer.",
+  "Assigned forwarders approve orders. Every change is saved in a history.": "Tildelte speditører godkender ordrer. Hver ændring gemmes i en historik.",
+  "Shippy and Tradey share the same transport and tracking parts. The two are separate products with separate data.": "Shippy og Tradey deler de samme transport- og sporingsdele. De to er forskellige produkter med hver deres data.",
+  "One base product, the same for every trader.": "Ét grundprodukt, det samme for hver handler.",
+  "We are building these workflows on a shared base. The walkthrough covers offer review and order drafts; invoicing and bookkeeping require further work.": "Vi bygger disse arbejdsgange på et fælles grundlag. I gennemgangen kan du se tilbud og ordrekladder; fakturering og bogføring kræver mere arbejde.",
+  "The base is the same. The flows, the rules and the connections are built for each customer.": "Grundlaget er det samme. Arbejdsgangene, reglerne og forbindelserne bygges til hver kunde."
 }
