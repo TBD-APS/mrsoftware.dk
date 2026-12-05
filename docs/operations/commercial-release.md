@@ -227,14 +227,16 @@ physical camera remain unverified.
 
 ### Updates before YouTube media activation
 
-The protected release defaults to `media_mode=configured`. An explicitly
-selected `media_mode=base-only` can update the existing commercial application
-before YouTube media is activated without loading its Key Vault credential or
-calling the image and video APIs. Preflight refuses the update if the serving
-Worker already has the media R2 or credential binding. This mode does not
+The protected release defaults to `media_mode=base-only`. It updates the
+existing commercial application before YouTube media is activated without
+loading its Key Vault credential or calling the image and video APIs.
+Preflight refuses the update if the serving Worker already has the media R2 or
+credential binding, so the default cannot remove media. This mode does not
 change the bucket setting, delete data or enable any optional integration.
 When first activating media, select `configured`; both provider checks must
-pass. This switch does not enable sales voice or install its budget ledger.
+pass. Until the ElevenLabs workspace behind the Key Vault key is entitled to
+Image & Video, `configured` stops in preflight with HTTP 402 and nothing is
+uploaded. This switch does not enable sales voice or install its budget ledger.
 
 ### Company demo-request product discovery
 
