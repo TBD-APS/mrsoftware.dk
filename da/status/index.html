@@ -68,14 +68,38 @@
       data-version-unavailable="Kilden kunne ikke kontrolleres"
       data-version-last-known="Senest kendte version"
       data-version-stale="Versionsoversigten er ikke blevet opdateret som planlagt."
-      data-version-failed="Versionsoversigten er midlertidigt utilgængelig.">
+      data-version-failed="Versionsoversigten er midlertidigt utilgængelig."
+      data-version-website="MR Softwares hjemmeside">
       <h2 id="versions-title">Versionsoversigt</h2>
-      <p>Seneste udgivelser verificeret i produktion. Opdateres én gang i døgnet.</p>
+      <p>Seneste stabile GitHub-udgivelser for MR Softwares repos. Opdateres én gang i døgnet.</p>
+      <p><a href="#repository-graph">Se forbindelser mellem repos</a></p>
       <p id="version-update" role="status">Henter versionsnumre…</p>
-      <div class="stat-grid version-grid">
-        <article class="stat" data-version-app="website"><h3>MR Softwares hjemmeside</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
-        <article class="stat" data-version-app="guessy"><h3>Guessy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
-        <article class="stat" data-version-app="shippy"><h3>Shippy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+      <div id="version-list" class="table-wrap version-list" hidden>
+        <table aria-labelledby="versions-title">
+          <thead><tr><th scope="col">Repo</th><th scope="col">Version</th><th scope="col">Udgivelsesstatus</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="repository-graph" class="repository-graph" aria-labelledby="repository-graph-title"
+      data-graph-components="Fælles komponenter"
+      data-graph-sign-in="Login"
+      data-graph-contract="Integrationskontrakt"
+      data-graph-origin="Fælles historik"
+      data-graph-product="Produktside"
+      data-graph-empty="Ingen dokumenterede forbindelser i grafen.">
+      <h2 id="repository-graph-title">Forbindelser mellem repos</h2>
+      <p>Vælg et repo for at se dets dokumenterede forbindelser.</p>
+      <div id="repository-network" class="repository-network" hidden>
+        <div class="repository-map">
+          <canvas aria-hidden="true"></canvas>
+          <div class="repository-nodes" role="group" aria-labelledby="repository-graph-title"></div>
+        </div>
+        <div class="repository-connections" aria-live="polite">
+          <h3></h3>
+          <ul></ul>
+          <p hidden></p>
+        </div>
       </div>
     </section>
     <div class="note" id="last-check">Venter på den første kontrol…</div>
@@ -122,6 +146,6 @@
   </footer>
 
 <script src="/js/status.js" defer></script>
-<script src="/js/app-versions.js" defer></script>
+<script src="/js/app-versions.js" type="module"></script>
 </body>
 </html>
