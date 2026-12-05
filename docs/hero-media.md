@@ -29,7 +29,7 @@ Contact and its enquiry form, the read-only demo detail views, the roadmap repor
 ## Changelog
 
 - Added responsive 1120 × 700 and 768 × 576 WebP crops to 17 page pairs. The posters add 15–43 kB to a phone page and 21–73 kB to a desktop page. Each page loads one image. Existing product workflow timelines and navigation remain in the HTML.
-- Added four 6.1-second, 960 × 540 films to illustrate on-site registration, shipment updates, vehicle routing and data exchange. The player requests the 338–417 kB MP4 after a visitor activates Play. The native player has no audio track or automatic repeat. The poster and localized description are available with reduced motion or JavaScript disabled and remain available if playback fails.
+- Added four 3.7–6.1-second, 960 × 540 films to illustrate on-site registration, shipment updates, vehicle routing and data exchange. The player requests the 266–411 kB MP4 after a visitor activates Play. The native player has no audio track or automatic repeat. The poster and localized description are available with reduced motion or JavaScript disabled and remain available if playback fails.
 - The optimized files use fingerprinted filenames under `assets/hero/editorial/` and the site's existing Cloudflare static asset binding. The Worker gives successful media requests an immutable cache lifetime and handles single byte ranges for video. The homepage CMS continues to manage its existing heading and CTA fields.
 
 ## Verification
