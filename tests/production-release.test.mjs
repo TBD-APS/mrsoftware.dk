@@ -91,6 +91,15 @@ test('production smoke requires the public JSON to match both app version and fu
     return new Response(null, { status: url.includes('dashboard.') ? 401 : 404 });
   };
   assert.equal((await productionSmoke(request(expected), expected)).at(-1).url, 'https://mrsoftware.dk/api/version');
+  const oldRevision = '3'.repeat(40);
+  let staleReads = 0;
+  const lagging = async (url, options) => {
+    if (url.endsWith('/api/version') && staleReads++ === 0) return Response.json({ version: '0.9.9', revision: oldRevision });
+    return request(expected)(url, options);
+  };
+  const waits = [];
+  await productionSmoke(lagging, expected, { previousRevision: oldRevision, pause: async ms => waits.push(ms) });
+  assert.deepEqual(waits, [1000]);
   for (const identity of [
     { ...expected, version: '1.0.1' }, { ...expected, revision: 'c'.repeat(40) },
     { version: '1.0.0' }, null,

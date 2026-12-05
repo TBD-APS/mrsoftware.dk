@@ -1,4 +1,5 @@
 ---
+import SearchAnalytics from '../../../components/SearchAnalytics.astro';
 import PrivateLayout from '../../../layouts/PrivateLayout.astro';
 import pages from '../../../../../data/locales/pages.json';
 
@@ -17,8 +18,9 @@ const topics = [
   <div lang="da" class="seo-desk">
     <div class="page-heading"><div><p class="eyebrow">MR Software · Website</p><h1>SEO og søgesynlighed</h1>
       <p class="muted">Vælg hvad vi forbedrer næste gang. Start med de danske sider, hvor kunden allerede har et konkret problem.</p></div></div>
+    <SearchAnalytics />
     <section aria-labelledby="seo-google">
-      <h2 id="seo-google">Google: indlæs 28 dages baseline</h2>
+      <h2 id="seo-google">Forhåndsvis en anden Google-eksport</h2>
       <p>Åbn <a href="https://search.google.com/search-console">Search Console</a> for mrsoftware.dk. Vælg websøgning og nøjagtig 28 afsluttede dage. Eksportér fanen Sider som engelsk CSV (Pages.csv). Tallene aflæses kun i browseren og gemmes ikke.</p>
       <form class="workspace-form" id="seo-import">
         <label for="seo-period">Periodens sidste dato (inklusive)</label>
@@ -27,7 +29,7 @@ const topics = [
         <input id="seo-pages" type="file" accept=".csv,text/csv" required />
         <button type="submit" class="button primary">Indlæs Google-tal</button>
       </form>
-      <p role="status" id="seo-status">Ingen data indlæst. En side uden tal er ikke det samme som nul klik.</p>
+      <p role="status" id="seo-status">Vælg en lokal eksport for at udfylde de prioriterede sider nedenfor.</p>
       <noscript><p>CSV-indlæsning kræver JavaScript. Prioriteringen nedenfor kan stadig læses.</p></noscript>
     </section>
     <section aria-labelledby="seo-pages-heading">
