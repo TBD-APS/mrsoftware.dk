@@ -1,4 +1,4 @@
-import { CmsError, createCms } from '../vendor/boney/cms-v1/worker.js';
+import { createCms } from '../vendor/boney/cms-v1/worker.js';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
@@ -18,33 +18,14 @@ export function createHomeEditorialCms(store, isEnabled) {
 
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
 export function withEditorialHome(next, cms) {
-  const lastPublished = new Map();
-  let attempt = 0;
-
-  async function read(entry, locale, sequence) {
-    const key = locale + '/' + entry;
-    let published;
+  async function read(entry, locale) {
     try {
-      published = await cms.readPublished({ scope: editorialScope, entry }, locale);
-    } catch (error) {
-      // A refused revision must fall back to the template. A store outage may use already validated public copy.
-      if (!(error instanceof CmsError) || error.code === 'store_unavailable')
-        return lastPublished.get(key)?.published ?? null;
-      published = null;
+      return await cms.readPublished({ scope: editorialScope, entry }, locale);
+    } catch {
+      // Only a current authoritative read may authorize public content. A prior
+      // revision may have been rolled back or withdrawn in another instance.
+      return null;
     }
-    const cached = lastPublished.get(key);
-    if (cached && cached.sequence > sequence) return cached.published;
-    if (published) {
-      lastPublished.set(key, { sequence, published });
-    } else {
-      // Both locales share a publication pointer. Clear stale fallbacks for this entry.
-      for (const language of ['da', 'en']) {
-        const sibling = language + '/' + entry;
-        if ((lastPublished.get(sibling)?.sequence ?? 0) <= sequence)
-          lastPublished.set(sibling, { sequence, published: null });
-      }
-    }
-    return published;
   }
 
   return async (request, env, context) => {
@@ -63,8 +44,7 @@ export function withEditorialHome(next, cms) {
     const headers = new Headers(source.headers);
     for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
     headers.set('Cache-Control', 'no-store');
-    const sequence = ++attempt;
-    const [hero, story] = await Promise.all(Object.keys(entries).map(entry => read(entry, locale, sequence)));
+    const [hero, story] = await Promise.all(Object.keys(entries).map(entry => read(entry, locale)));
     const rewriter = new HTMLRewriter();
     const render = (selector, text, path) => rewriter.on(selector, {
       element(element) {

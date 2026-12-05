@@ -9,15 +9,18 @@ variant and a template slot before this adapter accepts it.
 
 The published revision for each block is carried in its own response header.
 The opt-in handler uses uncached HTML and omits static validators so an asset
-ETag cannot hide a content change. A Worker with a prior valid public result
-can use it during a temporary store outage. Cold or invalid content uses the
-bundled page. The fallback holds one result per confirmed entry and locale.
+ETag cannot hide a content change. Each Worker reads the authoritative published revision. When the store is
+unavailable, or the revision is invalid, the Worker uses the bundled page
+without CMS revision headers. It never revives older CMS content from memory
+after a rollback or withdrawal. Keep the static baseline safe to serve on
+its own; content requiring withdrawal must not be embedded in that baseline.
 
 Run `node --test tests/editorial-home.test.mjs` after a normal dependency
 installation. The test runs a bundled Worker with synthetic, process-local
 identity and storage. It exercises the API and MCP business dispatchers,
 localized preview, approval, exact-revision rendering, replay, rollback and
-static fallback.
+static fallback across two warmed readers and a cold reader during an outage,
+then verifies the restored revision on both localized routes.
 
 Production integration requires a transactional editorial store and a verified
 identity mapping for this site's editor and publisher grants in the existing

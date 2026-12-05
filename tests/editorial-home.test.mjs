@@ -47,14 +47,30 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.ok((await response.text()).includes(fixtures.hero[locale].heading));
   }
-  const changed = { ...fixtures.hero, en: { ...fixtures.hero.en, heading: 'A newer approved heading' } };
+  const changed = {
+    da: { ...fixtures.hero.da, heading: 'En nyere godkendt overskrift' },
+    en: { ...fixtures.hero.en, heading: 'A newer approved heading' },
+  };
   const second = await call('draft', { expectedVersion: first.version, idempotencyKey: 'draft-002', content: changed });
   const secondApproval = await change('approve', second, 'approve-2');
   const latest = await call('draft', {
     expectedVersion: secondApproval.version, idempotencyKey: 'draft-003', content: fixtures.hero, reason: 'Keep for later',
   });
   const secondPublish = await change('publish', latest, 'publish-2', second.revision);
-  assert.match(await (await send('/')).text(), /A newer approved heading/);
+  const from = (reader, route, method = 'GET') => send(route, {
+    method, headers: { 'X-Fixture-Reader': reader },
+  });
+  const serving = async (reader, revision, copy) => {
+    for (const [locale, route] of [['da', '/da/'], ['en', '/']]) {
+      const page = await from(reader, route);
+      assert.equal(page.headers.get('X-Cms-Home-Revision'), revision);
+      const html = await page.text();
+      assert.ok(html.includes(copy[locale].heading));
+      assert.equal((await from(reader, route, 'HEAD')).headers.get('X-Cms-Home-Revision'), revision);
+    }
+  };
+  await serving('first', second.revision, changed);
+  await serving('second', second.revision, changed);
   await call('rollback', {
     expectedVersion: secondPublish.version, expectedPublishedRevision: second.revision,
     revision: first.revision, idempotencyKey: 'rollback-1', reason: 'Restore initial copy',
@@ -63,7 +79,21 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   assert.equal(history.draft.info.id, latest.revision);
   assert.equal(history.draft.info.parent, second.revision);
   assert.equal(history.audit.at(-1).reason, 'Restore initial copy');
-  assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), first.revision);
+  await serving('first', first.revision, fixtures.hero);
+  await send('/__fixture/unavailable', { method: 'POST' });
+  // Only the first reader observed the rollback before losing the store.
+  for (const reader of ['first', 'second', 'cold']) {
+    for (const route of ['/da/', '/']) {
+      const page = await from(reader, route);
+      assert.equal(page.headers.get('X-Cms-Home-Revision'), null);
+      const html = await page.text();
+      assert.ok(!html.includes(changed.da.heading) && !html.includes(changed.en.heading));
+      assert.ok(!html.includes(fixtures.hero.da.heading) && !html.includes(fixtures.hero.en.heading));
+      assert.equal((await from(reader, route, 'HEAD')).headers.get('X-Cms-Home-Revision'), null);
+    }
+  }
+  await send('/__fixture/available', { method: 'POST' });
+  for (const reader of ['first', 'second', 'cold']) await serving(reader, first.revision, fixtures.hero);
   const caseDocument = { ...document, entry: 'workslip-case' };
   const caseContent = Object.fromEntries(Object.entries(fixtures.story).map(([locale, { media, ...block }]) => [locale, block]));
   const caseDraft = await call('draft', { document: caseDocument, expectedVersion: null, idempotencyKey: 'case-001', content: caseContent });
@@ -91,8 +121,8 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   assert.ok((await fallback.text()).includes(staticHeading));
   await send('/__fixture/unavailable', { method: 'POST' });
   const unavailable = await send('/da/');
-  assert.ok((await unavailable.text()).includes(caseContent.da.heading));
-  assert.equal(unavailable.headers.get('X-Cms-Case-Revision'), caseDraft.revision);
+  assert.ok(!(await unavailable.text()).includes(caseContent.da.heading));
+  assert.equal(unavailable.headers.get('X-Cms-Case-Revision'), null);
   assert.equal(unavailable.headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await runtime.dispatchFetch('https://dashboard.mrsoftware.dk/')).headers.get('ETag'), '"static-version"');
