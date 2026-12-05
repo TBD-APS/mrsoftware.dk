@@ -20,6 +20,9 @@ function newRequestId() {
 }
 
 if (form && result) {
+  const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1];
+  if (product) form.elements.product.value = product;
+
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.
   const other = form.querySelector('option[value="other"]');

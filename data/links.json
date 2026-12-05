@@ -327,6 +327,36 @@
       "id": "company-footer",
       "title": "Company",
       "href": "/#foundation"
+    },
+    {
+      "id": "home-customer-paths",
+      "title": "Customer stories",
+      "href": "/#customer-stories"
+    },
+    {
+      "id": "home-workslip-proof",
+      "title": "Workslip customer story on the homepage",
+      "href": "/#results"
+    },
+    {
+      "id": "workslip-story-request",
+      "title": "Request a walkthrough from the plumbing story",
+      "href": "/stories/the-job/#cta-heading"
+    },
+    {
+      "id": "shippy-story-request",
+      "title": "Request a walkthrough from the freight story",
+      "href": "/stories/the-shipment/#cta-heading"
+    },
+    {
+      "id": "contact-workslip",
+      "title": "Request a Workslip walkthrough",
+      "href": "/contact/#book-demo-workslip"
+    },
+    {
+      "id": "contact-shippy",
+      "title": "Request a Shippy walkthrough",
+      "href": "/contact/#book-demo-shippy"
     }
   ],
   "links": {
@@ -651,6 +681,39 @@
         "id": "to:public-system-status",
         "toId": "public-system-status",
         "label": "System status"
+      }
+    ],
+    "home-customer-paths": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Plumbing: hours and KLS records from the field"
+      },
+      {
+        "id": "to:the-shipment",
+        "toId": "the-shipment",
+        "label": "Freight: track shipments without digging through email"
+      }
+    ],
+    "home-workslip-proof": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Read the plumbing customer story"
+      }
+    ],
+    "workslip-story-request": [
+      {
+        "id": "to:contact-workslip",
+        "toId": "contact-workslip",
+        "label": "Request a walkthrough"
+      }
+    ],
+    "shippy-story-request": [
+      {
+        "id": "to:contact-shippy",
+        "toId": "contact-shippy",
+        "label": "Request a walkthrough"
       }
     ]
   },
