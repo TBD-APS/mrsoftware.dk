@@ -930,5 +930,14 @@
   "One base product, the same for every trader.": "Ét grundprodukt, det samme for hver handler.",
   "We are building these workflows on a shared base. The walkthrough covers offer review and order drafts; invoicing and bookkeeping require further work.": "Vi bygger disse arbejdsgange på et fælles grundlag. I gennemgangen kan du se tilbud og ordrekladder; fakturering og bogføring kræver mere arbejde.",
   "The base is the same. The flows, the rules and the connections are built for each customer.": "Grundlaget er det samme. Arbejdsgangene, reglerne og forbindelserne bygges til hver kunde.",
-  "Tell us which ERP, accounting and transport systems you use. We check what your systems can share and agree which connections your project needs.": "Fortæl os, hvilke ERP-, regnskabs- og transportsystemer I bruger. Vi undersøger, hvad jeres systemer kan dele, og aftaler hvilke forbindelser jeres projekt har brug for."
+  "Tell us which ERP, accounting and transport systems you use. We check what your systems can share and agree which connections your project needs.": "Fortæl os, hvilke ERP-, regnskabs- og transportsystemer I bruger. Vi undersøger, hvad jeres systemer kan dele, og aftaler hvilke forbindelser jeres projekt har brug for.",
+  "One suite, configured for your business.": "Én produktsuite, tilpasset din virksomhed.",
+  "Start with the modules your team needs. We agree which features fit your organisation and build the specific connections or workflows you need.": "Start med de moduler, dit team har brug for. Vi aftaler, hvilke funktioner der passer til din organisation, og bygger de konkrete forbindelser eller arbejdsgange, I har brug for.",
+  "Shared sign-in with Authy": "Fælles login med Authy",
+  "Bring sign-in and app access together. Manage who can use an app, with rules for organisations, branches and individual people.": "Saml login og appadgang. Administrér, hvem der kan bruge en app, med regler for organisationer, filialer og enkelte personer.",
+  "Choose the features for each customer": "Vælg funktionerne til hver kunde",
+  "Enable the available modules for the agreed setup. A feature choice does not give a person access to another customer's data.": "Slå de tilgængelige moduler til i den aftalte opsætning. Et modulvalg giver ikke en person adgang til en anden kundes data.",
+  "Custom work where it matters": "Specialtilpasning dér, hvor det gør en forskel",
+  "Keep the shared foundation and add the parts your workflow needs. We check the chosen products, integrations and access before rollout.": "Behold det fælles fundament, og tilføj de dele, jeres arbejdsgang kræver. Vi kontrollerer de valgte produkter, integrationer og adgange før ibrugtagning.",
+  "Tell us which workflow you want to improve. We will show what is available today and scope the adaptations with you.": "Fortæl os, hvilken arbejdsgang I vil forbedre. Vi viser, hvad der findes i dag, og afklarer tilpasningerne sammen med jer."
 }
