@@ -43,3 +43,16 @@ test('Access protects snapshots, the API keeps missing values, and answers use t
   const anonymous = await createCommercialHarness(t, { verifyIdentity: async () => null });
   assert.equal((await anonymous.call('GET', path)).status, 401);
 });
+
+test('brand clicks require every displayed variant to have a measured value', () => {
+  const question = 'Hvor mange klik fik vores firmanavn?';
+  const ask = (...clicks) => answerQuestion(question, clicks.map((value, i) => ({
+    scope: 'query',
+    subject: i === 0 ? 'mr software' : 'mrsoftware',
+    clicks: value,
+  })));
+  assert.match(ask(7, null), /klik.*ukendt/);
+  assert.match(ask(null), /klik.*ukendt/);
+  assert.match(ask(0), /tilsammen 0 klik/);
+  assert.match(ask(7, 2), /tilsammen 9 klik/);
+});
