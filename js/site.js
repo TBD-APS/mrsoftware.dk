@@ -1,5 +1,15 @@
 (function () {
   'use strict';
+  // The public company site only. tradey.cloud and local tests stay without this container.
+  if (location.hostname === 'mrsoftware.dk') {
+    var loader = document.createElement('script');
+    loader.async = true;
+    loader.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+    document.head.appendChild(loader);
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+  }
   var root = document.documentElement;
   root.classList.add('js');
 

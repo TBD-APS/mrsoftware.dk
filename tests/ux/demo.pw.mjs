@@ -3,6 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+const pageScripts = 'script:not([src="/js/site.js"]):not([src="https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F"])';
 
 test('Open the demo centre from the homepage in one click', async ({ page, context }, testInfo) => {
   const app = await startSite();
@@ -78,9 +79,9 @@ test('See every Shippy section read-only, with no action that does anything', as
     await expect(rows.filter({ hasNotText: 'Delivered' })).toHaveCount(4);
     await expect(page.locator('#overview .view-kpis')).toContainText('Open POs4');
 
-    // Read-only: no form, no button and no script on the page.
+    // Read-only: no form and no button. The only extra script is the public-site tag manager.
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);
+    expect(await page.locator(pageScripts).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await testInfo.attach(`shippy-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -113,7 +114,7 @@ test('See Tradey read-only: its own example company, offers, catalogue, files an
     await expect(page.locator('#order-drafts h3')).toHaveText(['Hverdagskæden', 'Nabokæden']);
 
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);
+    expect(await page.locator(pageScripts).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await testInfo.attach(`tradey-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -148,7 +149,7 @@ test('See Workslip read-only: job statuses, the six creation steps and the leade
     }
 
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);
+    expect(await page.locator(pageScripts).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await testInfo.attach(`workslip-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -187,7 +188,7 @@ test('See Roady read-only: transports, one transport\'s sourced events and the g
     await expect(page.locator('#gate-register tbody tr')).toHaveCount(4);
 
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);
+    expect(await page.locator(pageScripts).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await testInfo.attach(`roady-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
@@ -225,7 +226,7 @@ test('See Greeny read-only: baseline figures, the document a person approves, th
     await expect(page.locator('#report tbody tr')).toHaveCount(8);
 
     await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator('script:not([src="/js/site.js"])').count()).toBe(0);
+    expect(await page.locator(pageScripts).count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await testInfo.attach(`greeny-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
