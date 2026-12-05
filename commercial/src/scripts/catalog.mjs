@@ -1,6 +1,6 @@
 import { initialCatalog } from '../../shared/catalog.mjs';
 import { products } from '../data/scenarios.mjs';
-import { moneyLabel, enquiryContext } from '../data/pricing.mjs';
+import { moneyLabel, enquiryContext, packageAction, packagePitch } from '../data/pricing.mjs';
 import { apiJson } from './api.mjs';
 
 const status = document.querySelector('#catalog-status');
@@ -23,8 +23,10 @@ function renderPackages() {
   const cards = catalog.packages.filter(item => item.active).map(item => {
     const card = node('article', undefined, 'package-card');
     card.append(node('p', products[item.product].name, 'eyebrow'), node('h2', item.name), node('p', moneyLabel(item.monthlyMinor), 'price'), node('p', item.monthlyMinor === null ? 'Price and scope confirmed in your quote' : 'per month · VAT and setup confirmed in your quote', 'fine'));
+    const pitch = packagePitch(item.id);
+    if (pitch) card.append(node('p', pitch, 'package-pitch'));
     const includes = node('ul'); includes.append(...item.includes.map(line => node('li', line))); card.append(includes);
-    const link = node('a', `Choose ${item.product === 'workslip' ? 'Workslip ' : ''}${item.name}`, 'button secondary');
+    const link = node('a', packageAction(item, products[item.product].name), 'button secondary');
     link.href = `/pricing/?product=${encodeURIComponent(item.product)}&package=${encodeURIComponent(item.id)}#enquiry`;
     card.append(link); return card;
   });
@@ -49,9 +51,9 @@ async function loadCatalog() {
     const response = await apiJson('/api/catalog');
     if (!response.catalog || !Array.isArray(response.catalog.packages) || !Array.isArray(response.catalog.demos)) throw new Error('catalog');
     catalog = response.catalog; renderPackages(); renderDemos(); packagesForProduct();
-    status.textContent = form ? 'Current starting prices · final scope, VAT and setup are confirmed in your quote.' : 'Ready to try. No sign-in needed.';
+    status.textContent = form ? 'Current prices · VAT and setup are confirmed in your quote.' : 'Ready to try. No sign-in needed.';
   } catch {
-    status.textContent = form ? 'Current prices could not be checked. The starting prices shown may have changed. Please try again or ask for a quote.' : 'Available walkthroughs could not be checked. You can still try the examples shown here.';
+    status.textContent = form ? 'Current prices could not be checked. The prices shown may have changed. Please try again or ask for a quote.' : 'Available walkthroughs could not be checked. You can still try the examples shown here.';
     retry.hidden = false;
   } finally { status.removeAttribute('aria-busy'); }
 }

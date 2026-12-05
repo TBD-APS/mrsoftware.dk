@@ -62,10 +62,10 @@ test('saved quote uses atomic current price then stays unchanged through catalog
   await page.goto(route(app, 'opportunity', op.id));
   await page.getByRole('link', { name: 'New quote', exact: true }).click();
   await expect(page.getByLabel('Agreed monthly price (DKK)')).toHaveValue('');
-  await expect(page.getByLabel('Package', { exact: true })).toHaveValue('workslip-core');
+  await expect(page.getByLabel('Package', { exact: true })).toHaveValue('shippy-track');
   // Another edit after this form opened: blank means the server's current price.
   const catalog = (await state(app)).catalog;
-  await app.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(p => p.id === 'workslip-core' ? { ...p, monthlyMinor: 99900 } : p), demos: catalog.demos });
+  await app.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(p => p.id === 'shippy-track' ? { ...p, monthlyMinor: 99900 } : p), demos: catalog.demos });
   await page.getByLabel('Setup amount (DKK)').fill('1250.50');
   await page.getByLabel('Valid until').fill('2030-12-31');
   await page.getByLabel('Quote terms').fill('Includes onboarding.');
@@ -76,7 +76,7 @@ test('saved quote uses atomic current price then stays unchanged through catalog
   const quote = (await state(app)).quotes[0];
   expect(quote).toMatchObject({ monthlyMinor: 99900, setupMinor: 125050, snapshot: { customer: { name: 'Holm & Co' } } });
   await openSection(page, 'Catalogue');
-  await page.getByRole('link', { name: 'Workslip Core', exact: true }).click();
+  await page.getByRole('link', { name: 'Shippy Track', exact: true }).click();
   await page.getByLabel('Monthly price (DKK)', { exact: true }).fill('1199');
   await page.getByRole('button', { name: 'Save package', exact: true }).click();
   await expect(page.locator('#workspace-result')).toContainText('Package saved');
@@ -105,6 +105,9 @@ test('saved quote uses atomic current price then stays unchanged through catalog
 
 for (const customProduct of ['tradey', 'shippy']) test(`custom ${customProduct} quote preselects matching package and requires an explicit agreed price`, async ({ page, app }) => {
   const customer = await seedCustomer(app);
+  // The price list sells fixed packages; an owner can still offer only an agreed price for a product.
+  const { catalog } = await state(app);
+  expect((await app.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(p => p.product === customProduct ? { ...p, active: p.id === customProduct + '-custom' } : p), demos: catalog.demos })).status).toBe(200);
   const op = (await app.call('POST', '/api/backoffice/opportunities', opportunityInput(customer.id, { product: customProduct }))).body.item;
   await page.goto(route(app, 'opportunity', op.id));
   await page.getByRole('link', { name: 'New quote', exact: true }).click();
@@ -119,16 +122,16 @@ for (const customProduct of ['tradey', 'shippy']) test(`custom ${customProduct} 
 });
 
 test('Today surfaces new public enquiries without follow-up dates', async ({ page, app }) => {
-  await app.call('POST', '/api/enquiries', enquiryInput({ company: 'New Enquiry Ltd', product: 'tradey', packageId: 'tradey-custom' }));
+  await app.call('POST', '/api/enquiries', enquiryInput({ company: 'New Enquiry Ltd', product: 'shippy', packageId: 'shippy-share' }));
   await page.goto(route(app)); await ready(page);
   await expect(page.getByRole('heading', { name: 'New enquiries', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Tradey enquiry: Tradey', exact: true }).click();
-  await expect(page.locator('h1')).toHaveText('Tradey enquiry: Tradey');
+  await page.getByRole('link', { name: 'Shippy enquiry: Share', exact: true }).click();
+  await expect(page.locator('h1')).toHaveText('Shippy enquiry: Share');
   await page.getByRole('link', { name: 'New Enquiry Ltd', exact: true }).first().click();
   await expect(page.locator('h1')).toHaveText('New Enquiry Ltd');
-  await page.getByRole('link', { name: 'Tradey enquiry: Tradey', exact: true }).click();
+  await page.getByRole('link', { name: 'Shippy enquiry: Share', exact: true }).click();
   await page.reload();
-  await expect(page.locator('h1')).toHaveText('Tradey enquiry: Tradey');
+  await expect(page.locator('h1')).toHaveText('Shippy enquiry: Share');
 });
 
 test('Today keeps older due work, enquiries, open quotes and customer links beyond the recent workspace', async ({ page, app }) => {
@@ -296,19 +299,19 @@ test('private save failure ends busy state and preserves entries for a real D1 r
 test('stale catalogue and quote status edits recover without overwriting newer changes', async ({ page, app }) => {
   const customer = await seedCustomer(app);
   const quote = (await app.call('POST', '/api/backoffice/quotes', quoteInput(customer.id))).body.item;
-  await page.goto(route(app, 'package', 'workslip-core')); await ready(page);
+  await page.goto(route(app, 'package', 'shippy-track')); await ready(page);
   await page.getByLabel('Monthly price (DKK)', { exact: true }).fill('1200');
   const catalog = (await state(app)).catalog;
-  await app.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(p => p.id === 'workslip-core' ? { ...p, monthlyMinor: 110000 } : p), demos: catalog.demos });
+  await app.call('PUT', '/api/backoffice/catalog', { revision: catalog.revision, packages: catalog.packages.map(p => p.id === 'shippy-track' ? { ...p, monthlyMinor: 110000 } : p), demos: catalog.demos });
   await page.getByRole('button', { name: 'Save package', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('changed');
   await expect(page.getByLabel('Monthly price (DKK)', { exact: true })).toHaveValue('1200');
   await page.getByRole('button', { name: 'Reload latest', exact: true }).click(); await ready(page);
   await expect(page.getByLabel('Monthly price (DKK)', { exact: true })).toHaveValue('1100');
-  await page.getByLabel('Included features', { exact: true }).fill('Work slips\nCustomer management');
+  await page.getByLabel('Included features', { exact: true }).fill('Purchase orders\nCustomer portal');
   await page.getByRole('button', { name: 'Save package', exact: true }).click();
   await expect(page.locator('#workspace-result')).toContainText('Package saved');
-  expect((await state(app)).catalog.packages[0].includes).toEqual(['Work slips', 'Customer management']);
+  expect((await state(app)).catalog.packages[0].includes).toEqual(['Purchase orders', 'Customer portal']);
   await page.goto(route(app, 'quote', quote.id)); await ready(page);
   await page.getByLabel('Quote status', { exact: true }).selectOption('sent');
   await app.call('PUT', '/api/backoffice/quotes/' + quote.id, { revision: quote.revision, status: 'accepted' });
@@ -318,7 +321,7 @@ test('stale catalogue and quote status edits recover without overwriting newer c
   expect((await state(app)).quotes[0].status).toBe('accepted');
   await page.getByRole('button', { name: 'Reload latest', exact: true }).click(); await ready(page);
   await expect(page.getByLabel('Quote status', { exact: true })).toHaveValue('accepted');
-  await expect(page.locator('#quote-preview')).toContainText('DKK 899');
+  await expect(page.locator('#quote-preview')).toContainText('DKK 1,995');
 });
 
 test('opportunity edits keep revision and next step and missing records have an explicit error', async ({ page, app }) => {

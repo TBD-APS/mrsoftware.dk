@@ -116,12 +116,15 @@ input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(-
 .package-card { padding: 28px 0; border-top: 1px solid var(--ink); display: flex; flex-direction: column; align-items: flex-start; }
 .package-card h2 { font-size: 36px; }
 .price { font: 32px/1.2 var(--serif); margin-bottom: 8px; }
+.package-pitch { font-size: 15px; line-height: 1.5; margin-top: 20px; }
 .package-card ul { font-size: 14px; padding: 0; list-style: none; margin: 24px 0 32px; }
 .package-card li { padding: 8px 0; border-bottom: 1px solid var(--hairline-light); }
 .package-card .button { margin-top: auto; width: 100%; }
+.package-terms { max-width: 660px; margin: 24px 0; }
 .enquiry-section { display: grid; grid-template-columns: 1fr 1.4fr; gap: 64px; padding-top: 48px; scroll-margin-top: 24px; }
 .enquiry-section h2 { font-size: 44px; }
 .enquiry-section > div > p:not(.eyebrow,.result) { color: var(--muted-on-light); max-width: 360px; }
+.enquiry-section > div > p:not(.eyebrow,.result) + p:not(.result) { margin-top: 12px; }
 .enquiry-form { display: grid; gap: 20px; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .honeypot { display: none; }

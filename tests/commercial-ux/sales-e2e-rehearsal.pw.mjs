@@ -52,11 +52,11 @@ test('real company form and protected quote draft share the same ephemeral D1',a
   await expect(page).toHaveURL(new RegExp(op.id));
   await expect(page.getByRole('link',{name:'New quote',exact:true})).toHaveCount(0);
   await page.getByRole('link',{name:'Choose product',exact:true}).click();
-  await page.getByLabel('Product',{exact:true}).selectOption('workslip');
+  await page.getByLabel('Product',{exact:true}).selectOption('shippy');
   await page.getByRole('button',{name:'Save opportunity',exact:true}).click();
   await expect(page.getByRole('link',{name:'New quote',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'New quote',exact:true}).click();
-  await expect(page.getByLabel('Package',{exact:true})).toHaveValue('workslip-core');
+  await expect(page.getByLabel('Package',{exact:true})).toHaveValue('shippy-track');
   await page.getByLabel('Valid until').fill('2030-12-31');
   const saves = [];
   await page.route(app.privateBase + "api/backoffice/quotes", async route => {
@@ -76,9 +76,9 @@ test('real company form and protected quote draft share the same ephemeral D1',a
   expect(saves[0]).toBe(saves[1]);
   expect(await app.count('sales_quote_receipts')).toBe(1);
   const workspace=(await app.call('GET','/api/backoffice/state')).body;
-  expect(workspace.opportunities[0]).toMatchObject({id:op.id,product:'workslip'});
+  expect(workspace.opportunities[0]).toMatchObject({id:op.id,product:'shippy'});
   expect(workspace.quotes).toHaveLength(1);
-  expect(workspace.quotes[0]).toMatchObject({status:'draft',opportunityId:op.id,snapshot:{package:{id:'workslip-core',product:'workslip'}}});
+  expect(workspace.quotes[0]).toMatchObject({status:'draft',opportunityId:op.id,snapshot:{package:{id:'shippy-track',product:'shippy'}}});
   await page.reload();await localReady(page);
   await expect(page.locator('#quote-preview')).toContainText('Rehearsal North Quay');
  }finally{await company.close()}

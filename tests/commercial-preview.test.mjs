@@ -21,7 +21,7 @@ test('runnable preview is loopback-only, visibly synthetic and uses real local s
     assert.equal(state.opportunities.length, 1);
     assert.equal(state.quotes.length, 1);
     assert.equal(state.customers[0].name, 'Local preview customer');
-    assert.equal(state.quotes[0].monthlyMinor, 89900);
+    assert.equal(state.quotes[0].monthlyMinor, 199500);
     assert.equal(state.quotes[0].setupMinor, 125050);
     assert.equal(await site.count('sales_customers'), 1);
     assert.equal((await site.db.prepare('SELECT document FROM sales_quotes').first()).document, JSON.stringify(state.quotes[0]));
