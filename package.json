@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@elevenlabs/react": "1.23.1",
-    "@huggingface/transformers": "3.8.1",
+    "@huggingface/transformers": "4.3.2",
     "@mr-software/elevenlabs": "file:vendor/boney/mr-software-elevenlabs-0.1.0.tgz",
     "@mr-software/voice": "file:vendor/boney/mr-software-voice-0.2.0.tgz",
     "astro": "7.4.7",
