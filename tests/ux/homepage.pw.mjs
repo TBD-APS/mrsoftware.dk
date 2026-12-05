@@ -181,7 +181,7 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
         footerBackground: getComputedStyle(document.querySelector('.site-footer')).backgroundColor,
         bodyBackground: getComputedStyle(document.body).backgroundColor,
         primaryBackground: getComputedStyle(document.querySelector('.button-primary')).backgroundColor,
-        heroPrimaryBackground: getComputedStyle(document.querySelector('.hero-demo-link a')).backgroundColor,
+        heroPrimaryBackground: getComputedStyle(document.querySelector('.hero .button-primary')).backgroundColor,
         integrationsBackground: getComputedStyle(document.querySelector('#integrations')).backgroundColor,
         fontLoaded: document.fonts.check('600 42px "Space Grotesk"'),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -332,14 +332,14 @@ test('The hero keeps its message and actions visible without waiting for media o
     await context.route('**/assets/hero/*', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
-    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Get orders and jobs under control.');
-    await expect(page.locator('.make-workflow li')).toHaveCount(3);
-    await expect(page.locator('.make-workflow li').last()).toContainText('A person gives the go-ahead');
-    await expect(page.getByRole("link", { name: "Finding a document", exact: true })).toHaveAttribute("href", "#shippy-title");
-    await expect(page.locator('.hero-actions').getByRole('link', { name: 'Explore our work' })).toBeInViewport();
-    await page.locator('.hero-actions').getByRole('link', { name: 'Explore our work' }).click();
-    await expect(page).toHaveURL(/#solutions$/);
-    await expect(page.locator('#solutions-heading')).toBeInViewport();
+    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Software for plumbing and freight.');
+    const paths = page.getByRole('navigation', { name: 'Customer stories' }).getByRole('link');
+    await expect(paths).toHaveCount(2);
+    for (const link of await paths.all()) await expect(link).toBeInViewport({ ratio: 1 });
+    const request = page.locator('.workflow-hero .hero-actions').getByRole('link', { name: 'Request a walkthrough' });
+    await expect(request).toBeInViewport({ ratio: 1 });
+    await request.click();
+    await expect(page).toHaveURL(/\/contact\/#book-demo$/);
   } finally { await app.close(); }
 });
 

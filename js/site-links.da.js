@@ -328,6 +328,36 @@ export const graph = {
       "id": "company-footer",
       "title": "Virksomhed",
       "href": "/da/#foundation"
+    },
+    {
+      "id": "home-customer-paths",
+      "title": "Kundecases",
+      "href": "/da/#customer-stories"
+    },
+    {
+      "id": "home-workslip-proof",
+      "title": "Workslips kundecase på forsiden",
+      "href": "/da/#results"
+    },
+    {
+      "id": "workslip-story-request",
+      "title": "Bed om en gennemgang fra VVS-casen",
+      "href": "/da/stories/the-job/#cta-heading"
+    },
+    {
+      "id": "shippy-story-request",
+      "title": "Bed om en gennemgang fra fragtcasen",
+      "href": "/da/stories/the-shipment/#cta-heading"
+    },
+    {
+      "id": "contact-workslip",
+      "title": "Bed om en gennemgang af Workslip",
+      "href": "/da/contact/#book-demo-workslip"
+    },
+    {
+      "id": "contact-shippy",
+      "title": "Bed om en gennemgang af Shippy",
+      "href": "/da/contact/#book-demo-shippy"
     }
   ],
   "links": {
@@ -652,6 +682,39 @@ export const graph = {
         "id": "to:public-system-status",
         "toId": "public-system-status",
         "label": "Systemstatus"
+      }
+    ],
+    "home-customer-paths": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "VVS: Timer og KLS-dokumentation fra montøren"
+      },
+      {
+        "id": "to:the-shipment",
+        "toId": "the-shipment",
+        "label": "Fragt: Overblik over forsendelser uden jagt i mailtråde"
+      }
+    ],
+    "home-workslip-proof": [
+      {
+        "id": "to:the-job",
+        "toId": "the-job",
+        "label": "Læs kundehistorien om VVS og KLS"
+      }
+    ],
+    "workslip-story-request": [
+      {
+        "id": "to:contact-workslip",
+        "toId": "contact-workslip",
+        "label": "Bed om en gennemgang"
+      }
+    ],
+    "shippy-story-request": [
+      {
+        "id": "to:contact-shippy",
+        "toId": "contact-shippy",
+        "label": "Bed om en gennemgang"
       }
     ]
   }
