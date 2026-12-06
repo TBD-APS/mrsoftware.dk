@@ -12,6 +12,11 @@
   }
   var root = document.documentElement;
   root.classList.add('js');
+  // The shared hover line from @mr-software/whitelabel: a short note above a button on what it does.
+  // Its words are English only, so Danish pages keep the button colours without the line.
+  if (root.getAttribute('data-mr-buttons') === 'kinds' && root.lang === 'en') {
+    import('/js/whitelabel/hints.js').then(function (whitelabel) { whitelabel.installButtonHints(); }, function () {});
+  }
 
   function ready(run) {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);

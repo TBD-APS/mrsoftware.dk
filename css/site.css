@@ -3,6 +3,7 @@
    Brand colors and marks are defined in brand-tokens.css. */
 
 @import url("/css/brand-tokens.css");
+@import url("/css/whitelabel.css");
 
 @font-face {
   font-family: "Newsreader";
@@ -88,6 +89,23 @@
 
   font-family: var(--sans);
   color-scheme: light;
+}
+
+/* The shared white look from @mr-software/whitelabel (css/whitelabel.css), painted in the brand colours.
+   Buttons rest in ink and slide to the colour of what they do on hover; actions take the brand red. */
+:root[data-mr-theme="white"] {
+  --mr-bg: var(--paper);
+  --mr-surface: var(--paper);
+  --mr-surface-alt: var(--paper-raised);
+  --mr-text: var(--ink);
+  --mr-muted: var(--muted-on-light);
+  --mr-border: var(--hairline-light);
+  --mr-accent: var(--accent);
+  --mr-ink: var(--ink);
+  --mr-ink-text: var(--paper);
+  --mr-kind-action: var(--accent);
+  --mr-kind-action-text: var(--accent-ink);
+  --mr-radius-sm: var(--radius);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -249,8 +267,6 @@ code { font-family: var(--mono); font-size: .9em; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: var(--s3); }
 .hero-copy { min-width: 0; }
 .workflow-hero .label { margin-bottom: var(--s3); color: var(--muted-on-light); }
-.workflow-hero .button-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.workflow-hero .button-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .workflow-hero .button-secondary { color: var(--ink); }
 .commercial-entrypoints { margin-top: var(--s6); }
 .commercial-entrypoints .related-links h2 { font-size: var(--fs-body); font-family: var(--sans); }
@@ -1063,8 +1079,6 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .home .workflow-hero .label { color: var(--make-dark); }
 .home .workflow-hero .lead { max-width: 32rem; font-size: clamp(1rem, 1.5vw, 1.25rem); line-height: 1.55; }
 .home .workflow-hero .button { border-radius: var(--radius); box-shadow: none; padding-inline: 16px; }
-.home .workflow-hero .button-primary { color: #fff; background: var(--make-dark); border-color: var(--make-dark); }
-.home .workflow-hero .button-primary:hover { background: var(--make-hover); border-color: var(--make-hover); }
 .home .workflow-hero :focus-visible { outline-color: var(--make-dark); }
 
 .make-workflow { margin: 0; padding: clamp(16px, 3vw, 40px); border: 1px solid var(--make-line); border-radius: var(--radius); color: var(--ink); background: var(--paper-raised); }
@@ -1108,8 +1122,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .section-anchor { display: block; scroll-margin-top: 100px; }
 .make-contact h1 { max-width: 18ch; font: 600 clamp(2.5rem, 6vw, 5rem)/1.04 "Space Grotesk", Arial, sans-serif; letter-spacing: -.06em; }
 .make-contact .breadcrumbs, .make-contact .lead { color: var(--make-ink); }
-.make-contact .button-primary { background: var(--make-dark); border-color: var(--make-dark); color: #fff; border-radius: var(--radius); }
-.make-contact .button-primary:hover { background: var(--make-hover); border-color: var(--make-hover); }
+.make-contact .button-primary { border-radius: var(--radius); }
 .make-contact :focus-visible { outline-color: var(--make-dark); }
 /* Keep the supporting copy stable even while the display font loads. */
 .home .workflow-hero .lead { font-family: Arial, sans-serif; }

@@ -1,4 +1,5 @@
 UI changes keep `npm run ux-gate` green; a new screen gets a journey.
+Public pages take their button colours and hover line from `@mr-software/whitelabel` (`vendor/whitelabel`). `css/whitelabel.css` and `js/whitelabel/` are exact served copies: change the package version, then run `node tools/whitelabel.mjs --write`. The brand paint for the look lives in `css/site.css`. A public page's `<html>` carries `data-mr-theme="white" data-mr-buttons="kinds"`; menu and media controls take `data-mr-button="plain"`, outlined buttons `data-variant="outline"`.
 Cross-page links use `data/links.json`. The editor is `LinkEditor` from `@mr-software/product-ui/links`, copied into `backoffice/linking-react.js` because this site does not install that package. Run it with `npm run links`. Do not hand-write a second list. The backoffice journey is `tests/backoffice/editor.pw.mjs`. Public pages keep the static list and do not load React.
 The development iframe is shown only on dashboard.mrsoftware.dk. Serve its private
 snapshot through the Worker after verifying Cloudflare Access. Never commit task
