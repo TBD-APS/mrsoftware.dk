@@ -7,10 +7,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // @mr-software/whitelabel gives the public site the shared button colours and hover line.
 // Public pages load no npm packages, so this tool serves exact copies of the package files
 // from the original Boney release archive in vendor/whitelabel.
-const recordHash = '4663c470f45efb908144c899c22c00bafa1cbbf8eef93dbc6558c19b8bc0709a';
-const manifestHash = '6a8356da54cab4ef3e42b09ba626b1de67e446a4eeaf9e759c5cea52f2eaac20';
-const source = 'a1e181063992108739c877d23a178d0f53ab121a';
-const id = '@mr-software/whitelabel', version = '0.1.1', filename = 'mr-software-whitelabel-0.1.1.tgz';
+const recordHash = '048d3c6a1fbd15f81ac289ce2bd3a7c1d7842a7f532c8b681be5145a7edf4ac3';
+const manifestHash = 'bf449018f51d08bd0f0f48790998ce6f1a712490452a66309947a8aede05dfd3';
+const source = '8d9bad2d6f7d1eb30e0ddb393f752362453994d9';
+const id = '@mr-software/whitelabel', version = '0.2.0', filename = 'mr-software-whitelabel-0.2.0.tgz';
 const css = ['tokens.css', 'buttons.css', 'hints.css'];
 const scripts = ['kinds.js', 'hints.js'];
 export const SERVED_CSS = 'css/whitelabel.css';
@@ -104,13 +104,14 @@ export function criticalCss(served) {
 }
 
 export function withFirstPaint(siteCss, slice) {
-  const block = `${FIRST_PAINT_START}\n${slice}${FIRST_PAINT_END}\n`;
+  // The end marker's own newline stays in place, so writing twice changes nothing.
+  const block = `${FIRST_PAINT_START}\n${slice}${FIRST_PAINT_END}`;
   const start = siteCss.indexOf(FIRST_PAINT_START);
   const end = siteCss.indexOf(FIRST_PAINT_END);
   if (start !== -1 && end > start) return siteCss.slice(0, start) + block + siteCss.slice(end + FIRST_PAINT_END.length);
   const imported = '@import url("/css/whitelabel.css");\n';
   if (!siteCss.includes(imported)) fail('site.css has no first-paint region. Run `node tools/whitelabel.mjs --write`.');
-  return siteCss.replace(imported, block);
+  return siteCss.replace(imported, block + '\n');
 }
 
 export async function checkFirstPaint(root = defaultRoot) {

@@ -3,43 +3,27 @@
   "kind": "boney-consumer-artifacts",
   "source": {
     "repository": "https://github.com/TBD-APS/boney",
-    "commit": "a1e181063992108739c877d23a178d0f53ab121a",
-    "treeSha256": "767a6b6bf8f246f931e05e6d0299fdb20cf74d5a19b6d11a4bb7077b8e93de1e",
+    "commit": "8d9bad2d6f7d1eb30e0ddb393f752362453994d9",
+    "treeSha256": "c85cf9a8b8f7389ec2750001929bb5ab188343e8d615caa5583a155a6e8908e2",
     "dirty": false,
     "releaseEligible": true
   },
-  "sourceManifestIntegrity": "sha512-Lce3PwDQNq2lfHdrvF5yQQcSouq7/7aDmFwrxL/xkk2jPXEMpzm84d1gy3+xAJ21+krfHbxpyjtteAlgj5ayvA==",
+  "sourceManifestIntegrity": "sha512-h//mBGSbiOvWio1OzpkgzEIMLtDJEdUww+2NWUdX7ceNlYzZvkdts2MpK3ApsjukK8KO3WUhKrCTob+Alb8gaA==",
   "artifacts": [
     {
       "ecosystem": "nuget",
-      "id": "Boney.Integration",
-      "version": "0.3.0",
-      "file": "nuget/Boney.Integration.0.3.0.nupkg",
-      "integrity": "sha512-NN5eoO/tUjbYv6WZgxgtJjC2qzMX7G9ZNBYSpj4e3J1B84AQ/ge3+SY4WyuH6Q/48nmljMA/UHAlTgHdawdphg==",
-      "dependency": false
-    },
-    {
-      "ecosystem": "nuget",
       "id": "Boney.ProductStarter",
-      "version": "0.4.2",
-      "file": "nuget/Boney.ProductStarter.0.4.2.nupkg",
-      "integrity": "sha512-cESvPr1qJbHhMB47IkQ3WH9r0KxMJKOuDh1Yjd9v3UmnPXEQNErOtuuMi1P77WMIrQTkgDZW8D1nlvP7JZ78XA==",
+      "version": "0.4.4",
+      "file": "nuget/Boney.ProductStarter.0.4.4.nupkg",
+      "integrity": "sha512-n2MpyCm1pwM3kNh0V3jUi9OAINHAFkUQ0cvYXb0TYV+SR5VXbL164+3pr3eSFdWEIvK2/Kp1RK/T29eKPSexRA==",
       "dependency": false
     },
     {
       "ecosystem": "npm",
       "id": "@mr-software/whitelabel",
-      "version": "0.1.1",
-      "file": "npm/mr-software-whitelabel-0.1.1.tgz",
-      "integrity": "sha512-O4cj9bSJKvzAA4IAPImFjWEbCFGMf1P+obVP1NG0iczaWz+azSXYAhGl9WpDSL4QRKw8LkRB5Drwv7Zo0RZWYw==",
-      "dependency": false
-    },
-    {
-      "ecosystem": "npm",
-      "id": "@mr-software/feature-flags",
-      "version": "0.3.0",
-      "file": "npm/mr-software-feature-flags-0.3.0.tgz",
-      "integrity": "sha512-wfLEkjyiaAn3UwO8baeH3LELigiuoBrEq53Vz4RaI/vnlvAvLeFN8GHAbAdWHS/2D41ruaKjH1stv9lWzS8ZxQ==",
+      "version": "0.2.0",
+      "file": "npm/mr-software-whitelabel-0.2.0.tgz",
+      "integrity": "sha512-F6OetXdmRgpjopMJB6gIerFxyuBj2Nl4KJLVhtRn1CBcERqVyVwxf0zetvAPJPIZBJ9lWXInEe4ioAPQ9npxeQ==",
       "dependency": false
     }
   ]

@@ -30,8 +30,9 @@
   var root = document.documentElement;
   root.classList.add('js');
   // Ink at rest is already in site.css. Hover, focus and the hint load after the
-  // page so that sheet does not hold the hero image. The hint's words are English
-  // only, so Danish pages keep the colours without the line.
+  // page so that sheet does not hold the hero image. The hint speaks the page's
+  // language. Danish pages keep English folder names (/da/contact/), so they name
+  // the page in Danish here; English pages use the folder name itself.
   if (root.getAttribute('data-mr-buttons') === 'kinds') {
     // Touch browsers can defer :active until release. Show the press without
     // changing the native tap, scroll, or keyboard behavior.
@@ -62,9 +63,23 @@
       sheet.href = '/css/whitelabel.css';
       document.head.appendChild(sheet);
     });
-    if (root.lang === 'en') {
-      import('/js/whitelabel/hints.js').then(function (whitelabel) { whitelabel.installButtonHints(); }, function () {});
-    }
+    var danishPageNames = {
+      contact: 'Kontakt',
+      stories: 'Historier',
+      demo: 'Demo',
+      integrations: 'Integrationer',
+      products: 'Produkter',
+      roadmap: 'Planer',
+      research: 'Forskning',
+      status: 'Systemstatus',
+      'sikkerhed-og-dataprivatliv': 'Sikkerhed',
+      'privacy-policy': 'Privatlivspolitik',
+      'terms-of-service': 'Vilkår',
+      'data-deletion': 'Sletning af data'
+    };
+    import('/js/whitelabel/hints.js').then(function (whitelabel) {
+      whitelabel.installButtonHints(root.lang === 'da' ? { pageNames: danishPageNames } : {});
+    }, function () {});
   }
 
   function ready(run) {
