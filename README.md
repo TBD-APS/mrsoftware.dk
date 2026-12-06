@@ -164,10 +164,16 @@ The daily **Opdater versionsoversigten** automation discovers repositories in
 the connected TBD-APS organization, reads their releases and updates
 `app-versions.json` on the `app-version-snapshot` branch. The public snapshot
 contains repository identifiers, a check time and release statuses with a
-version and publication time where available. It omits private repository
-links, release descriptions and commit hashes. Updates on this data branch do
-not deploy the site or bump its version. The website Worker reads and validates
-the snapshot at `/api/app-versions` without GitHub credentials.
+version and publication time where available. `#release-history` shows stable
+release dates and public-facing change summaries in Danish and English. The
+automation carries forward checked summaries and uses plain text for new
+summaries. The Worker validates the compact history and version data served
+at `/api/app-versions`. The website's current production version comes from
+`/api/version`, independently of the daily snapshot.
+
+The public snapshot omits private repository links, original release
+descriptions, commit hashes and internal implementation details. Updates on its
+data branch do not deploy the site or bump its version.
 
 `#repository-graph` uses that same inventory. Its documented relations are
 maintained in `js/repository-graph.js`. Shared components, sign-in, integration

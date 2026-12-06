@@ -72,7 +72,11 @@
       data-version-website="MR Software website">
       <h2 id="versions-title">Release versions</h2>
       <p>Latest stable GitHub releases for MR Software repositories. Updated once a day.</p>
-      <p><a href="#repository-graph">View repository connections</a></p>
+      <nav class="release-navigation" aria-label="Version overview">
+        <a href="#release-history">Release history</a>
+        <a href="#repository-graph">View repository connections</a>
+      </nav>
+      <p id="live-website-version" hidden>Website live now <strong></strong></p>
       <p id="version-update" role="status">Loading release versions…</p>
       <div id="version-list" class="table-wrap version-list" hidden>
         <table aria-labelledby="versions-title">
@@ -80,6 +84,18 @@
           <tbody></tbody>
         </table>
       </div>
+    </section>
+    <section id="release-history" aria-labelledby="release-history-title"
+      data-history-unreleased="No stable release yet."
+      data-history-unavailable="Release history is temporarily unavailable."
+      data-history-no-notes="No release notes are available for this version.">
+      <h2 id="release-history-title">Release history</h2>
+      <label id="release-repository-choice" hidden>
+        Repository
+        <select id="release-repository"></select>
+      </label>
+      <p id="release-history-message" role="status">Loading release history…</p>
+      <div id="release-entries"></div>
     </section>
     <section id="repository-graph" class="repository-graph" aria-labelledby="repository-graph-title"
       data-graph-components="Shared components"

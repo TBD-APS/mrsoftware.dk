@@ -55,7 +55,7 @@ test('unreachable, oversized, malformed and future snapshots never masquerade as
   for (const fetchSnapshot of [
     () => new Response('secret upstream error', { status: 403 }),
     () => new Response(null, { status: 302, headers: { Location: 'https://invalid.example/' } }),
-    () => new Response(' '.repeat(65537)),
+    () => new Response(' '.repeat(1_048_577)),
     () => new Response('not json'),
     () => Response.json(invalidVersion),
     () => Response.json(invalidRepo),
@@ -67,4 +67,27 @@ test('unreachable, oversized, malformed and future snapshots never masquerade as
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(await response.text(), '');
   }
+});
+
+test('release history keeps distinct valid versions and projects only plain-text public notes', async () => {
+  const data = input();
+  data.history = {
+    website: [
+      { version: '1.0.0', publishedAt: '2026-12-01T04:30:00Z' },
+      { ...version, notes: { da: ['Ny udgivelsesside', 'https://invalid.example', '<script>', 'se TBD-APS/private', 'commit 897f921'], en: ['New release page'] }, commit: 'private value' },
+      { version: '1.2.3', publishedAt: '2026-12-02T11:00:00Z' },
+      { version: '1.2.4', publishedAt: '2026-12-05T11:00:00Z' },
+      { version: '1.2.4-rc.1', publishedAt: version.publishedAt },
+    ],
+    'mr-saassy': [version],
+    unrelated: [version],
+  };
+  const response = await handler(() => Response.json(data))(request());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).history, {
+    website: [
+      { version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z', notes: { da: ['Ny udgivelsesside'], en: ['New release page'] } },
+      { version: '1.0.0', publishedAt: '2026-12-01T04:30:00.000Z', notes: { da: [], en: [] } },
+    ],
+  });
 });

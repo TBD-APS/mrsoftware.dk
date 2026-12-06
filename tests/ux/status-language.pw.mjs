@@ -14,8 +14,15 @@ test('the daily release list distinguishes published, missing and stale versions
         shippy: { status: 'unavailable' },
         'new-app': { status: 'unreleased' },
       },
+      history: {
+        website: [
+          { version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z', notes: { da: ['Hurtigere navigation'], en: ['Faster navigation'] } },
+          { version: '1.0.0', publishedAt: '2026-11-29T06:00:00.000Z', notes: { da: ['Første udgivelse'], en: ['First release'] } },
+        ],
+      },
     };
     await context.route('**/api/app-versions', route => route.fulfill({ json: snapshot }));
+    await context.route('**/api/version', route => route.fulfill({ json: { version: '1.0.2', revision: 'internal-revision' } }));
     const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
     for (const [prefix, title, noRelease, stale, lastKnown] of [
       ['', 'Release versions', 'No version released', 'out of date', 'Last known version'],
@@ -26,11 +33,21 @@ test('the daily release list distinguishes published, missing and stale versions
       const versions = page.locator('#versions');
       await expect(versions.getByRole('status')).toContainText(stale);
       await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
+      await expect(versions.locator('#live-website-version')).toContainText('1.0.2');
       await expect(versions.locator('[data-version-app="guessy"]')).toContainText(lastKnown);
       await expect(versions.locator('[data-version-app="boney"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="new-app"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
       expect(await versions.evaluate(section => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+
+      const history = page.locator('#release-history');
+      await versions.locator('[data-version-app="website"] a').click();
+      await expect(history.getByText(prefix ? 'Hurtigere navigation' : 'Faster navigation')).toBeVisible();
+      await history.locator('summary').filter({ hasText: '1.0.0' }).click();
+      await expect(history.getByText(prefix ? 'Første udgivelse' : 'First release')).toBeVisible();
+      await versions.locator('[data-version-app="new-app"] a').click();
+      await expect(history.locator('select')).toHaveValue('new-app');
+      await expect(history.getByRole('status')).toHaveText(prefix ? 'Der er endnu ingen stabil udgivelse.' : 'No stable release yet.');
     }
   } finally { await app.close(); }
 });

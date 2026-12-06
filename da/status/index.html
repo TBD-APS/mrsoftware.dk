@@ -72,7 +72,11 @@
       data-version-website="MR Softwares hjemmeside">
       <h2 id="versions-title">Versionsoversigt</h2>
       <p>Seneste stabile GitHub-udgivelser for MR Softwares repos. Opdateres én gang i døgnet.</p>
-      <p><a href="#repository-graph">Se forbindelser mellem repos</a></p>
+      <nav class="release-navigation" aria-label="Versionsoversigt">
+        <a href="#release-history">Udgivelseshistorik</a>
+        <a href="#repository-graph">Se forbindelser mellem repos</a>
+      </nav>
+      <p id="live-website-version" hidden>Website i drift nu <strong></strong></p>
       <p id="version-update" role="status">Henter versionsnumre…</p>
       <div id="version-list" class="table-wrap version-list" hidden>
         <table aria-labelledby="versions-title">
@@ -80,6 +84,18 @@
           <tbody></tbody>
         </table>
       </div>
+    </section>
+    <section id="release-history" aria-labelledby="release-history-title"
+      data-history-unreleased="Der er endnu ingen stabil udgivelse."
+      data-history-unavailable="Udgivelseshistorikken er midlertidigt utilgængelig."
+      data-history-no-notes="Der er ingen udgivelsesnoter til denne version.">
+      <h2 id="release-history-title">Udgivelseshistorik</h2>
+      <label id="release-repository-choice" hidden>
+        Repo
+        <select id="release-repository"></select>
+      </label>
+      <p id="release-history-message" role="status">Henter udgivelseshistorik…</p>
+      <div id="release-entries"></div>
     </section>
     <section id="repository-graph" class="repository-graph" aria-labelledby="repository-graph-title"
       data-graph-components="Fælles komponenter"

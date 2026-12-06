@@ -1,11 +1,12 @@
 // Relations recorded by the repositories' manifests and product documentation.
 const connections = [
-  ...['website', 'guessy', 'filey', 'producey', 'roady', 'saley', 'shippy', 'shoppy', 'speccy', 'tradey', 'workslip', 'zavn']
+  ...['website', 'guessy', 'filey', 'producey', 'roady', 'saley', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey', 'workslip', 'zavn']
     .map(repo => [repo, 'boney', 'components']),
-  ...['filey', 'guessy', 'producey', 'roady', 'shippy', 'shoppy', 'speccy', 'tradey']
+  ...['filey', 'guessy', 'producey', 'roady', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey']
     .map(repo => [repo, 'authy', 'signIn']),
   ['boney', 'authy', 'contract'],
   ['greeny', 'shippy', 'contract'],
+  ['platform', 'roady', 'contract'],
   ['saley', 'website', 'origin'],
   ['website', 'workslip', 'product'],
 ];
@@ -26,6 +27,7 @@ export function showRepositoryGraph(repositories) {
     const button = document.createElement('button');
     button.className = 'repository-node';
     button.type = 'button';
+    button.dataset.mrButton = 'plain';
     button.textContent = name;
     button.dataset.repository = id;
     button.addEventListener('click', () => select(id));

@@ -1,11 +1,39 @@
 .status-field-label { display: none; }
 #versions { margin-top: 0; scroll-margin-top: var(--s6); }
 #version-update { color: var(--muted-on-light); }
+.release-navigation { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-block: var(--s2); }
+#live-website-version strong {
+  margin-left: var(--s1);
+  font-variant-numeric: tabular-nums;
+}
 .version-list table { min-width: 0; }
 .version-list th, .version-list td { overflow-wrap: anywhere; }
 .version-list th[scope="row"] { font-weight: 600; }
 .version-list td[data-version-number] { font-variant-numeric: tabular-nums; }
-.repository-graph { scroll-margin-top: var(--s6); }
+.repository-graph, #release-history { scroll-margin-top: var(--s6); }
+#release-repository-choice:not([hidden]) {
+  display: grid;
+  gap: var(--s1);
+  width: min(100%, 22rem);
+  margin-block: var(--s3);
+  font-weight: 600;
+}
+#release-repository {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) var(--s2);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--hairline-dark-strong);
+  border-radius: var(--radius);
+}
+.release-entry { border-bottom: 1px solid var(--hairline-light); }
+.release-entry:first-child { border-top: 1px solid var(--hairline-light); }
+.release-entry summary { min-height: 44px; padding: 10px var(--s2); cursor: pointer; }
+.release-entry summary time { margin-left: var(--s1); color: var(--muted-on-light); font-size: .875rem; }
+.release-entry > :is(ul, p) { margin: 0 var(--s2) var(--s2); overflow-wrap: anywhere; }
+.release-entry > ul { padding-left: var(--s3); }
+.release-entry li + li { margin-top: var(--s1); }
 .repository-network:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
