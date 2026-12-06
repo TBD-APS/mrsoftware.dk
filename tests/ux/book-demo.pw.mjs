@@ -10,7 +10,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
   const app = await startSite();
   const seen = [];
   try {
-    await prepareContext(context, app.base);
+    await prepareContext(context, app.base, { tagChoice: null });
     await page.route('https://demos.mrsoftware.dk/api/enquiries', async route => {
       const request = route.request();
       const origin = request.headers().origin;
@@ -35,6 +35,8 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
       });
     });
     await page.goto(publicBase(app.base) + 'contact/#book-demo');
+    expect(await layerEvents(page)).toEqual([]);
+    await page.getByRole('region', { name: 'Google tags' }).getByRole('button', { name: 'Allow' }).click();
     const form = page.locator('#book-demo-form');
     await expect(form).toBeInViewport();
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
@@ -72,7 +74,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
 test('A failed booking ends the busy state and keeps the email path', async ({ page, context }) => {
   const app = await startSite();
   try {
-    await prepareContext(context, app.base);
+    await prepareContext(context, app.base, { tagChoice: null });
     await page.route('https://demos.mrsoftware.dk/api/enquiries', route => route.fulfill({
       status: 503,
       contentType: 'application/json',
@@ -80,6 +82,7 @@ test('A failed booking ends the busy state and keeps the email path', async ({ p
       body: JSON.stringify({ error: 'Sales storage is unavailable. Please try again later.' }),
     }));
     await page.goto(publicBase(app.base) + 'contact/#book-demo');
+    await page.getByRole('region', { name: 'Google tags' }).getByRole('button', { name: 'Allow' }).click();
     const form = page.locator('#book-demo-form');
     await page.locator('#book-company').fill('North Quay');
     await page.locator('#book-name').fill('Ada Prospect');

@@ -97,25 +97,67 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
 test('CMS release preflight requires a dedicated migrated D1 and rejects conflicting serving bindings', async () => {
   for (const load of Object.values(configure)) {
     await assert.rejects(load({ ...optIn, EDITORIAL_CMS_D1_DATABASE_ID: '' }, provider()), /valid dedicated/);
-    await assert.rejects(load(optIn, provider({ database: { uuid: editorialId, name: 'mrsoftware-sales' } })), /dedicated mrsoftware-editorial/);
-    await assert.rejects(load(optIn, provider({ database: { uuid: salesId, name: 'mrsoftware-editorial' } })), /dedicated mrsoftware-editorial/);
-    await assert.rejects(load(optIn, provider({ migrated: false })), /CMS migration/);
     for (const peer of [[], [{ ...editorial, id: salesId }], [{ ...editorial, type: 'plain_text' }], [editorial, editorial]]) {
       await assert.rejects(load(optIn, provider({ peer })), /same EDITORIAL_CMS database/);
     }
   }
+  await assert.rejects(configure.private(optIn, provider({ database: { uuid: editorialId, name: 'mrsoftware-sales' } })), /dedicated mrsoftware-editorial/);
+  await assert.rejects(configure.private(optIn, provider({ database: { uuid: salesId, name: 'mrsoftware-editorial' } })), /dedicated mrsoftware-editorial/);
+  await assert.rejects(configure.private(optIn, provider({ migrated: false })), /CMS migration/);
   await assert.rejects(configure.private({ ...optIn, EDITORIAL_CMS_D1_DATABASE_ID: salesId }, provider()), /separate release-owned/);
   await assert.rejects(configure.public({ ...optIn, CMS_PUBLIC_ENABLED: 'TRUE' }, provider()), /must be true or false/);
   const staged = { ...env, EDITORIAL_CMS_D1_DATABASE_ID: editorialId };
+  const commercial = await configure.private(staged, provider({ peer: [] }));
+  assert.ok(commercial.d1_databases.some(binding => binding.database_id === editorialId));
+  await assert.rejects(configure.public(staged, provider({ peer: [] })), /same EDITORIAL_CMS database/);
   for (const load of Object.values(configure)) {
-    assert.ok((await load(staged, provider({ peer: [] }))).d1_databases.some(binding => binding.database_id === editorialId));
     await assert.rejects(load(staged, provider({ peer: [{ ...editorial, id: salesId }] })), /same EDITORIAL_CMS database/);
   }
 });
 
-test('every peer version with traffic must use the approved binding before public projection', async () => {
+test('the website stages the approved binding with credentials limited to Worker metadata', async () => {
   const request = provider();
-  await assert.rejects(configure.public(optIn, (url, options) => {
+  const worker = `/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/mrsoftware-commercial`;
+  const reads = [];
+  const staged = { ...env, EDITORIAL_CMS_D1_DATABASE_ID: editorialId };
+  const config = await configure.public(staged, async (url, options) => {
+    const endpoint = new URL(url).pathname;
+    if (!endpoint.startsWith(`${worker}/`)) {
+      return Response.json({ success: false, errors: [{ code: 10000 }] }, { status: 401 });
+    }
+    reads.push(endpoint);
+    return request(url, options);
+  });
+  assert.deepEqual(reads, [`${worker}/deployments`, `${worker}/versions/${previous}`]);
+  assert.equal(config.vars.CMS_PUBLIC_ENABLED, 'false');
+  assert.deepEqual(config.d1_databases.find(database => database.binding === 'EDITORIAL_CMS'), {
+    binding: 'EDITORIAL_CMS', database_id: editorialId, database_name: 'mrsoftware-editorial',
+    migrations_dir: path.join(root, 'cms/migrations'),
+  });
+});
+
+test('CMS preflight identifies the denied Cloudflare read without logging provider text', async () => {
+  const request = provider();
+  const reads = [
+    [configure.private, `/d1/database/${editorialId}`, 'D1 database metadata'],
+    [configure.private, `/d1/database/${editorialId}/query`, 'D1 schema'],
+    [configure.public, '/workers/scripts/mrsoftware-commercial/deployments', 'mrsoftware-commercial deployments'],
+    [configure.public, `/workers/scripts/mrsoftware-commercial/versions/${previous}`, 'mrsoftware-commercial deployed version'],
+  ];
+  for (const [load, endpoint, check] of reads) {
+    await assert.rejects(load(optIn, async (url, options) => {
+      if (!new URL(url).pathname.endsWith(endpoint)) return request(url, options);
+      return Response.json({ success: false, errors: [{ code: 10000, message: 'synthetic private provider detail' }] }, { status: 401 });
+    }), { message: `Editorial ${check} check failed (HTTP 401, Cloudflare code 10000)` });
+  }
+  await assert.rejects(configure.public(optIn, async () => new Response('synthetic private error page', { status: 401 })), {
+    message: 'Editorial mrsoftware-commercial deployments check failed (HTTP 401)',
+  });
+});
+
+test('every commercial version with traffic must use the approved binding before the website is staged', async () => {
+  const request = provider();
+  await assert.rejects(configure.public({ ...optIn, CMS_PUBLIC_ENABLED: 'false' }, (url, options) => {
     if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ versions: [
       { version_id: previous, percentage: 90 }, { version_id: next, percentage: 10 },
     ] }] } });
@@ -194,7 +236,7 @@ async function releaseFixture(t, which, patchVersion) {
       return { id, resources: { bindings: patchVersion(bindings) } };
     },
     deployVersion: async id => { deployed = true; writes.push(['promote', id]); return { id: 'new' }; },
-    readiness: async () => [], sleep: async () => {}, smoke: async () => [],
+    readiness: async () => [], sleep: async () => {}, smoke: async () => [], warmHeroCache: async () => [],
     receiptPath: path.join(dir, 'receipt.json'), configPath: path.join(dir, 'commercial.json'),
   };
   return { writes, uploaded: () => uploaded, run: settings => (isPublic ? deployProduction : deployCommercial)({ ...settings, RUNNER_TEMP: dir }, deps) };
