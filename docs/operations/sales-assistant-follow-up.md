@@ -128,3 +128,23 @@ For one authorized pilot, use the microphone on the named demo opportunity,
 confirm the shown date, and verify the stored date and one audited write in
 Today. A provider failure or wrong tool shape is not a passed UAT. Keep
 normal access off until the real provider round trip and charges are verified.
+
+### One additional session on the same reviewed pilot
+
+The normal pilot admits one session per agent version. The owner can select
+`allow_second_voice_session` on a configured commercial **update** for an
+already approved retry. Keep the agent, version, original expiry, operator,
+demo opportunity and budget settings exactly as they are on the two serving
+Workers. Leave `provision_voice_ledger` off. The release verifies one ended
+controlled session and checks for active or uncertain reservations before
+upload and promotion. It uploads the ledger code with the same SQLite
+namespace and inherited secrets, then verifies that exact version at 100%.
+This choice updates the ledger alone. The already verified commercial version
+continues to serve the same approved pilot.
+
+The existing ledger charges the original reservation in full and checks the
+same reviewed cap before the second session. A third admission is refused
+before the provider is called. If the upgrade needs rollback, use the exact
+previous ledger version recorded in the release log under the owner-approved
+rollback procedure. The original quota then applies against the same SQLite
+history, including any reservation made by the retry.

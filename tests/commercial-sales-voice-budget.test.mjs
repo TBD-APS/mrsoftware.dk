@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { SalesVoiceBudget } from '../commercial/server/sales-voice-budget.mjs';
+import { secondSessionBinding } from '../commercial/server/sales-voice-retry.mjs';
 import standalone from '../commercial/sales-voice-ledger.mjs';
 import { createFollowUpAction } from '../commercial/src/scripts/sales/assistant-follow-up.mjs';
 
@@ -179,4 +180,89 @@ test('a metered sales tool proposal and its response share the SQLite voice cap'
   assert.match(await (await ledger.fetch(req())).text(), /Intet er gemt/);
   assert.equal(inferenceCalls, 2);
   assert.equal(db.prepare('SELECT SUM(amount_microusd) AS amount FROM voice_budget_llm_calls').get().amount, 20_000);
+});
+
+function retryPilot(t, { openingBalanceUsd = '0', mint } = {}) {
+  const now = new Date('2030-12-02T10:00:00Z');
+  const validUntil = new Date(+now + 10 * 60_000);
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const { db, storage } = testStorage(t);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    const number = ++calls;
+    await mint?.(number);
+    const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 })).toString('base64url');
+    return Response.json({ token: 'head.' + payload + '.sig', conversation_id: 'conv_retry' + number });
+  });
+  const env = {
+    SALES_ASSISTANT_ACTIONS_ENABLED: 'true', SALES_VOICE_BUDGET: {},
+    SALES_VOICE_AGENT_ID: 'agent_test', SALES_VOICE_AGENT_VERSION: 'version_test',
+    SALES_VOICE_MONTHLY_USD: '50', SALES_VOICE_API_KEY: 'synthetic',
+    SALES_VOICE_CALLBACK_SECRET: 'test-secret-not-a-production-key-example', SALES_VOICE_AI: {},
+    SALES_VOICE_REVIEWED_POLICY: JSON.stringify({
+      mode: 'workers-ai-v1', agentId: 'agent_test', versionId: 'version_test',
+      openingBalanceUsd, openingMonth: '2030-12', maxSessionUsd: '0.25',
+      evidenceUrl: 'https://example.test/policy', validUntil: validUntil.toISOString(),
+    }),
+  };
+  const open = (second = false, version = 'version_test') => new SalesVoiceBudget({ storage }, {
+    ...env, ...(second && { [secondSessionBinding]: 'true' }),
+  }).fetch(new Request('https://sales-voice.internal/session', {
+    method: 'POST', headers: { 'x-sales-voice-agent': 'agent_test', 'x-sales-voice-version': version },
+  }));
+  const endWindow = () => t.mock.timers.setTime(db.prepare('SELECT MAX(window_end) AS end FROM voice_budget_controlled').get().end);
+  const history = () => db.prepare('SELECT id, state, actual_microusd, reserved_microusd FROM voice_budget_reservations ORDER BY created_at').all();
+  return { open, endWindow, history, now, validUntil, calls: () => calls };
+}
+
+test('one reviewed retry preserves the prior hold and denies a concurrent or third provider admission', async t => {
+  let resume;
+  const pendingToken = new Promise(resolve => { resume = resolve; });
+  const pilot = retryPilot(t, { mint: number => number === 2 ? pendingToken : undefined });
+  assert.equal((await pilot.open()).status, 200);
+  const [first] = pilot.history();
+  assert.equal((await pilot.open(true)).status, 429);
+  pilot.endWindow();
+  assert.equal((await pilot.open()).status, 429, 'the default still allows one session');
+  assert.equal((await pilot.open(true, 'another_version')).status, 503);
+  assert.equal(pilot.calls(), 1);
+  const retry = pilot.open(true);
+  try {
+    assert.equal((await pilot.open(true)).status, 429, 'a pending second token consumes the only extra attempt');
+  } finally { resume(); }
+  const response = await retry;
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).maxSeconds, 120);
+  pilot.endWindow();
+  assert.equal((await pilot.open(true)).status, 429, 'a third session is denied even after the second window');
+  assert.equal((await pilot.open()).status, 429, 'rolling back the opt-in still uses the original quota and both holds');
+  assert.equal(pilot.calls(), 2);
+  const history = pilot.history();
+  assert.equal(history.length, 2);
+  assert.equal(history[0].id, first.id);
+  for (const row of history) {
+    assert.equal(row.state, 'settled');
+    assert.equal(row.actual_microusd, row.reserved_microusd);
+  }
+});
+
+test('an uncertain provider response keeps its original hold and blocks the approved retry', async t => {
+  const pilot = retryPilot(t, { mint: () => { throw Error('uncertain token response'); } });
+  assert.equal((await pilot.open()).status, 503);
+  t.mock.timers.setTime(+pilot.now + 5 * 60_000);
+  assert.equal((await pilot.open(true)).status, 429);
+  assert.equal(pilot.calls(), 1);
+  assert.equal(pilot.history()[0].state, 'blocked');
+  assert.equal(pilot.history()[0].actual_microusd, null);
+});
+
+test('the explicit retry respects exhausted budget and the unchanged policy expiry', async t => {
+  const pilot = retryPilot(t, { openingBalanceUsd: '49.75' });
+  assert.equal((await pilot.open()).status, 200);
+  pilot.endWindow();
+  assert.equal((await pilot.open(true)).status, 429);
+  assert.equal(pilot.calls(), 1);
+  t.mock.timers.setTime(+pilot.validUntil + 1);
+  assert.equal((await pilot.open(true)).status, 503);
+  assert.equal(pilot.calls(), 1);
 });

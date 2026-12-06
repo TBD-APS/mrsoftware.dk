@@ -3,6 +3,7 @@ import { VoiceBudgetLedger } from '@mr-software/voice/cloudflare';
 import { issueBudgetedConversationToken } from '@mr-software/voice/server';
 import { voiceSettings } from './sales-voice.mjs';
 import { salesVoiceCompletion } from './sales-voice-completion.mjs';
+import { secondSessionBinding, secondSessionEligible, secondSessionSql } from './sales-voice-retry.mjs';
 
 // The isolated Worker stays route-less. Both signed-in admission and the
 // authorized provider callback use the same SQLite object in the pilot.
@@ -35,12 +36,14 @@ export class SalesVoiceBudget {
     const ledger = new VoiceBudgetLedger(this.state.storage);
     if (config.mode === 'workers-ai-v1') {
       ledger.closeControlledWindows(now);
-      // Once the single pilot token is reserved, even a failed provider response
-      // consumes the attempt. Run synchronously with reserve, before any await.
+      // Even a failed provider response consumes its reservation. Check and
+      // reserve synchronously before awaiting the provider.
       const prior = this.state.storage.sql.exec(
         'SELECT id FROM voice_budget_reservations WHERE agent_id = ? AND version_id = ? LIMIT 1',
         config.agentId, config.versionId).toArray();
-      if (prior.length) return new Response(null, { status: 429 });
+      if (prior.length && (this.env[secondSessionBinding] !== 'true' || !secondSessionEligible(
+        this.state.storage.sql.exec(secondSessionSql, config.agentId, config.versionId, now).one()
+      ))) return new Response(null, { status: 429 });
     }
     const reservation = ledger.reserve(config, now);
     if (!reservation) return new Response(null, { status: 429 });

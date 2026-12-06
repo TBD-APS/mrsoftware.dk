@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
-import { commercialPreflight, commercialWorker, commercialAccount, readCommercialDeployments, UUID } from './commercial-release-config.mjs';
+import { commercialPreflight, commercialWorker, commercialAccount, readCommercialDeployments, salesVoiceLedgerWorker, UUID } from './commercial-release-config.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment, visibilityPause } from './cloudflare-visibility.mjs';
 import { customerReaderSettings } from '../commercial/server/customer-modules.mjs';
@@ -14,9 +14,10 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 // The Action has already verified this uploaded version and rechecked main.
 // Send the traffic change once; an unknown outcome must be reconciled by reads.
-export async function createCommercialDeployment(env, versionId, { request = fetch } = {}) {
-  if (env.GITHUB_ACTIONS !== 'true' || env.CLOUDFLARE_ACCOUNT_ID !== commercialAccount || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '') || !UUID.test(versionId)) throw Error('Commercial promotion requires the approved Action context and uploaded version');
-  const response = await request(`https://api.cloudflare.com/client/v4/accounts/${commercialAccount}/workers/scripts/${commercialWorker}/deployments`, {
+export async function createCommercialDeployment(env, versionId, { request = fetch, worker = commercialWorker } = {}) {
+  const allowed = worker === commercialWorker || worker === salesVoiceLedgerWorker && env.SALES_VOICE_ALLOW_SECOND_SESSION === 'true';
+  if (!allowed || env.GITHUB_ACTIONS !== 'true' || env.CLOUDFLARE_ACCOUNT_ID !== commercialAccount || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '') || !UUID.test(versionId)) throw Error('Commercial promotion requires the approved Action context and uploaded version');
+  const response = await request(`https://api.cloudflare.com/client/v4/accounts/${commercialAccount}/workers/scripts/${worker}/deployments`, {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
     headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ strategy: 'percentage', versions: [{ version_id: versionId, percentage: 100 }], annotations: { 'workers/message': `GitHub main ${env.GITHUB_SHA}` } }),
@@ -29,13 +30,13 @@ export async function createCommercialDeployment(env, versionId, { request = fet
   return { id: deployed.id };
 }
 
-async function wrangler(args) {
+export async function wrangler(args, { quiet = false } = {}) {
   const directory = await mkdtemp(path.join(process.env.RUNNER_TEMP || tmpdir(), 'commercial-wrangler-'));
   const output = path.join(directory, 'output.jsonl');
   try {
     const env = { ...process.env, WRANGLER_OUTPUT_FILE_PATH: output, WRANGLER_SEND_METRICS: 'false' };
     delete env.NO_COLOR; delete env.FORCE_COLOR;
-    const child = spawnSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', ...args], { env, stdio: 'inherit' });
+    const child = spawnSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', ...args], { env, stdio: quiet ? 'pipe' : 'inherit' });
     if (child.error || child.status !== 0) throw Error('Wrangler did not confirm completion');
     return (await readFile(output, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   } finally { await rm(directory, { recursive: true, force: true }); }
