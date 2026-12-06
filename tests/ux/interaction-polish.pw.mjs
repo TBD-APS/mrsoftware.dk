@@ -80,17 +80,29 @@ test('The Shippy demo card lifts at focus and keeps the read-only and product ro
   try {
     await prepareContext(context, app.base);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto(publicBase(app) + 'da/demo/');
+    await page.addInitScript(() => {
+      window.addEventListener('pagereveal', event => {
+        document.documentElement.dataset.sharedImageTransition = String(Boolean(event.viewTransition));
+      }, { once: true });
+    });
+    const demo = app.base.replace('dashboard.mrsoftware.dk', '127.0.0.1') + 'da/demo/';
+    await page.goto(demo);
     const card = page.locator('#demo-shippy-card');
     await expect(card.locator('a[href="/da/demo/shippy/"]')).toBeVisible();
     const product = card.getByRole('link', { name: 'Se, hvordan Shippy virker' });
     await product.focus();
     await expect(card).toHaveCSS('translate', '0px -3px');
-    await expect(card.locator('img')).toHaveCSS('view-transition-name', 'shippy-image');
+    await expect(page.locator('[data-shippy-transition]')).toHaveAttribute('media', 'not all');
     await product.click();
     await expect(page).toHaveURL(/\/da\/products\/shippy\/$/);
-    await expect(page.locator('.hero-media img')).toHaveCSS('view-transition-name', 'shippy-image');
+    await expect(page.locator('html')).toHaveAttribute('data-shared-image-transition', 'true');
+    await expect(page.locator('[data-shippy-transition]')).toHaveAttribute('media', 'not all');
+
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(demo);
+    await product.click();
+    await expect(page).toHaveURL(/\/da\/products\/shippy\/$/);
+    await expect(page.locator('html')).toHaveAttribute('data-shared-image-transition', 'false');
     await expect(page.locator('.hero-media img')).toHaveCSS('view-transition-name', 'none');
   } finally { await app.close(); }
 });
