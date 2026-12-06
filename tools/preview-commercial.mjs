@@ -2,7 +2,6 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startCommercialSite } from '../tests/helpers/commercial-http.mjs';
-import { customerInput, opportunityInput, quoteInput } from '../tests/helpers/commercial.mjs';
 import { wrapCommercialApplication } from '../commercial/server/assets.mjs';
 
 // Local executable only: no environment setting can select this identity in the
@@ -17,23 +16,22 @@ export async function startCommercialPreview() {
     const pathname = '/' + file.split(path.sep).join('/').replace(/index\.html$/, '');
     assetOverrides.set(pathname, html.replace(/(<body\b[^>]*>)/i, '$1' + banner));
   }
-  const site = await startCommercialSite({ root, assetOverrides, verifyIdentity: async () => ({ sub: 'synthetic-preview-owner', email: 'preview-owner@example.test' }) });
-  try {
-    site.env.ALLOWED_EMAILS = 'preview-owner@example.test';
-    const original = { fetch: site.app.fetch.bind(site.app) };
-    site.app.fetch = wrapCommercialApplication(original).fetch;
-    const customer = await site.call('POST', '/api/backoffice/customers', { ...customerInput, name: 'Local preview customer', contacts: [{ name: 'Preview contact', email: 'contact@example.test', phone: '+45 12345678' }], notes: 'Synthetic sales note: no real customer.' });
-    if (customer.status !== 201) throw Error('Could not seed the local preview customer');
-    const opportunity = await site.call('POST', '/api/backoffice/opportunities', opportunityInput(customer.body.item.id, { title: 'Local preview rollout', nextFollowUp: '2020-11-19' }));
-    const quote = await site.call('POST', '/api/backoffice/quotes', quoteInput(customer.body.item.id, { opportunityId: opportunity.body.item.id, setupMinor: 125050 }));
-    if (opportunity.status !== 201 || quote.status !== 201) throw Error('Could not seed local preview sales');
-    return site;
-  } catch (error) { await site.close(); throw error; }
+  const site = await startCommercialSite({
+    root, assetOverrides, editorial: true,
+    verifyIdentity: async () => ({ sub: 'synthetic-preview-owner', email: 'preview-owner@example.test' }),
+    bindings: {
+      ALLOWED_EMAILS: 'preview-owner@example.test',
+      CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_EDITOR_SUBJECTS: 'synthetic-preview-owner',
+    },
+  });
+  const original = { fetch: site.app.fetch.bind(site.app) };
+  site.app.fetch = wrapCommercialApplication(original).fetch;
+  return site;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const site = await startCommercialPreview();
-  console.log(`Local preview · synthetic examples\nDemos: ${site.base}\nPrices: ${site.base}pricing/\nPrivate Today: ${site.privateBase}\nLoopback only. Ctrl+C stops the preview and discards its sample sales records.`);
+  console.log(`Local preview · synthetic examples\nDemos: ${site.base}\nPrices: ${site.base}pricing/\nCMS: ${site.privateBase}backoffice/\nFeature flags: ${site.privateBase}backoffice/feature-flags/\nLoopback only. Ctrl+C stops the preview and discards its drafts.`);
   let closing = false;
   const close = async () => { if (closing) return; closing = true; await site.close(); };
   process.once('SIGINT', close); process.once('SIGTERM', close);

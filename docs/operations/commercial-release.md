@@ -31,12 +31,10 @@ After the provider confirms the exact commercial version at 100%, its GET-only s
 
 Run `npm ci`, then `npm run preview:commercial`. Keep the process running while
 reviewing. It builds the app, binds only to `127.0.0.1` on an available port and
-prints working URLs for the directory, pricing and private Today. Every page says
-**Local preview · Synthetic examples**. Ctrl+C stops it and discards its ephemeral
-real D1 sample sales records: one customer, one due opportunity and one quote at
-899 DKK monthly / 1,250.50 DKK setup. The `.test` identity and sample contacts live
-only in the preview/test harness. Production uses a separate entrypoint and has
-no identity bypass flag.
+prints working URLs for the demo directory, pricing, CMS and feature flags.
+Every page says **Local preview · Synthetic examples**. The preview uses a
+`.test` editor identity and an ephemeral D1 database for drafts. Ctrl+C stops
+the preview and discards the drafts.
 
 The company site's `/demos/`, `/demos/<product>/`, `/pricing/` and
 `/pricing/<product>/` entrypoints are managed in `data/links.json`, edited through
@@ -54,14 +52,15 @@ redirects never run on the development dashboard host.
 | --- | --- | --- |
 | Company and private development dashboard | Existing `mrsoftware` / existing hosts | Existing root public files and approved private dashboard snapshot |
 | Public demos and prices | `mrsoftware-commercial` / `demos.mrsoftware.dk` | Only compiled `.commercial-dist`; visitor-local synthetic progress |
-| Private sales | Same Worker / `backoffice.mrsoftware.dk` | Dedicated D1 and Access audience, explicitly confirmed login |
+| Website backoffice | Same Worker / `backoffice.mrsoftware.dk` | Dedicated Access audience, editorial D1, newsletter, YouTube and SEO |
 
 Preserve the existing singular **demo.mrsoftware.dk**, which points to
 `custom-domains.chatgpt.site`. All new canonical/QR/PWA links, routes and smoke
 use plural **demos.mrsoftware.dk**. The private root reaches `/backoffice/` only
-after signature/identity/allowlist checks. Private responses, including redirects
-and denials, are `private, no-store`. Public and unknown hosts cannot serve
-private HTML or private entry dependencies.
+after signature/identity/allowlist checks. That page opens the CMS. The private
+API admits editorial and content tools, and retired sales links return to CMS.
+Private responses, including redirects and denials, are `private, no-store`.
+Public and unknown hosts cannot serve private HTML or private entry dependencies.
 
 `wrangler.commercial.jsonc` is a fail-closed template: an all-zero database id,
 empty identity settings, only the dedicated Worker, `run_worker_first: true`,

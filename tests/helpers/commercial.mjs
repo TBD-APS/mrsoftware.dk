@@ -20,12 +20,12 @@ export const opportunityInput = (customerId, overrides = {}) => ({ customerId, t
 export const quoteInput = (customerId, overrides = {}) => ({ requestId: crypto.randomUUID(), customerId, packageId: 'shippy-track', setupMinor: 0, validUntil: '2030-12-31', notes: '', ...overrides });
 
 // Identity substitution exists only in the harness. Production has no env switch.
-export async function createCommercialHarness(t, { verifyIdentity = async request => request.headers.get('Cf-Access-Jwt-Assertion') === 'synthetic-owner' ? { sub: 'synthetic-owner', email: 'william@example.test' } : null, cvrClient = fixtureCvrClient(), firecrawlClient = fixtureFirecrawlClient(), inspectYouTube, mediaProvider, customerFeatureReader, newsletterSender, clock = () => new Date() } = {}) {
+export async function createCommercialHarness(t, { verifyIdentity = async request => request.headers.get('Cf-Access-Jwt-Assertion') === 'synthetic-owner' ? { sub: 'synthetic-owner', email: 'william@example.test' } : null, cvrClient = fixtureCvrClient(), firecrawlClient = fixtureFirecrawlClient(), inspectYouTube, mediaProvider, customerFeatureReader, newsletterSender, clock = () => new Date(), legacySales = true, editorial = false } = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response("Local D1 test harness"); } };',
     compatibilityDate: '2026-10-23',
-    d1Databases: ['DB'],
+    d1Databases: editorial ? ['DB', 'EDITORIAL_CMS'] : ['DB'],
   }));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
@@ -35,8 +35,14 @@ export async function createCommercialHarness(t, { verifyIdentity = async reques
     const statements = sql.split(';').map(part => part.trim()).filter(Boolean);
     if (statements.length) await db.batch(statements.map(statement => db.prepare(statement)));
   }
-  const app = createApplication({ verifyIdentity, cvrClient, firecrawlClient, inspectYouTube, mediaProvider, clock, customerFeatureReader, newsletterSender });
+  const app = createApplication({ verifyIdentity, cvrClient, firecrawlClient, inspectYouTube, mediaProvider, clock, customerFeatureReader, newsletterSender, legacySales });
   const env = { ...commercialSettings, DB: db, ASSETS: { fetch: async request => new Response(`Static ${new URL(request.url).pathname}`, { headers: { 'Cache-Control': 'public, max-age=3600' } }) } };
+  if (editorial) {
+    const database = await mf.getD1Database('EDITORIAL_CMS');
+    const migration = await readFile(new URL('../../cms/migrations/0001_editorial_documents.sql', import.meta.url), 'utf8');
+    await database.prepare(migration).run();
+    env.EDITORIAL_CMS = database;
+  }
   const request = (method, path, body, options = {}) => {
     const host = options.host ?? (path.startsWith('/api/backoffice') || path.startsWith('/backoffice') ? env.BACKOFFICE_HOST : env.DEMO_HOST);
     const headers = new Headers({ 'Cf-Access-Jwt-Assertion': 'synthetic-owner', 'CF-Connecting-IP': '203.0.113.8', ...options.headers });

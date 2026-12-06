@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { startCommercialSite } from '../../../../tests/helpers/commercial-http.mjs';
 import { authyCustomerFixture, moduleMetadata } from '../../../../tests/helpers/authy-customer.mjs';
 
-// Tasks: reach newsletter modules (desktop 1 / phone 2 clicks); check a pause
+// Tasks: reach newsletter modules in one click on desktop and phone; check a pause
 // (1 metadata-only click); preserve a draft through pause/recovery (2 checks).
 async function site() {
   const features = authyCustomerFixture(); let sends = 0;
@@ -23,16 +23,13 @@ async function approve(app) {
   return (await post(app, 'api/backoffice/newsletter/campaigns/' + item.id + '/approve', { revision: item.revision })).item;
 }
 
-test('newsletter modules are one desktop or two phone clicks, scoped, read-only and recoverable', async ({ page }, info) => {
+test('newsletter modules are one click away, scoped, read-only and recoverable', async ({ page }, info) => {
   const app = await site(); app.features.state.enabled = false;
   try {
     const writes = []; page.on('request', request => { if (request.method() !== 'GET') writes.push(request.url()); });
     await page.goto(app.privateBase + 'backoffice/');
-    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-    let clicks = 0;
-    if (info.project.name === 'phone') { await page.getByRole('button', { name: 'More', exact: true }).click(); clicks++; }
-    await page.getByRole('link', { name: 'Newsletter', exact: true }).filter({ visible: true }).click(); clicks++;
-    expect(clicks).toBeLessThanOrEqual(info.project.name === 'phone' ? 2 : 1);
+    await expect(page.getByRole('heading', { name: 'CMS', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Newsletter', exact: true }).filter({ visible: true }).click();
     await expect(page.locator('[data-customer-module-status]')).toHaveText('Turned off for this workspace');
     const link = page.getByRole('link', { name: 'Manage in Authy' });
     expect(await link.getAttribute('href')).toBe(moduleMetadata().managementUrl);

@@ -45,17 +45,17 @@ function parseEditorialJson(source) {
   return value;
 }
 
-export function withEditorialBackoffice(next) {
+export function withEditorialBackoffice(next, { siteOrigin = backofficeOrigin, authenticate = verifyAccess } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const isMcp = url.pathname === mcpPath;
     if (!isMcp && !url.pathname.startsWith(apiPrefix)) return next(request, env, context);
-    if (env.CMS_BACKOFFICE_ENABLED !== 'true' || url.origin !== backofficeOrigin || url.host !== env.BACKOFFICE_HOST) {
+    if (env.CMS_BACKOFFICE_ENABLED !== 'true' || url.origin !== siteOrigin || url.host !== env.BACKOFFICE_HOST) {
       return refuse('unknown_operation', 404);
     }
     const origin = request.headers.get('Origin');
-    if (origin !== null && origin !== backofficeOrigin) return refuse('forbidden', 403);
-    const actor = await verifyAccess(request, env);
+    if (origin !== null && origin !== siteOrigin) return refuse('forbidden', 403);
+    const actor = await authenticate(request, env);
     if (!actor) return refuse('sign_in_required', 401);
     const permissions = editorialPermissions(env, actor.sub);
     if (!permissions.length) return refuse('forbidden', 403);
@@ -66,7 +66,7 @@ export function withEditorialBackoffice(next) {
     try {
       const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
       const { issuer, audience } = identitySettings(env);
-      const call = editorialOperations(env, { origin: backofficeOrigin, issuer, audience, subject: actor.sub, permissions });
+      const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond);
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));
     } catch (error) {

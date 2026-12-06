@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('runnable preview is loopback-only, visibly synthetic and uses real local sales storage', async () => {
+test('runnable preview is loopback-only, visibly synthetic and uses local CMS storage', async () => {
   const module = await import('../tools/preview-commercial.mjs').catch(() => ({}));
   assert.equal(typeof module.startCommercialPreview, 'function', 'A runnable local commercial preview is required');
   const site = await module.startCommercialPreview();
@@ -16,14 +16,15 @@ test('runnable preview is loopback-only, visibly synthetic and uses real local s
     assert.equal(response.status, 307);
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(new URL(response.headers.get('Location')).pathname, '/backoffice/');
-    const state = await (await fetch(new URL('/api/backoffice/state', site.privateBase))).json();
-    assert.equal(state.customers.length, 1);
-    assert.equal(state.opportunities.length, 1);
-    assert.equal(state.quotes.length, 1);
-    assert.equal(state.customers[0].name, 'Local preview customer');
-    assert.equal(state.quotes[0].monthlyMinor, 199500);
-    assert.equal(state.quotes[0].setupMinor, 125050);
-    assert.equal(await site.count('sales_customers'), 1);
-    assert.equal((await site.db.prepare('SELECT document FROM sales_quotes').first()).document, JSON.stringify(state.quotes[0]));
+    const flags = await (await fetch(new URL('/api/backoffice/feature-flags', site.privateBase))).json();
+    assert.deepEqual(flags.editorial, { backoffice: true, authoring: true, publishing: false, permissions: ['edit', 'read'] });
+    const website = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
+    const cms = await fetch(new URL('/api/cms/v1/read', site.privateBase), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
+      body: JSON.stringify({ document: website }),
+    });
+    assert.equal(cms.status, 200);
+    assert.equal((await cms.json()).version, null);
+    assert.equal((await fetch(new URL('/api/backoffice/state', site.privateBase))).status, 404);
   } finally { await site.close(); }
 });

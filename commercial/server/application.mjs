@@ -14,6 +14,7 @@ import { employeeBands, leadPresets } from '../shared/lead-presets.mjs';
 import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
+import { editorialPermissions } from '../../cms/editorial-operations.mjs';
 
 const productionIdentity = accessVerifier();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -82,7 +83,7 @@ function monthlyCredits(env) {
   return cap;
 }
 
-export function createApplication({ verifyIdentity = productionIdentity, cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender, customerFeatureReader = readCustomerFeatures } = {}) {
+export function createApplication({ verifyIdentity = productionIdentity, cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender, customerFeatureReader = readCustomerFeatures, legacySales = false } = {}) {
   return {
     async fetch(request, env = {}) {
       try {
@@ -109,7 +110,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           try { identity = await verifyIdentity(request, env); } catch { identity = null; }
           if (!validIdentity(identity)) throw new HttpError(401, 'Sign in with an authorized account.');
           const email = identity.email.toLowerCase();
-          if (!settings.allowedEmails.has(email)) throw new HttpError(403, 'This account cannot access the sales workspace.');
+          if (!settings.allowedEmails.has(email)) throw new HttpError(403, 'This account cannot access backoffice.');
           actor = { sub: identity.sub, email };
         }
 
@@ -121,6 +122,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
         }
 
         if (path === '/api/catalog') {
+          if (!onDemoHost && !legacySales) notFound();
           if (request.method !== 'GET') methodNotAllowed();
           return json({ catalog: await createStore(env.DB).catalog() });
         }
@@ -170,8 +172,33 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
-          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
+          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(legacySales && salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
         }
+
+        if (path === '/api/backoffice/feature-flags') {
+          if (request.method !== 'GET') methodNotAllowed();
+          return json({
+            editorial: {
+              backoffice: env.CMS_BACKOFFICE_ENABLED === 'true',
+              authoring: env.CMS_AUTHORING_ENABLED === 'true',
+              publishing: env.CMS_PUBLISH_ENABLED === 'true',
+              permissions: editorialPermissions(env, actor.sub),
+            },
+          });
+        }
+
+        const media = await youtubeMediaRoute({ request, url, path, env, actor, clock, providerFactory: mediaProvider, json, requireJsonWrite, methodNotAllowed, protect: protectedResponse });
+        if (media) return media;
+
+        const youtube = await youtubeRoute({ request, url, path, env, actor, clock, inspectYouTube, json, requireJsonWrite, methodNotAllowed });
+        if (youtube) return youtube;
+
+        const newsletter = await handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite: () => requireJsonWrite(request, url), clock, send: newsletterSender, customerFeatureReader });
+        if (newsletter) return actor ? protectedResponse(newsletter) : newsletter;
+
+        // The retiring sales handlers remain available to isolated migration fixtures.
+        // The deployed backoffice admits its content APIs above this boundary.
+        if (onPrivateHost && !legacySales && /^\/api(?:\/|$)/i.test(path)) notFound();
 
         if (path === '/api/backoffice/voice/session') {
           if (request.method !== 'POST') methodNotAllowed();
@@ -186,19 +213,10 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           return json(await openSalesVoice(env, actor.email, id));
         }
 
-        const media = await youtubeMediaRoute({ request, url, path, env, actor, clock, providerFactory: mediaProvider, json, requireJsonWrite, methodNotAllowed, protect: protectedResponse });
-        if (media) return media;
-
-        const youtube = await youtubeRoute({ request, url, path, env, actor, clock, inspectYouTube, json, requireJsonWrite, methodNotAllowed });
-        if (youtube) return youtube;
-
         if (path === '/api/backoffice/state') {
           if (request.method !== 'GET') methodNotAllowed();
           return json(await createStore(env.DB).state());
         }
-
-        const newsletter = await handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite: () => requireJsonWrite(request, url), clock, send: newsletterSender, customerFeatureReader });
-        if (newsletter) return actor ? protectedResponse(newsletter) : newsletter;
 
         if (path === '/api/backoffice/today') {
           if (request.method !== 'GET') methodNotAllowed();
@@ -371,6 +389,11 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (/^\/api(?:\/|$)/i.test(path)) notFound();
         if (!['GET', 'HEAD'].includes(request.method)) methodNotAllowed();
+        if (onPrivateHost && !legacySales) {
+          if (path !== '/' && !/^\/(?:backoffice|assets|_astro)(?:\/|$)/.test(path) && path !== '/favicon.ico') notFound();
+          if (['/', '/backoffice', '/backoffice/'].includes(path) && url.searchParams.has('view'))
+            return protectedResponse(Response.redirect(new URL('/backoffice/', url), 307), request.method === 'HEAD');
+        }
         if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') throw new HttpError(503, 'Site assets are unavailable. Please try again later.');
         const response = await env.ASSETS.fetch(request);
         if (onPrivateHost) return protectedResponse(response, request.method === 'HEAD');

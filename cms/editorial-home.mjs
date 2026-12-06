@@ -2,11 +2,11 @@ import { createCms } from '../vendor/boney/cms-v1/worker.js';
 import { createD1EditorialStore } from './d1-store.mjs';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
-const entries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
+export const editorialEntries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
 const policy = {
   blockKind({ scope, entry }) {
-    return Object.keys(editorialScope).every(key => editorialScope[key] === scope[key]) && Object.hasOwn(entries, entry)
-      ? entries[entry]
+    return Object.keys(editorialScope).every(key => editorialScope[key] === scope[key]) && Object.hasOwn(editorialEntries, entry)
+      ? editorialEntries[entry]
       : null;
   },
   // This template has no approved public CMS media slot.
@@ -45,7 +45,7 @@ export function withEditorialHome(next, cms) {
     const headers = new Headers(source.headers);
     for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
     headers.set('Cache-Control', 'no-store');
-    const [hero, story] = await Promise.all(Object.keys(entries).map(entry => read(entry, locale)));
+    const [hero, story] = await Promise.all(Object.keys(editorialEntries).map(entry => read(entry, locale)));
     const rewriter = new HTMLRewriter();
     const render = (selector, text, path) => rewriter.on(selector, {
       element(element) {

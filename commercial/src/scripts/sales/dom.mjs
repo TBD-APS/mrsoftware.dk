@@ -29,7 +29,7 @@ export const dayString = (offset = 0) => { const date = new Date(); date.setDate
 export const section = (title, ...content) => el('section', { className: 'workspace-section' }, el('h2', {}, title), ...content);
 export const muted = text => el('p', { className: 'muted' }, text);
 export function pageHeading(title, description, actions = []) {
-  return el('div', { className: 'page-heading' }, el('div', {}, el('p', { className: 'eyebrow' }, "William's workspace"), el('h1', {}, title), description && muted(description)), el('div', { className: 'heading-actions no-print' }, ...actions));
+  return el('div', { className: 'page-heading' }, el('div', {}, el('h1', {}, title), description && muted(description)), el('div', { className: 'heading-actions no-print' }, ...actions));
 }
 export function result(message) { return el('p', { id: 'workspace-result', className: 'workspace-result no-print', role: 'status' }, message); }
 export function recordCard(name, view, id, content = []) {
