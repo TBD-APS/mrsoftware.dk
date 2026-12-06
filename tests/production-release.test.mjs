@@ -22,6 +22,7 @@ async function fixture(change = {}) {
       return [{ type: 'version-deploy', worker_name: 'mrsoftware', deployment_id: 'new-deployment' }];
     },
     smoke: async () => [{ url: 'https://mrsoftware.dk/', status: 200 }],
+    warmHeroCache: async () => [{ cacheStatus: 'HIT', colo: 'CPH' }],
     readiness: async () => [{ url: 'https://demos.mrsoftware.dk/api/catalog', status: 200 }],
     waitForVersion: async () => ({ resources: { bindings: [{ name: 'CMS_PUBLIC_ENABLED', type: 'plain_text', text: 'false' }] } }),
     sleep: async () => {},
@@ -40,8 +41,19 @@ test('records rollback evidence before deploying only the uploaded immutable ver
     assert.equal(receipt.appVersion, '1.0.0');
     assert.equal(receipt.previousVersions[0].version_id, previous);
     assert.equal(receipt.state, 'verified');
+    assert.deepEqual(receipt.heroCache, [{ cacheStatus: 'HIT', colo: 'CPH' }]);
     assert.deepEqual(f.calls, ['authorize', 'upload', 'authorize', 'deploy']);
     assert.ok(!(await readFile(f.deps.receiptPath, 'utf8')).includes('synthetic-token'));
+  } finally { await f.cleanup(); }
+});
+test('a cache warmup without a verified hit leaves deployed but unverified evidence', async () => {
+  const f = await fixture({ warmHeroCache: async () => { throw Error('Cloudflare did not report a HIT'); } });
+  try {
+    await assert.rejects(deployProduction(env, f.deps), /Cloudflare did not report a HIT/);
+    const receipt = JSON.parse(await readFile(f.deps.receiptPath, 'utf8'));
+    assert.equal(receipt.deploymentId, 'new-deployment');
+    assert.equal(receipt.state, 'uncertain');
+    assert.equal(f.calls.filter(call => call === 'deploy').length, 1);
   } finally { await f.cleanup(); }
 });
 test('missing credentials or private input prevents any upload', async () => {

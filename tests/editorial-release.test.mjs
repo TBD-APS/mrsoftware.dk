@@ -236,7 +236,7 @@ async function releaseFixture(t, which, patchVersion) {
       return { id, resources: { bindings: patchVersion(bindings) } };
     },
     deployVersion: async id => { deployed = true; writes.push(['promote', id]); return { id: 'new' }; },
-    readiness: async () => [], sleep: async () => {}, smoke: async () => [],
+    readiness: async () => [], sleep: async () => {}, smoke: async () => [], warmHeroCache: async () => [],
     receiptPath: path.join(dir, 'receipt.json'), configPath: path.join(dir, 'commercial.json'),
   };
   return { writes, uploaded: () => uploaded, run: settings => (isPublic ? deployProduction : deployCommercial)({ ...settings, RUNNER_TEMP: dir }, deps) };

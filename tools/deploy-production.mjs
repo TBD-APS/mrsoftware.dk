@@ -7,6 +7,7 @@ import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment } from './cloudflare-visibility.mjs';
 import { configureEditorialRelease, verifyEditorialUpload } from './editorial-release-config.mjs';
+import { warmPublicHeroCache } from './warm-public-hero-cache.mjs';
 
 const WORKER = 'mrsoftware';
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -101,6 +102,7 @@ export async function deployProduction(env = process.env, {
   authorize = verifyRelease, readDeployments = () => deployments(env), run = wrangler,
   waitForVersion = versionId => waitForWorkerVersion(env, WORKER, versionId),
   smoke = (expected, previousRevision) => productionSmoke(fetch, expected, { previousRevision }), readiness = commercialReadiness,
+  warmHeroCache = warmPublicHeroCache,
   preflight = websiteReleaseConfig, sleep = delay, receiptPath = '.local/release-receipt.json',
 } = {}) {
   if (env.GITHUB_ACTIONS !== 'true' || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') || !env.DASHBOARD_SNAPSHOT_DIR) {
@@ -147,7 +149,9 @@ export async function deployProduction(env = process.env, {
     receipt.deploymentId = confirmation[0].deployment_id; await save();
     await confirmWorkerDeployment({ read: readDeployments, previousId: previous.id, deploymentId: receipt.deploymentId, versionId: receipt.versionId, pause: sleep });
     const previousRevision = /^GitHub main ([a-f0-9]{40})$/.exec(previous.annotations?.['workers/message'] ?? '')?.[1];
-    receipt.smoke = await smoke({ version: env.APP_VERSION, revision: env.GITHUB_SHA }, previousRevision); receipt.state = 'verified'; await save();
+    receipt.smoke = await smoke({ version: env.APP_VERSION, revision: env.GITHUB_SHA }, previousRevision);
+    receipt.heroCache = await warmHeroCache();
+    receipt.state = 'verified'; await save();
     return receipt;
   } catch (error) {
     receipt.state = 'uncertain'; await save();
