@@ -29,10 +29,19 @@
   if (location.hostname === 'mrsoftware.dk' && tagChoice() === 'allow') loadTagManager();
   var root = document.documentElement;
   root.classList.add('js');
-  // The shared hover line from @mr-software/whitelabel: a short note above a button on what it does.
-  // Its words are English only, so Danish pages keep the button colours without the line.
-  if (root.getAttribute('data-mr-buttons') === 'kinds' && root.lang === 'en') {
-    import('/js/whitelabel/hints.js').then(function (whitelabel) { whitelabel.installButtonHints(); }, function () {});
+  // Ink at rest is already in site.css. Hover, focus and the hint load after the
+  // page so that sheet does not hold the hero image. The hint's words are English
+  // only, so Danish pages keep the colours without the line.
+  if (root.getAttribute('data-mr-buttons') === 'kinds') {
+    window.addEventListener('load', function () {
+      var sheet = document.createElement('link');
+      sheet.rel = 'stylesheet';
+      sheet.href = '/css/whitelabel.css';
+      document.head.appendChild(sheet);
+    });
+    if (root.lang === 'en') {
+      import('/js/whitelabel/hints.js').then(function (whitelabel) { whitelabel.installButtonHints(); }, function () {});
+    }
   }
 
   function ready(run) {

@@ -15,6 +15,9 @@ const css = ['tokens.css', 'buttons.css', 'hints.css'];
 const scripts = ['kinds.js', 'hints.js'];
 export const SERVED_CSS = 'css/whitelabel.css';
 export const SERVED_SCRIPTS = scripts.map(name => 'js/whitelabel/' + name);
+export const FIRST_PAINT_START = '/* whitelabel-first-paint:start */';
+export const FIRST_PAINT_END = '/* whitelabel-first-paint:end */';
+const siteStylesheet = 'css/site.css';
 const header = `/* Served copy of ${id} ${version}: ${css.join(', ')}, from vendor/whitelabel.
    Written by \`node tools/whitelabel.mjs --write\`. tests/whitelabel.test.mjs keeps it equal to the
    verified release archive, so do not edit it here. The site's own colours are in css/site.css. */
@@ -87,13 +90,52 @@ export async function checkServed(root = defaultRoot) {
   return served;
 }
 
+// Ink at rest has to be in the first stylesheet. Importing the whole package
+// waits for a second response and drops the Workslip mobile score under 90.
+// Purple, dark, hover and the hint are not needed for that first paint.
+export function criticalCss(served) {
+  const text = served.toString();
+  const whiteStart = text.indexOf('/* The three ready looks');
+  const purple = text.indexOf(':root[data-mr-theme="purple"]');
+  const shared = text.indexOf('/* Shared roles');
+  const hover = text.indexOf('/* ---------- Hover and keyboard focus');
+  if (whiteStart < 0 || purple < whiteStart || shared < purple || hover < shared) fail('first-paint markers moved in the package CSS');
+  return (text.slice(whiteStart, purple) + text.slice(shared, hover)).trim() + '\n';
+}
+
+export function withFirstPaint(siteCss, slice) {
+  const block = `${FIRST_PAINT_START}\n${slice}${FIRST_PAINT_END}\n`;
+  const start = siteCss.indexOf(FIRST_PAINT_START);
+  const end = siteCss.indexOf(FIRST_PAINT_END);
+  if (start !== -1 && end > start) return siteCss.slice(0, start) + block + siteCss.slice(end + FIRST_PAINT_END.length);
+  const imported = '@import url("/css/whitelabel.css");\n';
+  if (!siteCss.includes(imported)) fail('site.css has no first-paint region. Run `node tools/whitelabel.mjs --write`.');
+  return siteCss.replace(imported, block);
+}
+
+export async function checkFirstPaint(root = defaultRoot) {
+  const served = await readFile(resolve(root, SERVED_CSS));
+  const siteCss = (await readFile(resolve(root, siteStylesheet))).toString();
+  if (siteCss.includes('@import url("/css/whitelabel.css")')) fail('site.css imports the package sheet; that second response holds the hero');
+  const start = siteCss.indexOf(FIRST_PAINT_START);
+  const end = siteCss.indexOf(FIRST_PAINT_END);
+  if (start < 0 || end < start) fail('site.css is missing the first-paint slice. Run `node tools/whitelabel.mjs --write`.');
+  const region = siteCss.slice(start + FIRST_PAINT_START.length, end).replace(/^\n/, '').replace(/\n$/, '') + '\n';
+  if (region !== criticalCss(served)) fail('site.css first-paint slice differs from css/whitelabel.css. Run `node tools/whitelabel.mjs --write`.');
+  if (!siteCss.includes(':root:root[data-mr-theme="white"]')) fail('brand paint must outrank the package sheet that loads after the page');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv.includes('--write')) {
-    for (const [relative, bytes] of servedFiles(await verifyWhitelabel())) {
+    const served = servedFiles(await verifyWhitelabel());
+    for (const [relative, bytes] of served) {
       await mkdir(dirname(resolve(defaultRoot, relative)), { recursive: true });
       await writeFile(resolve(defaultRoot, relative), bytes);
     }
+    const sitePath = resolve(defaultRoot, siteStylesheet);
+    await writeFile(sitePath, withFirstPaint((await readFile(sitePath)).toString(), criticalCss(served.get(SERVED_CSS))));
   }
   await checkServed();
+  await checkFirstPaint();
   console.info('Whitelabel: original published package, archive, lock and served copies verified.');
 }
