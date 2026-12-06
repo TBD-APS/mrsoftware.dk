@@ -194,6 +194,11 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   assert.equal(initialized.status, 202);
   const tools = (await (await rpc('tools/list', {}, editor)).json()).result.tools;
   assert.ok(tools.find(tool => tool.name === 'cms_v1_publish').inputSchema.properties.confirmationToken);
+  const draftContent = tools.find(tool => tool.name === 'cms_v1_draft').inputSchema.properties.content;
+  assert.equal(draftContent.type, 'object');
+  assert.equal(draftContent.additionalProperties, false);
+  assert.deepEqual(Object.keys(draftContent.properties), ['da', 'en']);
+  assert.equal(draftContent.anyOf, undefined);
   assert.equal((await rpc('tools/list', {}, editor, { headers: { 'X-Fixture-Origin': 'https://example.test' } })).status, 403);
   assert.equal((await rpc('tools/list', {}, editor, { headers: { 'MCP-Protocol-Version': 'invalid' } })).status, 400);
   assert.equal((await workers.get('reader-a').fetch(company + '/api/cms/v1/read', { method: 'POST' })).status, 404);

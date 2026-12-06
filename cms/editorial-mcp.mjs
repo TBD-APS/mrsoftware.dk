@@ -4,6 +4,15 @@ import { object, operations } from './editorial-operations.mjs';
 
 const supportedVersions = ['2025-11-25', '2025-06-18'];
 const prefix = 'cms_v1_';
+// Some MCP clients close each branch of the wire schema's locale presence check,
+// preventing da and en from being sent together. The CMS validates locale presence.
+const draftContent = {
+  type: 'object',
+  description: 'Localized content for the new revision. Include both locales to keep a complete translation.',
+  additionalProperties: false,
+  minProperties: 1,
+  properties: schema.$defs.content.properties,
+};
 const tools = Array.from(operations, ([operation, { permission, schema: definition, description }]) => {
   const write = permission !== 'read';
   const base = schema.$defs[definition];
@@ -14,7 +23,11 @@ const tools = Array.from(operations, ([operation, { permission, schema: definiti
       ...base, $defs: schema.$defs,
       ...(write && {
         required: base.required.filter(key => key !== 'idempotencyKey'),
-        properties: { ...base.properties, confirmationToken: { type: 'string', maxLength: 80 } },
+        properties: {
+          ...base.properties,
+          ...(operation === 'draft' && { content: draftContent }),
+          confirmationToken: { type: 'string', maxLength: 80 },
+        },
       }),
     },
     annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: true, openWorldHint: false },
