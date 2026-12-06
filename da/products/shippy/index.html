@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -92,7 +94,7 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/da/">Forside</a> · <a href="/da/#solutions">Løsninger</a> · Shippy</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Gennemgang</span><span>Spedition</span></p>
             <h1 class="blur-in" id="product-heading"><span style="--i:0">Saml</span> <span style="--i:1">fragtdokumenterne</span> <span style="--i:2">på</span> <span style="--i:3">forsendelsen.</span></h1>
@@ -108,16 +110,28 @@
               <a class="button button-secondary" href="/da/integrations/">Se integrationer</a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="shippy" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Shippy · Tidslinje for indkøbsordre</strong></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-recorded"><strong>Ordre modtaget</strong><span>Eksempelordre</span></li>
-              <li class="is-recorded"><strong>Godkendelse</strong><span>Tilknyttet speditør</span></li>
-              <li class="is-current"><strong>Booket</strong><span>Simuleret</span></li>
-              <li class="is-next"><strong>Leveret</strong><span>Planlagt</span></li>
-            </ol>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/shippy.b4a9a75d7251.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp" width="1120" height="700" alt="Illustration af en kran, der løfter en container på en godsterminal" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Afspil det korte klip</button>
+              <video id="hero-film" aria-label="Illustration af arbejdsgangen" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <p class="hero-media-error" role="status" data-label-video-error="Klippet kunne ikke afspilles. Prøv igen."></p>
+            <figcaption class="hero-media-caption" id="hero-film-caption">En container sænkes ned på en lastbil. Et flueben illustrerer en opdatering af forsendelsen.</figcaption>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="shippy" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Shippy · Tidslinje for indkøbsordre</strong></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-recorded"><strong>Ordre modtaget</strong><span>Eksempelordre</span></li>
+            <li class="is-recorded"><strong>Godkendelse</strong><span>Tilknyttet speditør</span></li>
+            <li class="is-current"><strong>Booket</strong><span>Simuleret</span></li>
+            <li class="is-next"><strong>Leveret</strong><span>Planlagt</span></li>
+          </ol>
+        </figure>
         <div class="commercial-entrypoints" data-related-from="shippy" data-related-heading="Prøv selv"><section class="related-links" aria-labelledby="related-shippy"><h2 id="related-shippy">Prøv selv</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/shippy/shipments/shp-2048/" hreflang="en"><span class="related-link-title">Prøv Shippy</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li><li><a class="related-link" href="https://demos.mrsoftware.dk/pricing/?product=shippy" hreflang="en"><span class="related-link-title">Aftales</span><span class="related-link-summary">Sammenlign muligheder, og bed om et tilbud.</span> <span>(engelsk)</span></a></li></ul></section></div>
       </div>
     </section>

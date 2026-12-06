@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -80,7 +81,7 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/#solutions">Use cases</a> · Greeny</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Preview</span><span>ESG reporting</span></p>
             <h1 id="product-heading">Build an ESG report from your energy documents.</h1>
@@ -91,16 +92,24 @@
               <a class="button button-secondary" href="https://greeny.mrsoftware.dk/" target="_blank" rel="noopener noreferrer">Open the Greeny walkthrough <span aria-hidden="true">↗</span></a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="greeny" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Greeny · Evidence timeline</strong><span class="demo-tag">Not an audited report</span></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-recorded"><strong>Energy document</strong><span>The starting file</span></li>
-              <li class="is-recorded"><strong>A person approves</strong><span>Suggestions do not count until then</span></li>
-              <li class="is-current"><strong>Report</strong><span>A report and a PDF</span></li>
-              <li class="is-next"><strong>Share link</strong><span>The link expires</span></li>
-            </ol>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/greeny-compact.96dbd2181e51.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/greeny-wide.c5efedcf15a1.webp" width="1120" height="700" alt="Illustration of energy and emissions data over a freight terminal" decoding="async">
+              </picture>
+            </div>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="greeny" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Greeny · Evidence timeline</strong><span class="demo-tag">Not an audited report</span></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-recorded"><strong>Energy document</strong><span>The starting file</span></li>
+            <li class="is-recorded"><strong>A person approves</strong><span>Suggestions do not count until then</span></li>
+            <li class="is-current"><strong>Report</strong><span>A report and a PDF</span></li>
+            <li class="is-next"><strong>Share link</strong><span>The link expires</span></li>
+          </ol>
+        </figure>
         <div class="commercial-entrypoints" data-related-from="greeny" data-related-heading="Talk to us"><section class="related-links" aria-labelledby="related-greeny"><h2 id="related-greeny">Talk to us</h2><ul><li><a class="related-link" href="/contact/"><span class="related-link-title">Ask for a walkthrough</span><span class="related-link-summary">Write to MR Software.</span></a></li></ul></section></div>
       </div>
     </section>

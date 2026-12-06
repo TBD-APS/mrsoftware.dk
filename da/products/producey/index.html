@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -94,7 +95,7 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/da/">Forside</a> · <a href="/da/#solutions">Løsninger</a> · Producey</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Under udvikling</span><span>Producey · Fabrikkens lager</span></p>
             <h1 id="product-heading">Følg varerne fra ordre til afsendelse.</h1>
@@ -105,16 +106,24 @@
               <a class="button button-secondary" href="#planned-workflow">Se den planlagte arbejdsgang</a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="producey" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Producey · Planlagt arbejdsgang</strong><span class="demo-tag">Planlagt</span></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-next"><strong>Lager</strong><span>Færdigvarer</span></li>
-              <li class="is-next"><strong>Kundeordrer</strong><span>Det, der skal leveres</span></li>
-              <li class="is-next"><strong>Pluk og pak</strong><span>Klargør ordren</span></li>
-              <li class="is-next"><strong>Afsendelse</strong><span>Det, der forlader lageret</span></li>
-            </ol>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/producey-compact.88e4d2d82bdd.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/producey-wide.c4b2eb67aa3a.webp" width="1120" height="700" alt="Illustration af en medarbejder ved en produktionslinje" decoding="async">
+              </picture>
+            </div>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="producey" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Producey · Planlagt arbejdsgang</strong><span class="demo-tag">Planlagt</span></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-next"><strong>Lager</strong><span>Færdigvarer</span></li>
+            <li class="is-next"><strong>Kundeordrer</strong><span>Det, der skal leveres</span></li>
+            <li class="is-next"><strong>Pluk og pak</strong><span>Klargør ordren</span></li>
+            <li class="is-next"><strong>Afsendelse</strong><span>Det, der forlader lageret</span></li>
+          </ol>
+        </figure>
 
       </div>
     </section>

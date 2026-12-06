@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/css/mini-demo.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/development-overview.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/development-overview.js" defer></script>
   <script type="application/ld+json">
   {
@@ -93,7 +94,7 @@
   <main id="main">
     <section class="hero workflow-hero" aria-labelledby="hero-heading">
       <div class="page-width">
-        <div class="hero-grid">
+        <div class="hero-grid editorial-hero-grid">
           <div class="hero-copy">
             <p class="label">Software studio in Aarhus</p>
             <h1 id="hero-heading"><span>Software for plumbing</span> <em>and freight.</em></h1>
@@ -104,8 +105,16 @@
                 <div id="try-mini-demo" class="hero-demo-link" data-link-list-from="home-demo-entry" data-link-list-heading=""><a href="/demo/#mini-demo">Try the quick walkthrough</a></div>
               </div>
             </div>
+            <nav id="customer-stories" class="make-workflow hero-case-links" aria-label="Customer stories" data-link-list-from="home-customer-paths" data-link-list-heading=""><a href="/stories/the-job/">Plumbing: hours and KLS records from the field</a><a href="/stories/the-shipment/">Freight: track shipments without digging through email</a></nav>
           </div>
-          <nav id="customer-stories" class="make-workflow hero-case-links" aria-label="Customer stories" data-link-list-from="home-customer-paths" data-link-list-heading=""><a href="/stories/the-job/">Plumbing: hours and KLS records from the field</a><a href="/stories/the-shipment/">Freight: track shipments without digging through email</a></nav>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/home-compact.cc7ae4466ecd.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/home-wide.f1c7605de7cc.webp" width="1120" height="700" alt="Illustration of a freight trailer at a loading bay" decoding="async" fetchpriority="high">
+              </picture>
+            </div>
+          </figure>
         </div>
         <div class="company-jump-links contact-actions"><a href="#foundation">Why work with us?</a><a href="#who">Meet Rasmus and William</a></div>
       </div>

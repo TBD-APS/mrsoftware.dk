@@ -330,7 +330,7 @@ test('The hero keeps its message and actions visible without waiting for media o
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
-    await context.route('**/assets/hero/*', route => route.abort());
+    await context.route('**/assets/hero/**', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
     await expect(page.locator('#hero-heading')).toHaveAccessibleName('Software for plumbing and freight.');
@@ -364,13 +364,15 @@ test('Workslip opens with its step-by-step: six steps on site, the office review
   }
 });
 
-test('The homepage hero has no photograph', async ({ page, context }) => {
+test('The homepage hero has one static poster in each language', async ({ page, context }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
     for (const locale of ['', 'da/']) {
       await page.goto(publicBase(app.base) + locale);
-      await expect(page.locator('.hero img, .hero picture, .hero video')).toHaveCount(0);
+      await expect(page.locator('.hero .hero-media picture')).toHaveCount(1);
+      await expect(page.locator('.hero .hero-media img')).toBeVisible();
+      await expect(page.locator('.hero video')).toHaveCount(0);
       await expect(page.locator('#hero-heading')).toBeVisible();
     }
   } finally {

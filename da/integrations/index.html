@@ -22,6 +22,8 @@
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <script src="/js/integration-examples.js" defer></script>
@@ -55,13 +57,29 @@
     <section class="product-hero on-dark page-hero" aria-labelledby="integrations-title">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/da/">Forside</a> · Integrationer</p>
-        <p class="pill">Handel og fragt</p>
-        <h1 class="blur-in" id="integrations-title"><span style="--i:0">Forbind</span> <span style="--i:1">de</span> <span style="--i:2">systemer,</span> <span style="--i:3">I</span> <span style="--i:4">allerede</span> <span style="--i:5">bruger.</span></h1>
-        <p class="lead">Fortæl os, hvad I bruger, og hvad der skal flyttes mellem systemerne. Vi undersøger, hvilke grænseflader der findes, og aftaler hvad forbindelsen skal gøre. Eksemplerne nedenfor er prøver, ikke forbindelser i drift.</p>
-        <div class="hero-actions">
-          <a class="button button-primary" href="#greeny-example">Prøv Greeny</a>
-          <a class="button button-secondary" href="#examples">Prøv Excel og Outlook</a>
-          <a class="button button-secondary" href="#categories">Se, hvad vi forbinder til</a>
+        <div class="editorial-hero-grid">
+          <div>
+            <p class="pill">Handel og fragt</p>
+            <h1 class="blur-in" id="integrations-title"><span style="--i:0">Forbind</span> <span style="--i:1">de</span> <span style="--i:2">systemer,</span> <span style="--i:3">I</span> <span style="--i:4">allerede</span> <span style="--i:5">bruger.</span></h1>
+            <p class="lead">Fortæl os, hvad I bruger, og hvad der skal flyttes mellem systemerne. Vi undersøger, hvilke grænseflader der findes, og aftaler hvad forbindelsen skal gøre. Eksemplerne nedenfor er prøver, ikke forbindelser i drift.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#greeny-example">Prøv Greeny</a>
+              <a class="button button-secondary" href="#examples">Prøv Excel og Outlook</a>
+              <a class="button button-secondary" href="#categories">Se, hvad vi forbinder til</a>
+            </div>
+          </div>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/integrations.27a7d55aca37.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/integrations-compact.254b56bbb78c.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/integrations-wide.74dbb82e051f.webp" width="1120" height="700" alt="Illustration af lagerudstyr, der udveksler data med en arbejdsstation" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Afspil det korte klip</button>
+              <video id="hero-film" aria-label="Illustration af arbejdsgangen" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <p class="hero-media-error" role="status" data-label-video-error="Klippet kunne ikke afspilles. Prøv igen."></p>
+            <figcaption class="hero-media-caption" id="hero-film-caption">Lyspunkter illustrerer en opdatering, der bevæger sig mellem udstyr og et lagersystem.</figcaption>
+          </figure>
         </div>
         <div class="hub"><svg viewBox="0 0 1200 380" aria-hidden="true"><path class="hub-line" d="M330 64 C 450 64, 430 190, 500 190"/><rect class="hub-node" x="30" y="40" width="300" height="48" rx="12"/><text x="50" y="70">ERP og ordrestyring</text><path class="hub-line" d="M330 148 C 450 148, 430 190, 500 190"/><rect class="hub-node" x="30" y="124" width="300" height="48" rx="12"/><text x="50" y="154">Regnskab og fakturering</text><path class="hub-line" d="M330 232 C 450 232, 430 190, 500 190"/><rect class="hub-node" x="30" y="208" width="300" height="48" rx="12"/><text x="50" y="238">Transportører og rederier</text><path class="hub-line" d="M330 316 C 450 316, 430 190, 500 190"/><rect class="hub-node" x="30" y="292" width="300" height="48" rx="12"/><text x="50" y="322">Speditører</text><path class="hub-line" d="M700 190 C 770 190, 750 64, 870 64"/><rect class="hub-node" x="870" y="40" width="300" height="48" rx="12"/><text x="890" y="70">Told- og handelsdokumenter</text><path class="hub-line" d="M700 190 C 770 190, 750 148, 870 148"/><rect class="hub-node" x="870" y="124" width="300" height="48" rx="12"/><text x="890" y="154">Lager og lagerstyring</text><path class="hub-line" d="M700 190 C 770 190, 750 232, 870 232"/><rect class="hub-node" x="870" y="208" width="300" height="48" rx="12"/><text x="890" y="238">Mail og beskeder</text><path class="hub-line" d="M700 190 C 770 190, 750 316, 870 316"/><rect class="hub-node" x="870" y="292" width="300" height="48" rx="12"/><text x="890" y="322">Filer og regneark</text><rect class="hub-core" x="500" y="150" width="200" height="80" rx="12"/><text class="hub-core-text" x="600" y="196" text-anchor="middle">Jeres arbejdsgang</text></svg></div>
       </div>

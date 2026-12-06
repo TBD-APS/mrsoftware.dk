@@ -24,6 +24,8 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
+  <script src="/js/hero-media.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -80,7 +82,7 @@
     <section class="product-hero page-hero status-building" aria-labelledby="product-heading">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/">Home</a> · <a href="/#solutions">Use cases</a> · Roady</p>
-        <div class="product-hero-layout">
+        <div class="product-hero-layout editorial-hero-grid">
           <div class="product-hero-copy">
             <p class="status"><span class="status-state">Preview</span><span>Vehicle logistics</span></p>
             <h1 id="product-heading">Know what is planned and what happened.</h1>
@@ -96,16 +98,28 @@
               <a class="button button-secondary" href="/contact/">Talk to us</a>
             </div>
           </div>
-          <figure class="frame product-timeline" data-product-timeline="roady" aria-labelledby="product-timeline-caption">
-            <figcaption class="frame-bar" id="product-timeline-caption"><strong>Roady · Transport timeline</strong></figcaption>
-            <ol class="product-timeline-stages" role="list">
-              <li class="is-recorded"><strong>Loaded</strong><span>Observed at the terminal</span></li>
-              <li class="is-recorded"><strong>Departed</strong><span>Observed</span></li>
-              <li class="is-current"><strong>In transit</strong><span>No live position. The source does not supply one.</span></li>
-              <li class="is-next"><strong>Handover</strong><span>Planned window</span></li>
-            </ol>
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/roady.3373eb9ae975.mp4">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/roady-compact.ba104d4077d4.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/roady-wide.b917a7329668.webp" width="1120" height="700" alt="Illustration of two vehicles following marked routes through a yard" decoding="async">
+              </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
+              <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
+            </div>
+            <p class="hero-media-error" role="status" data-label-video-error="The clip could not be played. Try again."></p>
+            <figcaption class="hero-media-caption" id="hero-film-caption">A short illustration of a vehicle following a planned route.</figcaption>
           </figure>
         </div>
+        <figure class="frame product-timeline" data-product-timeline="roady" aria-labelledby="product-timeline-caption">
+          <figcaption class="frame-bar" id="product-timeline-caption"><strong>Roady · Transport timeline</strong></figcaption>
+          <ol class="product-timeline-stages" role="list">
+            <li class="is-recorded"><strong>Loaded</strong><span>Observed at the terminal</span></li>
+            <li class="is-recorded"><strong>Departed</strong><span>Observed</span></li>
+            <li class="is-current"><strong>In transit</strong><span>No live position. The source does not supply one.</span></li>
+            <li class="is-next"><strong>Handover</strong><span>Planned window</span></li>
+          </ol>
+        </figure>
         <div class="commercial-entrypoints" data-related-from="roady-product" data-related-heading="Look further"><section class="related-links" aria-labelledby="related-roady-product"><h2 id="related-roady-product">Look further</h2><ul><li><a class="related-link" href="/demo/roady/"><span class="related-link-title">Open the read-only Roady view</span><span class="related-link-summary">Vehicle transports, saved stops and events labelled with their source. Read-only view.</span></a></li><li><a class="related-link" href="/contact/"><span class="related-link-title">Ask for a walkthrough</span><span class="related-link-summary">Write to MR Software.</span></a></li><li><a class="related-link" href="/pricing/"><span class="related-link-title">To be agreed</span><span class="related-link-summary">Scope and terms are agreed for your project.</span></a></li></ul></section></div>
       </div>
     </section>

@@ -23,6 +23,7 @@
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
+  <link rel="stylesheet" href="/css/hero-media.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -56,9 +57,21 @@
     <section class="product-hero on-dark page-hero" aria-labelledby="stories-title">
       <div class="page-width">
         <p class="breadcrumbs"><a href="/da/">Forside</a> · Historier</p>
-        <h1 id="stories-title">Se, hvordan arbejdet går fra person til person.</h1>
-        <p class="lead">En køber skriver. En tekniker er på stedet. En trailer er allerede på vej. Softwaren er bygget til at være til stede den dag og holde registreringen samlet ét sted.</p>
-        <p class="story-label">Det er disse arbejdsdage, produkterne er bygget til. De er ikke citater fra navngivne kunder, og de er ikke målte besparelser.</p>
+        <div class="editorial-hero-grid">
+          <div>
+            <h1 id="stories-title">Se, hvordan arbejdet går fra person til person.</h1>
+            <p class="lead">En køber skriver. En tekniker er på stedet. En trailer er allerede på vej. Softwaren er bygget til at være til stede den dag og holde registreringen samlet ét sted.</p>
+            <p class="story-label">Det er disse arbejdsdage, produkterne er bygget til. De er ikke citater fra navngivne kunder, og de er ikke målte besparelser.</p>
+          </div>
+          <figure class="hero-media">
+            <div class="hero-media-frame">
+              <picture>
+                <source media="(max-width: 760px)" srcset="/assets/hero/editorial/stories-compact.e8369cde0bea.webp" width="768" height="576">
+                <img src="/assets/hero/editorial/stories-wide.a23c7f6e08b3.webp" width="1120" height="700" alt="Illustration af to kolleger, der rækker papirer til hinanden over et arbejdsbord" decoding="async">
+              </picture>
+            </div>
+          </figure>
+        </div>
       </div>
     </section>
 
