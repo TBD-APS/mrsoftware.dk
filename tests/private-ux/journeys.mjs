@@ -1,6 +1,9 @@
 // William's top tasks. Written before private screens; form entry is not a click.
 // On a phone Quotes and Catalogue sit behind More, so reaching Catalogue costs one more click there.
 export const journeys = [
+  { id: 'newsletter-module-status', task: 'Check current newsletter delivery without changing a draft', start: 'newsletter/', budget: { clicks: 1, fields: 0 },
+    steps: [{ click: 'button', name: 'Check again' }],
+    done: { route: 'newsletter/', text: [['h1', /Newsletter/], ['[data-customer-module-status]', /Turned on/]], inView: 'h1' } },
   { id: 'today-follow-up', task: 'Open a due opportunity from Today', start: '', budget: { clicks: 1, fields: 0 },
     steps: [{ clickCard: '.record-card', hasText: 'Service team rollout' }],
     done: { route: /\?view=opportunity&id=/, text: [['h1', /Service team rollout/]], inView: 'h1' } },

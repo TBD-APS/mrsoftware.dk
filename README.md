@@ -253,3 +253,8 @@ the page would change without writing a file. Use `--write` to prepare
 
 The seven archived rows reconciled during the repository rename are recorded
 with immutable source references in [the sync review](docs/qa/roadmap-sync-2026-12-03.md).
+
+The [Authy customer-module contract](docs/customer-modules.md) controls optional
+Backoffice newsletter delivery through the published Boney SDK. Native Access,
+drafts, consent records and public unsubscribe remain available independently.
+Source adoption does not activate a production customer connection.

@@ -48,7 +48,7 @@ test('Private API and HTML require the private host, configured identity and all
   }
   assert.equal((await h.request('GET', '/', undefined, { host: 'unexpected.workers.dev' })).status, 404);
   const session = await h.call('GET', '/api/backoffice/session');
-  assert.deepEqual(session.body, { email: 'william@example.test' });
+  assert.deepEqual(session.body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
   noStore(session);
   for (const setting of ['ACCESS_ISSUER', 'ACCESS_AUDIENCE', 'ALLOWED_EMAILS', 'BACKOFFICE_HOST']) {
     const denied = await h.request('GET', '/api/backoffice/session', undefined, { env: { [setting]: '' } });

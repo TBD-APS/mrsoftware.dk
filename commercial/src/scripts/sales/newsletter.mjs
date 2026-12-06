@@ -1,33 +1,54 @@
 import { apiJson } from '../api.mjs';
+import { customerModuleStatus, moduleDenial } from './customer-modules.mjs';
 import { action, addField, dateLabel, el, muted, pageHeading, section } from './dom.mjs';
 
 const root = document.querySelector('#main');
 const path = '/api/backoffice/newsletter';
 const statusLabels = { draft: 'Draft', approved: 'Approved', dispatching: 'Submitting', accepted: 'Accepted by provider', uncertain: 'Needs reconciliation' };
-let state, selected = '', busy = false;
-const notice = el('p', { className: 'workspace-result', role: 'status', tabindex: '-1' });
+let state, selected = '', busy = false, moduleEnabled = false, modules, accessExpired = false;
+const notice = el('p', { className: 'workspace-result', role: 'status', tabindex: '-1', hidden: true });
 const failure = el('p', { className: 'form-error', role: 'alert', hidden: true });
 const container = el('div');
 
 function disabled(value) {
   root.setAttribute('aria-busy', String(value));
-  for (const button of container.querySelectorAll('button, input, textarea, select')) button.disabled = value || button.dataset.locked === 'true';
+  const newDraft = root.querySelector('.page-heading button');
+  if (newDraft) newDraft.disabled = value;
+  for (const button of container.querySelectorAll('button, input, textarea, select')) button.disabled = value || button.dataset.locked === 'true' || button.dataset.moduleDenied === 'true';
 }
 async function refresh() { state = await apiJson(path); }
+function recoverUnsentRevision(error) {
+  const item = state?.campaigns.find(record => record.id === selected), unsent = error.unsent;
+  if (!item || item.status !== 'approved' || unsent?.campaignId !== item.id || unsent.status !== 'approved' ||
+      unsent.providerStarted !== false || !Number.isSafeInteger(unsent.revision) || unsent.revision !== item.revision + 2) return false;
+  // Update only the known-unsent CAS cursor. Keep mounted text, native edit locks
+  // and approval evidence; never redraw or retry a business/provider operation.
+  item.revision = unsent.revision;
+  return true;
+}
 async function run(callback, success) {
   if (busy) return;
   busy = true;
   failure.hidden = true;
   notice.textContent = '';
+  notice.hidden = true;
   disabled(true);
   try {
     const value = await callback();
     await refresh();
     draw();
     notice.textContent = typeof success === 'function' ? success(value) : success;
+    notice.hidden = false;
     notice.focus();
   } catch (error) {
-    failure.textContent = error.message;
+    if ([401, 403].includes(error.status) && !moduleDenial(error)) { loseAccess(error); return; }
+    let unsent = false;
+    if (moduleDenial(error)) {
+      unsent = recoverUnsentRevision(error);
+      for (const input of container.querySelectorAll('[data-delivery-confirmation]')) input.checked = false;
+      await modules.refresh();
+    }
+    failure.textContent = (unsent ? 'Nothing was sent. ' : '') + error.message;
     failure.hidden = false;
   } finally { busy = false; disabled(false); }
 }
@@ -78,11 +99,11 @@ function editor() {
     if (item.status === 'approved') {
       out.append(muted('Approved for ' + item.approval.count + ' active subscribers. Editing the draft clears approval.'));
       if (state.sendingEnabled && item.approval.count > 0) {
-        const check = el('input', { type: 'checkbox', required: true });
-        const send = el('form', { className: 'workspace-form' }, el('label', {}, check, ' I confirm delivery to the approved audience.'), el('button', { type: 'submit', className: 'button', 'data-requires-saved': true }, 'Send newsletter'));
+        const check = el('input', { type: 'checkbox', required: true, 'data-delivery-confirmation': true });
+        const send = el('form', { className: 'workspace-form' }, el('label', {}, check, ' I confirm delivery to the approved audience.'), el('button', { type: 'submit', className: 'button', 'data-requires-saved': true, 'data-newsletter-send': true }, 'Send newsletter'));
         send.addEventListener('submit', event => {
           event.preventDefault();
-          if (!check.checked) return;
+          if (!check.checked || !moduleEnabled) return;
           run(() => apiJson(path + '/campaigns/' + item.id + '/send', { method: 'POST', body: { revision: item.revision, confirm: true } }), value => value.item.status === 'accepted' ? 'Provider accepted the newsletter. Recipient delivery is not confirmed.' : 'Delivery is uncertain. Do not resend; check with the provider.');
         });
         out.append(send);
@@ -114,17 +135,30 @@ function subscribers() {
 }
 function draw() {
   container.replaceChildren(
-    pageHeading('Newsletter', 'Write, preview and approve MR Software newsletters.', [action('New draft', () => { selected = ''; failure.hidden = true; notice.textContent = ''; draw(); document.querySelector('#newsletter-editor-title')?.focus(); })]),
-    el('p', { className: 'form-intro' }, state.sendingEnabled ? 'Sending is connected for up to ' + state.maxRecipients + ' subscribers per approved newsletter.' : 'Sending is not connected. Drafts, previews, approvals and downloads are available.'),
+    el('p', { className: 'form-intro' }, state.sendingEnabled ? 'When delivery is turned on, each approved newsletter can reach up to ' + state.maxRecipients + ' subscribers. Drafts and subscriber records remain available.' : 'Sending is not connected. Drafts, previews, approvals and downloads are available.'),
     campaignList(), editor(), subscribers(),
   );
+  applyModuleChoice(moduleEnabled);
+}
+
+function applyModuleChoice(enabled) {
+  moduleEnabled = enabled;
+  for (const button of container.querySelectorAll('[data-newsletter-send]')) button.dataset.moduleDenied = String(!enabled);
+  if (!accessExpired) disabled(busy);
+}
+function loseAccess(error) {
+  accessExpired = true; modules?.close();
+  container.replaceChildren();
+  root.replaceChildren(pageHeading('Newsletter'), el('p', { role: 'alert' }, error.message));
 }
 
 try {
   const [session] = await Promise.all([apiJson('/api/backoffice/session'), refresh()]);
   document.querySelector('#session-email').textContent = session.email;
-  root.replaceChildren(notice, failure, container);
+  modules = customerModuleStatus({ workspace: session.customerWorkspace, onChange: applyModuleChoice, onAccessError: loseAccess });
+  root.replaceChildren(pageHeading('Newsletter', 'Write, preview and approve MR Software newsletters.', [action('New draft', () => { selected = ''; failure.hidden = true; notice.textContent = ''; draw(); document.querySelector('#newsletter-editor-title')?.focus(); })]), modules.panel, notice, failure, container);
   draw();
+  await modules.refresh();
 } catch (error) {
   root.replaceChildren(pageHeading('Newsletter'), el('p', { role: 'alert' }, error.message));
-} finally { disabled(false); }
+} finally { disabled(false); root.dataset.ready = 'true'; }

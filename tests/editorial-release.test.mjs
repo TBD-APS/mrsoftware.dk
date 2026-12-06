@@ -277,3 +277,21 @@ test('pinned Wrangler dry-runs the two release bundles with the accepted CMS set
     }
   }
 });
+
+// Preserve the two independently reviewed release additions together.
+test('CMS and Authy coexist without copying either private key into Worker vars', async () => {
+  const { authyCustomerFixture } = await import('./helpers/authy-customer.mjs');
+  const fixture = authyCustomerFixture();
+  const settings = { ...optIn, ...fixture.settings };
+  Object.defineProperty(settings, 'CMS_CONFIRMATION_KEY', { get() { assert.fail('Use the existing protected CMS binding, never its value'); } });
+  const config = await configure.private(settings, provider());
+  assert.deepEqual(config.d1_databases.map(binding => binding.binding), ['DB', 'EDITORIAL_CMS']);
+  assert.equal(config.vars.CMS_AUTHORING_ENABLED, 'true');
+  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, 'site-publisher');
+  assert.equal(config.vars.AUTHY_FEATURE_CLIENT_ID, fixture.settings.AUTHY_FEATURE_CLIENT_ID);
+  assert.equal(config.vars.AUTHY_FEATURE_CONNECTION_ID, fixture.settings.AUTHY_FEATURE_CONNECTION_ID);
+  assert.equal(config.vars.AUTHY_FEATURE_PRIVATE_JWK, undefined);
+  assert.equal(config.vars.CMS_CONFIRMATION_KEY, undefined);
+  assert.deepEqual(config.secrets.required, ['CMS_CONFIRMATION_KEY']);
+  assert.equal(fixture.state.exchanges, 0);
+});

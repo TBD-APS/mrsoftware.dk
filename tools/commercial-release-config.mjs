@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { audience as dashboardAudience } from '../dashboard/access.mjs';
 import { SALES_VOICE_PILOT_MAX_MS } from '../commercial/server/sales-voice-contract.mjs';
 import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
+import { customerReaderFields, customerReaderSettings } from '../commercial/server/customer-modules.mjs';
 import { configureEditorialRelease } from './editorial-release-config.mjs';
 
 export const commercialWorker = 'mrsoftware-commercial';
@@ -16,6 +17,7 @@ const tables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enqui
 const hasMediaBindings = bindings => bindings.some(binding => ['YOUTUBE_MEDIA', 'ELEVEN_CREATIVE_API_KEY'].includes(binding?.name));
 
 export function commercialSettings(env) {
+  const customerReader = customerReaderSettings(env);
   const value = name => (env[name] ?? '').trim();
   const databaseId = value('COMMERCIAL_D1_DATABASE_ID');
   const applicationId = value('COMMERCIAL_ACCESS_APP_ID');
@@ -56,7 +58,7 @@ export function commercialSettings(env) {
       SALES_VOICE_PILOT_EMAIL: pilotEmail, SALES_VOICE_PILOT_OPPORTUNITY: pilotOpportunity,
     };
   }
-  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceVars };
+  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceVars, customerReader };
 }
 
 export async function cloudflareRead(env, endpoint, { request = fetch, query, missingWorker = false } = {}) {
@@ -117,6 +119,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   if (initial && env.CMS_BACKOFFICE_ENABLED === 'true') throw Error('Enable CMS through the versioned update of the existing commercial Worker');
   let previous = null;
   if (!initial) {
+    if (existing?.bindings?.some(binding => customerReaderFields.includes(binding.name)) && !settings.customerReader) throw Error('The update would remove the configured Authy customer reader');
     if (!existing || !Array.isArray(existing.bindings) || !existing.bindings.some(binding => binding.name === 'DB' && binding.type === 'd1' && binding.id === settings.databaseId) || !existing.bindings.some(binding => binding.name === 'DEMO_HOST' && binding.text === 'demos.mrsoftware.dk') || !existing.bindings.some(binding => binding.name === 'BACKOFFICE_HOST' && binding.text === 'backoffice.mrsoftware.dk')) throw Error('The existing Worker is not the approved commercial application');
     if (!settings.mediaBucket && hasMediaBindings(existing.bindings)) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
     previous = (await readCommercialDeployments(env, request))[0];
@@ -132,6 +135,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   config.account_id = commercialAccount;
   config.d1_databases[0].database_id = settings.databaseId;
   config.vars = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', ACCESS_ISSUER: settings.issuer, ACCESS_AUDIENCE: settings.audience, ALLOWED_EMAILS: settings.emails.join(',') };
+  if (settings.customerReader) for (const name of customerReaderFields.filter(name => name !== 'AUTHY_FEATURE_PRIVATE_JWK')) config.vars[name] = env[name];
   if (settings.voiceVars) {
     const ledger = await read(`${base}/workers/scripts/${salesVoiceLedgerWorker}/settings`);
     const bindings = Array.isArray(ledger.bindings) ? ledger.bindings : [];

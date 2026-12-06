@@ -37,6 +37,7 @@ app-version.mjs
 app-versions.mjs
 elevenlabs-webhook.mjs
 vendor/**
+authy.features.json
 migrations/**
 .gitignore
 .DS_Store

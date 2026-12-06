@@ -41,6 +41,7 @@
     "astro": "7.4.7",
     "jose": "6.2.13",
     "jsqr": "1.4.0",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "@mr-software/feature-flags": "file:vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz"
   }
 }

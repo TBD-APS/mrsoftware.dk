@@ -172,6 +172,12 @@ jobs:
           SALES_VOICE_MONTHLY_USD: '50'
           SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
           COMMERCIAL_RELEASE_MODE: ${{ inputs.release_mode }}
+          AUTHY_FEATURE_CLIENT_ID: ${{ vars.AUTHY_FEATURE_CLIENT_ID }}
+          AUTHY_FEATURE_CUSTOMER_ORGANIZATION: ${{ vars.AUTHY_FEATURE_CUSTOMER_ORGANIZATION }}
+          AUTHY_FEATURE_MACHINE_CLIENT_ID: ${{ vars.AUTHY_FEATURE_MACHINE_CLIENT_ID }}
+          AUTHY_FEATURE_AUDIENCE: ${{ vars.AUTHY_FEATURE_AUDIENCE }}
+          AUTHY_FEATURE_CONNECTION_ID: ${{ vars.AUTHY_FEATURE_CONNECTION_ID }}
+          AUTHY_FEATURE_PRIVATE_JWK: ${{ secrets.AUTHY_FEATURE_PRIVATE_JWK }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Retain only the safe commercial release receipt
         if: always()

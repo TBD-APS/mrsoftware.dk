@@ -1,4 +1,5 @@
 import { HttpError, isEmail, readJson, recordId } from './validation.mjs';
+import { requireNewsletterDelivery, CustomerModuleError } from './customer-modules.mjs';
 
 const maxRecipients = 25;
 const noStore = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -89,7 +90,7 @@ async function unsubscribe(db, request, token, clock) {
   return page('<p>Your unsubscribe request has been processed. Din afmelding er registreret.</p>');
 }
 
-export async function handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite, clock, send = sendViaResend }) {
+export async function handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite, clock, send = sendViaResend, customerFeatureReader }) {
   const publicMatch = /^\/newsletter\/unsubscribe\/([^/]+)$/.exec(path);
   const privateMatch = /^\/api\/backoffice\/newsletter(?:\/(campaigns|subscribers)(?:\/([^/]+)(?:\/(approve|send|export|unsubscribe))?)?)?$/.exec(path);
   if (!privateMatch && !publicMatch) return null;
@@ -170,21 +171,37 @@ export async function handleNewsletter({ request, path, env, actor, onDemoHost, 
   }
   if (!config) unavailable();
   if (input.confirm !== true || current.status !== 'approved') abort(409, 'Approve the draft and confirm delivery before sending.');
+  await requireNewsletterDelivery(env, request.signal, customerFeatureReader);
   const pinned = await audience(db);
   if (current.approval.audienceHash !== pinned.hash) abort(409, 'The active subscriber list has changed. Save and approve the newsletter again.');
   const claim = await updateCampaign(db, advance(current, clock, { status: 'dispatching', delivery: { requestedAt: now(clock), by: actor.email } }), current);
+  const uncertain = () => updateCampaign(db, advance(claim, clock, { status: 'uncertain', delivery: { ...claim.delivery, checkedAt: now(clock) } }), claim);
+  let live;
   try {
-    // Do not silently update the set bound to the approved version. A new read
-    // immediately before sending gives suppression precedence where practical.
-    const live = await audience(db);
+    // Suppression still takes precedence over the approved audience.
+    live = await audience(db);
     if (live.hash !== pinned.hash) throw Error('Audience changed after confirmation.');
+  } catch { return json({ item: await uncertain() }); }
+  try {
+    // The last awaited admission is immediately before the single provider call.
+    await requireNewsletterDelivery(env, request.signal, customerFeatureReader);
+  } catch (error) {
+    // No provider request has started. Release only this exact claim, retaining
+    // the approval and advancing its revision. A retry still needs confirmation.
+    const restored = await updateCampaign(db, advance(claim, clock, { status: 'approved', delivery: null }), claim);
+    if (error instanceof CustomerModuleError) error.unsent = {
+      campaignId: restored.id, revision: restored.revision, status: restored.status, providerStarted: false,
+    };
+    throw error;
+  }
+  try {
     const providerIds = await send(live.rows.map(row => messageFor(claim, row, config)), { key: config.key, id: claim.id });
     const item = await updateCampaign(db, advance(claim, clock, { status: 'accepted', delivery: { ...claim.delivery, acceptedAt: now(clock), count: providerIds.length, providerIds } }), claim);
     return json({ item });
   } catch {
     // Unknown transport outcomes must not replay automatically, even if a
     // browser times out. A maintainer may reconcile via the provider.
-    const item = await updateCampaign(db, advance(claim, clock, { status: 'uncertain', delivery: { ...claim.delivery, checkedAt: now(clock) } }), claim);
+    const item = await uncertain();
     return json({ item });
   }
 }
