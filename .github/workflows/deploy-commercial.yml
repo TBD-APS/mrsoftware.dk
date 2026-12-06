@@ -15,11 +15,11 @@ on:
         type: choice
         options: [base-only, configured]
       voice_mode:
-        description: Enable only the bounded private sales voice pilot
+        description: Preserve active sales voice, verify the configured pilot, or explicitly disable it
         required: true
-        default: 'off'
+        default: preserve
         type: choice
-        options: ['off', configured]
+        options: [preserve, configured, disable]
       provision_voice_ledger:
         description: First deployment only; create the isolated sales voice ledger
         type: boolean
