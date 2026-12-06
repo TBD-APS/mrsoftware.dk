@@ -113,6 +113,25 @@ test('CMS release preflight requires a dedicated migrated D1 and rejects conflic
   }
 });
 
+test('CMS preflight identifies the denied Cloudflare read without logging provider text', async () => {
+  const request = provider();
+  const reads = [
+    [`/d1/database/${editorialId}`, 'D1 database metadata'],
+    [`/d1/database/${editorialId}/query`, 'D1 schema'],
+    ['/workers/scripts/mrsoftware-commercial/deployments', 'mrsoftware-commercial deployments'],
+    [`/workers/scripts/mrsoftware-commercial/versions/${previous}`, 'mrsoftware-commercial deployed version'],
+  ];
+  for (const [endpoint, check] of reads) {
+    await assert.rejects(configure.public(optIn, async (url, options) => {
+      if (!new URL(url).pathname.endsWith(endpoint)) return request(url, options);
+      return Response.json({ success: false, errors: [{ code: 10000, message: 'synthetic private provider detail' }] }, { status: 401 });
+    }), { message: `Editorial ${check} check failed (HTTP 401, Cloudflare code 10000)` });
+  }
+  await assert.rejects(configure.public(optIn, async () => new Response('synthetic private error page', { status: 401 })), {
+    message: 'Editorial D1 database metadata check failed (HTTP 401)',
+  });
+});
+
 test('every peer version with traffic must use the approved binding before public projection', async () => {
   const request = provider();
   await assert.rejects(configure.public(optIn, (url, options) => {
