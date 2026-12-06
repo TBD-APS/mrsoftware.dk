@@ -67,6 +67,9 @@ async function showAppVersions(section) {
     const selectHistory = showReleaseHistory(history, names, snapshot, language, publishedDate);
     showVersionRows(section, snapshot.apps, names, publishedDate, selectHistory);
     showRepositoryGraph(names);
+    if (['#release-history', '#repository-graph'].includes(location.hash)) {
+      document.getElementById(location.hash.slice(1)).scrollIntoView({ behavior: 'instant' });
+    }
   } catch {
     update.textContent = labels.versionFailed;
     history.querySelector('#release-history-message').textContent = history.dataset.historyUnavailable;

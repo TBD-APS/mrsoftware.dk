@@ -10,7 +10,6 @@
 .version-list th, .version-list td { overflow-wrap: anywhere; }
 .version-list th[scope="row"] { font-weight: 600; }
 .version-list td[data-version-number] { font-variant-numeric: tabular-nums; }
-.repository-graph, #release-history { scroll-margin-top: var(--s6); }
 #release-repository-choice:not([hidden]) {
   display: grid;
   gap: var(--s1);

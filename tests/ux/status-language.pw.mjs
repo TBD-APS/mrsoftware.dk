@@ -48,6 +48,8 @@ test('the daily release list distinguishes published, missing and stale versions
       await versions.locator('[data-version-app="new-app"] a').click();
       await expect(history.locator('select')).toHaveValue('new-app');
       await expect(history.getByRole('status')).toHaveText(prefix ? 'Der er endnu ingen stabil udgivelse.' : 'No stable release yet.');
+      await page.goto(`${base}${prefix}status/#release-history`);
+      await expect.poll(async () => (await history.boundingBox())?.y ?? Infinity).toBeLessThan(150);
     }
   } finally { await app.close(); }
 });
