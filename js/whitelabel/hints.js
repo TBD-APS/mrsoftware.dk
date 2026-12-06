@@ -1,4 +1,4 @@
-import { BUTTON_KIND_LABEL, BUTTON_SELECTOR, buttonHint, buttonKind } from './kinds.js';
+import { BUTTON_KIND_LABELS, BUTTON_SELECTOR, buttonHint, buttonKind, checkHintLocale, hintLocale } from './kinds.js';
 
 const EDGE_GAP = 8;
 const ROOM_ABOVE = 72;
@@ -11,14 +11,22 @@ const ROOM_ABOVE = 72;
  * It is drawn for sighted pointer users only (`aria-hidden`): the same words already reach screen
  * readers through the button's own title or aria-label. Touch screens get nothing, and a button or
  * area marked `data-mr-hint="off"` is skipped.
+ *
+ * The line speaks the button's own language: the nearest `lang` attribute, so `<html lang="da">`
+ * gives Danish kind labels and link words. `locale` fixes one language for the whole page instead.
+ * `labels` replaces the kind labels in every language, and `hintFor` gets the language as its third
+ * argument, together with `pageNames`.
  */
 export function installButtonHints({
   document: doc = globalThis.document,
   selector = BUTTON_SELECTOR,
   delay = 160,
-  labels = BUTTON_KIND_LABEL,
+  locale,
+  labels,
+  pageNames,
   hintFor = buttonHint,
 } = {}) {
+  if (locale !== undefined) checkHintLocale(locale);
   const view = doc?.defaultView;
   if (!view || typeof view.matchMedia !== 'function' || !view.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     return () => {};
@@ -42,7 +50,7 @@ export function installButtonHints({
     removeTip();
   };
 
-  const draw = (element, text) => {
+  const draw = (element, text, language) => {
     const rect = element.getBoundingClientRect();
     const below = rect.top < ROOM_ABOVE;
     const kind = buttonKind(element);
@@ -53,7 +61,7 @@ export function installButtonHints({
     tip.setAttribute('data-mr-hint', kind);
     const label = doc.createElement('span');
     label.className = 'mr-hint-kind';
-    label.textContent = labels[kind] ?? kind;
+    label.textContent = (labels ?? BUTTON_KIND_LABELS[language])[kind] ?? kind;
     const body = doc.createElement('span');
     body.className = 'mr-hint-text';
     body.textContent = text;
@@ -73,7 +81,8 @@ export function installButtonHints({
     if (element === target) return;
     hide();
     const title = element.getAttribute('title');
-    const text = hintFor(element, title);
+    const language = locale ?? hintLocale(element);
+    const text = hintFor(element, title, { locale: language, pageNames });
     if (!text) return;
     target = element;
     // The line replaces the browser's own tooltip while it shows; the title comes back on leave.
@@ -82,7 +91,7 @@ export function installButtonHints({
       element.removeAttribute('title');
     }
     timer = view.setTimeout(() => {
-      if (target === element && element.isConnected) draw(element, text);
+      if (target === element && element.isConnected) draw(element, text, language);
     }, delay);
   };
 

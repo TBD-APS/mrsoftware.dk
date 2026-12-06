@@ -207,7 +207,7 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
   }
 });
 
-test('Buttons rest in ink, slide to what they do on hover and say where they go', async ({ page, context }, testInfo) => {
+test('Buttons rest in ink, slide to what they do on hover and say where they go, in English and Danish', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'pointer hover');
   const app = await startSite();
   try {
@@ -228,7 +228,10 @@ test('Buttons rest in ink, slide to what they do on hover and say where they go'
     await expect(danish).toHaveCSS('background-color', 'rgb(33, 29, 30)');
     await danish.hover();
     await expect(danish).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
-    await expect(page.locator('.mr-hint')).toHaveCount(0);
+    const danishLine = page.locator('.mr-hint');
+    await expect(danishLine).toBeVisible();
+    await expect(danishLine).toContainText('Navigation');
+    await expect(danishLine).toContainText('Går til Kontakt');
   } finally {
     await app.close();
   }
