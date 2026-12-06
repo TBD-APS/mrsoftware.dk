@@ -8,13 +8,14 @@ const input = () => ({ schemaVersion: 1, checkedAt, apps: {
   website: { status: 'released', ...version, revision: 'private value' },
   guessy: { status: 'unavailable', ...version, link: 'private value' },
   saassy: { status: 'unreleased' },
+  'mr-saassy': { status: 'released', ...version },
   shippy: { status: 'unavailable' },
-  unregistered: { status: 'released', ...version },
+  'new-app': { status: 'released', ...version },
 } });
 const request = (path = '/api/app-versions', init) => new Request('https://mrsoftware.dk' + path, init);
 const handler = (fetchSnapshot, now = Date.parse(checkedAt)) => withAppVersions(() => new Response('next', { status: 404 }), { fetchSnapshot, now: () => now });
 
-test('only the fixed public route fetches the data branch and publishes a minimal, dated projection', async () => {
+test('only the fixed public route publishes the dated repository inventory without SaaSy or private fields', async () => {
   let fetchCount = 0;
   const handle = handler((url, options) => {
     fetchCount++;
@@ -36,6 +37,7 @@ test('only the fixed public route fetches the data branch and publishes a minima
       website: { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
       guessy: { status: 'unavailable', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
       shippy: { status: 'unavailable' },
+      'new-app': { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
     },
   });
   const head = await handle(request('/api/app-versions', { method: 'HEAD' }));
@@ -46,14 +48,17 @@ test('only the fixed public route fetches the data branch and publishes a minima
 test('unreachable, oversized, malformed and future snapshots never masquerade as confirmed releases', async () => {
   const invalidVersion = input();
   invalidVersion.apps.website.version = '1.2.3\n';
+  const invalidRepo = input();
+  invalidRepo.apps['TBD-APS/private-repo'] = { status: 'unreleased' };
   const incomplete = input();
-  delete incomplete.apps.guessy;
+  delete incomplete.apps.website;
   for (const fetchSnapshot of [
     () => new Response('secret upstream error', { status: 403 }),
     () => new Response(null, { status: 302, headers: { Location: 'https://invalid.example/' } }),
-    () => new Response(' '.repeat(8193)),
+    () => new Response(' '.repeat(1_048_577)),
     () => new Response('not json'),
     () => Response.json(invalidVersion),
+    () => Response.json(invalidRepo),
     () => Response.json(incomplete),
     () => Response.json({ ...input(), checkedAt: '2027-01-01T00:00:00Z' }),
   ]) {
@@ -62,4 +67,27 @@ test('unreachable, oversized, malformed and future snapshots never masquerade as
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(await response.text(), '');
   }
+});
+
+test('release history keeps distinct valid versions and projects only plain-text public notes', async () => {
+  const data = input();
+  data.history = {
+    website: [
+      { version: '1.0.0', publishedAt: '2026-12-01T04:30:00Z' },
+      { ...version, notes: { da: ['Ny udgivelsesside', 'https://invalid.example', '<script>', 'se TBD-APS/private', 'commit 897f921'], en: ['New release page'] }, commit: 'private value' },
+      { version: '1.2.3', publishedAt: '2026-12-02T11:00:00Z' },
+      { version: '1.2.4', publishedAt: '2026-12-05T11:00:00Z' },
+      { version: '1.2.4-rc.1', publishedAt: version.publishedAt },
+    ],
+    'mr-saassy': [version],
+    unrelated: [version],
+  };
+  const response = await handler(() => Response.json(data))(request());
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).history, {
+    website: [
+      { version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z', notes: { da: ['Ny udgivelsesside'], en: ['New release page'] } },
+      { version: '1.0.0', publishedAt: '2026-12-01T04:30:00.000Z', notes: { da: [], en: [] } },
+    ],
+  });
 });

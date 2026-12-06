@@ -68,14 +68,54 @@
       data-version-unavailable="Could not check the source"
       data-version-last-known="Last known version"
       data-version-stale="The daily release list is out of date."
-      data-version-failed="The release list is temporarily unavailable.">
+      data-version-failed="The release list is temporarily unavailable."
+      data-version-website="MR Software website">
       <h2 id="versions-title">Release versions</h2>
-      <p>Latest releases verified in production. Updated once a day.</p>
+      <p>Latest stable GitHub releases for MR Software repositories. Updated once a day.</p>
+      <nav class="release-navigation" aria-label="Version overview">
+        <a href="#release-history">Release history</a>
+        <a href="#repository-graph">View repository connections</a>
+      </nav>
+      <p id="live-website-version" hidden>Website live now <strong></strong></p>
       <p id="version-update" role="status">Loading release versions…</p>
-      <div class="stat-grid version-grid">
-        <article class="stat" data-version-app="website"><h3>MR Software website</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
-        <article class="stat" data-version-app="guessy"><h3>Guessy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
-        <article class="stat" data-version-app="shippy"><h3>Shippy</h3><span class="value" data-version-number>—</span><p class="version-detail" data-version-detail></p></article>
+      <div id="version-list" class="table-wrap version-list" hidden>
+        <table aria-labelledby="versions-title">
+          <thead><tr><th scope="col">Repository</th><th scope="col">Version</th><th scope="col">Release status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="release-history" aria-labelledby="release-history-title"
+      data-history-unreleased="No stable release yet."
+      data-history-unavailable="Release history is temporarily unavailable."
+      data-history-no-notes="No release notes are available for this version.">
+      <h2 id="release-history-title">Release history</h2>
+      <label id="release-repository-choice" hidden>
+        Repository
+        <select id="release-repository"></select>
+      </label>
+      <p id="release-history-message" role="status">Loading release history…</p>
+      <div id="release-entries"></div>
+    </section>
+    <section id="repository-graph" class="repository-graph" aria-labelledby="repository-graph-title"
+      data-graph-components="Shared components"
+      data-graph-sign-in="Sign-in"
+      data-graph-contract="Integration contract"
+      data-graph-origin="Shared history"
+      data-graph-product="Product website"
+      data-graph-empty="No documented connections in this graph.">
+      <h2 id="repository-graph-title">Repository connections</h2>
+      <p>Select a repository to see its documented connections.</p>
+      <div id="repository-network" class="repository-network" hidden>
+        <div class="repository-map">
+          <canvas aria-hidden="true"></canvas>
+          <div class="repository-nodes" role="group" aria-labelledby="repository-graph-title"></div>
+        </div>
+        <div class="repository-connections" aria-live="polite">
+          <h3></h3>
+          <ul></ul>
+          <p hidden></p>
+        </div>
       </div>
     </section>
     <div class="note" id="last-check">Waiting for the first check…</div>
@@ -123,6 +163,6 @@
   </footer>
 
 <script src="/js/status.js" defer></script>
-<script src="/js/app-versions.js" defer></script>
+<script src="/js/app-versions.js" type="module"></script>
 </body>
 </html>

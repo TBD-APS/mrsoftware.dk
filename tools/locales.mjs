@@ -5,7 +5,9 @@ export const origin = 'https://mrsoftware.dk';
 export const normalize = value => value.replace(/\s+/g, ' ').trim();
 const humanAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'data-detail', 'data-label-open', 'data-label-close', 'data-label-ok', 'data-label-warning', 'data-label-down', 'data-label-probe', 'data-label-health', 'data-label-unreachable', 'data-label-static', 'data-label-last-check', 'data-label-completion', 'data-related-heading', 'data-link-list-heading']);
 humanAttributes.add('data-label-video-error');
-for (const label of ['updated', 'unreleased', 'unavailable', 'last-known', 'stale', 'failed']) humanAttributes.add(`data-version-${label}`);
+for (const label of ['updated', 'unreleased', 'unavailable', 'last-known', 'stale', 'failed', 'website']) humanAttributes.add(`data-version-${label}`);
+for (const label of ['components', 'sign-in', 'contract', 'origin', 'product', 'empty']) humanAttributes.add(`data-graph-${label}`);
+for (const label of ['unreleased', 'unavailable', 'no-notes']) humanAttributes.add(`data-history-${label}`);
 const humanJsonKeys = new Set(['name', 'description', 'headline', 'text', 'caption']);
 export const runtimeStrings = ['tonne-km', 'See also', 'The offer', 'The job', 'The shipment', 'The choices', 'Greeny emissions example', 'Excel and Outlook examples', 'What we can connect', 'Reusable Boney modules', 'Principles', 'Decision gates', 'Evaluation', 'Research papers', 'Security and data privacy', 'How we validate', 'System status', 'Greeny', 'Sample reply approved. No email was sent.', 'contact selected for import.', 'contacts selected for import.',
   'Sending your request…',

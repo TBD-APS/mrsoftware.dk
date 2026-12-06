@@ -1,11 +1,94 @@
 .status-field-label { display: none; }
 #versions { margin-top: 0; scroll-margin-top: var(--s6); }
-.version-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
-.version-grid .stat h3 { margin-top: 0; }
-.version-grid .value { overflow-wrap: anywhere; }
-.version-detail, #version-update { color: var(--muted-on-light); }
+#version-update { color: var(--muted-on-light); }
+.release-navigation { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-block: var(--s2); }
+#live-website-version strong {
+  margin-left: var(--s1);
+  font-variant-numeric: tabular-nums;
+}
+.version-list table { min-width: 0; }
+.version-list th, .version-list td { overflow-wrap: anywhere; }
+.version-list th[scope="row"] { font-weight: 600; }
+.version-list td[data-version-number] { font-variant-numeric: tabular-nums; }
+#release-repository-choice:not([hidden]) {
+  display: grid;
+  gap: var(--s1);
+  width: min(100%, 22rem);
+  margin-block: var(--s3);
+  font-weight: 600;
+}
+#release-repository {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) var(--s2);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--hairline-dark-strong);
+  border-radius: var(--radius);
+}
+.release-entry { border-bottom: 1px solid var(--hairline-light); }
+.release-entry:first-child { border-top: 1px solid var(--hairline-light); }
+.release-entry summary { min-height: 44px; padding: 10px var(--s2); cursor: pointer; }
+.release-entry summary time { margin-left: var(--s1); color: var(--muted-on-light); font-size: .875rem; }
+.release-entry > :is(ul, p) { margin: 0 var(--s2) var(--s2); overflow-wrap: anywhere; }
+.release-entry > ul { padding-left: var(--s3); }
+.release-entry li + li { margin-top: var(--s1); }
+.repository-network:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  overflow: hidden;
+  border: 1px solid var(--hairline-light);
+  border-radius: var(--radius);
+}
+.repository-map {
+  --idle-edge: #c9b9b1;
+  --selected-edge: var(--accent);
+  position: relative;
+  align-content: center;
+  background: radial-gradient(circle, #c9b9b158 1px, transparent 1px) var(--paper-raised);
+  background-size: 15px 15px;
+}
+.repository-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.repository-nodes {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s3);
+  padding: var(--s3);
+}
+.repository-node {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+  font: 600 .875rem/1.2 var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--hairline-dark-strong);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.repository-node:hover, .repository-node[data-connected] { border-color: var(--accent); background: var(--rose); }
+.repository-node[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-ink); background: var(--accent); }
+.repository-connections { min-width: 0; padding: var(--s3); background: var(--paper); }
+.repository-connections h3 { margin-top: 0; overflow-wrap: anywhere; }
+.repository-connections ul { margin: 0; padding: 0; list-style: none; }
+.repository-connections li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s2);
+  margin: 0;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--hairline-light);
+}
+.repository-connections li span { color: var(--muted-on-light); }
 
 @media (max-width: 639px) {
+  .repository-network:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .repository-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .version-list th, .version-list td { padding-inline: var(--s1); }
   .status-services-wrap { overflow: visible; }
   .status-services-wrap .status-services { display: block; min-width: 0; }
   .status-services thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

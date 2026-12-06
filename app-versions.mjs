@@ -1,7 +1,9 @@
 const SNAPSHOT_URL = 'https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json';
-const APP_IDS = ['website', 'guessy', 'shippy'];
+const REPOSITORY_ID = /^[a-z0-9_.-]{1,100}$/;
+const EXCLUDED = new Set(['saassy', 'mr-saassy']);
 const VERSION = /^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
-const MAX_BYTES = 8192;
+const MAX_BYTES = 1_048_576;
+const PRIVATE_TEXT = /https?:|www\.|[\w.-]+\/[\w.-]+|\b[\da-f]{7,40}\b|[<>\x00-\x1f\x7f]/i;
 
 function timestamp(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return null;
@@ -11,23 +13,56 @@ function timestamp(value) {
   return value === normalized || value === normalized.replace('.000Z', 'Z') ? normalized : null;
 }
 
+function releaseIdentity(row, checkedAt) {
+  const publishedAt = timestamp(row?.publishedAt);
+  if (typeof row?.version !== 'string' || VERSION.exec(row.version)?.[0] !== row.version || !publishedAt || publishedAt > checkedAt) {
+    return null;
+  }
+  return { version: row.version, publishedAt };
+}
+
+function publicHistory(history, ids, checkedAt) {
+  return Object.fromEntries(ids.flatMap(id => {
+    if (!Array.isArray(history[id])) return [];
+    const releases = new Map();
+    for (const row of history[id]) {
+      const release = releaseIdentity(row, checkedAt);
+      if (!release || releases.get(release.version)?.publishedAt >= release.publishedAt) continue;
+      const notes = Object.fromEntries(['da', 'en'].map(language => {
+        const lines = row.notes?.[language];
+        const safe = Array.isArray(lines) ? lines.filter(line =>
+          typeof line === 'string' && line.trim() === line && line.length > 0 && line.length <= 240 && !PRIVATE_TEXT.test(line)) : [];
+        return [language, safe.slice(0, 6)];
+      }));
+      releases.set(release.version, { ...release, notes });
+    }
+    return [[id, [...releases.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))]];
+  }));
+}
+
 function publicSnapshot(payload, now) {
   const checkedAt = timestamp(payload?.checkedAt);
   if (payload?.schemaVersion !== 1 || !checkedAt || Date.parse(checkedAt) > now + 5 * 60_000) throw Error('Invalid snapshot date');
-  const apps = {};
-  for (const id of APP_IDS) {
-    const row = payload.apps?.[id];
-    if (!row || !['released', 'unreleased', 'unavailable'].includes(row.status)) throw Error('Invalid app status');
-    apps[id] = { status: row.status };
-    if (row.status === 'released' || (row.status === 'unavailable' && (row.version != null || row.publishedAt != null))) {
-      const publishedAt = timestamp(row.publishedAt);
-      if (typeof row.version !== 'string' || VERSION.exec(row.version)?.[0] !== row.version || !publishedAt || publishedAt > checkedAt) {
-        throw Error('Invalid release identity');
-      }
-      apps[id] = { status: row.status, version: row.version, publishedAt };
-    }
+  if (!payload.apps || typeof payload.apps !== 'object' || Array.isArray(payload.apps) || !Object.hasOwn(payload.apps, 'website')) {
+    throw Error('Invalid repository inventory');
   }
-  return { schemaVersion: 1, checkedAt, stale: now - Date.parse(checkedAt) > 36 * 3_600_000, apps };
+  const entries = Object.entries(payload.apps).filter(([id]) => !EXCLUDED.has(id));
+  if (entries.length > 250) throw Error('Too many repositories');
+  const apps = Object.fromEntries(entries.map(([id, row]) => {
+    if (REPOSITORY_ID.exec(id)?.[0] !== id || id === '.' || id === '..') throw Error('Invalid repository identifier');
+    if (!row || !['released', 'unreleased', 'unavailable'].includes(row.status)) throw Error('Invalid app status');
+    if (row.status === 'released' || (row.status === 'unavailable' && (row.version != null || row.publishedAt != null))) {
+      const release = releaseIdentity(row, checkedAt);
+      if (!release) throw Error('Invalid release identity');
+      return [id, { status: row.status, ...release }];
+    }
+    return [id, { status: row.status }];
+  }));
+  const snapshot = { schemaVersion: 1, checkedAt, stale: now - Date.parse(checkedAt) > 36 * 3_600_000, apps };
+  if (payload.history && typeof payload.history === 'object' && !Array.isArray(payload.history)) {
+    snapshot.history = publicHistory(payload.history, Object.keys(apps), checkedAt);
+  }
+  return snapshot;
 }
 
 async function readSnapshot(response) {

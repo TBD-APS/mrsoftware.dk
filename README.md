@@ -157,23 +157,34 @@ under `tools/release-version/boney/`; upgrades replace that complete snapshot.
 ### Daily release overview
 
 `/status/#versions` and `/da/status/#versions` show the most recently published
-stable release for the website, Guessy and Shippy. These
-releases are published after production verification. The status page's separate
-service probes still show current reachability.
+stable GitHub release for each MR Software repository except SaaSy. Service
+probes for the company and Workslip websites show current reachability.
 
-The daily **Opdater versionsoversigten** automation reads the tracked repositories'
-releases through the connected GitHub account and updates `app-versions.json` on
-the `app-version-snapshot` branch. The snapshot contains a check time and a status
-for each app, with its version and publication time when available. It excludes
-private release notes, repository links and commit hashes. Updates on this data
-branch do not deploy the site or bump its version. The website Worker reads and
-validates the snapshot at `/api/app-versions` without GitHub credentials.
+The daily **Opdater versionsoversigten** automation discovers repositories in
+the connected TBD-APS organization, reads their releases and updates
+`app-versions.json` on the `app-version-snapshot` branch. The public snapshot
+contains repository identifiers, a check time and release statuses with a
+version and publication time where available. `#release-history` shows stable
+release dates and public-facing change summaries in Danish and English. The
+automation carries forward checked summaries and uses plain text for new
+summaries. The Worker validates the compact history and version data served
+at `/api/app-versions`. The website's current production version comes from
+`/api/version`, independently of the daily snapshot.
+
+The public snapshot omits private repository links, original release
+descriptions, commit hashes and internal implementation details. Updates on its
+data branch do not deploy the site or bump its version.
+
+`#repository-graph` uses that same inventory. Its documented relations are
+maintained in `js/repository-graph.js`. Shared components, sign-in, integration
+contracts, shared history and product sites have separate labels based on the
+repository manifests and product documentation.
 
 An empty successful release lookup shows **No version released**. A failed
 lookup preserves any last known release and identifies the unavailable source.
 The page shows the last update and flags a snapshot older than 36 hours. If the
 schedule stops, inspect the automation and verify it has GitHub read access for
-the tracked source repositories and write access to the snapshot file before
+the TBD-APS source repositories and write access to the snapshot file before
 resuming it.
 
 ## Development overview on dashboard.mrsoftware.dk

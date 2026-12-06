@@ -10,10 +10,19 @@ test('the daily release list distinguishes published, missing and stale versions
       checkedAt: '2026-12-01T07:00:00.000Z', stale: true, apps: {
         website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
         guessy: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
-        shippy: { status: 'unreleased' },
+        boney: { status: 'unreleased' },
+        shippy: { status: 'unavailable' },
+        'new-app': { status: 'unreleased' },
+      },
+      history: {
+        website: [
+          { version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z', notes: { da: ['Hurtigere navigation'], en: ['Faster navigation'] } },
+          { version: '1.0.0', publishedAt: '2026-11-29T06:00:00.000Z', notes: { da: ['Første udgivelse'], en: ['First release'] } },
+        ],
       },
     };
     await context.route('**/api/app-versions', route => route.fulfill({ json: snapshot }));
+    await context.route('**/api/version', route => route.fulfill({ json: { version: '1.0.2', revision: 'internal-revision' } }));
     const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
     for (const [prefix, title, noRelease, stale, lastKnown] of [
       ['', 'Release versions', 'No version released', 'out of date', 'Last known version'],
@@ -24,12 +33,52 @@ test('the daily release list distinguishes published, missing and stale versions
       const versions = page.locator('#versions');
       await expect(versions.getByRole('status')).toContainText(stale);
       await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
+      await expect(versions.locator('#live-website-version')).toContainText('1.0.2');
       await expect(versions.locator('[data-version-app="guessy"]')).toContainText(lastKnown);
-      await expect(versions.locator('[data-version-app="shippy"]')).toContainText(noRelease);
-      await expect(versions.locator('[data-version-app="saassy"]')).toHaveCount(0);
+      await expect(versions.locator('[data-version-app="boney"]')).toContainText(noRelease);
+      await expect(versions.locator('[data-version-app="new-app"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
       expect(await versions.evaluate(section => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
+
+      const history = page.locator('#release-history');
+      await versions.locator('[data-version-app="website"] a').click();
+      await expect(history.getByText(prefix ? 'Hurtigere navigation' : 'Faster navigation')).toBeVisible();
+      await history.locator('summary').filter({ hasText: '1.0.0' }).click();
+      await expect(history.getByText(prefix ? 'Første udgivelse' : 'First release')).toBeVisible();
+      await versions.locator('[data-version-app="new-app"] a').click();
+      await expect(history.locator('select')).toHaveValue('new-app');
+      await expect(history.getByRole('status')).toHaveText(prefix ? 'Der er endnu ingen stabil udgivelse.' : 'No stable release yet.');
+      await page.goto(`${base}${prefix}status/#release-history`);
+      await expect.poll(async () => (await history.boundingBox())?.y ?? Infinity).toBeLessThan(150);
     }
+  } finally { await app.close(); }
+});
+
+test('the repository graph selects documented connections and includes repos without edges', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await context.route('**/api/app-versions', route => route.fulfill({ json: {
+      checkedAt: '2026-12-01T07:00:00.000Z', stale: false, apps: Object.fromEntries(
+        ['website', 'boney', 'authy', 'shippy', 'greeny', 'test-app'].map(id => [id, { status: 'unreleased' }])
+      ),
+    } }));
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    await page.goto(base + 'da/status/#versions');
+    await page.getByRole('link', { name: 'Se forbindelser mellem repos' }).click();
+    const network = page.locator('#repository-network');
+    const details = network.locator('.repository-connections');
+    await expect(network.getByRole('button')).toHaveCount(6);
+    await expect(network.getByRole('button', { name: 'Boney' })).toHaveAttribute('aria-pressed', 'true');
+    const shippy = network.getByRole('button', { name: 'Shippy' });
+    await shippy.focus();
+    await shippy.press('Enter');
+    await expect(shippy).toHaveAttribute('aria-pressed', 'true');
+    await expect(details.getByRole('heading')).toHaveText('Shippy');
+    await expect(details.getByRole('listitem')).toHaveText(['Boney Fælles komponenter', 'Authy Login', 'Greeny Integrationskontrakt']);
+    await network.getByRole('button', { name: 'Test App' }).click();
+    await expect(details.getByText('Ingen dokumenterede forbindelser i grafen.')).toBeVisible();
+    expect(await network.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
   } finally { await app.close(); }
 });
 
