@@ -20,8 +20,11 @@
 .editorial-tools #editorial-revision-select { display: flex; align-items: center; gap: var(--s1); }
 .editorial-tools select { width: auto; }
 .editorial-locales { display: flex; align-items: center; background: var(--paper-raised); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); }
-.editorial-locales button { color: var(--muted); background: transparent; border-color: transparent; min-height: 36px; }
+.editorial-locales button { gap: 6px; color: var(--muted); background: transparent; border-color: transparent; min-height: 36px; }
 .editorial-locales button[aria-pressed="true"] { color: var(--accent); background: var(--paper); border-color: var(--line); box-shadow: 0 1px 2px rgb(24 21 19 / 9%); }
+.editorial-locale-state { padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-raised); color: var(--ink); font-size: .6875rem; line-height: 1.4; }
+.editorial-locale-state[data-state="changed"] { border-color: var(--accent); color: var(--accent); background: var(--paper); }
+.editorial-locale-state[data-state="missing"] { border-style: dashed; }
 #editorial-status { min-height: 1.5em; color: var(--muted); font-size: var(--fs-small); margin-bottom: var(--s2); }
 #editorial-status:empty { min-height: 0; margin-bottom: 0; }
 #editorial-error { margin-bottom: var(--s2); }

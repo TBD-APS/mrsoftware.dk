@@ -18,6 +18,7 @@ test('every Danish public page loads with translated navigation and no horizonta
       expect(response.status(), entry.da).toBe(200);
       await expect(page.locator('html')).toHaveAttribute('lang', 'da');
       await expect(page.getByRole('link', { name: 'English', exact: true })).toBeVisible();
+      await expect(page.locator('#main-nav a[href="/da/integrations/"]'), entry.da).toHaveCount(0);
       const heading = page.locator('h1');
       await expect(heading).toHaveCount(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), entry.da).toBeLessThanOrEqual(1);
