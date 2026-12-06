@@ -74,9 +74,8 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   };
   const authoring = vars.CMS_AUTHORING_ENABLED === 'true';
   const publishing = vars.CMS_PUBLISH_ENABLED === 'true';
-  const publishingOrPublic = publishing || vars.CMS_PUBLIC_ENABLED === 'true';
   const id = (env[databaseSetting] ?? '').trim();
-  const enabled = publishingOrPublic || authoring || vars.CMS_BACKOFFICE_ENABLED === 'true';
+  const enabled = publishing || authoring || vars.CMS_PUBLIC_ENABLED === 'true' || vars.CMS_BACKOFFICE_ENABLED === 'true';
   if ((enabled && !id) || (id && (!uuid.test(id) || /^0+(?:-0+)+$/.test(id)))) throw Error(`CMS requires a valid dedicated ${databaseSetting}`);
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
@@ -88,13 +87,16 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
 
   if (id) {
     const read = (check, endpoint, sql) => readCloudflare(env, request, check, endpoint, sql);
-    const path = `d1/database/${id}`;
-    const database = await read('D1 database metadata', path);
-    if (database.uuid !== id || database.name !== databaseName) throw Error(`EDITORIAL_CMS must refer to the dedicated ${databaseName} database`);
-    const schema = await read('D1 schema', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_documents_v1'");
-    if (!Array.isArray(schema) || schema.length !== 1 || schema[0]?.success !== true || !Array.isArray(schema[0].results)
-        || schema[0].results[0]?.name !== 'editorial_documents_v1') throw Error('Apply the approved CMS migration before configuring EDITORIAL_CMS');
-    await verifyPeer(read, isPublic ? commercial : website, id, publishingOrPublic);
+    // The commercial release verifies the database before serving its editorial binding.
+    if (!isPublic) {
+      const path = `d1/database/${id}`;
+      const database = await read('D1 database metadata', path);
+      if (database.uuid !== id || database.name !== databaseName) throw Error(`EDITORIAL_CMS must refer to the dedicated ${databaseName} database`);
+      const schema = await read('D1 schema', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_documents_v1'");
+      if (!Array.isArray(schema) || schema.length !== 1 || schema[0]?.success !== true || !Array.isArray(schema[0].results)
+          || schema[0].results[0]?.name !== 'editorial_documents_v1') throw Error('Apply the approved CMS migration before configuring EDITORIAL_CMS');
+    }
+    await verifyPeer(read, isPublic ? commercial : website, id, isPublic || publishing);
     config.d1_databases.push({ binding: bindingName, database_id: id, database_name: databaseName, migrations_dir: 'cms/migrations' });
   }
   config.vars = { ...config.vars, ...vars };
