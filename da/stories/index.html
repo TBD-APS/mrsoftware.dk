@@ -24,8 +24,10 @@
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/site-motion.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
+  <script src="/js/story-carousel.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/stories/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/stories/">
@@ -76,25 +78,33 @@
     </section>
 
     <section class="section" aria-labelledby="story-list-heading">
-      <div class="page-width">
+      <div class="page-width" data-story-carousel>
         <h2 class="visually-hidden" id="story-list-heading">De fire historier</h2>
-        <div class="uses">
+        <div class="story-carousel-controls" role="group" aria-label="Navigation mellem historier" hidden>
+          <button class="button button-secondary" type="button" aria-label="Forrige historie" aria-controls="story-track" data-story-previous><span aria-hidden="true">←</span></button>
+          <button class="button button-secondary" type="button" aria-label="Næste historie" aria-controls="story-track" data-story-next><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="uses" id="story-track" data-story-track>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/tradey-compact.7a8f66f30e0d.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/da/stories/the-offer/">Tilbuddet</a></h2>
             <p>Køberen spørger i den chat, vedkommende allerede bruger. Tradey udarbejder tilbuddet ud fra dine produkter, og en person godkender det, før noget sendes.</p>
             <p class="status"><span class="status-state">Tradey</span><span>Under udvikling · Gennemgang</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/workslip-compact.4efe8011ca9e.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/da/stories/the-job/">Opgaven</a></h2>
             <p>Sådan gik en VVS-virksomhed fra papirmapper til sager, kontoret kan finde, følge og vise ved kontrol.</p>
             <p class="status"><span class="status-state">Workslip</span><span>I drift</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/da/stories/the-shipment/">Forsendelsen</a></h2>
             <p>To containere er på vej. På lageret skal fredagens vagtplan lægges. Hvad kan kunden selv slå op, og hvornår får hun brug for sin speditør?</p>
             <p class="status"><span class="status-state">Shippy</span><span>Gennemgang</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/integrations-compact.254b56bbb78c.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/da/stories/the-choices/">Valgene</a></h2>
             <p>Hvorfor softwaren ligger i chatten, hvorfor en person stadig godkender, og hvorfor vi offentliggør, hvordan vi kontrollerer vores eget arbejde.</p>
             <p class="status"><span class="status-state">Sådan bygger vi</span><span>Bevidste valg</span></p>

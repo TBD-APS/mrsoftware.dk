@@ -364,7 +364,7 @@ test('Workslip opens with its step-by-step: six steps on site, the office review
   }
 });
 
-test('The homepage hero has one static poster in each language', async ({ page, context }) => {
+test('The homepage hero starts with only its responsive poster in each language', async ({ page, context }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -372,7 +372,8 @@ test('The homepage hero has one static poster in each language', async ({ page, 
       await page.goto(publicBase(app.base) + locale);
       await expect(page.locator('.hero .hero-media picture')).toHaveCount(1);
       await expect(page.locator('.hero .hero-media img')).toBeVisible();
-      await expect(page.locator('.hero video')).toHaveCount(0);
+      await expect(page.locator('.hero video')).toBeHidden();
+      await expect(page.locator('.hero video')).not.toHaveAttribute('src', /./);
       await expect(page.locator('#hero-heading')).toBeVisible();
     }
   } finally {
