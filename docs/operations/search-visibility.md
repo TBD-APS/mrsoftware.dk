@@ -61,8 +61,11 @@ gate; an incomplete base measurement also fails the comparison.
 
 The candidate budgets are performance at least 90 and accessibility, best
 practices and SEO at 100. Missing categories or browser/runtime errors fail the
-check instead of producing a passing score. A run is one sample per page and
-profile: scores can vary, and a small change is not proof of a performance gain.
+check instead of producing a passing score. One lab sample moves by several
+points on unchanged code, so a page that misses a budget is measured twice more
+and the gate uses the median of the three runs; the stored summary keeps every
+sample. The median removes measurement noise; a small change is still not proof
+of a performance gain.
 
 The **Search visibility** workflow compares a PR with its base and measures the
 current public site separately. Production results are a non-blocking baseline
