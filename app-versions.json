@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-05T06:49:21Z",
+  "checkedAt": "2026-12-06T06:20:09Z",
   "apps": {
     "website": {
       "status": "released",
-      "version": "1.6.0",
-      "publishedAt": "2026-12-05T00:18:16Z"
+      "version": "1.12.0",
+      "publishedAt": "2026-12-06T00:26:17Z"
     },
     "guessy": {
       "status": "released",
