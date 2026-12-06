@@ -75,7 +75,14 @@ if (form && result) {
       form.reset();
       result.textContent = translate(received).replace('{reference}', () => payload.reference);
       pending = null;
-      (window.dataLayer ??= []).push({ event: 'demo_enquiry_submitted' });
+      // The enquiry event is a Google tag, so it waits for the same Allow choice as the container.
+      try {
+        if (localStorage.getItem('mr-software-tag-choice') === 'allow') {
+          (window.dataLayer ??= []).push({ event: 'demo_enquiry_submitted' });
+        }
+      } catch {
+        // Storage can be blocked. The event stays off.
+      }
     } catch {
       result.textContent = translate(unconfirmed);
     } finally {

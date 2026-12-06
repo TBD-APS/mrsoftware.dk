@@ -25,5 +25,10 @@ window.MR_SOFTWARE_TRANSLATIONS = {
   "Too many requests have been sent from this network. Please try again in an hour, or email us.": "Der er sendt for mange forespørgsler fra dette netværk. Prøv igen om en time, eller skriv til os på mail.",
   "We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.": "Vi kunne ikke bekræfte din forespørgsel. Prøv igen med de samme oplysninger, eller skriv til os på mail. Et nyt forsøg opretter ikke endnu en forespørgsel.",
   "We could not confirm your request. Please try again, or email us.": "Vi kunne ikke bekræfte din forespørgsel. Prøv igen, eller skriv til os på mail.",
-  "Request received. Reference {reference}. We will reply by email.": "Din forespørgsel er modtaget. Reference: {reference}. Vi svarer på mail."
+  "Request received. Reference {reference}. We will reply by email.": "Din forespørgsel er modtaget. Reference: {reference}. Vi svarer på mail.",
+  "Google tags": "Google-tags",
+  "Google tags stay off until you allow them.": "Google-tags er slået fra, indtil du tillader dem.",
+  "Allow": "Tillad",
+  "Only necessary": "Kun det nødvendige",
+  "Privacy policy": "Privatlivspolitik"
 };
