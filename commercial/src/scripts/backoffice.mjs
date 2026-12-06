@@ -129,6 +129,7 @@ async function load() {
     // Today reads its filtered queues directly, and the lead screens read CVR, independently of recent lists.
     const ownData = view === 'today' || view.startsWith('lead');
     const [session, data] = await Promise.all([apiJson('/api/backoffice/session', { signal }), view.startsWith('lead') ? null : apiJson(view === 'today' ? '/api/backoffice/today?' + queueQuery : '/api/backoffice/state', { signal })]);
+    if (run === generation) document.querySelector('[data-website-editorial]').hidden = !session.websiteEditorial;
     const state = ownData ? { customers: [], opportunities: [], quotes: [], events: [], truncated: false } : data;
     const getRecord = async (kind, id) => {
       if (!id) throw new ApiError('A record ID is needed to open this page.', 404);

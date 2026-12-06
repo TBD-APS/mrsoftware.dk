@@ -14,6 +14,7 @@ import { employeeBands, leadPresets } from '../shared/lead-presets.mjs';
 import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
+import { editorialPermissions } from '../../cms/editorial-operations.mjs';
 
 const productionIdentity = accessVerifier();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -170,7 +171,8 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
-          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
+          const websiteEditorial = env.CMS_BACKOFFICE_ENABLED === 'true' && editorialPermissions(env, actor.sub).length > 0;
+          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(websiteEditorial ? { websiteEditorial } : {}), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
         }
 
         if (path === '/api/backoffice/voice/session') {
