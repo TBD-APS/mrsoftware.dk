@@ -234,7 +234,7 @@
     });
     if (sectionLinks.size && observable) {
       var visibleSections = new Set();
-      var current = new IntersectionObserver(function (entries) {
+      var updateCurrentSection = function (entries) {
         entries.forEach(function (entry) {
           if (entry.isIntersecting) visibleSections.add(entry.target);
           else visibleSections.delete(entry.target);
@@ -246,8 +246,20 @@
             else link.removeAttribute('aria-current');
           });
         });
-      }, { rootMargin: '-25% 0px -65% 0px' });
-      sectionLinks.forEach(function (_, section) { current.observe(section); });
+      };
+      var current;
+      var observeSections = function () {
+        if (current) current.disconnect();
+        visibleSections.clear();
+        // IntersectionObserver's percentages are based on width, even vertically.
+        var height = document.documentElement.clientHeight;
+        var top = Math.round(height * .25);
+        var bottom = Math.round(height * .65);
+        current = new IntersectionObserver(updateCurrentSection, { rootMargin: '-' + top + 'px 0px -' + bottom + 'px 0px' });
+        sectionLinks.forEach(function (_, section) { current.observe(section); });
+      };
+      observeSections();
+      window.addEventListener('resize', observeSections);
     }
 
     // Reveal content once as it enters the viewport. The CSS only hides it when motion is allowed.
