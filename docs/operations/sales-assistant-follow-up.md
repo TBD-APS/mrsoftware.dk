@@ -57,7 +57,6 @@ do not use real customer data for the initial verification.
 
 ## Isolated production ledger rollout
 
-The owner-protected commercial workflow supports a default-off `voice_mode`.
 The first `configured` update additionally selects `provision_voice_ledger` to
 create the route-less `mrsoftware-sales-voice-ledger` Worker and its SQLite
 namespace. Its credential comes from Key Vault's `elevenlabs-backoffice-api-key`.
@@ -74,7 +73,8 @@ session cost under the approved USD 50 cap; model output and duration settings
 alone do not establish a billable USD bound. The initial deployment confirms
 the private Danish agent's 120-second limit and response limit using a GET; it
 does not mint a token. No fixture price or opening value is production evidence.
-Select `off` to publish without voice; it does not delete persisted holds.
+An explicit `disable` removes the commercial voice bindings and retains the
+ledger and its persisted holds.
 
 All callers use one durable ledger. The current pilot conservatively retains
 each full reservation, including unresolved holds across UTC month boundaries.
