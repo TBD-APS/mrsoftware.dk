@@ -3,6 +3,7 @@ import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { editorialOperations, editorialPermissions } from './editorial-operations.mjs';
 import { handleEditorialMcp } from './editorial-mcp.mjs';
+import { liveFramePath, livePreviewPath, liveStylePrefix, liveTemplatePrefix, serveEditorialFrame } from './editorial-live-preview.mjs';
 
 const apiPrefix = '/api/cms/v1/';
 const mcpPath = '/mcp/cms';
@@ -47,14 +48,15 @@ function parseEditorialJson(source) {
   return value;
 }
 
-async function serveEditorialUi(request, env, actor, permissions, path, isPage) {
+async function serveEditorialUi(request, env, actor, permissions, path, pagePath) {
   if (!['GET', 'HEAD'].includes(request.method)) return refuse('method_not_allowed', 405, { Allow: 'GET, HEAD' });
-  if (isPage && path !== uiPath) {
-    const url = new URL(uiPath, request.url);
+  if (pagePath && path !== pagePath) {
+    const url = new URL(request.url);
+    url.pathname = pagePath;
     return respond(null, 308, { Location: url.href });
   }
   const assetHeaders = new Headers(request.headers);
-  if (isPage) {
+  if (pagePath) {
     for (const header of ['If-None-Match', 'If-Modified-Since', 'Range', 'If-Range']) assetHeaders.delete(header);
   }
   const response = await env.ASSETS?.fetch(new Request(request, { headers: assetHeaders }));
@@ -64,12 +66,13 @@ async function serveEditorialUi(request, env, actor, permissions, path, isPage) 
   headers.set('X-Frame-Options', 'DENY');
   headers.set('Referrer-Policy', 'same-origin');
   headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  const isHtml = isPage && response.ok && headers.get('Content-Type')?.startsWith('text/html');
+  const isHtml = pagePath && response.ok && headers.get('Content-Type')?.startsWith('text/html');
   if (isHtml) {
     headers.delete('Content-Length');
     headers.delete('ETag');
     headers.delete('Last-Modified');
-    headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    const frameSource = pagePath === livePreviewPath ? "'self'" : "'none'";
+    headers.set('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src ${frameSource}`);
   }
   const asset = new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
   if (!isHtml || request.method === 'HEAD' || typeof HTMLRewriter === 'undefined') return asset;
@@ -91,10 +94,13 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
     const isApi = url.pathname.startsWith(apiPrefix);
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { path = url.pathname; }
-    const isPage = [uiPath, uiPath.slice(0, -1), uiPath + 'index.html'].includes(path.toLowerCase());
+    const normalized = path.toLowerCase();
+    const pagePath = [uiPath, livePreviewPath].find(page => [page, page.slice(0, -1), page + 'index.html'].includes(normalized));
+    const isFrame = normalized === liveFramePath;
+    if (normalized.startsWith(liveTemplatePrefix)) return refuse('unknown_operation', 404);
     const enabled = env.CMS_BACKOFFICE_ENABLED === 'true' && url.origin === siteOrigin && url.host === env.BACKOFFICE_HOST;
-    const isAsset = enabled && editorialAssets.has(path);
-    if (!isMcp && !isApi && !isPage && !isAsset) return next(request, env, context);
+    const isAsset = enabled && (editorialAssets.has(path) || path.startsWith(liveStylePrefix));
+    if (!isMcp && !isApi && !pagePath && !isFrame && !isAsset) return next(request, env, context);
     if (!enabled) return refuse('unknown_operation', 404);
     const origin = request.headers.get('Origin');
     if (origin !== null && origin !== siteOrigin) return refuse('forbidden', 403);
@@ -104,12 +110,16 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
     if (isAsset && !permissions.length) return next(request, env, context);
     if (!actor) return refuse('sign_in_required', 401);
     if (!permissions.length) return refuse('forbidden', 403);
-    if (isPage || isAsset) return serveEditorialUi(request, env, actor, permissions, path, isPage);
-    if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
-    if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
-    if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);
+    if (pagePath || isAsset) return serveEditorialUi(request, env, actor, permissions, path, pagePath);
 
     try {
+      if (isFrame) {
+        if (request.method !== 'GET') return refuse('method_not_allowed', 405, { Allow: 'GET' });
+        return await serveEditorialFrame(url, env, actor, permissions);
+      }
+      if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
+      if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
+      if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);
       const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
       const { issuer, audience } = identitySettings(env);
       const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });

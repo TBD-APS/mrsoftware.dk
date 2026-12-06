@@ -1,0 +1,53 @@
+import { CmsError } from '../vendor/boney/cms-v1/worker.js';
+import { applyEditorialHome, createHomeEditorialCms, editorialEntries, editorialScope } from './editorial-home.mjs';
+import { createD1EditorialStore } from './d1-store.mjs';
+
+export const livePreviewPath = '/backoffice/cms/live/';
+export const liveFramePath = livePreviewPath + 'frame';
+export const liveTemplatePrefix = livePreviewPath + 'templates/';
+export const liveStylePrefix = livePreviewPath + 'styles/';
+
+export async function serveEditorialFrame(url, env, actor, permissions) {
+  const locale = url.searchParams.get('locale');
+  const entry = url.searchParams.get('entry');
+  if (!['da', 'en'].includes(locale) || !Object.hasOwn(editorialEntries, entry)) throw new CmsError('invalid_request');
+  const cms = createHomeEditorialCms(createD1EditorialStore(env.EDITORIAL_CMS));
+  const doc = { scope: editorialScope, entry };
+  const grant = () => ({ subject: actor.sub, scope: editorialScope, permissions });
+  const record = await cms.callApi('read', { document: doc }, grant);
+  const version = record.version ?? '';
+  if (version !== url.searchParams.get('version')) throw new CmsError('stale_version');
+
+  const [hero, story] = await Promise.all(Object.keys(editorialEntries).map(async key => {
+    if (key === entry && record.draft?.content?.[locale]) return record.draft.content[locale];
+    return (await cms.readPublic({ scope: editorialScope, entry: key }, locale))?.block;
+  }));
+  const template = await env.ASSETS?.fetch(new Request(new URL(liveTemplatePrefix + locale + '.txt', url)));
+  if (!template?.ok) throw new CmsError('store_unavailable');
+
+  const source = locale === 'da' ? 'https://mrsoftware.dk/da/' : 'https://mrsoftware.dk/';
+  const html = new Response(template.body, { headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; script-src 'none'; style-src 'self' https://mrsoftware.dk 'unsafe-inline'; font-src 'self'; img-src https://mrsoftware.dk data:; media-src https://mrsoftware.dk; base-uri https://mrsoftware.dk; form-action 'none'; frame-ancestors 'self'",
+  } });
+  const rewriter = new HTMLRewriter().on('head', {
+    element(head) {
+      head.prepend(`<base href="${source}">`, { html: true });
+    },
+  }).on('html', {
+    element(element) {
+      element.setAttribute('data-preview-version', version);
+      element.setAttribute('data-preview-revision', record.draft?.info.id ?? '');
+      element.setAttribute('data-preview-entry', entry);
+      element.setAttribute('data-preview-locale', locale);
+    },
+  }).on('link[href="/css/site.css"]', {
+    element(element) { element.setAttribute('href', new URL(liveStylePrefix + 'site.css', url).href); },
+  }).on('script, meta[http-equiv="refresh"], link[rel="preload"][as="font"]', { element(element) { element.remove(); } });
+  return applyEditorialHome(rewriter, hero, story).transform(html);
+}

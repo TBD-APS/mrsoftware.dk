@@ -1,0 +1,59 @@
+---
+import { editorialScope } from '../../../../../../cms/editorial-home.mjs';
+import { liveFramePath } from '../../../../../../cms/editorial-live-preview.mjs';
+import '../../../../styles/backoffice.css';
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Live preview | MR Software</title>
+    <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="live-preview" data-editorial data-scope={JSON.stringify(editorialScope)} data-frame-path={liveFramePath}>
+    <header class="preview-toolbar">
+      <a class="back-link" href="/backoffice/cms/">← CMS</a>
+      <h1>Live preview</h1>
+      <select id="preview-entry" aria-label="Indholdsblok">
+        <option value="home-hero">Forsidens top</option>
+        <option value="workslip-case">Workslip-casen</option>
+      </select>
+      <select id="preview-locale" aria-label="Sprog">
+        <option value="da">Dansk</option>
+        <option value="en">English</option>
+      </select>
+      <p id="preview-status" role="status">Henter forhåndsvisning…</p>
+      <button id="preview-publish" class="button primary" type="button" hidden disabled>Udgiv</button>
+    </header>
+    <p id="preview-error" class="preview-error" role="alert" hidden></p>
+    <iframe id="preview-frame" title="Forhåndsvisning af mrsoftware.dk" sandbox="allow-same-origin" hidden></iframe>
+    <dialog id="preview-dialog" aria-labelledby="preview-dialog-title">
+      <h2 id="preview-dialog-title">Udgiv kladden?</h2>
+      <div id="preview-confirmation"></div>
+      <p id="preview-publish-error" class="preview-error" role="alert" hidden></p>
+      <div class="confirmation-actions">
+        <button id="preview-cancel" class="button secondary" type="button" autofocus>Annullér</button>
+        <button id="preview-confirm" class="button primary" type="button">Bekræft udgivelse</button>
+      </div>
+    </dialog>
+    <noscript><p>Slå JavaScript til for at åbne live preview.</p></noscript>
+    <script>import '../../../../scripts/editorial-live-preview.mjs';</script>
+  </body>
+</html>
+
+<style>
+  .live-preview { min-height: 100dvh; display: flex; flex-direction: column; }
+  .preview-toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px clamp(12px, 3vw, 30px); background: var(--paper); border-bottom: 1px solid var(--line); }
+  .back-link { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; }
+  .preview-toolbar h1 { font: 600 1rem/1.3 var(--sans); }
+  .preview-toolbar select { width: auto; max-width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); font-size: .875rem; }
+  #preview-status { margin-inline-start: auto; font-size: .875rem; color: var(--muted); }
+  iframe { flex: 1; width: 100%; min-height: 65dvh; border: 0; }
+  .preview-error { padding: 10px clamp(12px, 3vw, 30px); color: var(--accent); }
+  dialog { width: min(440px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: var(--ink); background: var(--paper); }
+  dialog::backdrop { background: rgb(24 21 19 / 45%); }
+  #preview-confirmation p + p { margin-top: 6px; }
+  .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+</style>

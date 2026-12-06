@@ -18,6 +18,8 @@ Every MCP write and every publisher API operation takes two requests. Submit the
 
 ## Homepage review in Backoffice
 
+Open **Live preview** to see either editable block in the full homepage layout. The selected draft is refreshed while the preview is visible. Save a draft via CMS, API or MCP to see the change in place. Switch between Danish and English in the toolbar. Publishers can choose **Udgiv** and confirm the exact revision on screen. This records the approval and publication through the existing API. If the draft changes during confirmation, review the new preview before trying again. [Live preview](https://backoffice.mrsoftware.dk/backoffice/cms/live/)
+
 Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
 
 ## Activation prerequisites

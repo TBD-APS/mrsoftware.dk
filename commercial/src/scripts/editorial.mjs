@@ -1,4 +1,5 @@
 import { apiJson, ApiError } from './api.mjs';
+import { prepareEditorialAction } from './editorial-publication.mjs';
 
 const $ = id => document.getElementById('editorial-' + id);
 const workspace = document.querySelector('[data-editorial]');
@@ -158,11 +159,7 @@ async function load(preferred = revisions.value) {
 async function prepare() {
   const action = actionFor();
   const args = { revision: preview.revision, expectedVersion: preview.version };
-  const prepared = await call(action, args);
-  if (prepared.status !== 'confirmation_required' || prepared.preview.revision !== args.revision ||
-      prepared.preview.operation !== action || prepared.preview.expectedVersion !== args.expectedVersion) {
-    throw new ApiError('', 409, 'stale_version');
-  }
+  const prepared = await prepareEditorialAction(call, action, args);
   const publish = action === 'publish';
   $('confirmation-title').textContent = publish ? 'Udgiv denne revision?' : 'Godkend denne revision?';
   $('confirmation-description').textContent = publish
@@ -181,7 +178,7 @@ async function prepare() {
   }));
   displayError($('confirmation-error'));
   $('confirm').textContent = publish ? 'Bekræft udgivelse' : 'Bekræft godkendelse';
-  intent = { action, body: { ...args, confirmationToken: prepared.confirmationToken, idempotencyKey: crypto.randomUUID() } };
+  intent = { action, body: prepared.body };
   dialog.showModal();
 }
 

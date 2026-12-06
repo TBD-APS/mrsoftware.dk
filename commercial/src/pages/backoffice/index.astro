@@ -2,7 +2,10 @@
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
 ---
 <PrivateLayout title="CMS">
-  <div class="page-heading"><h1>CMS</h1></div>
+  <div class="page-heading">
+    <h1>CMS</h1>
+    <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
+  </div>
   <p id="cms-status" role="status">Loading website content…</p>
   <p id="cms-error" class="load-error" role="alert" hidden></p>
   <section id="cms-document" hidden>

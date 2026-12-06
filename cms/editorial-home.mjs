@@ -17,6 +17,34 @@ export function createHomeEditorialCms(store, isEnabled) {
   return createCms({ store, policy: { ...policy, isEnabled } });
 }
 
+export function applyEditorialHome(rewriter, hero, story) {
+  const render = (selector, text, path) => rewriter.on(selector, {
+    element(element) {
+      element.setInnerContent(text);
+      if (path) element.setAttribute('href', path);
+    },
+  });
+  if (hero) {
+    render('#hero-heading > span', hero.heading);
+    render('#hero-heading > em', hero.emphasis);
+    render('.workflow-hero .hero-actions > a.button-primary', hero.cta.label, hero.cta.path);
+  }
+  if (story) {
+    render('#results-heading', story.heading);
+    let firstParagraph = true;
+    rewriter.on('#results .copy > p.lead', {
+      element(element) {
+        if (firstParagraph) element.setInnerContent(story.body);
+        else element.remove();
+        firstParagraph = false;
+      },
+    });
+    if (story.link) render('#results .text-link > a', story.link.label, story.link.path);
+    else rewriter.on('#results .text-link', { element(element) { element.remove(); } });
+  }
+  return rewriter;
+}
+
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
 export function withEditorialHome(next, cms) {
   async function read(entry, locale) {
@@ -46,35 +74,11 @@ export function withEditorialHome(next, cms) {
     for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
     headers.set('Cache-Control', 'no-store');
     const [hero, story] = await Promise.all(Object.keys(editorialEntries).map(entry => read(entry, locale)));
-    const rewriter = new HTMLRewriter();
-    const render = (selector, text, path) => rewriter.on(selector, {
-      element(element) {
-        element.setInnerContent(text);
-        if (path) element.setAttribute('href', path);
-      },
-    });
-    if (hero) {
-      render('#hero-heading > span', hero.block.heading);
-      render('#hero-heading > em', hero.block.emphasis);
-      render('.workflow-hero .hero-actions > a.button-primary', hero.block.cta.label, hero.block.cta.path);
-      headers.set('X-Cms-Home-Revision', hero.revision);
-    }
-    if (story) {
-      render('#results-heading', story.block.heading);
-      let firstParagraph = true;
-      rewriter.on('#results .copy > p.lead', {
-        element(element) {
-          if (firstParagraph) element.setInnerContent(story.block.body);
-          else element.remove();
-          firstParagraph = false;
-        },
-      });
-      if (story.block.link) render('#results .text-link > a', story.block.link.label, story.block.link.path);
-      else rewriter.on('#results .text-link', { element(element) { element.remove(); } });
-      headers.set('X-Cms-Case-Revision', story.revision);
-    }
+    if (hero) headers.set('X-Cms-Home-Revision', hero.revision);
+    if (story) headers.set('X-Cms-Case-Revision', story.revision);
     const html = new Response(source.body, { status: source.status, headers });
-    return request.method === 'HEAD' || !hero && !story ? html : rewriter.transform(html);
+    return request.method === 'HEAD' || !hero && !story ? html
+      : applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block).transform(html);
   };
 }
 
