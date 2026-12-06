@@ -75,10 +75,9 @@ test('Shippy presents all six steps with a sticky desktop overview and reduced-m
   } finally { await app.close(); }
 });
 
-test('The Shippy demo card lifts at focus and keeps the read-only and product routes', async ({ page, context }) => {
+test('The Shippy demo card lifts at focus and keeps the read-only and product routes', async ({ page }) => {
   const app = await startSite();
   try {
-    await prepareContext(context, app.base);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => {
       window.addEventListener('pagereveal', event => {
