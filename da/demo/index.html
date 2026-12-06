@@ -27,6 +27,8 @@
   <link rel="stylesheet" href="/css/mini-demo.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/shippy-transition.css" media="not all" data-shippy-transition>
+  <script src="/js/shippy-transition.js" defer></script>
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <script src="/js/mini-demo.js" type="module"></script>
@@ -226,11 +228,12 @@
             <p>Et transportarbejdsområde: et søgbart overblik, kort over gemte stop og hændelser, der viser, om et stop var planlagt eller observeret. Gennemgangen er ikke forbundet til noget kundesystem.</p>
             <a class="button button-primary" href="/da/demo/roady/">Åbn visningen med læseadgang</a>
           </article>
-          <article>
-            <img src="/images/warehouse-tablet.webp" alt="" width="1067" height="1600" loading="lazy">
+          <article id="demo-shippy-card">
+            <img class="shippy-transition-image" src="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" alt="" width="768" height="576" loading="lazy" decoding="async">
             <h2>Shippy</h2>
             <p>En kundeportal til fragt: indkøbsordrer, forsendelser, tilbud og booking, dokumenter, beskeder og analyser samlet ét sted.</p>
             <a class="button button-primary" href="/da/demo/shippy/">Åbn visningen med læseadgang</a>
+            <span class="demo-product-link" data-link-list-from="demo-shippy-card" data-link-list-heading=""><a href="/da/products/shippy/">Se, hvordan Shippy virker</a></span>
           </article>
           <article>
             <img src="/images/tradey-produce.webp" alt="" width="1600" height="1067" loading="lazy">

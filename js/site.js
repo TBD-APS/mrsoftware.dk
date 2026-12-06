@@ -33,6 +33,29 @@
   // page so that sheet does not hold the hero image. The hint's words are English
   // only, so Danish pages keep the colours without the line.
   if (root.getAttribute('data-mr-buttons') === 'kinds') {
+    // Touch browsers can defer :active until release. Show the press without
+    // changing the native tap, scroll, or keyboard behavior.
+    var pressedButton;
+    var pressedPointer;
+    var clearPress = function (event) {
+      if (!pressedButton || (event && 'pointerId' in event && event.pointerId !== pressedPointer)) return;
+      pressedButton.removeAttribute('data-touch-pressed');
+      pressedButton = null;
+    };
+    document.addEventListener('pointerdown', function (event) {
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      var button = event.target.closest('button, .button, [data-mr-button]');
+      clearPress();
+      if (!button || button.matches(':disabled, [aria-disabled="true"], [data-mr-button="plain"]')) return;
+      pressedButton = button;
+      pressedPointer = event.pointerId;
+      button.setAttribute('data-touch-pressed', '');
+    }, { passive: true });
+    document.addEventListener('pointerup', clearPress, { capture: true, passive: true });
+    document.addEventListener('pointercancel', clearPress, { capture: true, passive: true });
+    window.addEventListener('blur', clearPress);
+    window.addEventListener('pagehide', clearPress);
+
     window.addEventListener('load', function () {
       var sheet = document.createElement('link');
       sheet.rel = 'stylesheet';
@@ -137,6 +160,7 @@
           var sub = document.createElement('a');
           sub.href = localizedAddress(item[1]);
           sub.textContent = translate(item[0]);
+          if (sub.pathname === location.pathname && !sub.hash) sub.setAttribute('aria-current', 'page');
           entry.appendChild(sub);
           list.appendChild(entry);
         });
@@ -153,17 +177,20 @@
 
     // Mobile menu: opens as a full panel, keeps focus inside the header, closes on Escape, link or resize.
     if (header && toggle && nav) {
+      var desktopMenu = window.matchMedia('(min-width: 861px)');
       var others = Array.prototype.filter.call(document.body.children, function (node) {
         return node !== header && node.tagName !== 'SCRIPT';
       });
       var isOpen = function () { return nav.classList.contains('open'); };
       var setOpen = function (open) {
         nav.classList.toggle('open', open);
+        nav.inert = !open && !desktopMenu.matches;
         document.body.classList.toggle('menu-open', open);
         toggle.setAttribute('aria-expanded', String(open));
         toggle.setAttribute('aria-label', open ? toggle.dataset.labelClose : toggle.dataset.labelOpen);
         others.forEach(function (node) { node.inert = open; });
       };
+      nav.inert = !desktopMenu.matches;
       toggle.addEventListener('click', function () { setOpen(!isOpen()); });
       nav.addEventListener('click', function (event) {
         if (event.target.closest('a')) setOpen(false);
@@ -183,9 +210,7 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         else if (stops.indexOf(document.activeElement) === -1) { event.preventDefault(); first.focus(); }
       });
-      window.matchMedia('(min-width: 861px)').addEventListener('change', function (query) {
-        if (query.matches) setOpen(false);
-      });
+      desktopMenu.addEventListener('change', function () { setOpen(false); });
     }
 
     // Header gains a hairline and blur once the page has scrolled.
@@ -197,21 +222,44 @@
 
     var observable = 'IntersectionObserver' in window;
 
-    // Mark the section in view in the main navigation.
-    var sectionLinks = Array.prototype.filter.call(document.querySelectorAll('.nav a[href^="#"]:not(.button)'), function (link) {
-      return document.querySelector(link.getAttribute('href'));
+    // A section can appear in the main menu and in the page's section links.
+    var sectionLinks = new Map();
+    document.querySelectorAll('.nav a[href]:not(.button), .section-nav a[href], .product-section-links a[href]').forEach(function (link) {
+      var url = new URL(link.href);
+      if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash) return;
+      var section = document.getElementById(url.hash.slice(1));
+      if (!section) return;
+      if (!sectionLinks.has(section)) sectionLinks.set(section, []);
+      sectionLinks.get(section).push(link);
     });
-    if (sectionLinks.length && observable) {
-      var current = new IntersectionObserver(function (entries) {
+    if (sectionLinks.size && observable) {
+      var visibleSections = new Set();
+      var updateCurrentSection = function (entries) {
         entries.forEach(function (entry) {
-          if (!entry.isIntersecting) return;
-          sectionLinks.forEach(function (link) {
-            if (link.getAttribute('href') === '#' + entry.target.id) link.setAttribute('aria-current', 'true');
+          if (entry.isIntersecting) visibleSections.add(entry.target);
+          else visibleSections.delete(entry.target);
+        });
+        var active = Array.from(sectionLinks.keys()).find(function (section) { return visibleSections.has(section); });
+        sectionLinks.forEach(function (links, section) {
+          links.forEach(function (link) {
+            if (section === active) link.setAttribute('aria-current', 'location');
             else link.removeAttribute('aria-current');
           });
         });
-      }, { rootMargin: '-45% 0px -50% 0px' });
-      sectionLinks.forEach(function (link) { current.observe(document.querySelector(link.getAttribute('href'))); });
+      };
+      var current;
+      var observeSections = function () {
+        if (current) current.disconnect();
+        visibleSections.clear();
+        // IntersectionObserver's percentages are based on width, even vertically.
+        var height = document.documentElement.clientHeight;
+        var top = Math.round(height * .25);
+        var bottom = Math.round(height * .65);
+        current = new IntersectionObserver(updateCurrentSection, { rootMargin: '-' + top + 'px 0px -' + bottom + 'px 0px' });
+        sectionLinks.forEach(function (_, section) { current.observe(section); });
+      };
+      observeSections();
+      window.addEventListener('resize', observeSections);
     }
 
     // Reveal content once as it enters the viewport. The CSS only hides it when motion is allowed.

@@ -14,6 +14,15 @@
   border: 1px solid var(--hairline-light);
 }
 
+.demo-grid article:focus-within { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .demo-grid article { transition: translate .18s var(--ease), border-color .18s var(--ease); }
+  .demo-grid article:focus-within { translate: 0 -3px; }
+  @media (hover: hover) and (pointer: fine) {
+    .demo-grid article:hover { translate: 0 -3px; border-color: var(--accent); }
+  }
+}
+
 .demo-grid img {
   width: 100%;
   height: auto;
@@ -39,6 +48,8 @@
 .demo-grid .button {
   align-self: flex-start;
 }
+
+.demo-product-link a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .2em; }
 
 .demo-boundary {
   max-width: 70ch;

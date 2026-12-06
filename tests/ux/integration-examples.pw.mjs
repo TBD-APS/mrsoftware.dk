@@ -40,6 +40,7 @@ test('review an Excel export and approve an Outlook sample using only sample dat
     await approval.click();
     await expect(approval).toBeDisabled();
     await expect(outlook.getByRole('status')).toHaveText('Sample reply approved. No email was sent.');
+    await expect(outlook.getByRole('status')).toHaveAttribute('data-feedback', 'confirmed');
     await expect(page).toHaveURL(/\/integrations\/#examples$/);
     expect(requests.filter(request => request.method() !== 'GET' || !request.url().startsWith(site))).toHaveLength(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
