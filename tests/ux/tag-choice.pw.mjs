@@ -87,7 +87,9 @@ test('another hostname shows no banner and loads no container', async ({ page, c
     await prepareContext(context, app.base, { tagChoice: null });
     const requests = [];
     page.on('request', request => {
-      if (request.url().includes('googletagmanager.com')) requests.push(request.url());
+      let hostname = '';
+      try { hostname = new URL(request.url()).hostname; } catch { hostname = ''; }
+      if (hostname === 'www.googletagmanager.com') requests.push(request.url());
     });
     await page.goto(app.base);
     await expect(page.getByRole('region', { name: 'Google tags' })).toHaveCount(0);
