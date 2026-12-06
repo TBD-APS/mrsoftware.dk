@@ -36,7 +36,7 @@ test('a missing company address returns the styled 404 page and the icon', async
   const missing = await fetch(base + '/does-not-exist');
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('x-robots-tag'), 'noindex');
-  assert.match(await missing.text(), /This page is not on the site/);
+  assert.match(await missing.text(), /We couldn't find that page/);
   const icon = await fetch(base + '/favicon.ico');
   assert.equal(icon.status, 200);
   assert.ok((await icon.arrayBuffer()).byteLength > 16);

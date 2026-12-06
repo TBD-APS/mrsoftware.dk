@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Page not found | MR Software</title>
   <meta name="robots" content="noindex">
-  <meta name="description" content="This address is not a page on mrsoftware.dk. Go back to the homepage or explore our use cases.">
+  <meta name="description" content="This page could not be found. Return to the homepage or get help from MR Software.">
   <meta name="theme-color" content="#fffcf7">
   <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/not-found.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/404.html">
@@ -35,16 +36,24 @@
     </div>
   </header>
 
-  <main id="main">
-    <section class="product-hero page-hero" aria-labelledby="missing-title">
+  <main id="main" tabindex="-1">
+    <section class="product-hero page-hero not-found" aria-labelledby="missing-title">
       <div class="page-width">
-        <p class="breadcrumbs"><a href="/">Home</a> · Page not found</p>
-        <h1 id="missing-title">This page is not on the site.</h1>
-        <p class="lead">The address does not match a page. You can return to the homepage or explore software we've built.</p>
+        <p class="label not-found__code">Error 404</p>
+        <h1 id="missing-title">We couldn't find that page.</h1>
+        <p class="lead">The link may be out of date, or the address may have been entered incorrectly.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/">Go to the homepage <span class="arrow" aria-hidden="true">→</span></a>
           <a class="button button-secondary" data-variant="outline" href="/#solutions">Explore use cases</a>
         </div>
+        <section class="not-found__help" aria-labelledby="missing-help-title">
+          <h2 id="missing-help-title">Still need help?</h2>
+          <p>Let us know where you found the link, or check if a service is down.</p>
+          <ul class="not-found__links" role="list">
+            <li><a href="/contact/#customer-support">Contact customer support</a></li>
+            <li><a href="/status/">System status</a></li>
+          </ul>
+        </section>
       </div>
     </section>
   </main>

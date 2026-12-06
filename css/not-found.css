@@ -1,0 +1,33 @@
+.not-found__code {
+  width: fit-content;
+  padding: .25em .6em;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+}
+
+.not-found__help {
+  max-width: 60ch;
+  margin-block-start: var(--s5);
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--line);
+}
+
+.not-found__help h2 { font-size: 1.25rem; }
+.not-found__help p { margin-block: var(--s1) 0; }
+
+.not-found__links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.not-found__links a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}

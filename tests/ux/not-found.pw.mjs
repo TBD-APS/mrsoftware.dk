@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 import { useCaseJourneys } from './use-case-journeys.mjs';
@@ -26,7 +27,7 @@ for (const journey of journeys) {
       const response = await page.goto(missing);
       expect(response.status()).toBe(404);
       expect(response.headers()['x-robots-tag']).toBe('noindex');
-      await expect(page.getByRole('heading', { name: 'This page is not on the site.' })).toBeInViewport();
+      await expect(page.getByRole('heading', { name: "We couldn't find that page." })).toBeInViewport();
       await expect(page.locator('.site-footer [data-link-list-from="use-cases"] a')).toHaveText(useCaseJourneys.map(item => item.name));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (journey.id === 'home') {
@@ -62,3 +63,38 @@ test('404 recovery and the four use cases work without JavaScript', async ({ bro
     await expect(noScriptPage.locator('main a[href="/demo/roady/"]').first()).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });
+
+for (const locale of [
+  { language: 'en', prefix: '', code: 'Error 404', contact: 'Contact customer support', status: 'System status' },
+  { language: 'da', prefix: '/da', code: 'Fejl 404', contact: 'Kontakt kundeservice', status: 'Systemstatus' },
+]) {
+  test(`404 recovery is keyboard-accessible and offers localized support (${locale.language})`, async ({ page, context }) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      const origin = new URL(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk')).origin;
+      const response = await page.goto(origin + locale.prefix + '/missing-support-page/');
+      expect(response.status()).toBe(404);
+      expect(response.headers()['x-robots-tag']).toBe('noindex');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale.language);
+      const main = page.getByRole('main');
+      await expect(main.getByText(locale.code, { exact: true })).toBeVisible();
+      const contact = main.getByRole('link', { name: locale.contact, exact: true });
+      const status = main.getByRole('link', { name: locale.status, exact: true });
+      await expect(contact).toHaveAttribute('href', locale.prefix + '/contact/#customer-support');
+      await expect(status).toHaveAttribute('href', locale.prefix + '/status/');
+      expect((await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([]);
+
+      await page.keyboard.press('Tab');
+      await expect(page.locator('.skip-link')).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(main).toBeFocused();
+      await page.keyboard.press('Tab'); // Homepage
+      await page.keyboard.press('Tab'); // Use cases
+      await page.keyboard.press('Tab'); // Support
+      await expect(contact).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(origin + locale.prefix + '/contact/#customer-support');
+    } finally { await app.close(); }
+  });
+}

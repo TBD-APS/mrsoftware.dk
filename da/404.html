@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Siden blev ikke fundet | MR Software</title>
   <meta name="robots" content="noindex">
-  <meta name="description" content="Denne adresse er ikke en side på mrsoftware.dk. Gå tilbage til forsiden, eller se vores use cases.">
+  <meta name="description" content="Siden kunne ikke findes. Gå tilbage til forsiden, eller få hjælp hos MR Software.">
   <meta name="theme-color" content="#fffcf7">
   <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/not-found.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -37,16 +38,24 @@
     </div>
   </header>
 
-  <main id="main">
-    <section class="product-hero page-hero" aria-labelledby="missing-title">
+  <main id="main" tabindex="-1">
+    <section class="product-hero page-hero not-found" aria-labelledby="missing-title">
       <div class="page-width">
-        <p class="breadcrumbs"><a href="/da/">Forside</a> · Siden blev ikke fundet</p>
-        <h1 id="missing-title">Denne side findes ikke på hjemmesiden.</h1>
-        <p class="lead">Adressen matcher ikke en side. Du kan vende tilbage til forsiden eller se eksempler på software, vi har bygget.</p>
+        <p class="label not-found__code">Fejl 404</p>
+        <h1 id="missing-title">Vi kunne ikke finde siden.</h1>
+        <p class="lead">Linket kan være forældet, eller der kan være en fejl i adressen.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/da/">Gå til forsiden <span class="arrow" aria-hidden="true">→</span></a>
           <a class="button button-secondary" data-variant="outline" href="/da/#solutions">Se use cases</a>
         </div>
+        <section class="not-found__help" aria-labelledby="missing-help-title">
+          <h2 id="missing-help-title">Har du stadig brug for hjælp?</h2>
+          <p>Fortæl os gerne, hvor du fandt linket, eller tjek, om en tjeneste er nede.</p>
+          <ul class="not-found__links" role="list">
+            <li><a href="/da/contact/#customer-support">Kontakt kundeservice</a></li>
+            <li><a href="/da/status/">Systemstatus</a></li>
+          </ul>
+        </section>
       </div>
     </section>
   </main>

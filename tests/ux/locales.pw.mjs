@@ -74,7 +74,7 @@ test('Danish legal, case and error recovery links work without JavaScript', asyn
     const response = await view.goto(companyBase(app) + 'da/denne-side-findes-ikke/');
     expect(response.status()).toBe(404);
     await expect(view.locator('html')).toHaveAttribute('lang', 'da');
-    await expect(view.locator('h1')).toHaveText('Denne side findes ikke på hjemmesiden.');
+    await expect(view.locator('h1')).toHaveText('Vi kunne ikke finde siden.');
     await testInfo.attach(`danish-recovery-${testInfo.project.name}`, { body: await view.screenshot(), contentType: 'image/png' });
     await view.locator('.hero-actions a[href="/da/"]').click();
     await expect(view).toHaveURL(new URL('/da/', companyBase(app)).href);
