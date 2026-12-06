@@ -474,7 +474,7 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
       await page.goto(publicBase(app.base) + pathname);
       const nav = page.locator('#main-nav');
       const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Use cases', exact: true }) });
-      const next = nav.getByRole('link', { name: 'Integrations', exact: true });
+      const next = nav.getByRole('link', { name: 'Roadmap', exact: true });
       const before = (await next.boundingBox()).x;
       await products.getByRole('link', { name: 'Use cases', exact: true }).hover();
       await expect(products.getByRole('link', { name: 'Use cases', exact: true })).toHaveCSS('font-weight', '600');
