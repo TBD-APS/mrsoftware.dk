@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="Fire arbejdsdage, som MR Software bygger til: en fødevarehandel, en opgave i marken, en forsendelse og valgene bag dem.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/hero-media.css">
@@ -41,7 +42,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/da/" aria-label="MR Software – forside"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/stories/" lang="en" hreflang="en">English</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Hovednavigation">
         <a href="/da/#solutions">Løsninger</a>
         <a href="/da/integrations/">Integrationer</a>
@@ -81,8 +82,8 @@
       <div class="page-width" data-story-carousel>
         <h2 class="visually-hidden" id="story-list-heading">De fire historier</h2>
         <div class="story-carousel-controls" role="group" aria-label="Navigation mellem historier" hidden>
-          <button class="button button-secondary" type="button" aria-label="Forrige historie" aria-controls="story-track" data-story-previous><span aria-hidden="true">←</span></button>
-          <button class="button button-secondary" type="button" aria-label="Næste historie" aria-controls="story-track" data-story-next><span aria-hidden="true">→</span></button>
+          <button class="button button-secondary" data-variant="outline" type="button" aria-label="Forrige historie" aria-controls="story-track" data-story-previous><span aria-hidden="true">←</span></button>
+          <button class="button button-secondary" data-variant="outline" type="button" aria-label="Næste historie" aria-controls="story-track" data-story-next><span aria-hidden="true">→</span></button>
         </div>
         <div class="uses" id="story-track" data-story-track>
           <article class="use">
@@ -119,7 +120,7 @@
         <p class="lead">Skriv et par linjer om arbejdsgangen. Vi svarer på mail og fortæller, om softwaren passer.</p>
         <div class="contact-actions">
           <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=Samtale%20om%20software%20og%20arbejdsgange">Skriv til os <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="/da/contact/">Kontaktoplysninger</a>
+          <a class="button button-secondary" data-variant="outline" href="/da/contact/">Kontaktoplysninger</a>
         </div>
       </div>
     </section>

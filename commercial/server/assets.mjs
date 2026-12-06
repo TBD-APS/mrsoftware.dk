@@ -1,6 +1,7 @@
 import policy from '../../.local/commercial-asset-policy.json' with { type: 'json' };
 
 const protectedAssets = new Set(policy.protectedAssets);
+export const editorialAssets = new Set(policy.editorialAssets);
 
 // Asset behavior runs inside the application's host and Access checks. In
 // particular a private-root redirect cannot happen before authentication.

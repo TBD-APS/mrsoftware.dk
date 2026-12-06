@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="Workslip keeps hours, photos and checks on the job. The office reviews the same record instead of collecting the information again.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
@@ -75,7 +76,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/da/products/workslip/" lang="da" hreflang="da">Dansk</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Main navigation">
         <a href="/#solutions">Use cases</a>
         <a href="/integrations/">Integrations</a>
@@ -104,7 +105,7 @@
             </nav>
             <div class="hero-actions">
               <a class="button button-primary" href="https://app.mrsoftware.dk/">Open Workslip <span class="arrow" aria-hidden="true">↗</span></a>
-              <a class="button button-secondary" href="/contact/#book-demo">Request a walkthrough</a>
+              <a class="button button-secondary" data-variant="outline" href="/contact/#book-demo">Request a walkthrough</a>
             </div>
           </div>
           <figure class="hero-media" data-hero-video="/assets/hero/editorial/workslip.e7c1b35466c8.mp4">
@@ -113,7 +114,7 @@
                 <source media="(max-width: 760px)" srcset="/assets/hero/editorial/workslip-compact.4efe8011ca9e.webp" width="768" height="576">
                 <img src="/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp" width="1120" height="700" alt="Illustration of a tradesperson holding a phone and a clipboard beside exposed pipes" decoding="async">
               </picture>
-              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
+              <button class="button hero-media-play" data-mr-button="plain" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
               <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
             </div>
             <p class="hero-media-error" role="status" data-label-video-error="The clip could not be played. Try again."></p>
@@ -233,7 +234,7 @@
         <p class="lead">Write a few lines about how the work runs today. We reply by email.</p>
         <div class="contact-actions">
           <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows">Email us <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="/contact/">Contact details</a>
+          <a class="button button-secondary" data-variant="outline" href="/contact/">Contact details</a>
         </div>
       </div>
     </section>

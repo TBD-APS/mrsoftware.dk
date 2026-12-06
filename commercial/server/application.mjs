@@ -14,6 +14,7 @@ import { employeeBands, leadPresets } from '../shared/lead-presets.mjs';
 import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
+import { editorialPermissions } from '../../cms/editorial-operations.mjs';
 
 const productionIdentity = accessVerifier();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -373,7 +374,17 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
         if (!['GET', 'HEAD'].includes(request.method)) methodNotAllowed();
         if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') throw new HttpError(503, 'Site assets are unavailable. Please try again later.');
         const response = await env.ASSETS.fetch(request);
-        if (onPrivateHost) return protectedResponse(response, request.method === 'HEAD');
+        if (onPrivateHost) {
+          const page = protectedResponse(response, request.method === 'HEAD');
+          if (privatePath && request.method === 'GET' && page.ok && page.headers.get('Content-Type')?.startsWith('text/html') &&
+              env.CMS_BACKOFFICE_ENABLED === 'true' && editorialPermissions(env, actor.sub).length) {
+            for (const header of ['Content-Length', 'ETag', 'Last-Modified']) page.headers.delete(header);
+            return new HTMLRewriter().on('[data-website-editorial]', {
+              element(link) { link.removeAttribute('hidden'); },
+            }).transform(page);
+          }
+          return page;
+        }
         return request.method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response;
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 503;

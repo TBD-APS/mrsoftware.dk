@@ -1,0 +1,286 @@
+/* Served copy of @mr-software/whitelabel 0.1.1: tokens.css, buttons.css, hints.css, from vendor/whitelabel.
+   Written by `node tools/whitelabel.mjs --write`. tests/whitelabel.test.mjs keeps it equal to the
+   verified release archive, so do not edit it here. The site's own colours are in css/site.css. */
+/* The three ready looks as CSS variables, for the first paint before any script runs.
+   theme.js holds the same values and sets them on <html> when a look is applied; a test keeps
+   the two equal. Nothing here applies until <html> carries data-mr-theme. The same blocks paint a
+   colour choice preview marked data-mr-look, so a product that paints in CSS sees its own colours there. */
+
+:root[data-mr-theme="white"],
+[data-mr-look="white"] {
+  color-scheme: light;
+  --mr-bg: #ffffff;
+  --mr-surface: #ffffff;
+  --mr-surface-alt: #f6f7f9;
+  --mr-text: #0f1115;
+  --mr-muted: #5f6672;
+  --mr-border: #e4e7ec;
+  --mr-accent: #2563eb;
+  --mr-ink: #111318;
+  --mr-ink-text: #ffffff;
+  --mr-kind-action: #dc2626;
+  --mr-kind-action-text: #ffffff;
+  --mr-kind-nav: #2563eb;
+  --mr-kind-nav-text: #ffffff;
+  --mr-kind-buy: #047857;
+  --mr-kind-buy-text: #ffffff;
+  --mr-kind-info: #f59e0b;
+  --mr-kind-info-text: #111318;
+}
+
+:root[data-mr-theme="purple"],
+[data-mr-look="purple"] {
+  color-scheme: light;
+  --mr-bg: #f7f6fa;
+  --mr-surface: #ffffff;
+  --mr-surface-alt: #f1eef6;
+  --mr-text: #1a1426;
+  --mr-muted: #6b6379;
+  --mr-border: #e0d8ec;
+  --mr-accent: #6d28d9;
+  --mr-ink: #1a1426;
+  --mr-ink-text: #ffffff;
+  --mr-kind-action: #dc2626;
+  --mr-kind-action-text: #ffffff;
+  --mr-kind-nav: #6d28d9;
+  --mr-kind-nav-text: #ffffff;
+  --mr-kind-buy: #047857;
+  --mr-kind-buy-text: #ffffff;
+  --mr-kind-info: #f59e0b;
+  --mr-kind-info-text: #111318;
+}
+
+:root[data-mr-theme="dark"],
+[data-mr-look="dark"] {
+  color-scheme: dark;
+  --mr-bg: #07090c;
+  --mr-surface: #0f141a;
+  --mr-surface-alt: #151c24;
+  --mr-text: #e8eef4;
+  --mr-muted: #8fa3b5;
+  --mr-border: #232e3a;
+  --mr-accent: #ff7f2b;
+  --mr-ink: #e8eef4;
+  --mr-ink-text: #07090c;
+  --mr-kind-action: #f87171;
+  --mr-kind-action-text: #07090c;
+  --mr-kind-nav: #60a5fa;
+  --mr-kind-nav-text: #07090c;
+  --mr-kind-buy: #4ade80;
+  --mr-kind-buy-text: #07090c;
+  --mr-kind-info: #fbbf24;
+  --mr-kind-info-text: #07090c;
+}
+
+/* Shared roles every look derives the same way. The product shell's brand mark follows the ink. */
+:root[data-mr-theme] {
+  --mr-mark: var(--mr-ink);
+  --mr-mark-ink: var(--mr-ink-text);
+  --mr-shadow-sm: 0 2px 8px color-mix(in srgb, var(--mr-text) 8%, transparent);
+  --mr-shadow-lg: 0 16px 48px color-mix(in srgb, var(--mr-text) 14%, transparent);
+  --mr-dur-fast: 120ms;
+  --mr-dur-med: 180ms;
+  --mr-dur-slow: 320ms;
+  --mr-ease-out: cubic-bezier(.16, 1, .3, 1);
+}
+
+:root[data-mr-theme] body {
+  background: var(--mr-bg);
+  color: var(--mr-text);
+}
+
+:root[data-mr-theme] :focus-visible {
+  outline-color: var(--mr-accent);
+}
+/* Buttons in the ink colour (black on the white look) that show what they do on hover:
+   red does something, blue goes somewhere, green buys, yellow shows information.
+   On only while <html> carries data-mr-buttons="kinds" (the theme store sets it).
+   A button that must keep its own look takes data-mr-button="plain". */
+
+/* ---------- What each button is for ---------- */
+
+:root[data-mr-buttons="kinds"] {
+  --mr-kind: var(--mr-kind-action);
+  --mr-kind-text: var(--mr-kind-action-text);
+}
+
+/* Inferred kinds stay at low specificity so an explicit data-kind always wins.
+   kinds.js uses the same list, so the hover label matches the colour. */
+:root[data-mr-buttons="kinds"] :where(a, summary, [role="tab"], button[aria-haspopup], button[aria-expanded]) {
+  --mr-kind: var(--mr-kind-nav);
+  --mr-kind-text: var(--mr-kind-nav-text);
+}
+
+:root[data-mr-buttons="kinds"] [data-kind="action"] { --mr-kind: var(--mr-kind-action); --mr-kind-text: var(--mr-kind-action-text); }
+:root[data-mr-buttons="kinds"] [data-kind="nav"] { --mr-kind: var(--mr-kind-nav); --mr-kind-text: var(--mr-kind-nav-text); }
+:root[data-mr-buttons="kinds"] [data-kind="buy"] { --mr-kind: var(--mr-kind-buy); --mr-kind-text: var(--mr-kind-buy-text); }
+:root[data-mr-buttons="kinds"] [data-kind="info"] { --mr-kind: var(--mr-kind-info); --mr-kind-text: var(--mr-kind-info-text); }
+
+/* ---------- Shape ---------- */
+
+/* A plain button shape for pages that have none of their own, such as a fresh starter copy.
+   Zero specificity: any class a product or component styles its buttons with wins over it. */
+:where(:root[data-mr-buttons="kinds"]) :where(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  min-height: 40px;
+  padding: .55em 1.1em;
+  border-radius: var(--mr-radius-sm, 10px);
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* ---------- At rest: ink ---------- */
+
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"])) {
+  border: 1px solid var(--mr-ink);
+  /* The first layer is the kind colour, zero wide until hover slides it across. */
+  background: linear-gradient(var(--mr-kind), var(--mr-kind)) left center / 0% 100% no-repeat, var(--mr-ink);
+  color: var(--mr-ink-text);
+  box-shadow: var(--mr-shadow-sm);
+  transition:
+    background-size var(--mr-dur-slow) var(--mr-ease-out),
+    color var(--mr-dur-med) var(--mr-ease-out),
+    border-color var(--mr-dur-med) var(--mr-ease-out),
+    box-shadow var(--mr-dur-med) var(--mr-ease-out),
+    transform var(--mr-dur-fast) var(--mr-ease-out);
+}
+
+/* Quieter buttons: page-coloured with an ink outline, same slide on hover. */
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"])):is([data-variant="outline"], .secondary, .ghost) {
+  background: linear-gradient(var(--mr-kind), var(--mr-kind)) left center / 0% 100% no-repeat, var(--mr-surface);
+  color: var(--mr-ink);
+  box-shadow: none;
+}
+
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]) svg {
+  transition: transform var(--mr-dur-med) var(--mr-ease-out);
+}
+
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ---------- Hover and keyboard focus: the colour slides in ---------- */
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):hover {
+    /* Longhands, so a component's own `background:` hover cannot wipe the colour layer. */
+    background-image: linear-gradient(var(--mr-kind), var(--mr-kind));
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    border-color: var(--mr-kind);
+    color: var(--mr-kind-text);
+    box-shadow: 0 10px 22px -10px var(--mr-kind), var(--mr-shadow-sm);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):hover {
+    transform: translateY(-2px);
+  }
+
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):hover svg {
+    transform: translateX(2px);
+  }
+}
+
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):focus-visible {
+  background-size: 100% 100%;
+  border-color: var(--mr-kind);
+  color: var(--mr-kind-text);
+}
+
+/* Touch screens have no hover: show the colour while the finger is down. */
+@media (hover: none) {
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):active {
+    background-size: 100% 100%;
+    border-color: var(--mr-kind);
+    color: var(--mr-kind-text);
+  }
+}
+
+:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]):where(:not([data-mr-button="plain"], :disabled)):active {
+  transform: translateY(0) scale(.98);
+}
+
+/* Less motion asked for: the colour changes at once and nothing lifts or moves. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]),
+  :root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button]) svg {
+    transition: none;
+  }
+}
+/* The line that slides in above a button on hover. hints.js draws it; it is aria-hidden. */
+
+.mr-hint {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 10px;
+  border-left: 3px solid var(--mr-hint-kind, #dc2626);
+  background: var(--mr-ink, #111318);
+  color: var(--mr-ink-text, #ffffff);
+  font-size: .78rem;
+  line-height: 1.35;
+  box-shadow: var(--mr-shadow-lg, 0 16px 48px rgba(15, 17, 21, .14));
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 10px));
+  animation: mr-hint-in var(--mr-dur-med, 180ms) var(--mr-ease-out, ease-out) both;
+}
+
+.mr-hint--below {
+  transform: translate(-50%, 10px);
+  animation-name: mr-hint-in-below;
+}
+
+.mr-hint--action { --mr-hint-kind: var(--mr-kind-action, #dc2626); --mr-hint-kind-text: var(--mr-kind-action-text, #ffffff); }
+.mr-hint--nav { --mr-hint-kind: var(--mr-kind-nav, #2563eb); --mr-hint-kind-text: var(--mr-kind-nav-text, #ffffff); }
+.mr-hint--buy { --mr-hint-kind: var(--mr-kind-buy, #047857); --mr-hint-kind-text: var(--mr-kind-buy-text, #ffffff); }
+.mr-hint--info { --mr-hint-kind: var(--mr-kind-info, #f59e0b); --mr-hint-kind-text: var(--mr-kind-info-text, #111318); }
+
+.mr-hint-kind {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--mr-hint-kind);
+  color: var(--mr-hint-kind-text);
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.mr-hint-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@keyframes mr-hint-in {
+  from { opacity: 0; transform: translate(-50%, calc(-100% - 2px)); }
+  to { opacity: 1; transform: translate(-50%, calc(-100% - 10px)); }
+}
+
+@keyframes mr-hint-in-below {
+  from { opacity: 0; transform: translate(-50%, 2px); }
+  to { opacity: 1; transform: translate(-50%, 10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-hint,
+  .mr-hint--below {
+    animation: none;
+  }
+}

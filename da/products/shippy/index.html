@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="Shippy samler indkøbsordrer, forsendelsesdokumenter, beskeder og gemt status i en kundeportal. eksemplet bruger eksempeldata og simuleret booking.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
@@ -77,7 +78,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/da/" aria-label="MR Software – forside"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/products/shippy/" lang="en" hreflang="en">English</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Hovednavigation">
         <a href="/da/#solutions">Løsninger</a>
         <a href="/da/integrations/">Integrationer</a>
@@ -107,7 +108,7 @@
             <div class="hero-actions">
               <a class="button button-primary" href="/da/contact/#book-demo">Bed om en gennemgang</a>
               <span class="shipment-context-link" data-link-list-from="shippy-demo-entry" data-link-list-heading=""><a href="/da/demo/shippy/">Se en forsendelse i den danske demo</a></span>
-              <a class="button button-secondary" href="/da/integrations/">Se integrationer</a>
+              <a class="button button-secondary" data-variant="outline" href="/da/integrations/">Se integrationer</a>
             </div>
           </div>
           <figure class="hero-media" data-hero-video="/assets/hero/editorial/shippy.b4a9a75d7251.mp4">
@@ -116,7 +117,7 @@
                 <source media="(max-width: 760px)" srcset="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576">
                 <img src="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp" width="1120" height="700" alt="Illustration af en kran, der løfter en container på en godsterminal" decoding="async">
               </picture>
-              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Afspil det korte klip</button>
+              <button class="button hero-media-play" data-mr-button="plain" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Afspil det korte klip</button>
               <video id="hero-film" aria-label="Illustration af arbejdsgangen" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
             </div>
             <p class="hero-media-error" role="status" data-label-video-error="Klippet kunne ikke afspilles. Prøv igen."></p>
@@ -245,7 +246,7 @@
         <p class="eyebrow">Kom i gang</p>
         <h2 class="heading" id="cta-heading">Se Shippy med en forsendelse som din.</h2>
         <p class="lead">Fortæl os om en typisk forsendelse: ruten, dokumenterne og de involverede systemer. Vi viser dig eksemplet.</p>
-        <div class="contact-actions"><a class="button button-light" href="/da/contact/#book-demo">Bed om en gennemgang</a><a class="button button-light" href="mailto:wp@mrsoftware.dk?subject=Samtale%20om%20software%20og%20arbejdsgange">Skriv til os <span class="arrow" aria-hidden="true">→</span></a></div>
+        <div class="contact-actions"><a class="button button-light" data-variant="outline" href="/da/contact/#book-demo">Bed om en gennemgang</a><a class="button button-light" data-variant="outline" href="mailto:wp@mrsoftware.dk?subject=Samtale%20om%20software%20og%20arbejdsgange">Skriv til os <span class="arrow" aria-hidden="true">→</span></a></div>
       </div>
     </section>
   </main>

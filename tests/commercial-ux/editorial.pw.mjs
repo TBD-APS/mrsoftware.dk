@@ -1,0 +1,181 @@
+import { test as base, expect } from '@playwright/test';
+import { productionCommercial } from '../helpers/production-commercial.mjs';
+
+const workerOrigin = 'https://backoffice.mrsoftware.dk';
+const browserOrigin = 'https://editorial.example.test';
+const path = '/backoffice/cms/';
+const documentKey = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
+const original = {
+  da: { kind: 'hero', heading: 'Software til VVS', emphasis: 'og fragt.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
+  en: { kind: 'hero', heading: 'Software for plumbing', emphasis: 'and freight.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
+};
+const withHeading = heading => ({ ...original, da: { ...original.da, heading } });
+
+const test = base.extend({
+  cms: async ({ context }, use) => {
+    const cleanup = [];
+    try {
+      const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
+        editorial: true, bindings: {
+          CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
+          CMS_EDITOR_SUBJECTS: 'cms-editor', CMS_PUBLISHER_SUBJECTS: 'synthetic-owner', CMS_CONFIRMATION_KEY: '01'.repeat(32),
+        },
+      });
+      const editor = await app.token({ sub: 'cms-editor', email: 'editor-only@example.test' });
+      const publisher = await app.token();
+      const dispatch = (path, jwt, { method = 'GET', body, headers = {} } = {}) => app.mf.dispatchFetch(workerOrigin + path, {
+        method, redirect: 'manual', headers: { ...(jwt && { 'Cf-Access-Jwt-Assertion': jwt }), ...headers }, body,
+      });
+      const post = (path, jwt, body) => dispatch(path, jwt, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin },
+        body: JSON.stringify(body),
+      });
+      const read = async () => (await post('/api/cms/v1/read', editor, { document: documentKey })).json();
+      const draft = async (content, expectedVersion = null) => {
+        const args = { document: documentKey, content, expectedVersion, idempotencyKey: crypto.randomUUID() };
+        const call = async args => {
+          const response = await post('/mcp/cms', editor, {
+            jsonrpc: '2.0', method: 'tools/call', id: 1, params: { name: 'cms_v1_draft', arguments: args },
+          });
+          const { result } = await response.json();
+          expect(result.isError).toBeFalsy();
+          return JSON.parse(result.content[0].text);
+        };
+        const inspection = await call(args);
+        expect(inspection.status).toBe('confirmation_required');
+        return call({ ...args, confirmationToken: inspection.confirmationToken });
+      };
+      let viewer = editor;
+      let loseReceipt = false;
+      const publishRequests = [];
+      await context.route('**/*', async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (url.origin !== browserOrigin) return route.abort();
+        const method = request.method();
+        const body = request.postData() ?? undefined;
+        const browserHeaders = await request.allHeaders();
+        const headers = {};
+        for (const name of ['content-type', 'x-requested-with', 'origin']) {
+          if (browserHeaders[name]) headers[name] = browserHeaders[name] === browserOrigin ? workerOrigin : browserHeaders[name];
+        }
+        const response = await dispatch(url.pathname + url.search, viewer, { method, body, headers });
+        const publication = url.pathname === '/api/cms/v1/publish' && body ? JSON.parse(body) : null;
+        if (publication?.confirmationToken) {
+          publishRequests.push(publication);
+          if (loseReceipt) {
+            loseReceipt = false;
+            await response.arrayBuffer();
+            return route.fulfill({ status: 503, json: { error: { code: 'store_unavailable' } } });
+          }
+        }
+        const responseHeaders = new Headers(response.headers);
+        responseHeaders.delete('content-encoding');
+        await route.fulfill({ status: response.status, headers: Object.fromEntries(responseHeaders), body: Buffer.from(await response.arrayBuffer()) });
+      });
+      await use({
+        ...app, editor, publisher, dispatch, read, draft, publishRequests,
+        signInAsPublisher() { viewer = publisher; },
+        loseNextPublicationReceipt() { loseReceipt = true; },
+      });
+    } finally {
+      await context.unrouteAll({ behavior: 'wait' });
+      for (const callback of cleanup) await callback();
+    }
+  },
+});
+
+test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {
+  const copy = withHeading('Overblik for montører');
+  const draft = await cms.draft(copy);
+  const salesOnly = await cms.token({ sub: 'sales-only' });
+  expect((await cms.dispatch(path, null)).status).toBe(401);
+  expect((await cms.dispatch(path, salesOnly)).status).toBe(403);
+  expect((await cms.dispatch('/api/backoffice/session', cms.editor)).status).toBe(403);
+  expect((await cms.request(path, { jwt: cms.editor })).status).toBe(404);
+  const pageResponse = await page.goto(browserOrigin + path);
+  expect(pageResponse.status()).toBe(200);
+  expect(pageResponse.headers()['cache-control']).toBe('private, no-store');
+  const current = page.getByRole('article', { name: 'Nuværende' });
+  const proposed = page.getByRole('article', { name: 'Forhåndsvisning' });
+  await expect(current.getByRole('heading', { level: 3 })).toContainText(original.da.heading);
+  await expect(proposed.getByRole('heading', { level: 3 })).toContainText(copy.da.heading);
+  await expect(proposed.locator('img')).toHaveJSProperty('complete', true);
+  expect(await proposed.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('button', { name: 'Godkend revision' })).toBeHidden();
+  await page.getByText('Se ændrede felter', { exact: true }).click();
+  await expect(page.locator('#editorial-diff')).toContainText(copy.da.heading);
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(proposed.getByRole('heading', { level: 3 })).toContainText(original.en.heading);
+  await expect(page.getByText('Samme indhold i dette sprog.')).toBeVisible();
+  await page.getByRole('button', { name: 'Dansk' }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await cms.read()).toMatchObject({ approvedRevision: null, publishedRevision: null });
+
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/seo/');
+  await page.getByRole('link', { name: 'Webstedets indhold' }).click();
+  await expect(proposed.getByRole('heading', { level: 3 })).toContainText(copy.da.heading);
+  await page.getByText('Se ændrede felter', { exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const screenshot = testInfo.outputPath('cms-preview.png');
+  await page.screenshot({ path: screenshot, fullPage: true });
+  await testInfo.attach('Privat CMS-forhåndsvisning', { path: screenshot, contentType: 'image/png' });
+  await page.getByRole('button', { name: 'Godkend revision' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Godkend denne revision?' });
+  await expect(dialog).toContainText(draft.revision);
+  await expect(dialog).toContainText(copy.da.heading);
+  await expect(dialog).toContainText(original.en.heading);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  expect((await cms.read()).approvedRevision).toBeNull();
+  await page.getByRole('button', { name: 'Godkend revision' }).click();
+  await dialog.getByRole('button', { name: 'Bekræft godkendelse' }).click();
+  await expect(page.getByRole('status')).toContainText('Revisionen er godkendt');
+  expect(await cms.read()).toMatchObject({ approvedRevision: draft.revision, publishedRevision: null });
+  await page.getByRole('button', { name: 'Udgiv revision' }).click();
+  const publication = page.getByRole('dialog', { name: 'Udgiv denne revision?' });
+  await expect(publication).toContainText(draft.revision);
+  await expect(publication).toContainText(copy.da.heading);
+  expect((await cms.read()).publishedRevision).toBeNull();
+  cms.loseNextPublicationReceipt();
+  const confirm = publication.getByRole('button', { name: 'Bekræft udgivelse' });
+  await confirm.click();
+  await expect(publication.getByRole('alert')).toContainText('Prøv igen');
+  await confirm.click();
+  await expect(page.getByRole('status')).toContainText('Revisionen er udgivet.');
+  expect(cms.publishRequests).toHaveLength(2);
+  expect(cms.publishRequests[0]).toEqual(cms.publishRequests[1]);
+  const final = await cms.read();
+  expect(final.publishedRevision).toBe(draft.revision);
+  expect(final.audit.filter(item => item.action === 'publish')).toHaveLength(1);
+  await expect(current.getByRole('heading', { level: 3 })).toContainText(copy.da.heading);
+  await expect(page.getByRole('button', { name: 'Udgiv revision' })).toBeHidden();
+});
+
+test('requires a new review after a concurrent change and preserves the newer draft', async ({ page, cms }) => {
+  const draft = await cms.draft(withHeading('Første kladde'));
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + path);
+  await page.getByRole('button', { name: 'Godkend revision' }).click();
+  await page.getByRole('button', { name: 'Bekræft godkendelse' }).click();
+  await page.getByRole('button', { name: 'Udgiv revision' }).click();
+  const version = (await cms.read()).version;
+  const newer = await cms.draft(withHeading('Nyere kladde'), version);
+  await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect(page.getByRole('alert').filter({ visible: true })).toContainText('Indholdet har ændret sig');
+  expect((await cms.read()).publishedRevision).toBeNull();
+  await page.getByRole('button', { name: 'Hent seneste' }).click();
+  const revision = page.getByRole('combobox', { name: 'Revision', exact: true });
+  await expect(revision).toBeVisible();
+  await revision.selectOption(newer.revision);
+  await expect(page.getByRole('article', { name: 'Forhåndsvisning' })).toContainText('Nyere kladde');
+  await expect(page.getByRole('button', { name: 'Godkend revision' })).toBeVisible();
+  await revision.selectOption(draft.revision);
+  await page.getByRole('button', { name: 'Udgiv revision' }).click();
+  await expect(page.getByRole('dialog', { name: 'Udgiv denne revision?' })).toContainText('Første kladde');
+  await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect(page.getByRole('status')).toContainText('Revisionen er udgivet.');
+  await expect(page.getByRole('article', { name: 'Nuværende' })).toContainText('Første kladde');
+  expect(await cms.read()).toMatchObject({ publishedRevision: draft.revision, draft: { info: { id: newer.revision } } });
+});

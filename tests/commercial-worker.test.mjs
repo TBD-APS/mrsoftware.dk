@@ -55,12 +55,18 @@ test('production routing protects actual private HTML and private entry assets o
   const jwt = await app.token();
   for (const route of new Set(['/backoffice/', '/backoffice/index.html', ...scripts, ...policy.protectedAssets])) {
     for (const host of ['demos.mrsoftware.dk', 'unknown.example.test']) assert.equal((await app.request(route, { host, jwt })).status, 404, `${host}${route}`);
+    if (route === '/backoffice/cms/index.html') continue;
     const denied = await app.request(route, { host: 'backoffice.mrsoftware.dk' });
     assert.equal(denied.status, 401);
     assert.equal(denied.headers.get('cache-control'), 'private, no-store');
     const response = await app.request(route, { host: 'backoffice.mrsoftware.dk', jwt });
     assert.ok([200, 307, 308].includes(response.status));
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  }
+  for (const route of ['/backoffice/cms/', '/backoffice/cms', '/backoffice/cms/index.html']) {
+    const disabled = await app.request(route, { host: 'backoffice.mrsoftware.dk', jwt });
+    assert.equal(disabled.status, 404);
+    assert.equal(disabled.headers.get('cache-control'), 'private, no-store');
   }
   assert.equal((await app.request('/')).status, 200);
   assert.equal((await app.request('/pricing/')).status, 200);

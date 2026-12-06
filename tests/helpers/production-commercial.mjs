@@ -7,7 +7,7 @@ import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
-export async function productionCommercial(t, { allowedEmails = 'owner@example.test', bindings = {}, outbound } = {}) {
+export async function productionCommercial(t, { allowedEmails = 'owner@example.test', bindings = {}, outbound, editorial = false } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'commercial-worker-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const configPath = path.join(root, 'wrangler.commercial.jsonc');
@@ -24,13 +24,18 @@ export async function productionCommercial(t, { allowedEmails = 'owner@example.t
     return Response.json({ keys: [jwk] });
   };
   const settings = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', ACCESS_ISSUER: 'https://commercial-test.cloudflareaccess.com', ACCESS_AUDIENCE: 'synthetic-commercial-audience', ALLOWED_EMAILS: allowedEmails, ...bindings };
-  const mf = new Miniflare(convertV4MiniflareOptions({ rootPath: path.join(directory, 'bundle'), compatibilityDate: workerOptions.compatibilityDate, assets: workerOptions.assets, scriptPath: path.join(directory, 'bundle', script), modules: true, bindings: settings, outboundService, d1Databases: ['DB'] }));
+  const d1Databases = editorial ? ['DB', 'EDITORIAL_CMS'] : ['DB'];
+  const mf = new Miniflare(convertV4MiniflareOptions({ rootPath: path.join(directory, 'bundle'), compatibilityDate: workerOptions.compatibilityDate, assets: workerOptions.assets, scriptPath: path.join(directory, 'bundle', script), modules: true, bindings: settings, outboundService, d1Databases }));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
   const migrations = path.join(root, 'commercial/migrations');
   for (const file of (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort()) {
     const sql = (await readFile(path.join(migrations, file), 'utf8')).replace(/^--.*$/gm, '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
+  }
+  if (editorial) {
+    const cms = await mf.getD1Database('EDITORIAL_CMS');
+    await cms.prepare(await readFile(path.join(root, 'cms/migrations/0001_editorial_documents.sql'), 'utf8')).run();
   }
   const token = (claims = {}) => {
     const now = Math.floor(Date.now() / 1000);
