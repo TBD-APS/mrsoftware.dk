@@ -3,15 +3,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCommercialHarness } from './commercial.mjs';
+import { withEditorialBackoffice } from '../../cms/editorial-backoffice.mjs';
 
 const defaultRoot = fileURLToPath(new URL('../../.commercial-dist/', import.meta.url));
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 // Real application + real ephemeral D1. Identity substitution is confined to this
 // test helper; the production application has no test flag or header bypass.
-export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: 'synthetic-owner', email: 'william@example.test' }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, bindings = {}, assetOverrides = new Map() } = {}) {
+export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: 'synthetic-owner', email: 'william@example.test' }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, editorial = false, bindings = {}, assetOverrides = new Map() } = {}) {
   const cleanup = [];
-  const harness = await createCommercialHarness({ after: callback => cleanup.push(callback) }, { verifyIdentity, customerFeatureReader, newsletterSender, ...(cvrClient ? { cvrClient } : {}), ...(firecrawlClient ? { firecrawlClient } : {}), ...(inspectYouTube ? { inspectYouTube } : {}), ...(mediaProvider ? { mediaProvider } : {}), ...(clock ? { clock } : {}) });
+  const harness = await createCommercialHarness({ after: callback => cleanup.push(callback) }, { verifyIdentity, customerFeatureReader, newsletterSender, editorial, legacySales: false, ...(cvrClient ? { cvrClient } : {}), ...(firecrawlClient ? { firecrawlClient } : {}), ...(inspectYouTube ? { inspectYouTube } : {}), ...(mediaProvider ? { mediaProvider } : {}), ...(clock ? { clock } : {}) });
   const { app, env } = harness;
   Object.assign(env, bindings);
   const assets = async request => {
@@ -30,6 +31,7 @@ export async function startCommercialSite({ root = defaultRoot, verifyIdentity =
   };
   if (mediaStorage) env.YOUTUBE_MEDIA = mediaStorage;
   env.ASSETS = { fetch: assets };
+  let dispatch = (request, config) => app.fetch(request, config);
   const server = createServer(async (incoming, outgoing) => {
     try {
       const url = new URL(incoming.url, `http://${incoming.headers.host}`);
@@ -38,7 +40,7 @@ export async function startCommercialSite({ root = defaultRoot, verifyIdentity =
       const headers = new Headers(incoming.headers);
       headers.set('CF-Connecting-IP', '203.0.113.8');
       const request = new Request(url, { method: incoming.method, headers, ...(['GET', 'HEAD'].includes(incoming.method) ? {} : { body: Buffer.concat(chunks) }) });
-      const result = await app.fetch(request, env);
+      const result = await dispatch(request, env);
       outgoing.writeHead(result.status, Object.fromEntries(result.headers));
       outgoing.end(Buffer.from(await result.arrayBuffer()));
     } catch {
@@ -50,6 +52,7 @@ export async function startCommercialSite({ root = defaultRoot, verifyIdentity =
   const port = server.address().port;
   env.DEMO_HOST = `127.0.0.1:${port}`;
   env.BACKOFFICE_HOST = `localhost:${port}`;
+  if (editorial) dispatch = withEditorialBackoffice(dispatch, { siteOrigin: `http://${env.BACKOFFICE_HOST}`, authenticate: verifyIdentity });
   return {
     ...harness, assetOverrides, assets, port, address: server.address().address,
     base: `http://${env.DEMO_HOST}/`,

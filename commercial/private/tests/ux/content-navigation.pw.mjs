@@ -8,9 +8,9 @@ const test = base.extend({
   },
 });
 
-test('the sales shell links both content channels and keeps the phone menu usable', async ({ page, app }, testInfo) => {
+test('backoffice links the content channels and keeps the phone menu usable', async ({ page, app }, testInfo) => {
   await page.goto(app.privateBase + 'backoffice/');
-  const nav = page.getByRole('navigation', { name: 'Sales navigation' });
+  const nav = page.getByRole('navigation', { name: 'Backoffice' });
   const more = nav.getByRole('button', { name: 'More' });
   const phone = testInfo.project.name === 'phone';
   if (phone) await more.click();
@@ -30,7 +30,6 @@ test('the sales shell links both content channels and keeps the phone menu usabl
   const newsletter = nav.getByRole('link', { name: 'Newsletter', exact: true });
   await newsletter.click();
   await expect(page).toHaveURL(/\/backoffice\/newsletter\/$/);
-  if (phone) await more.click();
   await expect(newsletter).toHaveAttribute('aria-current', 'page');
   for (const route of ['backoffice/youtube/', 'backoffice/newsletter/', 'api/backoffice/youtube', 'api/backoffice/newsletter']) {
     await expect.poll(async () => (await page.request.get(app.base + route)).status()).toBe(404);

@@ -3,8 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from '../ux/fixtures.mjs';
 
 const endpoint='https://demos.mrsoftware.dk/api/enquiries';
-const localReady= p=>expect(p.locator('main')).toHaveAttribute('data-ready','true');
-test('real company form and protected quote draft share the same ephemeral D1',async ({page,context,app})=>{
+test('the public company enquiry still persists one replay-safe receipt',async ({page,context,app})=>{
  const company=await startSite();
  try{
   await prepareContext(context,company.base);
@@ -43,44 +42,9 @@ test('real company form and protected quote draft share the same ephemeral D1',a
   expect(await app.count('sales_enquiries')).toBe(1);
   expect(await app.count('sales_customers')).toBe(1);
   expect(await app.count('sales_opportunities')).toBe(1);
-  const op=(await app.call('GET','/api/backoffice/state')).body.opportunities[0];
-  expect(op.product).toBe('other');
-
-  await page.goto(app.privateBase+'backoffice/');
-  await localReady(page);
-  await page.getByRole('link',{name:'Other enquiry',exact:true}).click();
-  await expect(page).toHaveURL(new RegExp(op.id));
-  await expect(page.getByRole('link',{name:'New quote',exact:true})).toHaveCount(0);
-  await page.getByRole('link',{name:'Choose product',exact:true}).click();
-  await page.getByLabel('Product',{exact:true}).selectOption('shippy');
-  await page.getByRole('button',{name:'Save opportunity',exact:true}).click();
-  await expect(page.getByRole('link',{name:'New quote',exact:true})).toBeVisible();
-  await page.getByRole('link',{name:'New quote',exact:true}).click();
-  await expect(page.getByLabel('Package',{exact:true})).toHaveValue('shippy-track');
-  await page.getByLabel('Valid until').fill('2030-12-31');
-  const saves = [];
-  await page.route(app.privateBase + "api/backoffice/quotes", async route => {
-    const request = route.request();
-    if (request.method() !== "POST") return route.continue();
-    saves.push(request.postDataJSON().requestId);
-    const response = await route.fetch();
-    expect(response.status()).toBe(saves.length === 1 ? 201 : 200);
-    if (saves.length === 1) return route.abort("failed");
-    await route.fulfill({ response });
-  });
-  await page.getByRole('button',{name:'Save quote',exact:true}).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  await page.getByRole("button", { name: "Save quote", exact: true }).click();
-  await expect(page.locator('#workspace-result')).toContainText('Quote saved');
-  expect(saves).toHaveLength(2);
-  expect(saves[0]).toBe(saves[1]);
-  expect(await app.count('sales_quote_receipts')).toBe(1);
-  const workspace=(await app.call('GET','/api/backoffice/state')).body;
-  expect(workspace.opportunities[0]).toMatchObject({id:op.id,product:'shippy'});
-  expect(workspace.quotes).toHaveLength(1);
-  expect(workspace.quotes[0]).toMatchObject({status:'draft',opportunityId:op.id,snapshot:{package:{id:'shippy-track',product:'shippy'}}});
-  await page.reload();await localReady(page);
-  await expect(page.locator('#quote-preview')).toContainText('Rehearsal North Quay');
+  const opportunity = await app.db.prepare('SELECT document FROM sales_opportunities').first();
+  expect(JSON.parse(opportunity.document).product).toBe('other');
+  expect((await app.call('GET', '/api/backoffice/state')).status).toBe(404);
  }finally{await company.close()}
 });
 

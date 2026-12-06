@@ -3,9 +3,9 @@
 Search metadata, Lighthouse budgets and Google account setup are described in the
 [search visibility guide](docs/operations/search-visibility.md).
 
-The independent public demo/pricing app and private sales workspace have a
+The public demo/pricing app and private website backoffice have a
 [local preview and guarded release guide](docs/operations/commercial-release.md).
-Run `npm run preview:commercial` for working loopback demo, pricing and Today URLs.
+Run `npm run preview:commercial` for loopback demo, pricing, CMS and feature flag URLs.
 Production release remains a separate approved action. The company sitemap
 and robots file are described in
 [docs/operations/sitemap.md](docs/operations/sitemap.md).

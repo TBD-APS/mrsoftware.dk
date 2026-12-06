@@ -121,8 +121,12 @@ enabled (USD 0.32 before margin), or USD 0.25 when disabled. Do not mutate the
 existing Main branch merely to avoid that reserve.
 The protected workflow reads back the pinned candidate on every configured
 release and fails if its metadata does not match. First provisioning creates
-the ledger; never reprovision over existing SQLite state. Use the supported
-owner-merged release path, leaving normal releases at `off`.
+the ledger. Reuse its existing SQLite state for subsequent releases. Normal
+commercial updates use `voice_mode=preserve`. They can proceed with voice
+off when no serving version has sales voice bindings. If any serving version
+has those bindings, preflight stops before upload. Select `configured` to
+revalidate the approved pilot, or select `disable` to remove its commercial
+bindings explicitly. Both choices use the existing owner-approved release path.
 
 For one authorized pilot, use the microphone on the named demo opportunity,
 confirm the shown date, and verify the stored date and one audited write in

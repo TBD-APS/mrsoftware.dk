@@ -5,7 +5,7 @@ test('SEO is privately discoverable and reads the CSV without uploading or retai
   const app = await startCommercialSite();
   try {
     await page.goto(app.privateBase + 'backoffice/');
-    const nav = page.getByRole('navigation', { name: 'Sales navigation' });
+    const nav = page.getByRole('navigation', { name: 'Backoffice' });
     if (testInfo.project.name === 'phone') await nav.getByRole('button', { name: 'More' }).click();
     await nav.getByRole('link', { name: 'SEO', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'SEO og søgesynlighed' })).toBeVisible();

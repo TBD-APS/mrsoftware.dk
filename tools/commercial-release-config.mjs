@@ -14,7 +14,8 @@ export const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Every table from the approved commercial migrations; a release stops until all exist.
 const tables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
-const hasMediaBindings = bindings => bindings.some(binding => ['YOUTUBE_MEDIA', 'ELEVEN_CREATIVE_API_KEY'].includes(binding?.name));
+const isMediaBinding = name => ['YOUTUBE_MEDIA', 'ELEVEN_CREATIVE_API_KEY'].includes(name);
+const isVoiceBinding = name => name === 'SALES_ASSISTANT_ACTIONS_ENABLED' || name.startsWith('SALES_VOICE_');
 
 export function commercialSettings(env) {
   const customerReader = customerReaderSettings(env);
@@ -35,8 +36,8 @@ export function commercialSettings(env) {
   const configuredMediaBucket = value('COMMERCIAL_YOUTUBE_MEDIA_BUCKET');
   if (configuredMediaBucket && configuredMediaBucket !== 'mrsoftware-youtube-media') throw Error('Use the dedicated private YouTube media bucket');
   const mediaBucket = mediaMode === 'base-only' ? '' : configuredMediaBucket;
-  const voiceMode = value('COMMERCIAL_VOICE_MODE') || 'off';
-  if (!['off', 'configured'].includes(voiceMode)) throw Error('Choose a supported sales voice release mode');
+  const voiceMode = value('COMMERCIAL_VOICE_MODE') || 'preserve';
+  if (!['preserve', 'configured', 'disable'].includes(voiceMode)) throw Error('Choose a supported sales voice release mode');
   let voiceVars = null;
   if (voiceMode === 'configured') {
     const agentId = value('SALES_VOICE_AGENT_ID'), versionId = value('SALES_VOICE_AGENT_VERSION');
@@ -58,7 +59,7 @@ export function commercialSettings(env) {
       SALES_VOICE_PILOT_EMAIL: pilotEmail, SALES_VOICE_PILOT_OPPORTUNITY: pilotOpportunity,
     };
   }
-  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceVars, customerReader };
+  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceMode, voiceVars, customerReader };
 }
 
 export async function cloudflareRead(env, endpoint, { request = fetch, query, missingWorker = false } = {}) {
@@ -121,14 +122,26 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   if (!initial) {
     if (existing?.bindings?.some(binding => customerReaderFields.includes(binding.name)) && !settings.customerReader) throw Error('The update would remove the configured Authy customer reader');
     if (!existing || !Array.isArray(existing.bindings) || !existing.bindings.some(binding => binding.name === 'DB' && binding.type === 'd1' && binding.id === settings.databaseId) || !existing.bindings.some(binding => binding.name === 'DEMO_HOST' && binding.text === 'demos.mrsoftware.dk') || !existing.bindings.some(binding => binding.name === 'BACKOFFICE_HOST' && binding.text === 'backoffice.mrsoftware.dk')) throw Error('The existing Worker is not the approved commercial application');
-    if (!settings.mediaBucket && hasMediaBindings(existing.bindings)) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
+    if (!settings.mediaBucket && existing.bindings.some(binding => isMediaBinding(binding?.name))) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
     previous = (await readCommercialDeployments(env, request))[0];
     if (!previous?.id || !previous.versions?.length || !previous.versions.every(v => UUID.test(v.version_id) && Number.isFinite(v.percentage) && v.percentage >= 0 && v.percentage <= 100) || previous.versions.reduce((sum, v) => sum + v.percentage, 0) !== 100) throw Error('A concrete commercial rollback version is required for an update');
-    if (settings.mediaMode === 'base-only') {
-      for (const { version_id: versionId } of previous.versions.filter(v => v.percentage > 0)) {
+    const checkMedia = settings.mediaMode === 'base-only';
+    const preserveVoice = settings.voiceMode === 'preserve';
+    if (checkMedia || preserveVoice) {
+      const active = previous.versions.filter(version => version.percentage > 0);
+      const servingBindings = (await Promise.all(active.map(async ({ version_id: versionId }) => {
         const version = await read(`${base}/workers/scripts/${commercialWorker}/versions/${versionId}`);
-        if (version.id !== versionId || !Array.isArray(version.resources?.bindings)) throw Error('Cannot verify media bindings for the serving commercial version');
-        if (hasMediaBindings(version.resources.bindings)) throw Error('The update would remove existing YouTube media bindings; use a configured media release');
+        if (version.id !== versionId || !Array.isArray(version.resources?.bindings) ||
+            !version.resources.bindings.every(binding => typeof binding?.name === 'string' && binding.name.length > 0)) {
+          throw Error(`Cannot verify ${checkMedia ? 'media' : 'sales voice'} bindings for the serving commercial version`);
+        }
+        return version.resources.bindings.map(({ name }) => name);
+      }))).flat();
+      if (checkMedia && servingBindings.some(isMediaBinding)) {
+        throw Error('The update would remove existing YouTube media bindings; use a configured media release');
+      }
+      if (preserveVoice && servingBindings.some(isVoiceBinding)) {
+        throw Error('The update would remove sales voice bindings from a serving commercial version. Choose voice_mode=configured to verify the pilot again or voice_mode=disable to remove it explicitly.');
       }
     }
   }

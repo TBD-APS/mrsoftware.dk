@@ -1,9 +1,43 @@
 ---
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
 ---
-<PrivateLayout>
-  <div class="page-heading"><p class="eyebrow">William's workspace</p><h1>Sales workspace</h1></div>
-  <p role="status">Loading your workspace…</p>
-  <noscript><p>Enable JavaScript to open the sales workspace. Customer information is loaded securely after sign-in.</p></noscript>
-  <script>import '../../scripts/backoffice.mjs';</script>
+<PrivateLayout title="CMS">
+  <div class="page-heading"><h1>CMS</h1></div>
+  <p id="cms-status" role="status">Loading website content…</p>
+  <p id="cms-error" class="load-error" role="alert" hidden></p>
+  <section id="cms-document" hidden>
+    <label class="field editorial-select">
+      <span>Website content</span>
+      <select id="cms-entry">
+        <option value="home-hero">Homepage hero</option>
+        <option value="workslip-case">Workslip case on the homepage</option>
+      </select>
+    </label>
+    <div class="heading-actions workspace-section">
+      <button id="cms-reload" type="button" class="button secondary">Reload content</button>
+      <button id="cms-preview" type="button" class="button secondary" disabled>Preview draft</button>
+    </div>
+    <form id="cms-draft" class="workspace-form workspace-section">
+      <div id="cms-fields" class="editorial-columns"></div>
+      <button id="cms-save" type="submit" class="button primary" hidden>Save draft</button>
+    </form>
+    <section id="cms-comparison" class="workspace-section" aria-labelledby="cms-comparison-title" hidden>
+      <h2 id="cms-comparison-title">Draft compared with published content</h2>
+      <div id="cms-diff" class="editorial-columns"></div>
+    </section>
+  </section>
+  <noscript><p>Enable JavaScript to load website content.</p></noscript>
+  <script>import '../../scripts/editorial-workspace.mjs';</script>
 </PrivateLayout>
+
+<style is:global>
+  .editorial-select { max-width: 24rem; }
+  #cms-draft { max-width: 100%; }
+  .editorial-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .editorial-columns fieldset { display: grid; gap: var(--s2); min-width: 0; margin: 0; padding: var(--s3); border: 1px solid var(--line); }
+  .editorial-columns legend { padding-inline: var(--s1); font-weight: 600; }
+  .editorial-columns article { min-width: 0; padding: var(--s3); border: 1px solid var(--line); overflow-wrap: anywhere; }
+  .editorial-columns article h4 { margin: var(--s3) 0 var(--s1); }
+  .editorial-columns article dd { margin-left: 0; margin-bottom: var(--s2); }
+  @media (max-width: 700px) { .editorial-columns { grid-template-columns: minmax(0, 1fr); } }
+</style>
