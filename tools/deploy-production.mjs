@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment } from './cloudflare-visibility.mjs';
+import { configureEditorialRelease, verifyEditorialUpload } from './editorial-release-config.mjs';
 
 const WORKER = 'mrsoftware';
+const root = fileURLToPath(new URL('../', import.meta.url));
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const VERSION_NOT_VISIBLE = /100146|could not be found/i;
 export const DEPLOY_VISIBILITY_ATTEMPTS = 5;
@@ -82,10 +84,24 @@ function versionNotVisible(error) {
   return VERSION_NOT_VISIBLE.test(`${error?.detail ?? ''}\n${error?.message ?? ''}`);
 }
 
+export async function websiteReleaseConfig(env, options) {
+  const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
+  if (config.name !== WORKER) throw Error('The website release needs its own Worker configuration');
+  await configureEditorialRelease(config, env, options);
+  config.account_id = env.CLOUDFLARE_ACCOUNT_ID;
+  config.main = resolve(root, config.main);
+  config.assets.directory = resolve(root, config.assets.directory);
+  config.build.cwd = resolve(root, config.build.cwd ?? '.');
+  for (const database of config.d1_databases) database.migrations_dir = resolve(root, database.migrations_dir);
+  delete config.$schema;
+  return config;
+}
+
 export async function deployProduction(env = process.env, {
   authorize = verifyRelease, readDeployments = () => deployments(env), run = wrangler,
   waitForVersion = versionId => waitForWorkerVersion(env, WORKER, versionId),
-  smoke = (expected, previousRevision) => productionSmoke(fetch, expected, { previousRevision }), readiness = commercialReadiness, sleep = delay, receiptPath = '.local/release-receipt.json',
+  smoke = (expected, previousRevision) => productionSmoke(fetch, expected, { previousRevision }), readiness = commercialReadiness,
+  preflight = websiteReleaseConfig, sleep = delay, receiptPath = '.local/release-receipt.json',
 } = {}) {
   if (env.GITHUB_ACTIONS !== 'true' || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? '') || !env.DASHBOARD_SNAPSHOT_DIR) {
     throw Error('Production requires the release Action, environment credentials and an approved private snapshot');
@@ -93,6 +109,7 @@ export async function deployProduction(env = process.env, {
   if (!/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/.test(env.APP_VERSION ?? '') || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) throw Error('Production requires an x.y.z app version and full release SHA');
   const eligibility = await authorize();
   await readiness();
+  const config = await preflight(env);
   const previous = (await readDeployments())[0];
   if (!previous?.id || !previous.versions?.length || !previous.versions.every(v => UUID.test(v.version_id) && Number.isFinite(v.percentage))) throw Error('A concrete rollback version is required before upload');
   const receipt = { repository: REPOSITORY, sha: env.GITHUB_SHA, appVersion: env.APP_VERSION, pullRequest: eligibility.pullRequest,
@@ -101,16 +118,19 @@ export async function deployProduction(env = process.env, {
   await mkdir(dirname(receiptPath), { recursive: true });
   const save = () => writeFile(receiptPath, JSON.stringify(receipt, null, 2), { mode: 0o600 });
   await save();
+  const configDirectory = await mkdtemp(join(env.RUNNER_TEMP || tmpdir(), 'website-release-config-'));
+  const configPath = join(configDirectory, 'wrangler.json');
   try {
+    await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600 });
     receipt.state = 'uploading'; await save();
-    const uploaded = await run(['versions', 'upload', '--keep-vars', '--var', `APP_VERSION:${env.APP_VERSION}`, '--var', `APP_REVISION:${env.GITHUB_SHA}`, '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA} v${env.APP_VERSION}`]);
+    const uploaded = await run(['versions', 'upload', '--config', configPath, '--experimental-provision=false', '--keep-vars', '--var', `APP_VERSION:${env.APP_VERSION}`, '--var', `APP_REVISION:${env.GITHUB_SHA}`, '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA} v${env.APP_VERSION}`]);
     const uploads = uploaded.filter(x => x.type === 'version-upload' && x.worker_name === WORKER && UUID.test(x.version_id));
     if (uploads.length !== 1) throw Error('Wrangler did not identify one uploaded mrsoftware version');
     receipt.versionId = uploads[0].version_id; receipt.state = 'uploaded'; await save();
-    await waitForVersion(receipt.versionId);
+    verifyEditorialUpload(config, await waitForVersion(receipt.versionId));
     await authorize();
     receipt.state = 'deploying'; await save();
-    const deployArgs = ['versions', 'deploy', `${receipt.versionId}@100%`, '--yes', '--message', `GitHub main ${env.GITHUB_SHA}`];
+    const deployArgs = ['versions', 'deploy', `${receipt.versionId}@100%`, '--config', configPath, '--yes', '--message', `GitHub main ${env.GITHUB_SHA}`];
     let deployed;
     for (let attempt = 1; attempt <= DEPLOY_VISIBILITY_ATTEMPTS; attempt++) {
       receipt.deployAttempts = attempt; await save();
@@ -136,6 +156,8 @@ export async function deployProduction(env = process.env, {
       ? `${error.message}. Stopped after ${receipt.deployAttempts} attempts on the same uploaded version. No rollback was performed; inspect the receipt and provider state first`
       : `${error.message}. No automatic retry or rollback was performed; inspect the receipt and provider state first`;
     throw Error(note);
+  } finally {
+    await rm(configDirectory, { recursive: true, force: true });
   }
 }
 

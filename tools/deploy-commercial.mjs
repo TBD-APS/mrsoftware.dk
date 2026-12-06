@@ -7,6 +7,7 @@ import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
 import { commercialPreflight, commercialWorker, commercialAccount, readCommercialDeployments, UUID } from './commercial-release-config.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment, visibilityPause } from './cloudflare-visibility.mjs';
+import { verifyEditorialUpload } from './editorial-release-config.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -84,7 +85,7 @@ export async function deployCommercial(env = process.env, {
       const versions = output.filter(item => item.type === 'version-upload' && item.worker_name === commercialWorker && UUID.test(item.version_id));
       if (versions.length !== 1) throw Error('Wrangler did not identify one uploaded commercial version');
       receipt.versionId = versions[0].version_id; receipt.state = 'uploaded'; await save();
-      await waitForVersion(receipt.versionId);
+      verifyEditorialUpload(config, await waitForVersion(receipt.versionId));
       await authorize();
       receipt.state = 'deploying'; await save();
       const deployment = await deployVersion(receipt.versionId);
