@@ -184,9 +184,12 @@ test('a failed offline download ends loading and a visible retry completes the s
   await expect(page.locator('#pwa-status')).toContainText('ready to use offline');
 });
 
-test('a demo worker refuses to save protected assets even when opened on the private origin', async ({ page, app }) => {
-  await page.goto(app.privateBase + 'workslip/install/');
-  await expect(page.locator('#pwa-status')).toContainText('Offline saving could not finish');
+test('demo installation and offline caches stay on the public demo origin', async ({ page, app }) => {
+  const install = await page.goto(app.privateBase + 'workslip/install/');
+  expect(install.status()).toBe(404);
+  const worker = await page.request.get(app.privateBase + 'workslip/sw.js');
+  expect(worker.status()).toBe(404);
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   const cached = await page.evaluate(async () => {
     const entries = [];
     for (const name of await caches.keys()) entries.push(...await (await caches.open(name)).keys());

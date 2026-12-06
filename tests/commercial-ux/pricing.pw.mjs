@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures.mjs';
 import { initialCatalog } from '../../commercial/shared/catalog.mjs';
+import { createStore } from '../../commercial/server/store.mjs';
+import { validateCatalog } from '../../commercial/server/validation.mjs';
 
 async function fillEnquiry(page) {
   await page.getByLabel('Company', { exact: true }).fill('Holm & Co');
@@ -12,7 +14,7 @@ test('saved catalogue prices, text and demo availability appear without HTML inj
   updated.packages[0].monthlyMinor = 123450;
   updated.packages[0].name = '<img src=x onerror="window.injected=true">';
   updated.demos.find(demo => demo.id === 'shippy').active = false;
-  expect((await app.call('PUT', '/api/backoffice/catalog', updated)).status).toBe(200);
+  await createStore(app.db).updateCatalog(validateCatalog(updated), { sub: 'catalogue-fixture', email: 'catalogue@example.test' });
   await page.goto(app.base + 'pricing/?product=%3Cscript%3E&package=%3Cimg%3E');
   await expect(page.locator('#catalog-status')).toContainText('Current prices · VAT and setup');
   await expect(page.locator('#package-list')).toContainText('DKK 1,234.50');
