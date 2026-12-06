@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="da">
+<html lang="da" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex">
   <meta name="description" content="Denne adresse er ikke en side på mrsoftware.dk. Gå tilbage til forsiden, eller se vores use cases.">
   <meta name="theme-color" content="#fffcf7">
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
@@ -23,7 +24,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/da/" aria-label="MR Software – forside"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/404.html" lang="en" hreflang="en">English</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Hovednavigation">
         <a href="/da/#solutions">Løsninger</a>
         <a href="/da/integrations/">Integrationer</a>
@@ -44,7 +45,7 @@
         <p class="lead">Adressen matcher ikke en side. Du kan vende tilbage til forsiden eller se eksempler på software, vi har bygget.</p>
         <div class="hero-actions">
           <a class="button button-primary" href="/da/">Gå til forsiden <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="/da/#solutions">Se use cases</a>
+          <a class="button button-secondary" data-variant="outline" href="/da/#solutions">Se use cases</a>
         </div>
       </div>
     </section>

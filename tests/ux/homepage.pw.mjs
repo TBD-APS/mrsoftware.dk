@@ -197,10 +197,38 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
     expect(tokens.heroBackground).toBe(tokens.bodyBackground);
     expect(tokens.footerBackground).toBe(tokens.bodyBackground);
     expect(tokens.integrationsBackground).toBe('rgb(243, 240, 239)');
-    expect(tokens.primaryBackground).toBe('rgb(138, 28, 44)');
+    // Shared whitelabel buttons rest in ink and slide to the colour of what they do on hover.
+    expect(tokens.primaryBackground).toBe('rgb(33, 29, 30)');
     expect(tokens.heroPrimaryBackground).toBe(tokens.primaryBackground);
     expect(tokens.fontLoaded).toBe(true);
     expect(tokens.overflow).toBeLessThanOrEqual(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Buttons rest in ink, slide to what they do on hover and say where they go', async ({ page, context }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'pointer hover');
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await page.goto(publicBase(app.base));
+    const walkthrough = page.locator('.hero').getByRole('link', { name: 'Request a walkthrough' });
+    await expect(walkthrough).toHaveCSS('background-color', 'rgb(33, 29, 30)');
+    await expect(walkthrough).toHaveCSS('color', 'rgb(252, 251, 250)');
+    await walkthrough.hover();
+    await expect(walkthrough).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+    const line = page.locator('.mr-hint');
+    await expect(line).toBeVisible();
+    await expect(line).toContainText('Navigation');
+    await expect(line).toContainText('Goes to Contact');
+
+    await page.goto(publicBase(app.base) + 'da/');
+    const danish = page.locator('.hero .button-primary').first();
+    await expect(danish).toHaveCSS('background-color', 'rgb(33, 29, 30)');
+    await danish.hover();
+    await expect(danish).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+    await expect(page.locator('.mr-hint')).toHaveCount(0);
   } finally {
     await app.close();
   }

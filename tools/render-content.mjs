@@ -38,7 +38,7 @@ export function renderHomepageCtaBlock(cta) {
         <p class="lead">${escapeHtml(cta.lead)}</p>
         <div class="hero-actions contact-actions" style="margin-top: var(--s4);">
           <a class="button button-primary" href="${escapeAttr(cta.primaryHref)}">${escapeHtml(cta.primaryLabel)}</a>
-          <a class="button button-secondary" href="${escapeAttr(cta.secondaryHref)}">${escapeHtml(cta.secondaryLabel)}</a>
+          <a class="button button-secondary" data-variant="outline" href="${escapeAttr(cta.secondaryHref)}">${escapeHtml(cta.secondaryLabel)}</a>
         </div>
       </div>
     </section>`;

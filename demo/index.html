@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="Open a real report or try a product workflow with fictional data. See the result yourself.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/demo-gateway.css">
   <link rel="stylesheet" href="/css/mini-demo.css">
@@ -40,7 +41,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/da/demo/" lang="da" hreflang="da">Dansk</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Main navigation">
         <a href="/#solutions">Use cases</a>
         <a href="/integrations/">Integrations</a>
@@ -62,7 +63,7 @@
             <p class="lead">Open a real report or try a product workflow with fictional data. Pick a feature, follow the short guide and see the result yourself. No sign-in needed.</p>
             <div class="hero-actions">
               <a class="button button-primary" href="#mini-demo">Try the quick walkthrough</a>
-              <a class="button button-secondary" href="#try-features">Choose a feature to try</a>
+              <a class="button button-secondary" data-variant="outline" href="#try-features">Choose a feature to try</a>
 
           </div>
           <figure class="hero-media">
@@ -136,9 +137,9 @@
           </article>
         </div>
         <div class="mini-demo-controls" hidden>
-          <button type="button" class="button button-secondary" data-mini-back hidden>Back to the task</button>
+          <button type="button" class="button button-secondary" data-variant="outline" data-mini-back hidden>Back to the task</button>
           <button type="button" class="button button-primary" data-mini-next>See what changes</button>
-          <button type="button" class="mini-demo-restart" data-mini-restart>Start again</button>
+          <button type="button" class="mini-demo-restart" data-mr-button="plain" data-mini-restart>Start again</button>
         </div>
         <noscript>The illustrated examples are shown below without JavaScript. Their working-example links remain available.</noscript>
       </div>
@@ -234,7 +235,7 @@
             <h2>Tradey</h2>
             <p>A workflow for food trading: offers, stock and approvals, where a person approves what is sent.</p>
             <a class="button button-primary" href="/demo/tradey/">Open the read-only view</a>
-            <a class="button button-secondary" href="/demos/tradey/" target="_blank" rel="noopener noreferrer">Open Tradey <span aria-hidden="true">↗</span></a>
+            <a class="button button-secondary" data-variant="outline" href="/demos/tradey/" target="_blank" rel="noopener noreferrer">Open Tradey <span aria-hidden="true">↗</span></a>
           </article>
           <article>
             <img src="/images/warehouse-tablet.webp" alt="" width="1067" height="1600" loading="lazy">
@@ -246,7 +247,7 @@
             <h2>Greeny</h2>
             <p>ESG reporting from the first energy document to a report you can share: evidence a person approves, a VSME report, a PDF and links that expire.</p>
             <a class="button button-primary" href="/demo/greeny/">Open the read-only view</a>
-            <a class="button button-secondary" href="https://greeny.mrsoftware.dk/" target="_blank" rel="noopener noreferrer">Open Greeny <span aria-hidden="true">↗</span></a>
+            <a class="button button-secondary" data-variant="outline" href="https://greeny.mrsoftware.dk/" target="_blank" rel="noopener noreferrer">Open Greeny <span aria-hidden="true">↗</span></a>
           </article>
         </div>
         <p class="demo-boundary">The walkthroughs are separate from production. Customer accounts, sign-in, roles and business data are not part of them. Do not enter real credentials or customer information.</p>
