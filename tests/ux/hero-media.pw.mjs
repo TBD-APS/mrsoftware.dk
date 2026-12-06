@@ -7,7 +7,7 @@ const posterRoutes = [
   'integrations/', 'demo/', 'stories/', 'stories/the-job/', 'stories/the-shipment/', 'stories/the-offer/',
   'stories/the-choices/', 'research/', 'roadmap/', 'cases/dansk-auto-logik/',
 ];
-const filmRoutes = ['products/workslip/', 'products/shippy/', 'products/roady/', 'integrations/'];
+const filmRoutes = ['', 'products/workslip/', 'products/shippy/', 'products/roady/', 'integrations/'];
 
 const publicBase = app => app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 
@@ -31,8 +31,12 @@ for (const language of ['en', 'da']) {
         const poster = page.locator('.hero-media img');
         await expect(poster).toBeVisible();
         await expect.poll(() => poster.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
-        expect(mediaRequests).toHaveLength(1);
-        expect(mediaRequests[0]).toMatch(new RegExp(`-${variant}\\.[a-f0-9]{12}\\.webp$`));
+        const storyImages = route === 'stories/'
+          ? await page.locator('.story-card-image[loading="lazy"]').evaluateAll(images => images.map(image => new URL(image.src).pathname))
+          : [];
+        const heroRequests = mediaRequests.filter(path => !storyImages.includes(path));
+        expect(heroRequests).toHaveLength(1);
+        expect(heroRequests[0]).toMatch(new RegExp(`-${variant}\\.[a-f0-9]{12}\\.webp$`));
         await expect(page.locator('main h1')).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }

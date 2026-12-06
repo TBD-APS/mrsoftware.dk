@@ -6,9 +6,11 @@ import { handleEditorialMcp } from './editorial-mcp.mjs';
 
 const apiPrefix = '/api/cms/v1/';
 const mcpPath = '/mcp/cms';
+const uiPath = '/backoffice/cms/';
 const backofficeOrigin = 'https://backoffice.mrsoftware.dk';
 const bodyLimit = 16_384;
 const verifyAccess = accessVerifier();
+const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' };
 const statuses = new Map([
   ['forbidden', 403], ['feature_disabled', 403], ['confirmation_invalid', 403], ['confirmation_expired', 403],
   ['unknown_entry', 404], ['revision_not_found', 404], ['unknown_operation', 404],
@@ -18,7 +20,7 @@ const statuses = new Map([
 ]);
 
 function respond(result, status = 200, extra = {}) {
-  const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin', ...extra };
+  const headers = { ...privateHeaders, ...extra };
   return result === null ? new Response(null, { status, headers }) : Response.json(result, { status, headers });
 }
 
@@ -45,20 +47,64 @@ function parseEditorialJson(source) {
   return value;
 }
 
-export function withEditorialBackoffice(next, { siteOrigin = backofficeOrigin, authenticate = verifyAccess } = {}) {
+async function serveEditorialUi(request, env, actor, permissions, path, isPage) {
+  if (!['GET', 'HEAD'].includes(request.method)) return refuse('method_not_allowed', 405, { Allow: 'GET, HEAD' });
+  if (isPage && path !== uiPath) {
+    const url = new URL(uiPath, request.url);
+    return respond(null, 308, { Location: url.href });
+  }
+  const assetHeaders = new Headers(request.headers);
+  if (isPage) {
+    for (const header of ['If-None-Match', 'If-Modified-Since', 'Range', 'If-Range']) assetHeaders.delete(header);
+  }
+  const response = await env.ASSETS?.fetch(new Request(request, { headers: assetHeaders }));
+  if (!response) return refuse('store_unavailable', 503);
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(privateHeaders)) headers.set(name, value);
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'same-origin');
+  headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  const isHtml = isPage && response.ok && headers.get('Content-Type')?.startsWith('text/html');
+  if (isHtml) {
+    headers.delete('Content-Length');
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+    headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  }
+  const asset = new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
+  if (!isHtml || request.method === 'HEAD' || typeof HTMLRewriter === 'undefined') return asset;
+  return new HTMLRewriter().on('[data-editorial]', {
+    element(element) {
+      if (env.CMS_PUBLISH_ENABLED === 'true' && permissions.includes('publish')) element.setAttribute('data-can-publish', 'true');
+    },
+  }).on('[data-backoffice-link]', {
+    element(element) {
+      if (identitySettings(env).allowedEmails.has(actor.email)) element.removeAttribute('hidden');
+    },
+  }).transform(asset);
+}
+
+export function withEditorialBackoffice(next, { editorialAssets = new Set(), siteOrigin = backofficeOrigin, authenticate = verifyAccess } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const isMcp = url.pathname === mcpPath;
-    if (!isMcp && !url.pathname.startsWith(apiPrefix)) return next(request, env, context);
-    if (env.CMS_BACKOFFICE_ENABLED !== 'true' || url.origin !== siteOrigin || url.host !== env.BACKOFFICE_HOST) {
-      return refuse('unknown_operation', 404);
-    }
+    const isApi = url.pathname.startsWith(apiPrefix);
+    let path;
+    try { path = decodeURIComponent(url.pathname); } catch { path = url.pathname; }
+    const isPage = [uiPath, uiPath.slice(0, -1), uiPath + 'index.html'].includes(path.toLowerCase());
+    const enabled = env.CMS_BACKOFFICE_ENABLED === 'true' && url.origin === siteOrigin && url.host === env.BACKOFFICE_HOST;
+    const isAsset = enabled && editorialAssets.has(path);
+    if (!isMcp && !isApi && !isPage && !isAsset) return next(request, env, context);
+    if (!enabled) return refuse('unknown_operation', 404);
     const origin = request.headers.get('Origin');
     if (origin !== null && origin !== siteOrigin) return refuse('forbidden', 403);
     const actor = await authenticate(request, env);
+    const permissions = actor ? editorialPermissions(env, actor.sub) : [];
+    // Shared layout assets still use the standard backoffice access check.
+    if (isAsset && !permissions.length) return next(request, env, context);
     if (!actor) return refuse('sign_in_required', 401);
-    const permissions = editorialPermissions(env, actor.sub);
     if (!permissions.length) return refuse('forbidden', 403);
+    if (isPage || isAsset) return serveEditorialUi(request, env, actor, permissions, path, isPage);
     if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
     if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
     if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);

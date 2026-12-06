@@ -9,7 +9,7 @@ test('Danish case navigation stays in Danish beyond the homepage', async () => {
     assert.ok(html.includes(`href="/da/${path}"`), `Missing Danish case address: ${path}`);
   }
   const product = await readFile(new URL('../da/products/producey/index.html', import.meta.url), 'utf8');
-  assert.match(product, /<html lang="da">/);
+  assert.match(product, /<html lang="da"[ >]/);
   const links = [];
   const visit = node => { if (node.tagName === 'a') links.push(Object.fromEntries(node.attrs.map(attr => [attr.name, attr.value]))); for (const child of node.childNodes ?? []) visit(child); };
   visit(parse(product));

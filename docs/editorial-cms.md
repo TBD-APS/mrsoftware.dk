@@ -16,6 +16,10 @@ Editors can save a draft and use `preview` to inspect the exact revision and its
 
 Every MCP write and every publisher API operation takes two requests. Submit the operation arguments to obtain `status: "confirmation_required"`, a localized `preview`, `confirmationToken` and `expiresAt`. The client shows the preview and asks the signed-in person to confirm. Submit the same change arguments plus the returned token and a client-generated `idempotencyKey` to commit. The token expires after ten minutes and binds the actor, transport, operation and exact change arguments. A fresh permission and feature check and a D1 version check govern the commit. Retry with the same token and key after a lost response. After expiry, inspect `read` or request the same operation with the exact key and arguments to recover an already committed receipt. Drafts through the backoffice and API save with the regular v1 arguments. The existing Vite CTA editor operates on checked-in files.
 
+## Homepage review in Backoffice
+
+Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
+
 ## Activation prerequisites
 
 All four switches are off unless the relevant Worker receives the exact string `true`.

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,9 +21,11 @@
   <meta name="twitter:description" content="How MR Software worked with a plumbing business to build Workslip: fewer manual steps, clearer jobs and easier access to documentation.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/site-motion.css">
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/stories/the-job/">
@@ -37,7 +39,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/da/stories/the-job/" lang="da" hreflang="da">Dansk</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Main navigation">
         <a href="/#solutions">Use cases</a>
         <a href="/integrations/">Integrations</a>
@@ -88,7 +90,7 @@
     </section>
 
     <section class="section band-paper" aria-labelledby="day-heading">
-      <div class="page-width">
+      <div class="page-width workslip-scroll-story">
         <div class="section-head">
           <p class="label">The workflow</p>
           <div class="section-copy">
@@ -97,15 +99,15 @@
           </div>
         </div>
         <div class="workslip-steps">
-          <figure class="workslip-step">
+          <figure class="workslip-step" data-reveal>
             <div class="workslip-frame"><img src="/assets/images/stories/workslip/sagsoversigt.webp" width="1398" height="887" alt="Job overview with fictional jobs and status labels" loading="lazy" decoding="async"></div>
             <figcaption><span class="workslip-number" aria-hidden="true">01</span><div><h3>The office creates and assigns the job</h3><p>The manager gives the job to the right person. The office can see the status without calling the technician.</p></div></figcaption>
           </figure>
-          <figure class="workslip-step">
+          <figure class="workslip-step" data-reveal>
             <div class="workslip-frame"><img src="/assets/images/stories/workslip/trin.webp" width="1398" height="626" alt="The six registration steps in the read-only Workslip walkthrough" loading="lazy" decoding="async"></div>
             <figcaption><span class="workslip-number" aria-hidden="true">02</span><div><h3>The technician records the work once</h3><p>On site, the technician records hours, describes the work and adds the relevant checks. Required details must be entered before moving on.</p></div></figcaption>
           </figure>
-          <figure class="workslip-step">
+          <figure class="workslip-step" data-reveal>
             <div class="workslip-frame"><img src="/assets/images/stories/workslip/sagsdetaljer.webp" width="1398" height="764" alt="A fictional bathroom renovation job showing the case history" loading="lazy" decoding="async"></div>
             <figcaption><span class="workslip-number" aria-hidden="true">03</span><div><h3>The record is ready to find again</h3><p>At a KLS audit, the business can find the job and its history. The auditor can search and filter rather than go through a paper folder. The software makes the record accessible; it does not determine the audit outcome.</p></div></figcaption>
           </figure>
@@ -132,7 +134,7 @@
         <p class="lead">Tell us what you want to explore. We will reply by email to arrange a time.</p>
         <div class="contact-actions">
           <span class="story-walkthrough-cta" data-link-list-from="workslip-story-request" data-link-list-heading=""><a href="/contact/#book-demo-workslip">Request a walkthrough</a></span>
-          <a class="button button-secondary" href="/demo/workslip/">See the Workslip walkthrough</a>
+          <a class="button button-secondary" data-variant="outline" href="/demo/workslip/">See the Workslip walkthrough</a>
         </div>
       </div>
     </section>

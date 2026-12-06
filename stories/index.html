@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mr-theme="white" data-mr-buttons="kinds">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,10 +21,13 @@
   <meta name="twitter:description" content="Four working days MR Software builds for: a food trade, a field job, a shipment, and the choices behind them.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/site-motion.css">
   <script src="/js/site.js" defer></script>
+  <script src="/js/story-carousel.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/stories/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/stories/">
@@ -37,7 +40,7 @@
     <div class="site-header-inner">
       <div class="brand"><a href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
       <a class="language-switch" href="/da/stories/" lang="da" hreflang="da">Dansk</a>
-      <button class="nav-toggle" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Main navigation">
         <a href="/#solutions">Use cases</a>
         <a href="/integrations/">Integrations</a>
@@ -74,25 +77,33 @@
     </section>
 
     <section class="section" aria-labelledby="story-list-heading">
-      <div class="page-width">
+      <div class="page-width" data-story-carousel>
         <h2 class="visually-hidden" id="story-list-heading">The four stories</h2>
-        <div class="uses">
+        <div class="story-carousel-controls" role="group" aria-label="Story navigation" hidden>
+          <button class="button button-secondary" data-variant="outline" type="button" aria-label="Previous story" aria-controls="story-track" data-story-previous><span aria-hidden="true">←</span></button>
+          <button class="button button-secondary" data-variant="outline" type="button" aria-label="Next story" aria-controls="story-track" data-story-next><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="uses" id="story-track" data-story-track>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/tradey-compact.7a8f66f30e0d.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/stories/the-offer/">The offer</a></h2>
             <p>The buyer asks in the chat they already use. Tradey drafts the offer from your products, and a person approves it before anything is sent.</p>
             <p class="status"><span class="status-state">Tradey</span><span>In development · Available to try</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/workslip-compact.4efe8011ca9e.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/stories/the-job/">The job</a></h2>
             <p>How a plumbing business went from paper folders to jobs the office can find, follow and show at an audit.</p>
             <p class="status"><span class="status-state">Workslip</span><span>Live</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/stories/the-shipment/">The shipment</a></h2>
             <p>Two containers are due. The warehouse manager needs to plan Friday’s shift. See what she can check herself and when she still needs her forwarder.</p>
             <p class="status"><span class="status-state">Shippy</span><span>Preview</span></p>
           </article>
           <article class="use">
+            <img class="story-card-image" src="/assets/hero/editorial/integrations-compact.254b56bbb78c.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
             <h2><a href="/stories/the-choices/">The choices</a></h2>
             <p>Why the software sits in the chat, why a person still approves, and why we publish how we check our own work.</p>
             <p class="status"><span class="status-state">How we build</span><span>On purpose</span></p>
@@ -107,7 +118,7 @@
         <p class="lead">Write a few lines about the workflow. We reply by email and say whether the software fits.</p>
         <div class="contact-actions">
           <a class="button button-primary" href="mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows">Email us <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="button button-secondary" href="/contact/">Contact details</a>
+          <a class="button button-secondary" data-variant="outline" href="/contact/">Contact details</a>
         </div>
       </div>
     </section>

@@ -1,0 +1,133 @@
+---
+import { parse } from 'parse5';
+import { editorialScope } from '../../../../../cms/editorial-home.mjs';
+import danishHome from '../../../../../da/index.html?raw';
+import englishHome from '../../../../../index.html?raw';
+import heroImage from '../../../../../assets/hero/editorial/home-wide.f1c7605de7cc.webp';
+import '../../../styles/backoffice.css';
+import '../../../styles/editorial.css';
+
+const attr = (node, name) => node.attrs?.find(attribute => attribute.name === name)?.value;
+const hasClass = (node, name) => attr(node, 'class')?.split(/\s+/).includes(name);
+function find(node, match) {
+  if (match(node)) return node;
+  for (const child of node.childNodes ?? []) {
+    const result = find(child, match);
+    if (result) return result;
+  }
+}
+const text = node => node.value ?? (node.childNodes ?? []).map(text).join('').trim();
+const baseline = Object.fromEntries(Object.entries({ da: danishHome, en: englishHome }).map(([locale, source]) => {
+  const homepage = parse(source);
+  const hero = find(homepage, node => hasClass(node, 'workflow-hero'));
+  const title = find(hero, node => attr(node, 'id') === 'hero-heading');
+  const cta = find(hero, node => node.tagName === 'a' && hasClass(node, 'button-primary'));
+  return [locale, {
+    heading: text(title.childNodes.find(node => node.tagName === 'span')),
+    emphasis: text(title.childNodes.find(node => node.tagName === 'em')),
+    cta: { label: text(cta), path: attr(cta, 'href') },
+    kicker: text(find(hero, node => hasClass(node, 'label'))),
+    lead: text(find(hero, node => hasClass(node, 'lead'))),
+    imageAlt: attr(find(hero, node => node.tagName === 'img'), 'alt'),
+  }];
+}));
+const documentKey = { scope: editorialScope, entry: 'home-hero' };
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Forsidens indhold | MR Software</title>
+    <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="editorial-page">
+    <a class="skip-link" href="#main">Spring til indhold</a>
+    <header class="workspace-header">
+      <a class="workspace-brand" href="https://mrsoftware.dk/da/">
+        <img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" />
+        <span>Websted</span>
+      </a>
+      <div class="workspace-header-actions">
+        <a class="button secondary" href="/backoffice/" data-backoffice-link hidden>Backoffice</a>
+        <span class="private-label">Privat forhåndsvisning</span>
+      </div>
+    </header>
+    <main id="main" class="editorial-workspace" tabindex="-1" data-editorial data-document={JSON.stringify(documentKey)} data-baseline={JSON.stringify(baseline)}>
+      <div class="page-heading">
+        <div>
+          <h1>Forsidens indhold</h1>
+          <p class="muted">Sammenlign den nuværende topsektion med den gemte revision.</p>
+        </div>
+        <a class="button secondary" id="editorial-live" href="https://mrsoftware.dk/da/" target="_blank" rel="noopener">Åbn forsiden</a>
+      </div>
+      <div class="editorial-toolbar">
+        <div class="editorial-locales" role="group" aria-label="Forhåndsvisningens sprog">
+          <button type="button" class="button" data-locale="da" aria-pressed="true">Dansk</button>
+          <button type="button" class="button" data-locale="en" aria-pressed="false" lang="en">English</button>
+        </div>
+        <div class="editorial-tools">
+          <div id="editorial-revision-select" hidden>
+            <label for="editorial-revisions">Revision</label>
+            <select id="editorial-revisions"></select>
+          </div>
+          <button type="button" class="button secondary" id="editorial-refresh" disabled>Hent seneste</button>
+        </div>
+      </div>
+      <p role="status" id="editorial-status">Henter revisioner…</p>
+      <p role="alert" id="editorial-error" class="form-error" hidden></p>
+      <noscript><p>Slå JavaScript til for at åbne den private forhåndsvisning.</p></noscript>
+      <div id="editorial-comparison" hidden>
+        <div class="editorial-cards">
+          {[
+            { key: 'current', title: 'Nuværende', meta: 'Udgivet CMS-revision' },
+            { key: 'proposed', title: 'Forhåndsvisning', meta: 'Gemt revision' },
+          ].map(({ key, title, meta }) => (
+            <article class="editorial-card" data-card={key} aria-labelledby={'editorial-' + key + '-title'}>
+              <div class="editorial-card-header">
+                <h2 id={'editorial-' + key + '-title'}>{title}</h2>
+                <p class="editorial-card-meta" data-meta>{meta}</p>
+              </div>
+              <div class="editorial-hero" data-hero>
+                <div class="editorial-hero-copy">
+                  <p class="editorial-kicker" data-kicker></p>
+                  <h3><span data-heading></span> <em data-emphasis></em></h3>
+                  <p class="editorial-lead" data-lead></p>
+                  <p class="editorial-cta" data-cta></p>
+                </div>
+                <img src={heroImage.src} alt="" width={heroImage.width} height={heroImage.height} />
+              </div>
+              <p class="editorial-empty muted" data-empty hidden></p>
+            </article>
+          ))}
+        </div>
+        <details id="editorial-differences" class="editorial-differences" hidden>
+          <summary>Se ændrede felter</summary>
+          <div id="editorial-diff" class="editorial-diff"></div>
+        </details>
+        <div class="editorial-revision-bar">
+          <div>
+            <p id="editorial-revision-status"></p>
+            <p class="editorial-meta"><code id="editorial-revision-id" hidden></code></p>
+          </div>
+          <button class="button primary" id="editorial-review" type="button" hidden>Godkend revision</button>
+        </div>
+      </div>
+      <dialog id="editorial-confirmation" aria-labelledby="editorial-confirmation-title">
+        <form id="editorial-confirmation-form">
+          <h2 id="editorial-confirmation-title"></h2>
+          <p id="editorial-confirmation-description"></p>
+          <p class="editorial-meta"><code id="editorial-confirmation-id"></code></p>
+          <div id="editorial-confirmation-preview"></div>
+          <p role="alert" id="editorial-confirmation-error" class="form-error" hidden></p>
+          <div class="editorial-confirmation-actions">
+            <button type="button" class="button secondary" id="editorial-cancel" autofocus>Annullér</button>
+            <button type="submit" class="button primary" id="editorial-confirm"></button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script>import '../../../scripts/editorial.mjs';</script>
+  </body>
+</html>

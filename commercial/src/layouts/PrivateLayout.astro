@@ -29,7 +29,10 @@ const activePage = view => current === view ? 'page' : undefined;
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="workspace-header">
       <a class="workspace-brand" href="/backoffice/"><img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" /><span>Backoffice</span></a>
-      <span class="private-label">Private <span id="session-email"></span></span>
+      <div class="workspace-header-actions">
+        <a class="button secondary" href="/backoffice/cms/" lang="da" data-website-editorial hidden>Webstedets indhold</a>
+        <span class="private-label">Private <span id="session-email"></span></span>
+      </div>
     </header>
     <nav class="workspace-nav" aria-label="Backoffice">
       {sections.map(([view, name, route, icon]) => <a href={route} data-section={view} aria-current={activePage(view)} class={phoneMore.includes(view) ? 'nav-secondary' : undefined}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon} /></svg><span>{name}</span></a>)}
