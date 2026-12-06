@@ -28,13 +28,15 @@ test('Touch starts the shared button response before release and cancels without
   } finally { await app.close(); }
 });
 
-test('Public navigation marks the page and the current integration section', async ({ page, context, isMobile }) => {
+test('Public navigation marks the current page and highlights integration sections', async ({ page, context, isMobile }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
-    await page.goto(publicBase(app) + 'da/integrations/');
     const mainMenu = page.locator('#main-nav');
-    await expect(mainMenu.locator('a[href="/da/integrations/"]')).toHaveAttribute('aria-current', 'page');
+    await page.goto(publicBase(app) + 'da/roadmap/');
+    await expect(mainMenu.locator('a[href="/da/roadmap/"]')).toHaveAttribute('aria-current', 'page');
+    await page.goto(publicBase(app) + 'da/integrations/');
+    await expect(mainMenu.locator('a[aria-current="page"]')).toHaveCount(0);
     if (isMobile) {
       await expect(mainMenu).toHaveJSProperty('inert', true);
       await page.getByRole('button', { name: 'Åbn menu' }).tap();
