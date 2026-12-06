@@ -35,6 +35,7 @@ Contact and its enquiry form, the read-only demo detail views, the roadmap repor
 - The homepage, stories index and Workslip case use the existing reveal observer to animate visible content once. The stories index shows the four illustrated cases in a swipeable rail with keyboard controls and a static layout without JavaScript. The Workslip case keeps its overview in view on larger screens as the three handoffs scroll by. The site uses its native anchor scrolling and respects reduced motion.
 
 - The public menu shows the current page and the current section on Integrationer. Touch presses respond before release, and confirmed requests and sample approvals receive a short highlight. Shippy presents the existing stages as a sticky desktop walkthrough. The demo overview links directly to the Shippy product with a shared-image transition on supported browsers, and the Integrationer poster moves gently with scroll. The motion effects respect reduced motion.
+- The homepage presents the four working-day stories in a swipeable image carousel with keyboard controls. The current story title follows the selected image, with a short transition when motion is enabled. The carousel reuses the existing lazy-loaded WebP crops and preserves the story links without JavaScript. The shipment story keeps its stage navigation in reach on larger screens.
 
 ## Verification
 

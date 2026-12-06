@@ -47,6 +47,36 @@ test('customers enter the shipment journey at the question they need to answer',
   } finally { await app.close(); }
 });
 
+test('The shipment steps stay in reach while reading on a large screen', async ({ context, page }, testInfo) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base, { signedIn: false });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    await page.goto(base + story + '#shipment-journey');
+    const bar = page.locator('.shipment-stage-bar');
+    if (testInfo.project.name === 'phone') {
+      await expect(bar).toHaveCSS('position', 'static');
+      return;
+    }
+    const copy = page.locator('#shipment-ready .shipment-stage-copy');
+    await copy.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(bar).toHaveCSS('position', 'sticky');
+    await expect(bar).toBeInViewport({ ratio: 1 });
+    const header = await page.locator('.site-header').boundingBox();
+    expect(Math.abs((await bar.boundingBox()).y - header.height)).toBeLessThan(2);
+    const next = bar.getByRole('link', { name: 'In transit' });
+    await next.click();
+    await expect(next).toHaveAttribute('aria-current', 'step');
+    await expect(page).toHaveURL(base + story + '#shipment-transit');
+    const frame = await page.locator('#shipment-transit img').boundingBox();
+    const menu = await bar.boundingBox();
+    expect(frame.y).toBeGreaterThanOrEqual(menu.y + menu.height - 1);
+    await page.locator('.site-footer').evaluate(element => element.scrollIntoView({ behavior: 'instant' }));
+    await expect(bar).not.toBeInViewport();
+  } finally { await app.close(); }
+});
+
 test('the warehouse can distinguish an observed departure from a planned booking', async ({ context, page, browser }, testInfo) => {
   const app = await startSite();
   try {

@@ -1,7 +1,8 @@
 .shipment-journey, .shipment-stage { scroll-margin-block-start: calc(var(--header-h) + var(--s2)); }
 .shipment-journey { padding-block: var(--s5) var(--s4); background: var(--paper-raised); }
 .shipment-journey-intro .lead { max-width: 62ch; }
-.shipment-stage-nav { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s3) 0; }
+.shipment-stage-bar { padding-block: var(--s2); background: var(--paper-raised); }
+.shipment-stage-nav { display: flex; flex-wrap: wrap; gap: var(--s1); }
 .shipment-stage-nav a {
   display: inline-flex;
   min-height: 44px;
@@ -49,6 +50,16 @@
 .shipment-facts div { padding: var(--s2) 0; border-top: 1px solid var(--hairline-light); }
 .shipment-facts dt { color: var(--ink); font-weight: 600; }
 .shipment-facts dd { margin: 0; color: var(--muted-on-light); }
+
+@media (min-width: 861px) and (min-height: 640px) {
+  .shipment-stage-bar {
+    position: sticky;
+    inset-block-start: calc(var(--header-h) + 1px);
+    z-index: 2;
+    border-block-end: 1px solid var(--hairline-light);
+  }
+  .shipment-stage { scroll-margin-block-start: calc(var(--header-h) + 46px + 2 * var(--s2)); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .shipment-journey[data-enhanced] .shipment-handoff-line::before {

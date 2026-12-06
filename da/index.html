@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="/css/hero-media.css">
   <link rel="stylesheet" href="/css/site-motion.css">
   <script src="/js/development-overview.js" defer></script>
+  <script src="/js/story-carousel.js" defer></script>
   <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -220,9 +221,35 @@
             <a class="button button-secondary" data-variant="outline" href="https://guessy.mrsoftware.dk/">Spil Guessy <span aria-hidden="true">↗</span></a>
           </article>
         </section>
-        <section class="product-stories" id="stories" aria-label="Historier" data-reveal>
+        <section class="product-stories" id="stories" aria-labelledby="stories-heading" data-story-carousel>
           <p class="eyebrow">Historier</p>
-          <div class="product-story-links" id="stories-heading" data-link-list-from="home-stories" data-link-list-heading="Fire arbejdsdage og valgene bag dem."><h2>Fire arbejdsdage og valgene bag dem.</h2><a href="/da/stories/the-offer/">Tilbuddet</a><a href="/da/stories/the-job/">Opgaven</a><a href="/da/stories/the-shipment/">Forsendelsen</a><a href="/da/stories/the-choices/">Valgene</a></div>
+          <div class="home-story-heading">
+            <h2 id="stories-heading">Fire arbejdsdage og valgene bag dem.</h2>
+            <div class="story-carousel-controls" role="group" aria-label="Navigation mellem historier" hidden>
+              <button class="button button-secondary" data-variant="outline" type="button" aria-label="Forrige historie" aria-controls="home-story-track" data-story-previous><span aria-hidden="true">←</span></button>
+              <button class="button button-secondary" data-variant="outline" type="button" aria-label="Næste historie" aria-controls="home-story-track" data-story-next><span aria-hidden="true">→</span></button>
+            </div>
+          </div>
+          <div class="product-story-links" id="home-story-track" data-story-track data-link-list-from="home-stories" data-link-list-heading=""><a href="/da/stories/the-offer/">Tilbuddet</a><a href="/da/stories/the-job/">Opgaven</a><a href="/da/stories/the-shipment/">Forsendelsen</a><a href="/da/stories/the-choices/">Valgene</a></div>
+          <span class="visually-hidden" role="status" data-story-status></span>
+          <template data-story-posters>
+            <picture data-story-slug="the-offer">
+              <source media="(min-width: 761px)" srcset="/assets/hero/editorial/tradey-wide.6328e2d575de.webp">
+              <img class="story-card-image" src="/assets/hero/editorial/tradey-compact.7a8f66f30e0d.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
+            </picture>
+            <picture data-story-slug="the-job">
+              <source media="(min-width: 761px)" srcset="/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp">
+              <img class="story-card-image" src="/assets/hero/editorial/workslip-compact.4efe8011ca9e.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
+            </picture>
+            <picture data-story-slug="the-shipment">
+              <source media="(min-width: 761px)" srcset="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp">
+              <img class="story-card-image" src="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
+            </picture>
+            <picture data-story-slug="the-choices">
+              <source media="(min-width: 761px)" srcset="/assets/hero/editorial/integrations-wide.74dbb82e051f.webp">
+              <img class="story-card-image" src="/assets/hero/editorial/integrations-compact.254b56bbb78c.webp" width="768" height="576" alt="" loading="lazy" decoding="async">
+            </picture>
+          </template>
         </section>
         <div class="commercial-entrypoints" data-related-from="home" data-related-heading="Prøv softwaren"><section class="related-links" aria-labelledby="related-home"><h2 id="related-home">Prøv softwaren</h2><ul><li><a class="related-link" href="/da/demo/#try-features"><span class="related-link-title">Se funktioner i drift</span><span class="related-link-summary">Prøv eksport af rapporter, en opgavetjekliste, godkendelse af tilbud og leveringskvittering.</span></a></li><li><a class="related-link" href="https://demos.mrsoftware.dk/" hreflang="en"><span class="related-link-title">Prøv produkterne</span><span class="related-link-summary">Tre trygge eksempler uden login.</span> <span>(engelsk)</span></a></li><li><a class="related-link" href="https://demos.mrsoftware.dk/pricing/" hreflang="en"><span class="related-link-title">Sammenlign pakker</span><span class="related-link-summary">Se priser, og bed om et tilbud.</span> <span>(engelsk)</span></a></li></ul></section></div>
       </div>
