@@ -1,0 +1,297 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { commercialAccount, commercialPreflight } from '../tools/commercial-release-config.mjs';
+import { deployCommercial } from '../tools/deploy-commercial.mjs';
+import { deployProduction, websiteReleaseConfig } from '../tools/deploy-production.mjs';
+import { configureEditorialRelease } from '../tools/editorial-release-config.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const editorialId = '33333333-3333-4333-8333-333333333333';
+const salesId = '44444444-4444-4444-8444-444444444444';
+const accessId = '55555555-5555-4555-8555-555555555555';
+const previous = '11111111-1111-4111-8111-111111111111';
+const next = '22222222-2222-4222-8222-222222222222';
+const editorial = { name: 'EDITORIAL_CMS', type: 'd1', id: editorialId };
+const secret = { name: 'CMS_CONFIRMATION_KEY', type: 'secret_text' };
+const env = {
+  GITHUB_ACTIONS: 'true', GITHUB_SHA: 'a'.repeat(40), APP_VERSION: '1.2.3', DASHBOARD_SNAPSHOT_DIR: '/synthetic/only',
+  CLOUDFLARE_ACCOUNT_ID: commercialAccount, CLOUDFLARE_API_TOKEN: 'synthetic-token',
+  COMMERCIAL_D1_DATABASE_ID: salesId, COMMERCIAL_ACCESS_APP_ID: accessId, COMMERCIAL_RELEASE_MODE: 'update',
+  COMMERCIAL_ACCESS_AUDIENCE: 'b'.repeat(64), COMMERCIAL_ACCESS_ISSUER: 'https://cms-fixture.cloudflareaccess.com',
+  COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk',
+};
+const optIn = {
+  ...env, EDITORIAL_CMS_D1_DATABASE_ID: editorialId, CMS_PUBLIC_ENABLED: 'true', CMS_BACKOFFICE_ENABLED: 'true',
+  CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true', CMS_EDITOR_SUBJECTS: 'site-editor', CMS_PUBLISHER_SUBJECTS: 'site-publisher',
+};
+const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
+const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
+
+function provider({ peer = [editorial], signingSecret = secret, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
+  return async (url, options) => {
+    const target = new URL(url);
+    assert.equal(target.origin, 'https://api.cloudflare.com');
+    const endpoint = target.pathname.replace(`/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/`, '');
+    const evidence = {
+      [`d1/database/${editorialId}`]: database,
+      [`d1/database/${editorialId}/query`]: [{ success: true, results: migrated ? [{ name: 'editorial_documents_v1' }] : [] }],
+      [`d1/database/${salesId}`]: { uuid: salesId, name: 'mrsoftware-sales' },
+      [`d1/database/${salesId}/query`]: [{ success: true, results: salesTables.map(name => ({ name })) }],
+      [`access/apps/${accessId}`]: { id: accessId, type: 'self_hosted', domain: 'backoffice.mrsoftware.dk', aud: env.COMMERCIAL_ACCESS_AUDIENCE },
+      [`access/apps/${accessId}/policies`]: [{ decision: 'allow', include: [{ email: { email: env.COMMERCIAL_ALLOWED_EMAILS } }] }],
+      'workers/scripts/mrsoftware-commercial/settings': { bindings: [
+        { name: 'DB', type: 'd1', id: salesId }, { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
+        { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' }, ...(signingSecret ? [signingSecret] : []),
+      ] },
+    };
+    if (endpoint.endsWith('/query')) {
+      assert.equal(options.method, 'POST');
+      assert.match(JSON.parse(options.body).sql, /^SELECT name FROM sqlite_schema /);
+    } else assert.equal(options.method, 'GET');
+    if (endpoint.endsWith('/deployments')) return Response.json({ success: true, result: { deployments } });
+    if (endpoint.endsWith(`/versions/${previous}`)) return Response.json({ success: true, result: { id: previous, resources: { bindings: peer } } });
+    assert.ok(Object.hasOwn(evidence, endpoint), `Unexpected provider call to ${endpoint}`);
+    return Response.json({ success: true, result: evidence[endpoint] });
+  };
+}
+
+const configure = {
+  public: (settings, request) => websiteReleaseConfig(settings, { request }),
+  private: async (settings, request) => (await commercialPreflight(settings, { request })).config,
+};
+const environmentVars = config => Object.fromEntries(Object.entries(config.vars).filter(([name]) => name.startsWith('CMS_')));
+
+test('unconfigured releases explicitly turn CMS off while keeping the existing databases', async () => {
+  const website = await configure.public(env, () => assert.fail('An off website release makes no CMS provider reads'));
+  const commercial = await configure.private(env, provider({ signingSecret: null, peer: [] }));
+  assert.deepEqual(environmentVars(website), { CMS_PUBLIC_ENABLED: 'false' });
+  assert.deepEqual(environmentVars(commercial), {
+    CMS_BACKOFFICE_ENABLED: 'false', CMS_AUTHORING_ENABLED: 'false', CMS_PUBLISH_ENABLED: 'false',
+    CMS_EDITOR_SUBJECTS: '', CMS_PUBLISHER_SUBJECTS: '',
+  });
+  assert.deepEqual(website.d1_databases.map(binding => binding.binding), ['ELEVENLABS_INBOX']);
+  assert.deepEqual(commercial.d1_databases.map(binding => binding.binding), ['DB']);
+  assert.equal(commercial.secrets, undefined);
+});
+
+test('the owner workflows carry the shared D1 input and only their own CMS settings', async () => {
+  for (const [file, variables] of [
+    ['deploy.yml', ['CMS_PUBLIC_ENABLED']],
+    ['deploy-commercial.yml', ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS']],
+  ]) {
+    const workflow = await readFile(path.join(root, '.github/workflows', file), 'utf8');
+    const cms = [...workflow.matchAll(/^ +((?:EDITORIAL_CMS|CMS)_\w+): \$\{\{ vars\.(\w+) \}\}$/gm)].map(([, name, variable]) => {
+      assert.equal(name, variable);
+      return name;
+    });
+    assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', ...variables]);
+    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY/);
+  }
+});
+
+test('CMS release preflight requires a dedicated migrated D1 and rejects conflicting serving bindings', async () => {
+  for (const load of Object.values(configure)) {
+    await assert.rejects(load({ ...optIn, EDITORIAL_CMS_D1_DATABASE_ID: '' }, provider()), /valid dedicated/);
+    await assert.rejects(load(optIn, provider({ database: { uuid: editorialId, name: 'mrsoftware-sales' } })), /dedicated mrsoftware-editorial/);
+    await assert.rejects(load(optIn, provider({ database: { uuid: salesId, name: 'mrsoftware-editorial' } })), /dedicated mrsoftware-editorial/);
+    await assert.rejects(load(optIn, provider({ migrated: false })), /CMS migration/);
+    for (const peer of [[], [{ ...editorial, id: salesId }], [{ ...editorial, type: 'plain_text' }], [editorial, editorial]]) {
+      await assert.rejects(load(optIn, provider({ peer })), /same EDITORIAL_CMS database/);
+    }
+  }
+  await assert.rejects(configure.private({ ...optIn, EDITORIAL_CMS_D1_DATABASE_ID: salesId }, provider()), /separate release-owned/);
+  await assert.rejects(configure.public({ ...optIn, CMS_PUBLIC_ENABLED: 'TRUE' }, provider()), /must be true or false/);
+  const staged = { ...env, EDITORIAL_CMS_D1_DATABASE_ID: editorialId };
+  for (const load of Object.values(configure)) {
+    assert.ok((await load(staged, provider({ peer: [] }))).d1_databases.some(binding => binding.database_id === editorialId));
+    await assert.rejects(load(staged, provider({ peer: [{ ...editorial, id: salesId }] })), /same EDITORIAL_CMS database/);
+  }
+});
+
+test('every peer version with traffic must use the approved binding before public projection', async () => {
+  const request = provider();
+  await assert.rejects(configure.public(optIn, (url, options) => {
+    if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ versions: [
+      { version_id: previous, percentage: 90 }, { version_id: next, percentage: 10 },
+    ] }] } });
+    if (url.endsWith(`/versions/${next}`)) return Response.json({ success: true, result: { id: next, resources: { bindings: [] } } });
+    return request(url, options);
+  }), /same EDITORIAL_CMS database/);
+});
+
+test('backoffice requires separately named subjects and references an existing secret by name', async () => {
+  await assert.rejects(configure.private({ ...optIn, CMS_BACKOFFICE_ENABLED: 'false' }, provider()), /write switches require/);
+  await assert.rejects(configure.private({ ...optIn, CMS_EDITOR_SUBJECTS: '' }, provider()), /requires CMS_EDITOR_SUBJECTS/);
+  await assert.rejects(configure.private({ ...optIn, CMS_PUBLISHER_SUBJECTS: '' }, provider()), /requires CMS_PUBLISHER_SUBJECTS/);
+  for (const signingSecret of [null, { ...secret, type: 'plain_text' }]) {
+    await assert.rejects(configure.private(optIn, provider({ signingSecret })), /already have the CMS_CONFIRMATION_KEY secret binding/);
+  }
+  const settings = Object.defineProperty({ ...optIn, CMS_PUBLISH_ENABLED: 'false' }, 'CMS_CONFIRMATION_KEY', {
+    get() { assert.fail('The release must never read the secret value'); },
+  });
+  const config = await configure.private(settings, provider({ peer: [] }));
+  assert.equal(config.vars.CMS_EDITOR_SUBJECTS, 'site-editor');
+  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, 'site-publisher');
+  assert.deepEqual(config.secrets, { required: ['CMS_CONFIRMATION_KEY'] });
+  assert.equal(config.vars.CMS_CONFIRMATION_KEY, undefined);
+  assert.equal((await configure.public(optIn, provider())).secrets, undefined);
+});
+
+test('initial install keeps its old path and active CMS uses a staged commercial version', async () => {
+  const request = provider();
+  const initial = (url, options) => url.endsWith('/mrsoftware-commercial/settings')
+    ? Response.json({ success: false, errors: [{ code: 10007 }] }, { status: 404 }) : request(url, options);
+  const staged = await commercialPreflight({ ...env, COMMERCIAL_RELEASE_MODE: 'initial' }, { request: initial });
+  assert.equal(staged.config.vars.CMS_BACKOFFICE_ENABLED, 'false');
+  await assert.rejects(commercialPreflight({ ...optIn, COMMERCIAL_RELEASE_MODE: 'initial' }, { request: initial }), /versioned update/);
+});
+
+test('CMS staging preserves other commercial bindings including the sales voice ledger', async () => {
+  const config = {
+    name: 'mrsoftware-commercial', d1_databases: [{ binding: 'DB', database_id: salesId }],
+    durable_objects: { bindings: [{ name: 'SALES_VOICE_BUDGET', class_name: 'SalesVoiceBudget', script_name: 'mrsoftware-sales-voice-ledger' }] },
+    vars: { SALES_ASSISTANT_ACTIONS_ENABLED: 'true', SALES_VOICE_MONTHLY_USD: '50' },
+  };
+  const before = structuredClone(config);
+  await configureEditorialRelease(config, optIn, { request: provider(), currentBindings: [secret] });
+  assert.deepEqual(config.durable_objects, before.durable_objects);
+  assert.deepEqual(config.d1_databases.slice(0, 1), before.d1_databases);
+  for (const [name, value] of Object.entries(before.vars)) assert.equal(config.vars[name], value);
+});
+
+async function releaseFixture(t, which, patchVersion) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'editorial-release-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const writes = [];
+  let uploaded;
+  const isPublic = which === 'public';
+  const worker = isPublic ? 'mrsoftware' : 'mrsoftware-commercial';
+  let deployed = false;
+  const deps = {
+    authorize: async () => ({ pullRequest: 123 }),
+    preflight: settings => isPublic ? configure.public(settings, provider()) : commercialPreflight(settings, { request: provider() }),
+    readDeployments: async () => deployed ? [{ id: 'new', versions: [{ version_id: next, percentage: 100 }] }] : deployments,
+    run: async args => {
+      writes.push(args);
+      if (args[1] === 'upload') {
+        const config = args[args.indexOf('--config') + 1];
+        uploaded = JSON.parse(await readFile(config, 'utf8'));
+        return [{ type: 'version-upload', worker_name: worker, version_id: next }];
+      }
+      deployed = true;
+      return [{ type: 'version-deploy', worker_name: worker, deployment_id: 'new' }];
+    },
+    waitForVersion: async id => {
+      assert.equal(id, next);
+      const bindings = Object.entries(uploaded.vars).map(([name, text]) => ({ name, text, type: 'plain_text' }));
+      bindings.push(...uploaded.d1_databases.map(item => ({ name: item.binding, id: item.database_id, type: 'd1' })));
+      if (!isPublic) bindings.push(secret);
+      return { id, resources: { bindings: patchVersion(bindings) } };
+    },
+    deployVersion: async id => { deployed = true; writes.push(['promote', id]); return { id: 'new' }; },
+    readiness: async () => [], sleep: async () => {}, smoke: async () => [],
+    receiptPath: path.join(dir, 'receipt.json'), configPath: path.join(dir, 'commercial.json'),
+  };
+  return { writes, uploaded: () => uploaded, run: settings => (isPublic ? deployProduction : deployCommercial)({ ...settings, RUNNER_TEMP: dir }, deps) };
+}
+
+test('both release paths stop before changing traffic if the staged version loses its input', async t => {
+  for (const which of Object.keys(configure)) {
+    for (const patch of [
+      records => records.filter(binding => binding.name !== 'EDITORIAL_CMS'),
+      records => records.map(binding => binding.name === 'EDITORIAL_CMS' ? { ...binding, id: salesId } : binding),
+      records => records.map(binding => binding.name === (which === 'public' ? 'CMS_PUBLIC_ENABLED' : 'CMS_PUBLISHER_SUBJECTS') ? { ...binding, text: 'wrong' } : binding),
+      records => which === 'public' ? [...records, secret] : records.filter(binding => binding.name !== secret.name),
+    ]) {
+      const fixture = await releaseFixture(t, which, patch);
+      await assert.rejects(fixture.run(optIn), /Uploaded/);
+      assert.equal(fixture.writes.length, 1);
+      assert.equal(fixture.writes[0][1], 'upload');
+    }
+    const off = await releaseFixture(t, which, records => records.map(binding => binding.name === (which === 'public' ? 'CMS_PUBLIC_ENABLED' : 'CMS_BACKOFFICE_ENABLED') ? { ...binding, text: 'true' } : binding));
+    await assert.rejects(off.run(env), /Uploaded CMS flags/);
+    assert.equal(off.writes.length, 1);
+  }
+});
+
+async function isolatedWorkerSources(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'editorial-wrangler-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const project = path.join(dir, 'site');
+  const inputs = path.join(dir, 'inputs');
+  await Promise.all([mkdir(path.join(project, '.local'), { recursive: true }), mkdir(path.join(project, '.commercial-dist'), { recursive: true }), mkdir(inputs)]);
+  await Promise.all([
+    ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
+      'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'tools/prepare-dashboard.mjs', 'migrations/elevenlabs',
+    ].map(source => cp(path.join(root, source), path.join(project, source), { recursive: true })),
+    symlink(path.join(root, 'node_modules'), path.join(project, 'node_modules')),
+    writeFile(path.join(project, 'index.html'), '<h1>Synthetic company</h1>'),
+    writeFile(path.join(project, '.commercial-dist/index.html'), '<h1>Synthetic backoffice</h1>'),
+    writeFile(path.join(project, '.local/commercial-asset-policy.json'), '{"protectedAssets":[]}'),
+    writeFile(path.join(inputs, 'data.json'), '{"snapshotAt":"2026-12-01","projects":[{"completed":0,"remaining":0}],"portfolio":{"completed":0,"remaining":0}}'),
+    writeFile(path.join(inputs, 'graphs.json'), '{"repositories":[{}]}'),
+  ]);
+  return { dir, project, inputs };
+}
+
+test('pinned Wrangler dry-runs the two release bundles with the accepted CMS settings', { timeout: 45000 }, async t => {
+  const { dir, project, inputs } = await isolatedWorkerSources(t);
+  for (const which of Object.keys(configure)) {
+    const fixture = await releaseFixture(t, which, records => records);
+    assert.equal((await fixture.run(optIn)).state, 'verified');
+    assert.ok(!fixture.writes[0].includes('--secrets-file'));
+    const config = fixture.uploaded();
+    const relocate = original => path.join(project, path.relative(root, original));
+    config.main = relocate(config.main);
+    config.assets.directory = relocate(config.assets.directory);
+    if (config.build) config.build.cwd = relocate(config.build.cwd);
+    for (const database of config.d1_databases) database.migrations_dir = relocate(database.migrations_dir);
+    const configPath = path.join(dir, `${which}.json`);
+    await writeFile(configPath, JSON.stringify(config));
+    const args = [...fixture.writes[0]];
+    args[args.indexOf('--config') + 1] = configPath;
+    args.push('--dry-run', '--outdir', path.join(dir, `${which}-bundle`));
+    const output = execFileSync(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), ...args], {
+      cwd: project, encoding: 'utf8', timeout: 15000, env: {
+        PATH: process.env.PATH, XDG_CONFIG_HOME: dir, XDG_CACHE_HOME: dir, WRANGLER_SEND_METRICS: 'false',
+        DASHBOARD_SNAPSHOT_DIR: inputs, NO_COLOR: '1',
+      },
+    });
+    assert.match(output, /dry.run/i);
+    assert.match(output, /env\.EDITORIAL_CMS/);
+    assert.match(output, /mrsoftware-editorial/);
+    if (which === 'public') {
+      assert.match(output, /env\.ELEVENLABS_INBOX/);
+      assert.match(output, /env\.CMS_PUBLIC_ENABLED/);
+      assert.doesNotMatch(output, /CMS_(AUTHORING|PUBLISHER|BACKOFFICE|CONFIRMATION)/);
+    } else {
+      assert.match(output, /env\.DB/);
+      assert.match(output, /env\.CMS_EDITOR_SUBJECTS/);
+      assert.match(output, /env\.CMS_PUBLISHER_SUBJECTS/);
+      assert.doesNotMatch(output, /CMS_PUBLIC_ENABLED/);
+    }
+  }
+});
+
+// Preserve the two independently reviewed release additions together.
+test('CMS and Authy coexist without copying either private key into Worker vars', async () => {
+  const { authyCustomerFixture } = await import('./helpers/authy-customer.mjs');
+  const fixture = authyCustomerFixture();
+  const settings = { ...optIn, ...fixture.settings };
+  Object.defineProperty(settings, 'CMS_CONFIRMATION_KEY', { get() { assert.fail('Use the existing protected CMS binding, never its value'); } });
+  const config = await configure.private(settings, provider());
+  assert.deepEqual(config.d1_databases.map(binding => binding.binding), ['DB', 'EDITORIAL_CMS']);
+  assert.equal(config.vars.CMS_AUTHORING_ENABLED, 'true');
+  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, 'site-publisher');
+  assert.equal(config.vars.AUTHY_FEATURE_CLIENT_ID, fixture.settings.AUTHY_FEATURE_CLIENT_ID);
+  assert.equal(config.vars.AUTHY_FEATURE_CONNECTION_ID, fixture.settings.AUTHY_FEATURE_CONNECTION_ID);
+  assert.equal(config.vars.AUTHY_FEATURE_PRIVATE_JWK, undefined);
+  assert.equal(config.vars.CMS_CONFIRMATION_KEY, undefined);
+  assert.deepEqual(config.secrets.required, ['CMS_CONFIRMATION_KEY']);
+  assert.equal(fixture.state.exchanges, 0);
+});

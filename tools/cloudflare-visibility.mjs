@@ -9,7 +9,7 @@ export async function waitForWorkerVersion(env, worker, versionId, { request = f
       method: 'GET', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Cache-Control': 'no-cache' }, redirect: 'error', signal: AbortSignal.timeout(15000),
     });
     const body = await response.json();
-    if (response.ok && body.success && body.result?.id === versionId) return;
+    if (response.ok && body.success && body.result?.id === versionId) return body.result;
     const invisible = response.status === 404 && body.success === false && Array.isArray(body.errors) && body.errors.length > 0 && body.errors.every(error => error.code === 100146);
     if (!invisible) throw Error(`Uploaded Worker version could not be verified (HTTP ${response.status})`);
     if (attempt >= delays.length) throw Error('Uploaded Worker version is not visible; no traffic change was requested');

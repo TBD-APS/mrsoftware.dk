@@ -23,7 +23,7 @@ async function fixture(change = {}) {
     },
     smoke: async () => [{ url: 'https://mrsoftware.dk/', status: 200 }],
     readiness: async () => [{ url: 'https://demos.mrsoftware.dk/api/catalog', status: 200 }],
-    waitForVersion: async () => {},
+    waitForVersion: async () => ({ resources: { bindings: [{ name: 'CMS_PUBLIC_ENABLED', type: 'plain_text', text: 'false' }] } }),
     sleep: async () => {},
     receiptPath: join(dir, 'receipt.json'), ...change,
   };
