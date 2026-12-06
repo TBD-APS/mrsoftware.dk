@@ -64,16 +64,18 @@ function node(tag, value) {
   return element;
 }
 
-function renderDiff(container, before, after, language) {
-  const fields = [
+function changedFields(before, after) {
+  return [
     ['Overskrift', before.heading, after.heading],
     ['Fremhævet tekst', before.emphasis, after.emphasis],
     ['Knaptekst', before.cta.label, after.cta.label],
     ['Knappens link', before.cta.path, after.cta.path],
-  ];
+  ].filter(([, old, next]) => old !== next);
+}
+
+function renderDiff(container, before, after, language) {
   const list = document.createElement('dl');
-  for (const [label, old, next] of fields) {
-    if (old === next) continue;
+  for (const [label, old, next] of changedFields(before, after)) {
     const row = document.createElement('div');
     row.append(node('dt', label));
     for (const [caption, value] of [['Før', old], ['Efter', next]]) {
@@ -106,6 +108,27 @@ function renderCard(key, block, meta, empty) {
   hero.querySelector('img').alt = source.imageAlt;
 }
 
+function updateLocaleStates(revisionPreview) {
+  for (const button of localeButtons) {
+    const badge = button.querySelector('[data-locale-state]');
+    const language = button.dataset.locale;
+    const rendered = revisionPreview?.locales.find(item => item.locale === language);
+    if (!revisionPreview) {
+      badge.hidden = true;
+      button.removeAttribute('aria-description');
+      continue;
+    }
+    const count = rendered?.proposed
+      ? changedFields(rendered.published ?? baseline[language], rendered.proposed).length
+      : null;
+    const label = count === null ? 'Mangler' : count === 0 ? 'Uændret' : count === 1 ? '1 ændring' : `${count} ændringer`;
+    badge.textContent = label;
+    badge.dataset.state = count === null ? 'missing' : count ? 'changed' : 'unchanged';
+    badge.hidden = false;
+    button.setAttribute('aria-description', count === null ? 'Oversættelse mangler i revisionen' : label);
+  }
+}
+
 function render() {
   const localized = preview?.locales.find(item => item.locale === locale);
   const current = localized?.published ?? baseline[locale];
@@ -115,6 +138,7 @@ function render() {
   const approved = revision && revision === state.approvedRevision;
   $('live').href = locale === 'da' ? 'https://mrsoftware.dk/da/' : 'https://mrsoftware.dk/';
   for (const button of localeButtons) button.setAttribute('aria-pressed', String(locale === button.dataset.locale));
+  updateLocaleStates(preview);
   renderCard('current', current, localized?.published ? 'Udgivet CMS-revision' : 'Grundtekst i denne version', '');
   renderCard('proposed', proposal, published ? 'Udgivet revision' : approved ? 'Godkendt revision' : 'Gemt kladde',
     revision ? `Revisionen mangler ${locale === 'da' ? 'dansk' : 'engelsk'} tekst.` : 'En gemt CMS-kladde vises her.');
@@ -132,6 +156,7 @@ function render() {
 
 async function inspect(revision) {
   $('comparison').hidden = true;
+  updateLocaleStates(null);
   preview = revision ? await call('preview', { revision }) : null;
   if (preview && (preview.version !== state.version || preview.revision !== revision)) {
     requiresRefresh = true;
@@ -142,6 +167,7 @@ async function inspect(revision) {
 
 async function load(preferred = revisions.value) {
   $('comparison').hidden = true;
+  updateLocaleStates(null);
   $('revision-select').hidden = true;
   requiresRefresh = true;
   state = await call('read');
