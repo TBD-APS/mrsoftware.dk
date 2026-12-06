@@ -1,6 +1,10 @@
 (() => {
   const sheet = document.querySelector('[data-shippy-transition]');
-  if (!sheet || !('onpagereveal' in window)) return;
+  if (!sheet) return;
+  if (!('onpagereveal' in window)) {
+    sheet.media = 'not all';
+    return;
+  }
   const prefix = document.documentElement.lang === 'da' ? '/da' : '';
   const demo = prefix + '/demo/';
   const shippy = prefix + '/products/shippy/';
@@ -22,10 +26,9 @@
     return;
   }
 
-  if (location.pathname !== shippy || !document.referrer) return;
-  const source = new URL(document.referrer);
-  if (source.origin !== location.origin || source.pathname !== demo) return;
-  sheet.media = 'all';
+  if (location.pathname !== shippy) return;
+  // The receiving page opts in at first paint, then opts out after the
+  // incoming transition so unrelated links out of Shippy keep normal routing.
   window.addEventListener('pagereveal', event => {
     if (event.viewTransition) event.viewTransition.finished.then(disable, disable);
     else disable();
