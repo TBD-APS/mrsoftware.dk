@@ -171,8 +171,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
-          const websiteEditorial = env.CMS_BACKOFFICE_ENABLED === 'true' && editorialPermissions(env, actor.sub).length > 0;
-          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(websiteEditorial ? { websiteEditorial } : {}), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
+          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
         }
 
         if (path === '/api/backoffice/voice/session') {
@@ -375,7 +374,17 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
         if (!['GET', 'HEAD'].includes(request.method)) methodNotAllowed();
         if (!env.ASSETS || typeof env.ASSETS.fetch !== 'function') throw new HttpError(503, 'Site assets are unavailable. Please try again later.');
         const response = await env.ASSETS.fetch(request);
-        if (onPrivateHost) return protectedResponse(response, request.method === 'HEAD');
+        if (onPrivateHost) {
+          const page = protectedResponse(response, request.method === 'HEAD');
+          if (privatePath && request.method === 'GET' && page.ok && page.headers.get('Content-Type')?.startsWith('text/html') &&
+              env.CMS_BACKOFFICE_ENABLED === 'true' && editorialPermissions(env, actor.sub).length) {
+            for (const header of ['Content-Length', 'ETag', 'Last-Modified']) page.headers.delete(header);
+            return new HTMLRewriter().on('[data-website-editorial]', {
+              element(link) { link.removeAttribute('hidden'); },
+            }).transform(page);
+          }
+          return page;
+        }
         return request.method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response;
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 503;

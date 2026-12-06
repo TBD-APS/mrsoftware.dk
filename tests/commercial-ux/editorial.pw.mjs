@@ -113,7 +113,7 @@ test('editor compares the MCP draft in Danish and English and the publisher conf
   expect(await cms.read()).toMatchObject({ approvedRevision: null, publishedRevision: null });
 
   cms.signInAsPublisher();
-  await page.goto(browserOrigin + '/backoffice/');
+  await page.goto(browserOrigin + '/backoffice/seo/');
   await page.getByRole('link', { name: 'Webstedets indhold' }).click();
   await expect(proposed.getByRole('heading', { level: 3 })).toContainText(copy.da.heading);
   await page.getByText('Se ændrede felter', { exact: true }).click();
