@@ -38,7 +38,7 @@ const activePage = view => current === view ? 'page' : undefined;
         <div class="nav-more-menu" id="nav-more-menu" hidden>{sections.filter(([view]) => phoneMore.includes(view)).map(([view, name, route]) => <a href={route} data-section={view} aria-current={activePage(view)}>{name}</a>)}</div>
       </div>
     </nav>
-    <main id="main" aria-busy={ready ? 'false' : 'true'} tabindex="-1"><slot /></main>
+    <main id="main" aria-busy={ready ? 'false' : 'true'} data-ready={ready ? 'true' : undefined} tabindex="-1"><slot /></main>
     <footer class="workspace-footer">MR Software</footer>
     <script>import '../scripts/sales/navigation.mjs';</script>
   </body>

@@ -131,7 +131,7 @@ function subscribers() {
     el('p', { className: 'muted' }, 'Reference: ' + item.consentReference),
     item.unsubscribedAt ? null : action('Unsubscribe ' + item.email, () => run(() => apiJson(path + '/subscribers/' + item.id + '/unsubscribe', { method: 'POST', body: {} }), 'Subscriber suppressed.')),
   )));
-  return section('Subscribers', muted(state.activeSubscribers + ' active subscribers with documented opt-in.'), form, state.subscribers.length ? listing : muted('No subscribers yet.'));
+  return section('Subscribers', muted(state.activeSubscribers + ' active subscribers. Consent is documented for each subscriber.'), form, state.subscribers.length ? listing : muted('No subscribers yet.'));
 }
 function draw() {
   container.replaceChildren(

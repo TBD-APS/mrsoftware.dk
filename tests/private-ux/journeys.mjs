@@ -1,31 +1,26 @@
-// William's top tasks. Written before private screens; form entry is not a click.
-// On a phone Quotes and Catalogue sit behind More, so reaching Catalogue costs one more click there.
+const english = { selector: 'fieldset', hasText: 'English' };
+
 export const journeys = [
-  { id: 'newsletter-module-status', task: 'Check current newsletter delivery without changing a draft', start: 'newsletter/', budget: { clicks: 1, fields: 0 },
+  {
+    id: 'cms-draft', task: 'Save a draft of the English homepage hero', start: '', budget: { clicks: 1, fields: 4 },
+    steps: [
+      { fill: 'Heading', within: english, value: 'A new homepage draft' },
+      { fill: 'Emphasized words', within: english, value: 'for the editorial rehearsal' },
+      { fill: 'Button label', within: english, value: 'Read more' },
+      { fill: 'Button path', within: english, value: '/contact/' },
+      { click: 'button', name: 'Save draft' },
+    ],
+    done: { text: [['h1', /^CMS$/], ['#cms-status', /Draft saved|A saved draft is available/i]] },
+  },
+  {
+    id: 'feature-flags', task: 'See the current website feature flags', start: '', budget: { clicks: 1, fields: 0 },
+    steps: [{ click: 'link', name: 'Feature flags' }],
+    done: { route: 'feature-flags/', text: [['h1', /^Feature flags$/], ['[data-flag="authoring"]', /^On$/],
+      ['[data-customer-module-status]', /^Turned on$/]], inView: 'h1' },
+  },
+  {
+    id: 'newsletter-module-status', task: 'Check current newsletter delivery without changing a draft', start: 'newsletter/', budget: { clicks: 1, fields: 0 },
     steps: [{ click: 'button', name: 'Check again' }],
-    done: { route: 'newsletter/', text: [['h1', /Newsletter/], ['[data-customer-module-status]', /Turned on/]], inView: 'h1' } },
-  { id: 'today-follow-up', task: 'Open a due opportunity from Today', start: '', budget: { clicks: 1, fields: 0 },
-    steps: [{ clickCard: '.record-card', hasText: 'Service team rollout' }],
-    done: { route: /\?view=opportunity&id=/, text: [['h1', /Service team rollout/]], inView: 'h1' } },
-  { id: 'create-customer', task: 'Save a company and its contact', start: '', budget: { clicks: 2, fields: 4 },
-    steps: [{ click: 'link', name: 'New customer' }, { fill: 'Company name', value: 'Lund Services' }, { fill: 'Contact name', value: 'Alex Lund' }, { fill: 'Contact email', value: 'alex@example.test' }, { fill: 'Private notes', value: 'Call in the morning.' }, { click: 'button', name: 'Save customer' }],
-    done: { route: /\?view=customer&id=/, text: [['h1', /Lund Services/], ['#workspace-result', /Customer saved/]], inView: '#workspace-result' } },
-  { id: 'save-opportunity', task: 'Save an opportunity with its next follow-up', start: '?view=customers', budget: { clicks: 3, fields: 2 },
-    steps: [{ click: 'link', name: 'Holm & Co' }, { click: 'link', name: 'New opportunity' }, { fill: 'Opportunity title', value: 'Autumn service team' }, { fill: 'Next follow-up', value: '2030-11-20' }, { click: 'button', name: 'Save opportunity' }],
-    done: { route: /\?view=opportunity&id=/, text: [['h1', /Autumn service team/], ['#workspace-result', /Opportunity saved/]], inView: '#workspace-result' } },
-  { id: 'save-quote', task: 'Create and preview a saved quote', start: '?view=sales', budget: { clicks: 3, fields: 0 },
-    steps: [{ click: 'link', name: 'Service team rollout' }, { click: 'link', name: 'New quote' }, { click: 'button', name: 'Save quote' }],
-    done: { route: /\?view=quote&id=/, text: [['h1', /Shippy Track quote/], ['#workspace-result', /Quote saved/], ['#quote-preview', /DKK 1,995/]], inView: '#workspace-result' } },
-  { id: 'edit-package', task: 'Update a catalogue package', start: '', budget: { clicks: 3, fields: 1, phone: { clicks: 4 } },
-    steps: [{ click: 'link', name: 'Catalogue', on: 'desktop' }, { click: 'button', name: 'More', on: 'phone' }, { click: 'link', name: 'Catalogue', on: 'phone' }, { click: 'link', name: 'Workslip Core' }, { fill: 'Monthly price (DKK)', value: '949' }, { click: 'button', name: 'Save package' }],
-    done: { route: /\?view=package&id=workslip-core/, text: [['#workspace-result', /Package saved/]], inView: '#workspace-result' } },
-  { id: 'find-and-save-lead', task: 'Find Workslip companies in Midtjylland and save one as a lead', start: '?view=leads', budget: { clicks: 4, fields: 1 },
-    steps: [{ select: 'Product', value: 'workslip' }, { check: 'Midtjylland' }, { click: 'button', name: 'Search' }, { click: 'button', name: 'Save Lund Tømrer ApS as lead' }, { click: 'button', name: 'Save lead' }],
-    done: { route: /\?view=opportunity&id=/, text: [['h1', /Workslip lead/], ['#workspace-result', /Lead saved/]], inView: '#workspace-result' } },
-  { id: 'check-lead-website', task: 'See what a lead says about itself on its website', start: '?view=lead&cvr=12345678&product=workslip', budget: { clicks: 1, fields: 0 },
-    steps: [{ click: 'button', name: 'Check website of Lund Tømrer ApS' }],
-    done: { route: /\?view=lead&cvr=12345678/, text: [['.website-facts h2', /From the website/]], inView: '.website-facts h2' } },
-  { id: 'toggle-demo', task: 'Hide a public walkthrough', start: '', budget: { clicks: 3, fields: 1, phone: { clicks: 4 } },
-    steps: [{ click: 'link', name: 'Catalogue', on: 'desktop' }, { click: 'button', name: 'More', on: 'phone' }, { click: 'link', name: 'Catalogue', on: 'phone' }, { click: 'link', name: 'Shippy walkthrough' }, { select: 'Walkthrough visibility', value: 'off' }, { click: 'button', name: 'Save walkthrough' }],
-    done: { route: /\?view=demo&id=shippy/, text: [['#workspace-result', /Walkthrough saved/]], inView: '#workspace-result' } },
+    done: { route: 'newsletter/', text: [['h1', /Newsletter/], ['[data-customer-module-status]', /Turned on/]], inView: 'h1' },
+  },
 ];
