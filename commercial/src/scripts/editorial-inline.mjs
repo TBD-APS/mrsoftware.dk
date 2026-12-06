@@ -1,0 +1,176 @@
+import { ApiError } from './api.mjs';
+
+const textFields = {
+  'home-hero': [
+    ['#hero-heading > span', 'Overskrift', ['heading']],
+    ['#hero-heading > em', 'Fremhævet tekst', ['emphasis']],
+    ['.workflow-hero .hero-actions > a.button-primary', 'Knaptekst', ['cta', 'label']],
+  ],
+  'workslip-case': [
+    ['#results-heading', 'Overskrift', ['heading']],
+    ['#results .copy > p.lead', 'Brødtekst', ['body']],
+    ['#results .text-link > a', 'Linktekst', ['link', 'label']],
+  ],
+};
+const previewMediaPath = '/api/cms/v1/media/';
+const accept = { image: 'image/jpeg,image/png,image/webp', video: 'video/mp4' };
+const limit = { image: 10, video: 64 };
+const plain = value => value.replace(/\s+/gu, ' ').trim();
+const text = (doc, selector) => plain(doc.querySelector(selector)?.textContent ?? '');
+
+export function readInlineContent(doc, entry) {
+  const link = selector => {
+    const node = doc.querySelector(selector);
+    return node ? { label: plain(node.textContent), path: node.getAttribute('href') } : null;
+  };
+  if (entry === 'home-hero') return {
+    kind: 'hero', heading: text(doc, '#hero-heading > span'), emphasis: text(doc, '#hero-heading > em'),
+    cta: link('.workflow-hero .hero-actions > a.button-primary'),
+  };
+  return {
+    kind: 'story', heading: text(doc, '#results-heading'),
+    body: Array.from(doc.querySelectorAll('#results .copy > p.lead'), node => plain(node.textContent)).join(' '),
+    link: link('#results .text-link > a'),
+  };
+}
+
+export async function uploadInlineMedia(entry, kind, file) {
+  if (!accept[kind].split(',').includes(file.type)) throw new ApiError('', 415, 'media_unsupported');
+  if (file.size > limit[kind] * 1024 ** 2) throw new ApiError('', 413, 'media_too_large');
+  let response;
+  try {
+    response = await fetch(previewMediaPath + entry + '/' + kind, {
+      method: 'POST', credentials: 'same-origin', body: file, signal: AbortSignal.timeout(120_000),
+      headers: { 'Content-Type': file.type, 'X-Requested-With': 'MRSoftware', 'X-Upload-Length': String(file.size) },
+    });
+  } catch { throw new ApiError('Uploaden blev afbrudt. Vælg filen igen.'); }
+  const result = await response.json().catch(() => null);
+  if (!response.ok || typeof result?.key !== 'string') throw new ApiError('', response.status, result?.error?.code);
+  return result.key;
+}
+
+function displayMedia(doc, entry, locale, media) {
+  const hero = entry === 'home-hero';
+  const image = doc.querySelector(hero ? '.hero-media picture > img' : '#results .workslip-frame img');
+  if (image && media.image) {
+    for (const source of image.parentElement.querySelectorAll('source')) source.remove();
+    image.removeAttribute('srcset');
+    image.src = new URL(previewMediaPath + media.image.key, doc.location.origin).href;
+    image.alt = media.image.alt[locale];
+    if (!hero) doc.querySelector('#results .story-label')?.remove();
+  }
+  if (hero && media.video) {
+    const figure = doc.querySelector('.hero-media');
+    const video = figure.querySelector('video');
+    figure.dataset.heroVideo = new URL(previewMediaPath + media.video.key, doc.location.origin).href;
+    video.hidden = true;
+    video.removeAttribute('src');
+    video.removeAttribute('aria-describedby');
+    video.setAttribute('aria-label', locale === 'da' ? 'Forsidevideo' : 'Homepage video');
+    figure.querySelector('.hero-media-caption')?.remove();
+  }
+}
+
+function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
+  const hero = entry === 'home-hero';
+  const target = doc.querySelector(hero ? '.hero-media-frame' : '#results .workslip-frame');
+  if (!target) return;
+  const controls = doc.createElement('div');
+  controls.className = 'cms-inline-media';
+  target.appendChild(controls);
+  const button = (label, action) => {
+    const result = doc.createElement('button');
+    result.type = 'button';
+    result.textContent = label;
+    result.addEventListener('click', action);
+    controls.appendChild(result);
+    return result;
+  };
+  const altField = doc.createElement('label');
+  altField.className = 'cms-inline-alt';
+  altField.textContent = 'Alt-tekst';
+  const alt = doc.createElement('input');
+  alt.maxLength = 180;
+  altField.appendChild(alt);
+  target.after(altField);
+  const syncAlt = () => {
+    altField.hidden = !editor.media.image;
+    alt.value = editor.media.image?.alt[locale] ?? '';
+  };
+  alt.addEventListener('input', () => {
+    editor.media.image.alt[locale] = plain(alt.value);
+    target.querySelector('img').alt = editor.media.image.alt[locale];
+    changed();
+  });
+  for (const kind of hero ? ['image', 'video'] : ['image']) {
+    const input = doc.createElement('input');
+    input.type = 'file';
+    input.accept = accept[kind];
+    input.hidden = true;
+    controls.appendChild(input);
+    const choose = button(kind === 'image' ? 'Skift billede' : 'Skift video', () => {
+      if (!editor.busy) input.click();
+    });
+    input.addEventListener('change', async () => {
+      const [file] = input.files;
+      input.value = '';
+      if (!file || editor.busy) return;
+      choose.disabled = true;
+      try {
+        const key = await upload(kind, file);
+        if (!key) return;
+        editor.media[kind] = kind === 'image' ? { key, alt: { da: '', en: '' } } : { key };
+        displayMedia(doc, entry, locale, editor.media);
+        syncAlt();
+        changed();
+      } finally { choose.disabled = false; }
+    });
+  }
+  if (hero) button('Se video', () => {
+    const figure = target.closest('.hero-media');
+    const video = figure.querySelector('video');
+    video.src = figure.getAttribute('data-hero-video');
+    video.hidden = false;
+    video.play().catch(() => { /* Keep the browser's controls available. */ });
+  });
+  syncAlt();
+}
+
+export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload }) {
+  const css = doc.createElement('style');
+  css.textContent = `
+    [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
+    [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
+    .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .workslip-frame:has(.cms-inline-media) { position: relative; }
+    .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
+    .cms-inline-alt { display: flex; align-items: center; gap: 8px; padding: 8px 0; font: .85rem/1.4 system-ui; }
+    .cms-inline-alt[hidden] { display: none; }
+    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; font: inherit; }
+  `;
+  doc.head.appendChild(css);
+  const draft = editor.content[locale];
+  if (entry === 'workslip-case') Array.from(doc.querySelectorAll('#results .copy > p.lead')).slice(1).forEach(node => { node.hidden = true; });
+  for (const [selector, label, [field, child]] of textFields[entry]) {
+    const node = doc.querySelector(selector);
+    if (!node || draft[field] == null) continue;
+    node.textContent = child ? draft[field][child] : draft[field];
+    node.contentEditable = 'plaintext-only';
+    node.dataset.inlineField = '';
+    node.setAttribute('role', 'textbox');
+    node.setAttribute('aria-label', label);
+    node.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); node.blur(); }
+    });
+    node.addEventListener('input', () => {
+      const value = plain(node.textContent);
+      if (child) draft[field][child] = value;
+      else draft[field] = value;
+      changed();
+    });
+  }
+  if (canUpload) {
+    displayMedia(doc, entry, locale, editor.media);
+    addMediaControls(doc, entry, locale, editor, { upload, changed });
+  }
+}
