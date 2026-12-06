@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { audience as dashboardAudience } from '../dashboard/access.mjs';
 import { SALES_VOICE_PILOT_MAX_MS } from '../commercial/server/sales-voice-contract.mjs';
 import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
+import { configureEditorialRelease } from './editorial-release-config.mjs';
 
 export const commercialWorker = 'mrsoftware-commercial';
 export const salesVoiceLedgerWorker = 'mrsoftware-sales-voice-ledger';
@@ -113,6 +114,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   const existing = await read(`${base}/workers/scripts/${commercialWorker}/settings`, { missingWorker: true });
   const initial = env.COMMERCIAL_RELEASE_MODE === 'initial';
   if (initial && existing) throw Error('The commercial Worker already exists; inspect the collision before changing release mode');
+  if (initial && env.CMS_BACKOFFICE_ENABLED === 'true') throw Error('Enable CMS through the versioned update of the existing commercial Worker');
   let previous = null;
   if (!initial) {
     if (!existing || !Array.isArray(existing.bindings) || !existing.bindings.some(binding => binding.name === 'DB' && binding.type === 'd1' && binding.id === settings.databaseId) || !existing.bindings.some(binding => binding.name === 'DEMO_HOST' && binding.text === 'demos.mrsoftware.dk') || !existing.bindings.some(binding => binding.name === 'BACKOFFICE_HOST' && binding.text === 'backoffice.mrsoftware.dk')) throw Error('The existing Worker is not the approved commercial application');
@@ -142,6 +144,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     config.vars = { ...config.vars, ...settings.voiceVars };
     config.durable_objects = { bindings: [{ name: 'SALES_VOICE_BUDGET', class_name: 'SalesVoiceBudget', script_name: salesVoiceLedgerWorker }] };
   }
+  await configureEditorialRelease(config, env, { request, currentBindings: existing?.bindings });
   return { config, initial, previous };
 }
 
