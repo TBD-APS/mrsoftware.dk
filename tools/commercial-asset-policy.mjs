@@ -41,10 +41,8 @@ export async function writeCommercialAssetPolicy(directory, output) {
   const publicAssets = await dependencyGraph(directory, publicPages);
   const privateAssets = await dependencyGraph(directory, privatePages);
   const protectedAssets = [...privateAssets].filter(file => !publicAssets.has(file)).sort();
-  const editorialPage = '/backoffice/cms/index.html';
-  const editorialAssets = privatePages.includes(editorialPage)
-    ? [...await dependencyGraph(directory, [editorialPage])].filter(file => file !== editorialPage).sort()
-    : [];
+  const editorialPages = privatePages.filter(file => file.startsWith('/backoffice/cms/'));
+  const editorialAssets = [...await dependencyGraph(directory, editorialPages)].filter(file => !editorialPages.includes(file)).sort();
   await mkdir(path.dirname(output), { recursive: true });
   await writeFile(output, JSON.stringify({ protectedAssets, editorialAssets }, null, 2) + '\n');
 }

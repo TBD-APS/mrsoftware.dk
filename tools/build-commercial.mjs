@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { products, productRoutes, publicOrigin, recordRoutes } from '../commercial/src/data/scenarios.mjs';
 import { writeCommercialAssetPolicy } from './commercial-asset-policy.mjs';
+import { liveStylePrefix, liveTemplatePrefix } from '../cms/editorial-live-preview.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicDir = path.join(root, 'commercial/public');
@@ -146,6 +147,17 @@ export async function buildCommercial() {
   await verifyAuthyStandard();
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
+  for (const [locale, file] of [['da', 'da/index.html'], ['en', 'index.html']]) {
+    await save(diskPath(liveTemplatePrefix + locale + '.txt'), await readFile(path.join(root, file)));
+  }
+  // The frame shares the homepage styles and serves its fonts on the frame's origin.
+  const homepageStyle = (await readFile(path.join(root, 'css/site.css'), 'utf8'))
+    .replaceAll('/css/brand-tokens.css', './brand-tokens.css')
+    .replaceAll('/assets/fonts/', './fonts/')
+    .replaceAll('/assets/images/', 'https://mrsoftware.dk/assets/images/');
+  await save(diskPath(liveStylePrefix + 'site.css'), homepageStyle);
+  await cp(path.join(root, 'css/brand-tokens.css'), diskPath(liveStylePrefix + 'brand-tokens.css'));
+  await cp(path.join(root, 'assets/fonts'), diskPath(liveStylePrefix + 'fonts'), { recursive: true });
   // These assets belong to the authenticated host. Load the speech runtime only on explicit microphone activation.
   const runtime = path.join(outputDir, 'backoffice/analytics-runtime');
   const transformersEntry = fileURLToPath(import.meta.resolve('@huggingface/transformers'));

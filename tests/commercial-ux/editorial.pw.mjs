@@ -2,7 +2,7 @@ import { test as base, expect } from '@playwright/test';
 import { productionCommercial } from '../helpers/production-commercial.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
-const browserOrigin = 'https://editorial.example.test';
+const browserOrigin = workerOrigin;
 const path = '/backoffice/cms/';
 const documentKey = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
 const original = {
@@ -30,9 +30,9 @@ const test = base.extend({
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin },
         body: JSON.stringify(body),
       });
-      const read = async () => (await post('/api/cms/v1/read', editor, { document: documentKey })).json();
-      const draft = async (content, expectedVersion = null) => {
-        const args = { document: documentKey, content, expectedVersion, idempotencyKey: crypto.randomUUID() };
+      const read = async (document = documentKey) => (await post('/api/cms/v1/read', editor, { document })).json();
+      const draft = async (content, expectedVersion = null, document = documentKey) => {
+        const args = { document, content, expectedVersion, idempotencyKey: crypto.randomUUID() };
         const call = async args => {
           const response = await post('/mcp/cms', editor, {
             jsonrpc: '2.0', method: 'tools/call', id: 1, params: { name: 'cms_v1_draft', arguments: args },
@@ -71,7 +71,13 @@ const test = base.extend({
         }
         const responseHeaders = new Headers(response.headers);
         responseHeaders.delete('content-encoding');
-        await route.fulfill({ status: response.status, headers: Object.fromEntries(responseHeaders), body: Buffer.from(await response.arrayBuffer()) });
+        const bytes = Buffer.from(await response.arrayBuffer());
+        try {
+          await route.fulfill({ status: response.status, headers: Object.fromEntries(responseHeaders), body: bytes });
+        } catch (error) {
+          // A live update can cancel a previous frame's outstanding asset requests.
+          if (!String(error.message).includes('Route is already handled!')) throw error;
+        }
       });
       await use({
         ...app, editor, publisher, dispatch, read, draft, publishRequests,
@@ -83,6 +89,74 @@ const test = base.extend({
       for (const callback of cleanup) await callback();
     }
   },
+});
+
+test('live preview updates after an MCP draft and publishes exactly the reviewed revision', async ({ page, cms }, testInfo) => {
+  const livePath = '/backoffice/cms/live/';
+  expect((await cms.dispatch(livePath)).status).toBe(401);
+  expect((await cms.request(livePath, { jwt: cms.editor })).status).toBe(404);
+  expect((await cms.dispatch(livePath + 'templates/da.txt', cms.editor)).status).toBe(404);
+  const baseline = await cms.dispatch(livePath + 'frame?entry=home-hero&locale=da&version=', cms.editor);
+  expect(baseline.status).toBe(200);
+  expect(baseline.headers.get('cache-control')).toBe('private, no-store');
+  expect(await baseline.text()).not.toContain('<script');
+  await page.goto(browserOrigin + livePath);
+  const frame = page.frameLocator('#preview-frame');
+  const heading = frame.locator('#hero-heading');
+  await expect(heading).toContainText('Software til VVS');
+  await expect(page.getByRole('button', { name: 'Udgiv', exact: true })).toBeHidden();
+
+  const first = await cms.draft(withHeading('Live kladde fra MCP'));
+  await expect(heading).toContainText('Live kladde fra MCP', { timeout: 10_000 });
+  expect((await cms.dispatch(livePath + 'frame?entry=home-hero&locale=da&version=', cms.editor)).status).toBe(409);
+  expect((await cms.read()).publishedRevision).toBeNull();
+
+  cms.signInAsPublisher();
+  await page.reload();
+  await expect(heading).toContainText('Live kladde fra MCP');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  await expect(publish).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  await publish.click();
+  const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
+  await expect(dialog).toContainText('Live kladde fra MCP');
+  expect((await cms.read()).approvedRevision).toBeNull();
+
+  const newer = await cms.draft(withHeading('Nyeste kladde fra MCP'), first.version);
+  const confirm = dialog.getByRole('button', { name: 'Bekræft udgivelse' });
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read()).publishedRevision).toBeNull();
+  await expect(heading).toContainText('Nyeste kladde fra MCP', { timeout: 10_000 });
+
+  await publish.click();
+  await expect(dialog).toContainText('Nyeste kladde fra MCP');
+  cms.loseNextPublicationReceipt();
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toContainText('Prøv igen');
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(publish).toBeDisabled();
+  const final = await cms.read();
+  expect(final.publishedRevision).toBe(newer.revision);
+  expect(final.audit.filter(item => item.action === 'publish')).toHaveLength(1);
+  expect(cms.publishRequests).toHaveLength(2);
+  expect(cms.publishRequests[0]).toEqual(cms.publishRequests[1]);
+});
+
+test('live preview switches to the Workslip case and keeps a partial translation as a draft', async ({ page, cms }) => {
+  const story = { ...documentKey, entry: 'workslip-case' };
+  await cms.draft({ da: { kind: 'story', heading: 'Ny Workslip-case fra MCP', body: 'Kladde til casen.' } }, null, story);
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/cms/live/?entry=workslip-case');
+  const frame = page.frameLocator('#preview-frame');
+  await expect(frame.locator('#results-heading')).toHaveText('Ny Workslip-case fra MCP');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  await expect(publish).toBeDisabled();
+  await page.getByLabel('Sprog').selectOption('en');
+  await expect(frame.locator('#results-heading')).not.toHaveText('Ny Workslip-case fra MCP');
+  await expect(page.locator('#preview-status')).toContainText('ét sprog mangler');
+  expect((await cms.read(story)).publishedRevision).toBeNull();
 });
 
 test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {

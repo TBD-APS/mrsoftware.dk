@@ -66,9 +66,11 @@ async function probe(request) {
   }
   const privateChannels = ['/backoffice/feature-flags/', '/backoffice/youtube/', '/backoffice/newsletter/',
     '/api/backoffice/feature-flags', '/api/backoffice/youtube', '/api/backoffice/newsletter'];
-  for (const pathname of ['/backoffice/', ...privateChannels]) await read(demoOrigin + pathname, [404]);
-  for (const pathname of ['/', '/backoffice/', '/api/backoffice/session', ...privateChannels]) {
-    const response = await read(backofficeOrigin + pathname, [302, 303, 401, 403]);
+  const cmsPreview = ['/backoffice/cms/live/', '/backoffice/cms/live/frame'];
+  for (const pathname of ['/backoffice/', ...privateChannels, ...cmsPreview]) await read(demoOrigin + pathname, [404]);
+  for (const pathname of ['/', '/backoffice/', '/api/backoffice/session', ...privateChannels, ...cmsPreview]) {
+    // The CMS routes return 404 when the optional CMS is disabled.
+    const response = await read(backofficeOrigin + pathname, [302, 303, 401, 403, ...(cmsPreview.includes(pathname) ? [404] : [])]);
     if (!/no-store/i.test(response.headers.get('Cache-Control') ?? '')) throw Error('Private denial must not be cached');
     if ([302, 303].includes(response.status)) {
       const login = new URL(response.headers.get('Location'), backofficeOrigin);
