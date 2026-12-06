@@ -1,19 +1,466 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-06T06:20:09Z",
+  "checkedAt": "2026-12-06T16:54:31Z",
   "apps": {
-    "website": {
-      "status": "released",
-      "version": "1.12.0",
-      "publishedAt": "2026-12-06T00:26:17Z"
+    "authy": {
+      "status": "unreleased"
+    },
+    "boney": {
+      "status": "unreleased"
+    },
+    "donor-trust-network": {
+      "status": "unreleased"
+    },
+    "filey": {
+      "status": "unreleased"
+    },
+    "greeny": {
+      "status": "unreleased"
     },
     "guessy": {
       "status": "released",
       "version": "0.1.1",
       "publishedAt": "2026-12-04T12:27:50Z"
     },
+    "website": {
+      "status": "released",
+      "version": "1.15.0",
+      "publishedAt": "2026-12-06T16:53:14Z"
+    },
+    "platform": {
+      "status": "unreleased"
+    },
+    "producey": {
+      "status": "unreleased"
+    },
+    "roady": {
+      "status": "unreleased"
+    },
+    "saley": {
+      "status": "unreleased"
+    },
     "shippy": {
+      "status": "released",
+      "version": "0.1.1",
+      "publishedAt": "2026-12-06T16:38:07Z"
+    },
+    "shoppy": {
+      "status": "unreleased"
+    },
+    "speccy": {
+      "status": "unreleased"
+    },
+    "supporty": {
+      "status": "unreleased"
+    },
+    "tradey": {
+      "status": "unreleased"
+    },
+    "workslip": {
+      "status": "unreleased"
+    },
+    "zavn": {
       "status": "unreleased"
     }
+  },
+  "history": {
+    "guessy": [
+      {
+        "version": "0.1.1",
+        "publishedAt": "2026-12-04T12:27:50Z",
+        "notes": {
+          "da": [
+            "Startindhold er tydeligt markeret som eksempler.",
+            "Login bruger nu Authy i produktion."
+          ],
+          "en": [
+            "Starter content is clearly marked as examples.",
+            "Sign-in now uses production Authy."
+          ]
+        }
+      },
+      {
+        "version": "0.1.0",
+        "publishedAt": "2026-12-04T08:09:37Z",
+        "notes": {
+          "da": [
+            "Vælg mellem Quick, Classic og Marathon.",
+            "Byg og afprøv spil i editoren. Spillere kan deltage med en QR-kode.",
+            "Brug dansk diktering til at indtaste indhold."
+          ],
+          "en": [
+            "Choose from Quick, Classic and Marathon.",
+            "Build and rehearse games in the editor. Players can join with a QR code.",
+            "Use Danish dictation to enter content."
+          ]
+        }
+      }
+    ],
+    "website": [
+      {
+        "version": "1.15.0",
+        "publishedAt": "2026-12-06T16:53:14Z",
+        "notes": {
+          "da": [
+            "Statssiden samler repoernes aktuelle versioner, udgivelsesnoter og en klikbar graf.",
+            "Forsiden og kundehistorierne har nye illustrationer og bevægelige elementer.",
+            "Redaktører kan forhåndsvise og bekræfte ændringer af forsiden."
+          ],
+          "en": [
+            "The status page brings together repository versions, release notes and an interactive graph.",
+            "The homepage and customer stories have new illustrations and motion.",
+            "Editors can preview and confirm homepage changes."
+          ]
+        }
+      },
+      {
+        "version": "1.14.1",
+        "publishedAt": "2026-12-06T15:18:16Z",
+        "notes": {
+          "da": [
+            "Websitets topbilleder gøres klar i cachen ved udgivelse."
+          ],
+          "en": [
+            "Website hero images are warmed in the cache during releases."
+          ]
+        }
+      },
+      {
+        "version": "1.14.0",
+        "publishedAt": "2026-12-06T13:09:55Z",
+        "notes": {
+          "da": [
+            "Besøgende kan vælge, om Google-tags må indlæses.",
+            "Nyhedsbreve bruger kundernes konfigurerede moduler.",
+            "Kontrollen af CMS og websitets hastighed ved udgivelse er forbedret."
+          ],
+          "en": [
+            "Visitors can choose whether to enable Google tags.",
+            "Newsletter delivery uses each customer's configured modules.",
+            "Release checks for website performance and the CMS were improved."
+          ]
+        }
+      },
+      {
+        "version": "1.13.0",
+        "publishedAt": "2026-12-06T09:40:54Z",
+        "notes": {
+          "da": [
+            "Aktiverede CMS-indstillinger bevares, når websitet udgives."
+          ],
+          "en": [
+            "Enabled CMS settings carry through website releases."
+          ]
+        }
+      },
+      {
+        "version": "1.12.0",
+        "publishedAt": "2026-12-06T00:26:17Z",
+        "notes": {
+          "da": [
+            "Forsidernes topsektioner kan vise redaktionelle billeder."
+          ],
+          "en": [
+            "Public landing pages can display editorial images in their hero sections."
+          ]
+        }
+      },
+      {
+        "version": "1.11.0",
+        "publishedAt": "2026-12-05T23:43:12Z",
+        "notes": {
+          "da": [
+            "Websitets CMS er forbundet til den adgangsbeskyttede backoffice.",
+            "Google Tag Manager blev føjet til websitet."
+          ],
+          "en": [
+            "The website CMS is connected to the access-protected backoffice.",
+            "Google Tag Manager was added to the website."
+          ]
+        }
+      },
+      {
+        "version": "1.10.3",
+        "publishedAt": "2026-12-05T22:48:26Z",
+        "notes": {
+          "da": [
+            "Bekræftede demoforespørgsler kan nu tælles."
+          ],
+          "en": [
+            "Confirmed demo enquiries can now be counted."
+          ]
+        }
+      },
+      {
+        "version": "1.10.2",
+        "publishedAt": "2026-12-05T22:24:16Z",
+        "notes": {
+          "da": [
+            "Redaktionelt indhold vises, når den aktuelle CMS-udgivelse er godkendt."
+          ],
+          "en": [
+            "Editorial content is shown when the current CMS publication is valid."
+          ]
+        }
+      },
+      {
+        "version": "1.10.1",
+        "publishedAt": "2026-12-05T22:04:32Z",
+        "notes": {
+          "da": [
+            "Forbedrede adskillelsen mellem websitets offentlige sider og interne filer."
+          ],
+          "en": [
+            "Improved the separation between public website pages and internal files."
+          ]
+        }
+      },
+      {
+        "version": "1.10.0",
+        "publishedAt": "2026-12-05T21:04:13Z",
+        "notes": {
+          "da": [
+            "Tradeys juridiske side er tilgængelig via den opdaterede visning.",
+            "Kommercielle udgivelser bruger som standard grundpakken af medier."
+          ],
+          "en": [
+            "Updated delivery for the Tradey legal page.",
+            "Commercial releases use the base media set by default."
+          ]
+        }
+      },
+      {
+        "version": "1.9.0",
+        "publishedAt": "2026-12-05T20:04:54Z",
+        "notes": {
+          "da": [
+            "Websitet forklarer Authy og de produktsuiter, kunder selv kan konfigurere."
+          ],
+          "en": [
+            "The website explains Authy and customer-configured product suites."
+          ]
+        }
+      },
+      {
+        "version": "1.8.1",
+        "publishedAt": "2026-12-05T19:22:08Z",
+        "notes": {
+          "da": [
+            "Standardiserede genforsøg for websitets automatiske kontroller og udgivelser."
+          ],
+          "en": [
+            "Standardised retries in the website's automated checks and release workflow."
+          ]
+        }
+      },
+      {
+        "version": "1.8.0",
+        "publishedAt": "2026-12-05T16:51:44Z",
+        "notes": {
+          "da": [
+            "Juridiske sider har korte opsummeringer, og seks sider er skrevet i enklere sprog.",
+            "Prissiden viser tre faste Shippy-pakker."
+          ],
+          "en": [
+            "Legal pages have short summaries, and six pages use clearer language.",
+            "The pricing page shows three fixed Shippy packages."
+          ]
+        }
+      },
+      {
+        "version": "1.7.2",
+        "publishedAt": "2026-12-05T16:18:28Z",
+        "notes": {
+          "da": [
+            "Opdaterede websitets softwareafhængigheder."
+          ],
+          "en": [
+            "Updated website dependencies."
+          ]
+        }
+      },
+      {
+        "version": "1.7.1",
+        "publishedAt": "2026-12-05T12:57:34Z",
+        "notes": {
+          "da": [
+            "Forenklede de offentlige driftskontroller og fjernede udviklingsmiljøet fra statussiden."
+          ],
+          "en": [
+            "Simplified public service checks and removed the development environment from the status page."
+          ]
+        }
+      },
+      {
+        "version": "1.7.0",
+        "publishedAt": "2026-12-05T11:28:20Z",
+        "notes": {
+          "da": [
+            "Forsiden tager udgangspunkt i kundernes arbejdsgange, og det er tydeligere, hvordan man beder om en gennemgang.",
+            "Forbedrede kontrollen af CMS på både dansk og engelsk."
+          ],
+          "en": [
+            "The homepage leads with customer workflows and makes walkthrough requests clearer.",
+            "Improved checks for the Danish and English CMS pages."
+          ]
+        }
+      },
+      {
+        "version": "1.6.1",
+        "publishedAt": "2026-12-05T09:53:25Z",
+        "notes": {
+          "da": [
+            "Rettede en fejl, så statussiden igen kunne hente den daglige versionsoversigt."
+          ],
+          "en": [
+            "Fixed loading the daily release versions on the status page."
+          ]
+        }
+      },
+      {
+        "version": "1.6.0",
+        "publishedAt": "2026-12-05T00:18:16Z",
+        "notes": {
+          "da": [
+            "Gendannede den danske Workslip-indgang og tilføjede et direkte link til Shippy-demoen."
+          ],
+          "en": [
+            "Restored the Danish Workslip entry and linked directly to the Shippy demo."
+          ]
+        }
+      },
+      {
+        "version": "1.5.0",
+        "publishedAt": "2026-12-04T21:02:47Z",
+        "notes": {
+          "da": [
+            "Forsendelsesforløb vises tættere på de relevante kundesider."
+          ],
+          "en": [
+            "Shipment journeys appear closer to the relevant customer pages."
+          ]
+        }
+      },
+      {
+        "version": "1.4.0",
+        "publishedAt": "2026-12-04T20:06:10Z",
+        "notes": {
+          "da": [
+            "Tilføjede den daglige versionsoversigt til statussiden."
+          ],
+          "en": [
+            "Added the daily release overview to the status page."
+          ]
+        }
+      },
+      {
+        "version": "1.3.0",
+        "publishedAt": "2026-12-04T18:45:32Z",
+        "notes": {
+          "da": [
+            "Gjorde siden om sikkerhed og dataprivatliv enklere."
+          ],
+          "en": [
+            "Simplified the security and privacy page."
+          ]
+        }
+      },
+      {
+        "version": "1.2.0",
+        "publishedAt": "2026-12-04T17:23:12Z",
+        "notes": {
+          "da": [
+            "Workslip linker til kundehistorien om VVS.",
+            "Shippys historie viser, hvordan et spørgsmål om lagerlevering håndteres."
+          ],
+          "en": [
+            "Workslip links to the plumbing and heating customer story.",
+            "Shippy's story follows a warehouse delivery question."
+          ]
+        }
+      },
+      {
+        "version": "1.1.0",
+        "publishedAt": "2026-12-04T16:22:34Z",
+        "notes": {
+          "da": [
+            "Tilføjede kundehistorien om Workslip."
+          ],
+          "en": [
+            "Added the Workslip customer story."
+          ]
+        }
+      },
+      {
+        "version": "1.0.2",
+        "publishedAt": "2026-12-04T14:24:36Z",
+        "notes": {
+          "da": [
+            "Fjernede demomærker fra produktgennemgangene."
+          ],
+          "en": [
+            "Removed demo badges from the product walkthroughs."
+          ]
+        }
+      },
+      {
+        "version": "1.0.1",
+        "publishedAt": "2026-12-04T11:52:31Z",
+        "notes": {
+          "da": [
+            "Opdaterede en afhængighed i websitets udgivelsesforløb."
+          ],
+          "en": [
+            "Updated a dependency in the website release workflow."
+          ]
+        }
+      },
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-04T06:42:10Z",
+        "notes": {
+          "da": [
+            "Gjorde det lettere at finde produkter, kundehistorier og demoer fra forsiden.",
+            "Samlede farver og illustrationer på produktsiderne.",
+            "Tilføjede en visuel tidslinje til udviklingsplanen."
+          ],
+          "en": [
+            "Made products, customer stories and demos easier to find from the homepage.",
+            "Aligned product page colours and illustrations.",
+            "Added a visual planning timeline to the roadmap."
+          ]
+        }
+      }
+    ],
+    "shippy": [
+      {
+        "version": "0.1.1",
+        "publishedAt": "2026-12-06T16:38:07Z",
+        "notes": {
+          "da": [
+            "Opdaterede dokumentationen til udgivelse af Shippy."
+          ],
+          "en": [
+            "Updated Shippy's release documentation."
+          ]
+        }
+      },
+      {
+        "version": "0.1.0",
+        "publishedAt": "2026-12-06T15:05:22Z",
+        "notes": {
+          "da": [
+            "Kundeportalen viser de moduler, kunden har adgang til.",
+            "Anmeld transportskader og følg skadessagen i Shippy.",
+            "Del indkøbsordrer og ordreændringer med tilknyttede produkter."
+          ],
+          "en": [
+            "The customer portal shows the modules each customer can access.",
+            "Report shipment damage and follow the claim in Shippy.",
+            "Share purchase orders and order updates with connected products."
+          ]
+        }
+      }
+    ]
   }
 }
