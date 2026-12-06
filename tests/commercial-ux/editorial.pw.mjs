@@ -104,6 +104,8 @@ test('editor changes text and uploads new media on the homepage preview before s
   await preview.getByLabel('Alt-tekst').fill('Trailer ved rampen');
   await preview.locator('input[type="file"][accept="video/mp4"]').setInputFiles('assets/hero/editorial/home.dd5793f1f454.mp4');
   await expect(preview.locator('.hero-media')).toHaveAttribute('data-hero-video', /\/api\/cms\/v1\/media\/home-hero\/video\//);
+  await preview.getByRole('button', { name: 'Se video', exact: true }).click();
+  await expect(preview.locator('#hero-film')).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/video\//);
   expect((await cms.read()).draft).toBeNull();
   await page.getByLabel('Sprog').selectOption('en');
   await expect(heading).toHaveText('Software for plumbing');

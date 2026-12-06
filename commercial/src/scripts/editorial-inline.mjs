@@ -129,7 +129,12 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
   if (hero) button('Se video', () => {
     const figure = target.closest('.hero-media');
     const video = figure.querySelector('video');
-    video.src = figure.getAttribute('data-hero-video');
+    const uploaded = /^home-hero\/video\/[a-f0-9-]{36}$/.exec(editor.media.video?.key ?? '');
+    const bundled = /^\/assets\/hero\/editorial\/[a-z0-9.-]+\.mp4$/.exec(figure.dataset.heroVideo);
+    const source = uploaded ? new URL(previewMediaPath + uploaded[0], doc.location.origin).href
+      : bundled ? 'https://mrsoftware.dk' + bundled[0] : null;
+    if (!source) return;
+    video.src = source;
     video.hidden = false;
     video.play().catch(() => { /* Keep the browser's controls available. */ });
   });
@@ -141,12 +146,13 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
   css.textContent = `
     [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
     [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
+    #hero-heading [data-inline-field]:not(:focus) { outline: none; background: rgb(156 61 77 / 8%); border-radius: 4px; box-decoration-break: clone; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-    .workslip-frame:has(.cms-inline-media) { position: relative; }
+    .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
     .cms-inline-alt { display: flex; align-items: center; gap: 8px; padding: 8px 0; font: .85rem/1.4 system-ui; }
     .cms-inline-alt[hidden] { display: none; }
-    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; font: inherit; }
+    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #d5ccc8; border-radius: 6px; background: #fffaf5; color: #281e1c; font: inherit; }
   `;
   doc.head.appendChild(css);
   const draft = editor.content[locale];
