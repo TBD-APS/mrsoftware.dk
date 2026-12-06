@@ -95,6 +95,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html.js { scroll-behavior: smooth; }
 body {
   margin: 0;
+  padding-bottom: var(--tag-choice-space, 0px);
   color: var(--ink);
   background: var(--paper);
   font-size: var(--fs-body);
@@ -1176,3 +1177,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .authy-suite { margin-top: 3rem; }
 .authy-suite > h3 { font-size: clamp(1.5rem, 3vw, 2rem); }
 .authy-suite > p { max-width: 70ch; }
+
+/* Tag choice sits under the header (z-index 50) and above the page. The mobile menu paints with the header. */
+.tag-choice {
+  position: fixed;
+  z-index: 40;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  color: var(--ink);
+  background: var(--paper);
+  border-top: 1px solid var(--hairline-light);
+}
+.tag-choice p { margin: 0; max-width: 62ch; font-size: .875rem; line-height: 1.4; }
+.tag-choice a { text-decoration: underline; text-underline-offset: 3px; }
+.tag-choice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 720px) {
+  .tag-choice { flex-direction: column; align-items: stretch; }
+  .tag-choice-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .tag-choice-actions .button { width: 100%; padding-inline: 12px; }
+}

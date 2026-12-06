@@ -1,15 +1,32 @@
 (function () {
   'use strict';
-  // The public company site only. tradey.cloud and local tests stay without this container.
-  if (location.hostname === 'mrsoftware.dk') {
+  // The public company site only. Tags stay off until the visitor allows them.
+  var tagChoiceKey = 'mr-software-tag-choice';
+  var tagLoader = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+  function tagChoice() {
+    try { return window.localStorage.getItem(tagChoiceKey); }
+    catch (error) { return null; }
+  }
+  function rememberTagChoice(value) {
+    try {
+      window.localStorage.setItem(tagChoiceKey, value);
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+  function loadTagManager() {
+    if (location.hostname !== 'mrsoftware.dk' || tagChoice() !== 'allow') return;
+    if (document.querySelector('script[src="' + tagLoader + '"]')) return;
     var loader = document.createElement('script');
     loader.async = true;
-    loader.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+    loader.src = tagLoader;
     document.head.appendChild(loader);
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
   }
+  if (location.hostname === 'mrsoftware.dk' && tagChoice() === 'allow') loadTagManager();
   var root = document.documentElement;
   root.classList.add('js');
 
@@ -23,6 +40,45 @@
     var labels = window.MR_SOFTWARE_TRANSLATIONS || {};
     var translate = function (value) { return danish ? labels[value] || value : value; };
     var localizedAddress = function (value) { return danish && value.indexOf('/da/') !== 0 ? '/da' + value : value; };
+    if (location.hostname === 'mrsoftware.dk' && tagChoice() !== 'allow' && tagChoice() !== 'necessary') {
+      var region = document.createElement('div');
+      region.className = 'tag-choice';
+      region.setAttribute('role', 'region');
+      region.setAttribute('aria-label', translate('Google tags'));
+      var copy = document.createElement('p');
+      var policy = document.createElement('a');
+      policy.href = localizedAddress('/privacy-policy/');
+      policy.textContent = translate('Privacy policy');
+      copy.appendChild(document.createTextNode(translate('Google tags stay off until you allow them.') + ' '));
+      copy.appendChild(policy);
+      var actions = document.createElement('div');
+      actions.className = 'tag-choice-actions';
+      var fit = function () {
+        if (!region.isConnected) return;
+        document.documentElement.style.setProperty('--tag-choice-space', region.offsetHeight + 'px');
+      };
+      var choose = function (value, label, primary) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.className = primary ? 'button button-primary' : 'button button-secondary';
+        button.textContent = translate(label);
+        button.addEventListener('click', function () {
+          if (!rememberTagChoice(value)) return;
+          region.remove();
+          window.removeEventListener('resize', fit);
+          document.documentElement.style.removeProperty('--tag-choice-space');
+          if (value === 'allow') loadTagManager();
+        });
+        return button;
+      };
+      actions.appendChild(choose('necessary', 'Only necessary', false));
+      actions.appendChild(choose('allow', 'Allow', true));
+      region.appendChild(copy);
+      region.appendChild(actions);
+      document.body.appendChild(region);
+      fit();
+      window.addEventListener('resize', fit);
+    }
     var languageSwitch = document.querySelector('.language-switch');
     if (languageSwitch) {
       var languageAddress = languageSwitch.getAttribute('href');

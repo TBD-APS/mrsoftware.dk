@@ -13,6 +13,11 @@ export const runtimeStrings = ['tonne-km', 'See also', 'The offer', 'The job', '
   'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.',
   'We could not confirm your request. Please try again, or email us.',
   'Request received. Reference {reference}. We will reply by email.',
+  'Google tags',
+  'Google tags stay off until you allow them.',
+  'Allow',
+  'Only necessary',
+  'Privacy policy',
 ];
 const attributes = node => Object.fromEntries((node.attrs ?? []).map(item => [item.name, item.value]));
 const isMetadata = node => node.tagName === 'meta' && /description|title|image:alt|keywords/.test(attributes(node).name ?? attributes(node).property ?? '');
