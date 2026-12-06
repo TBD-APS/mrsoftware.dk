@@ -1,23 +1,16 @@
 ---
 import '../styles/backoffice.css';
-const { ready = false, title = 'Sales workspace' } = Astro.props;
+const { ready = false, title = 'Backoffice' } = Astro.props;
 const sections = [
-  ['today', 'Today', 'M3 11h18M5 4h14v16H5zM8 2v4m8-4v4'],
-  ['leads', 'Leads', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm10 17-5.2-5.2'],
-  ['customers', 'Customers', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-3.87M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m8-7.87a4 4 0 0 1 0 7.75'],
-  ['sales', 'Sales', 'M4 20V10m8 10V4m8 16v-7'],
-  ['quotes', 'Quotes', 'M14 2H4v20h16V8zM14 2v6h6M8 12h8m-8 4h8'],
-  ['catalogue', 'Catalogue', 'M3 4h7l2 2 2-2h7v16h-7l-2 2-2-2H3zM12 6v16'],
-  ['youtube', 'YouTube', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
-  ['newsletter', 'Newsletter', 'M3 5h18v14H3zM3 6l9 7 9-7'],
-  ['seo', 'SEO', 'M4 20h16M6 17v-4m6 4V8m6 9V4'],
+  ['cms', 'CMS', '/backoffice/', 'M14 2H4v20h16V8zM14 2v6h6M8 12h8m-8 4h8'],
+  ['feature-flags', 'Feature flags', '/backoffice/feature-flags/', 'M5 21V4m0 1c5-5 9 5 14 0v10c-5 5-9-5-14 0'],
+  ['newsletter', 'Newsletter', '/backoffice/newsletter/', 'M3 5h18v14H3zM3 6l9 7 9-7'],
+  ['youtube', 'YouTube', '/backoffice/youtube/', 'M3 5h18v14H3zM10 9l5 3-5 3z'],
+  ['seo', 'SEO', '/backoffice/seo/', 'M4 20h16M6 17v-4m6 4V8m6 9V4'],
 ];
-// On a phone the bar holds four sections and More.
-const phoneMore = ['quotes', 'catalogue', 'youtube', 'newsletter', 'seo'];
-const channelRoutes = { youtube: '/backoffice/youtube/', newsletter: '/backoffice/newsletter/', seo: '/backoffice/seo/' };
-const destination = view => channelRoutes[view] ?? `/backoffice/?view=${view}`;
-const activeChannel = Object.keys(channelRoutes).find(view => channelRoutes[view] === Astro.url.pathname);
-const activePage = view => activeChannel === view ? 'page' : undefined;
+const phoneMore = ['youtube', 'seo'];
+const current = sections.find(([, , route]) => route === Astro.url.pathname)?.[0];
+const activePage = view => current === view ? 'page' : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -32,24 +25,24 @@ const activePage = view => activeChannel === view ? 'page' : undefined;
     <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/geist-variable.woff2" as="font" type="font/woff2" crossorigin />
   </head>
-  <body class="sales-workspace">
+  <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="workspace-header">
-      <a class="workspace-brand" href="/backoffice/"><img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" /><span>Sales workspace</span></a>
+      <a class="workspace-brand" href="/backoffice/"><img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" /><span>Backoffice</span></a>
       <div class="workspace-header-actions">
         <a class="button secondary" href="/backoffice/cms/" lang="da" data-website-editorial hidden>Webstedets indhold</a>
         <span class="private-label">Private <span id="session-email"></span></span>
       </div>
     </header>
-    <nav class="workspace-nav" aria-label="Sales navigation">
-      {sections.map(([view, name, path]) => <a href={destination(view)} data-section={view} aria-current={activePage(view)} class={phoneMore.includes(view) ? 'nav-secondary' : undefined}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={path} /></svg><span>{name}</span></a>)}
+    <nav class="workspace-nav" aria-label="Backoffice">
+      {sections.map(([view, name, route, icon]) => <a href={route} data-section={view} aria-current={activePage(view)} class={phoneMore.includes(view) ? 'nav-secondary' : undefined}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon} /></svg><span>{name}</span></a>)}
       <div class="nav-more">
-        <button type="button" class="nav-more-toggle" aria-expanded="false" aria-controls="nav-more-menu" data-sections={phoneMore.join(' ')} aria-current={activeChannel ? 'page' : undefined}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg><span>More</span></button>
-        <div class="nav-more-menu" id="nav-more-menu" hidden>{sections.filter(([view]) => phoneMore.includes(view)).map(([view, name]) => <a href={destination(view)} data-section={view} aria-current={activePage(view)}>{name}</a>)}</div>
+        <button type="button" class="nav-more-toggle" aria-expanded="false" aria-controls="nav-more-menu" aria-current={phoneMore.includes(current) ? 'page' : undefined}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg><span>More</span></button>
+        <div class="nav-more-menu" id="nav-more-menu" hidden>{sections.filter(([view]) => phoneMore.includes(view)).map(([view, name, route]) => <a href={route} data-section={view} aria-current={activePage(view)}>{name}</a>)}</div>
       </div>
     </nav>
-    <main id="main" aria-busy={ready ? 'false' : 'true'} tabindex="-1"><slot /></main>
-    <footer class="workspace-footer">MR Software · Your customers, conversations and next steps.</footer>
+    <main id="main" aria-busy={ready ? 'false' : 'true'} data-ready={ready ? 'true' : undefined} tabindex="-1"><slot /></main>
+    <footer class="workspace-footer">MR Software</footer>
     <script>import '../scripts/sales/navigation.mjs';</script>
   </body>
 </html>

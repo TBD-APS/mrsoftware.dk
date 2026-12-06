@@ -72,19 +72,19 @@ async function serveEditorialUi(request, env, actor, permissions, path, isPage) 
     headers.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   }
   const asset = new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, headers });
-  if (!isHtml || request.method === 'HEAD') return asset;
+  if (!isHtml || request.method === 'HEAD' || typeof HTMLRewriter === 'undefined') return asset;
   return new HTMLRewriter().on('[data-editorial]', {
     element(element) {
       if (env.CMS_PUBLISH_ENABLED === 'true' && permissions.includes('publish')) element.setAttribute('data-can-publish', 'true');
     },
-  }).on('[data-sales-link]', {
+  }).on('[data-backoffice-link]', {
     element(element) {
       if (identitySettings(env).allowedEmails.has(actor.email)) element.removeAttribute('hidden');
     },
   }).transform(asset);
 }
 
-export function withEditorialBackoffice(next, editorialAssets) {
+export function withEditorialBackoffice(next, { editorialAssets = new Set(), siteOrigin = backofficeOrigin, authenticate = verifyAccess } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const isMcp = url.pathname === mcpPath;
@@ -92,15 +92,15 @@ export function withEditorialBackoffice(next, editorialAssets) {
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { path = url.pathname; }
     const isPage = [uiPath, uiPath.slice(0, -1), uiPath + 'index.html'].includes(path.toLowerCase());
-    const enabled = env.CMS_BACKOFFICE_ENABLED === 'true' && url.origin === backofficeOrigin && url.host === env.BACKOFFICE_HOST;
+    const enabled = env.CMS_BACKOFFICE_ENABLED === 'true' && url.origin === siteOrigin && url.host === env.BACKOFFICE_HOST;
     const isAsset = enabled && editorialAssets.has(path);
     if (!isMcp && !isApi && !isPage && !isAsset) return next(request, env, context);
     if (!enabled) return refuse('unknown_operation', 404);
     const origin = request.headers.get('Origin');
-    if (origin !== null && origin !== backofficeOrigin) return refuse('forbidden', 403);
-    const actor = await verifyAccess(request, env);
+    if (origin !== null && origin !== siteOrigin) return refuse('forbidden', 403);
+    const actor = await authenticate(request, env);
     const permissions = actor ? editorialPermissions(env, actor.sub) : [];
-    // Shared layout assets still use their ordinary access checks for sales users.
+    // Shared layout assets still use the standard backoffice access check.
     if (isAsset && !permissions.length) return next(request, env, context);
     if (!actor) return refuse('sign_in_required', 401);
     if (!permissions.length) return refuse('forbidden', 403);
@@ -112,7 +112,7 @@ export function withEditorialBackoffice(next, editorialAssets) {
     try {
       const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
       const { issuer, audience } = identitySettings(env);
-      const call = editorialOperations(env, { origin: backofficeOrigin, issuer, audience, subject: actor.sub, permissions });
+      const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond);
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));
     } catch (error) {

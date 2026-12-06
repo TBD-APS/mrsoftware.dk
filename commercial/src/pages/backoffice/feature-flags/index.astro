@@ -1,0 +1,37 @@
+---
+import PrivateLayout from '../../../layouts/PrivateLayout.astro';
+
+const flags = [
+  ['backoffice', 'CMS access', 'Open the website CMS and its editorial API.'],
+  ['authoring', 'CMS draft editing', 'Save drafts with an authorized editor account.'],
+  ['publishing', 'CMS publishing', 'Approve and publish revisions with an authorized publisher account.'],
+];
+---
+<PrivateLayout title="Feature flags">
+  <div class="page-heading"><h1>Feature flags</h1></div>
+  <p id="flags-status" role="status">Checking current settings…</p>
+  <section id="editorial-flags" class="workspace-section" aria-labelledby="editorial-flags-title" hidden>
+    <h2 id="editorial-flags-title">Website CMS</h2>
+    <dl class="editorial-flags">
+      {flags.map(([key, name, description]) => (
+        <div>
+          <dt>{name}</dt>
+          <dd class="muted">{description}</dd>
+          <dd data-flag={key} class="tag">Unknown</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+  <section id="customer-flags" class="workspace-section" aria-label="Customer feature flags"></section>
+  <noscript><p>Enable JavaScript to check feature flags.</p></noscript>
+  <script>import '../../../scripts/feature-flags.mjs';</script>
+</PrivateLayout>
+
+<style>
+  .editorial-flags { margin-block: var(--s2) 0; }
+  .editorial-flags > div { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: var(--s1) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+  .muted { grid-row: 2; }
+  .tag { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+</style>

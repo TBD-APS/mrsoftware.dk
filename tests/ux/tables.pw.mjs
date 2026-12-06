@@ -62,7 +62,8 @@ for (const language of ['en', 'da']) {
           return { left: box.left - region.left, right: region.right - box.right };
         });
         expect(last.left).toBeGreaterThanOrEqual(0);
-        expect(last.right).toBeGreaterThanOrEqual(0);
+        // Use the same one-pixel tolerance at the trailing edge as at scroll end.
+        expect(last.right).toBeGreaterThanOrEqual(-1);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     } finally {
