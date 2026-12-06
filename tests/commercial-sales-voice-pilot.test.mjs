@@ -90,7 +90,34 @@ test('provider preflight rejects native model, paid fallback, bursting, recordin
     change(invalid);
     assert.throws(() => assertMeteredSalesAgent(invalid, policy.agentId, policy.versionId, 'secret-reference', 250_000), /no-fallback/);
   }
-  assert.throws(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'other-reference', 250_000), /no-fallback/);
+  assert.throws(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'other-reference', 250_000), /failed: provider secret\)/);
+});
+
+test('provider preflight accepts the start node every agent has but rejects a real workflow', () => {
+  const fixture = {
+    agent_id: policy.agentId, version_id: policy.versionId, branch_id: 'agtbrch_fixture', main_branch_id: 'agtbrch_main',
+    platform_settings: { auth: { enable_auth: true }, call_limits: { bursting_enabled: false }, privacy: { record_voice: false } },
+    conversation_config: { conversation: { max_duration_seconds: 120, text_only: false }, agent: { language: 'da', prompt: {
+      llm: 'custom-llm', max_tokens: 160, knowledge_base: [], backup_llm_config: { preference: 'disabled' },
+      custom_llm: { url: SALES_VOICE_PROVIDER_BASE, model_id: SALES_VOICE_MODEL, api_type: 'chat_completions',
+        api_key: { secret_id: 'secret-reference' }, request_headers: { [SALES_VOICE_CONVERSATION_HEADER]: { variable_name: 'system__conversation_id' } } },
+    } } },
+    // The shape ElevenLabs returns for an agent that never had a workflow.
+    workflow: { edges: {}, nodes: { start_node: { type: 'start', position: { x: 0, y: 0 }, edge_order: [] } }, subgraphs: {}, frames: {} },
+  };
+  assert.doesNotThrow(() => assertMeteredSalesAgent(fixture, policy.agentId, policy.versionId, 'secret-reference', 250_000));
+  const workflows = [
+    f => { f.workflow.nodes.start_node.edge_order = ['edge_1']; },
+    f => { f.workflow.edges = { edge_1: { source: 'start_node', target: 'node_1' } }; },
+    f => { f.workflow.nodes.node_1 = { type: 'override_agent', edge_order: [] }; },
+    f => { f.workflow.nodes = { node_1: { type: 'override_agent', edge_order: [] } }; },
+    f => { f.workflow.subgraphs = { sub_1: {} }; },
+  ];
+  for (const change of workflows) {
+    const invalid = structuredClone(fixture);
+    change(invalid);
+    assert.throws(() => assertMeteredSalesAgent(invalid, policy.agentId, policy.versionId, 'secret-reference', 250_000), /failed: workflow\)/);
+  }
 });
 
 test('the signed-in pilot cannot start or confirm outside the one labelled demo record', async t => {
