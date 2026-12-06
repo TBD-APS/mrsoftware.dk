@@ -25,6 +25,49 @@ test('The Danish story rail supports keyboard navigation without moving the page
   } finally { await app.close(); }
 });
 
+test('Homepage cases match the active title and open the story in the current language', async ({ page, context }, testInfo) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const phone = testInfo.project.name === 'phone';
+    const base = publicBase(app) + (phone ? 'da/' : '');
+    const carouselRequests = [];
+    page.on('request', request => {
+      const { pathname } = new URL(request.url());
+      if (['/js/story-carousel.js', '/css/home-story-carousel.css'].includes(pathname)) carouselRequests.push(pathname);
+    });
+    await page.goto(base);
+    await expect(page.locator('.hero-media img')).toBeVisible();
+    expect(carouselRequests).toHaveLength(0);
+    await page.goto(base + '#stories');
+    const gallery = page.locator('#stories');
+    const next = gallery.getByRole('button', { name: phone ? 'Næste historie' : 'Next story' });
+    const previous = gallery.getByRole('button', { name: phone ? 'Forrige historie' : 'Previous story' });
+    const active = gallery.locator('[data-story-current]');
+    const title = active.locator('.home-story-title');
+    await expect(next).toBeVisible();
+    expect(carouselRequests).toEqual(['/js/story-carousel.js', '/css/home-story-carousel.css']);
+    await expect(previous).toBeDisabled();
+    await expect(title).toHaveText(phone ? 'Tilbuddet' : 'The offer');
+    for (const name of phone ? ['Opgaven', 'Forsendelsen', 'Valgene'] : ['The job', 'The shipment', 'The choices']) {
+      await next.press('Enter');
+      await expect(title).toHaveText(name);
+      await expect(gallery.getByRole('status')).toHaveText(name);
+      await expect(title).toHaveCSS('animation-name', 'none');
+    }
+    await expect(next).toBeDisabled();
+    await expect(next).toBeFocused();
+    await previous.click();
+    await expect(title).toHaveText(phone ? 'Forsendelsen' : 'The shipment');
+    const poster = active.locator('img');
+    await expect.poll(() => poster.evaluate(img => img.naturalWidth)).toBe(phone ? 768 : 1120);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await active.click();
+    await expect(page).toHaveURL(base + 'stories/the-shipment/');
+  } finally { await app.close(); }
+});
+
 test('The illustrated Workslip handoffs remain readable with or without motion', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
@@ -60,5 +103,10 @@ test('All story links and the homepage poster work without JavaScript', async ({
     await expect(view.locator('.hero-media img')).toBeVisible();
     await expect(view.locator('.hero-media video')).toBeHidden();
     await expect(view.locator('.hero-media-play')).toBeHidden();
+    const gallery = view.locator('#stories');
+    await expect(gallery.locator('.story-carousel-controls')).toBeHidden();
+    const homepageStories = gallery.getByRole('link');
+    await expect(homepageStories).toHaveCount(4);
+    for (const link of await homepageStories.all()) await expect(link).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });

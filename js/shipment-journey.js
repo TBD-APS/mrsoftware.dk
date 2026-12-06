@@ -3,6 +3,7 @@ const journey = document.querySelector('.shipment-journey');
 if (journey) {
   const stages = [...journey.querySelectorAll('.shipment-stage')];
   const links = [...journey.querySelectorAll('.shipment-stage-nav a')];
+  const bar = journey.querySelector('.shipment-stage-bar');
   const ids = new Set(stages.map(stage => stage.id));
   const selectedStage = () => {
     const fragment = window.location.hash.slice(1);
@@ -21,7 +22,12 @@ if (journey) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (location.hash !== link.hash) history.pushState(null, '', link.hash);
-    showStage(selectedStage());
+    const id = selectedStage();
+    showStage(id);
+    const stage = document.getElementById(id);
+    if (stage.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1) {
+      stage.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
   });
 
   const sync = () => showStage(selectedStage());

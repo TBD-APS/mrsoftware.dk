@@ -237,6 +237,24 @@
 
     var observable = 'IntersectionObserver' in window;
 
+    // Load the homepage gallery as the visitor approaches the story links.
+    var storyPosters = document.querySelector('[data-story-posters]');
+    if (storyPosters) {
+      var loadStoryCarousel = function () {
+        import('/js/story-carousel.js').catch(function () { /* Keep the static story links. */ });
+      };
+      if (observable) {
+        var storyObserver = new IntersectionObserver(function (entries) {
+          if (!entries[0].isIntersecting) return;
+          storyObserver.disconnect();
+          loadStoryCarousel();
+        }, { rootMargin: '320px 0px' });
+        storyObserver.observe(storyPosters.closest('[data-story-carousel]'));
+      } else {
+        loadStoryCarousel();
+      }
+    }
+
     // A section can appear in the main menu and in the page's section links.
     var sectionLinks = new Map();
     document.querySelectorAll('.nav a[href]:not(.button), .section-nav a[href], .product-section-links a[href]').forEach(function (link) {
