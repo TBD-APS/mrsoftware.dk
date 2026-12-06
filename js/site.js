@@ -131,6 +131,20 @@
       fit();
       window.addEventListener('resize', fit);
     }
+    // Make skip and section links move keyboard focus, not just the viewport.
+    var focusDestination = function (target) {
+      if (!target || typeof target.focus !== 'function') return false;
+      if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      return document.activeElement === target;
+    };
+    var skipLink = document.querySelector('.skip-link[href="#main"]');
+    if (skipLink) skipLink.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var main = document.getElementById('main');
+      if (focusDestination(main) && location.hash === '#main') main.scrollIntoView();
+    });
+
     var languageSwitch = document.querySelector('.language-switch');
     if (languageSwitch) {
       var languageAddress = languageSwitch.getAttribute('href');
@@ -196,6 +210,8 @@
       var others = Array.prototype.filter.call(document.body.children, function (node) {
         return node !== header && node.tagName !== 'SCRIPT';
       });
+      // The logo and language switch are outside the mobile menu's focus loop too.
+      var headerExtras = header.querySelectorAll('.brand, .language-switch');
       var isOpen = function () { return nav.classList.contains('open'); };
       var setOpen = function (open) {
         nav.classList.toggle('open', open);
@@ -204,11 +220,24 @@
         toggle.setAttribute('aria-expanded', String(open));
         toggle.setAttribute('aria-label', open ? toggle.dataset.labelClose : toggle.dataset.labelOpen);
         others.forEach(function (node) { node.inert = open; });
+        headerExtras.forEach(function (node) { node.inert = open; });
       };
       nav.inert = !desktopMenu.matches;
       toggle.addEventListener('click', function () { setOpen(!isOpen()); });
       nav.addEventListener('click', function (event) {
-        if (event.target.closest('a')) setOpen(false);
+        var link = event.target.closest('a[href]');
+        if (!link || !isOpen() || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        var url = new URL(link.href);
+        var samePage = url.origin === location.origin && url.pathname === location.pathname && url.search === location.search;
+        var hadMenuFocus = nav.contains(document.activeElement);
+        setOpen(false);
+        var destination = samePage && url.hash && document.getElementById(url.hash.slice(1));
+        if (destination) {
+          focusDestination(destination);
+          if (location.hash === url.hash) destination.scrollIntoView();
+        } else if (hadMenuFocus) {
+          toggle.focus({ preventScroll: true });
+        }
       });
       document.addEventListener('keydown', function (event) {
         if (!isOpen()) return;
@@ -225,7 +254,15 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         else if (stops.indexOf(document.activeElement) === -1) { event.preventDefault(); first.focus(); }
       });
-      desktopMenu.addEventListener('change', function () { setOpen(false); });
+      desktopMenu.addEventListener('change', function () {
+        var active = document.activeElement;
+        setOpen(false);
+        if (!desktopMenu.matches && nav.contains(active)) toggle.focus({ preventScroll: true });
+        else if (desktopMenu.matches && active === toggle) {
+          var firstLink = nav.querySelector('a[href]');
+          if (firstLink) firstLink.focus({ preventScroll: true });
+        }
+      });
     }
 
     // Header gains a hairline and blur once the page has scrolled.
