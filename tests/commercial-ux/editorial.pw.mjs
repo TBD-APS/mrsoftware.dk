@@ -117,6 +117,7 @@ test('live preview updates after an MCP draft and publishes exactly the reviewed
   const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
   await expect(publish).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  expect((await page.getByRole('banner').boundingBox()).height).toBeLessThan(testInfo.project.name === 'phone' ? 136 : 74);
   await publish.click();
   const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
   await expect(dialog).toContainText('Live kladde fra MCP');
