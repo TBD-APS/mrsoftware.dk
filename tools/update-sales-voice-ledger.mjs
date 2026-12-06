@@ -141,8 +141,8 @@ export async function allowSecondSalesVoiceSession(env = process.env, {
     if (current.deploymentId !== previous.deploymentId || current.versionId !== previous.versionId ||
         currentCommercial.deploymentId !== commercial.deploymentId || currentCommercial.versionId !== commercial.versionId ||
         await verifyPreviousSession(read, namespaceId, voiceVars) !== objectId) throw Error('The serving voice setup changed during upload');
-    commercialSettings(env);
     await authorize();
+    commercialSettings(env);
     log(`Voice ledger candidate ${versionId}, rollback version ${previous.versionId}`);
     try {
       const deployment = await deploy(versionId);

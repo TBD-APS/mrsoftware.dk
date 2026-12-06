@@ -142,6 +142,11 @@ namespace and inherited secrets, then verifies that exact version at 100%.
 This choice updates the ledger alone. The already verified commercial version
 continues to serve the same approved pilot.
 
+An expired policy stops the retry before provider verification. The release
+checks the same expiry again after the final owner-authorization check and
+before promotion. A new window requires separate approval and a matching
+reviewed policy on both serving Workers.
+
 The existing ledger charges the original reservation in full and checks the
 same reviewed cap before the second session. A third admission is refused
 before the provider is called. If the upgrade needs rollback, use the exact

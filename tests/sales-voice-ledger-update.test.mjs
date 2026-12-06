@@ -135,3 +135,28 @@ test('voice retry release refuses missing owner approval, mismatched namespaces 
   await assert.rejects(allowSecondSalesVoiceSession({ ...env, GITHUB_ACTOR_ID: '123' }, dependencies), /explicit owner-approved/);
   assert.deepEqual(depsLog, []);
 });
+
+test('an expired pilot stops the retry before it reads serving ledger metadata', async () => {
+  const { env, dependencies, depsLog } = fixture();
+  const policy = JSON.parse(env.SALES_VOICE_REVIEWED_POLICY);
+  policy.validUntil = new Date(Date.now() - 1).toISOString();
+  await assert.rejects(allowSecondSalesVoiceSession({
+    ...env, SALES_VOICE_REVIEWED_POLICY: JSON.stringify(policy),
+  }, { ...dependencies, request: async () => assert.fail('An expired policy must stop before any provider request') }),
+  /requires a metered private pilot/);
+  assert.deepEqual(depsLog, ['authorize']);
+});
+
+test('the retry rechecks expiry after the final owner authorization', async t => {
+  const { env, dependencies, depsLog } = fixture();
+  const expiry = Date.parse(JSON.parse(env.SALES_VOICE_REVIEWED_POLICY).validUntil);
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const authorize = async () => {
+    const evidence = await dependencies.authorize();
+    if (depsLog.includes('upload')) now = expiry;
+    return evidence;
+  };
+  await assert.rejects(allowSecondSalesVoiceSession(env, { ...dependencies, authorize }), /requires a metered private pilot/);
+  assert.deepEqual(depsLog, ['authorize', 'upload', 'authorize']);
+});
