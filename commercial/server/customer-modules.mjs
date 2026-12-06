@@ -39,7 +39,14 @@ export function customerReaderSettings(env = {}) {
 }
 
 export function customerWorkspace(env) {
-  return customerReaderSettings(env)?.workspace ?? { applicationId: product, organization: null, registeredClient: null };
+  const unknown = { applicationId: product, organization: null, registeredClient: null };
+  try { return customerReaderSettings(env)?.workspace ?? unknown; }
+  catch (error) {
+    // Optional metadata configuration must never become native session admission.
+    // Reader requests and release preflight still validate the complete row.
+    if (!(error instanceof CustomerModuleError)) throw error;
+    return unknown;
+  }
 }
 
 /** The original Boney SDK owns assertion/exchange and feature validation.

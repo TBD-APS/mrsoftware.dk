@@ -1,5 +1,5 @@
 import { HttpError, isEmail, readJson, recordId } from './validation.mjs';
-import { requireNewsletterDelivery } from './customer-modules.mjs';
+import { requireNewsletterDelivery, CustomerModuleError } from './customer-modules.mjs';
 
 const maxRecipients = 25;
 const noStore = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -188,7 +188,10 @@ export async function handleNewsletter({ request, path, env, actor, onDemoHost, 
   } catch (error) {
     // No provider request has started. Release only this exact claim, retaining
     // the approval and advancing its revision. A retry still needs confirmation.
-    await updateCampaign(db, advance(claim, clock, { status: 'approved', delivery: null }), claim);
+    const restored = await updateCampaign(db, advance(claim, clock, { status: 'approved', delivery: null }), claim);
+    if (error instanceof CustomerModuleError) error.unsent = {
+      campaignId: restored.id, revision: restored.revision, status: restored.status, providerStarted: false,
+    };
     throw error;
   }
   try {

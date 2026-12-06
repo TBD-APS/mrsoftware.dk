@@ -13,7 +13,7 @@ import { byScore, toLead, usableCompany } from './leads.mjs';
 import { employeeBands, leadPresets } from '../shared/lead-presets.mjs';
 import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
-import { customerWorkspace, readCustomerFeatures } from './customer-modules.mjs';
+import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
 
 const productionIdentity = accessVerifier();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -377,7 +377,8 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
         return request.method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response;
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 503;
-        let response = json({ error: error instanceof HttpError ? error.message : 'Sales storage is unavailable. Please try again later.', ...(error instanceof HttpError && error.code ? { code: error.code } : {}) }, status);
+        let response = json({ error: error instanceof HttpError ? error.message : 'Sales storage is unavailable. Please try again later.',
+          ...(error instanceof CustomerModuleError ? { code: error.code, ...(error.unsent ? { unsent: error.unsent } : {}) } : {}) }, status);
         if (status === 429) response.headers.set('Retry-After', '3600');
         if (request.method === 'HEAD') response = protectedResponse(response, true);
         return allowCompanyEnquiry(request, response);

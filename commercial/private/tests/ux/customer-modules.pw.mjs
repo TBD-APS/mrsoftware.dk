@@ -117,3 +117,46 @@ test('a pending draft save keeps New draft disabled through a metadata pause and
     expect(saves).toBe(1); expect(await app.count('newsletter_campaigns')).toBe(1); expect(app.sends()).toBe(0);
   } finally { release?.(); await app.close(); }
 });
+
+test('a known unsent pause advances only the saved revision and a fresh confirmed retry sends once', async ({ page }) => {
+  const app = await site(); await approve(app);
+  try {
+    await page.goto(app.privateBase + 'backoffice/newsletter/');
+    await expect(page.locator('[data-customer-module-status]')).toHaveText('Turned on');
+    await page.getByRole('button', { name: 'Open Synthetic approved news' }).click();
+    const confirmation = page.getByLabel('I confirm delivery to the approved audience.');
+    await confirmation.check();
+    let reads = 0;
+    app.features.state.onRead = () => { if (++reads === 2) app.features.state.enabled = false; };
+    await page.getByRole('button', { name: 'Send newsletter', exact: true }).click();
+    await expect(page.locator('[data-customer-module-status]')).toHaveText('Turned off for this workspace');
+    await expect(page.getByRole('button', { name: 'Send newsletter', exact: true })).toBeDisabled();
+    expect(app.sends()).toBe(0);
+    const requiredFreshConfirmation = !await confirmation.isChecked();
+    app.features.state.onRead = null; app.features.state.enabled = true;
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(page.locator('[data-customer-module-status]')).toHaveText('Turned on');
+    expect(app.sends()).toBe(0);
+    await confirmation.uncheck(); await confirmation.check();
+    await page.getByRole('button', { name: 'Send newsletter', exact: true }).click();
+    await expect(page.getByText('Provider accepted the newsletter. Recipient delivery is not confirmed.', { exact: true })).toBeVisible();
+    expect(app.sends()).toBe(1); expect(await app.count('newsletter_campaigns')).toBe(1);
+    expect(requiredFreshConfirmation).toBe(true);
+    expect((await app.call('GET', '/api/backoffice/newsletter')).body.campaigns[0].status).toBe('accepted');
+    await expect(page.getByRole('button', { name: 'Send newsletter', exact: true })).toHaveCount(0);
+  } finally { await app.close(); }
+});
+
+test('malformed optional reader settings keep native drafts usable and close only delivery', async ({ page }) => {
+  const app = await site(); app.env.AUTHY_FEATURE_PRIVATE_JWK = '{}';
+  try {
+    await page.goto(app.privateBase + 'backoffice/newsletter/');
+    await expect(page.locator('[data-customer-module-status]')).toContainText('Status is unavailable');
+    await expect(page.getByRole('link', { name: 'Manage in Authy' })).toHaveCount(0);
+    await page.getByLabel('Subject', { exact: true }).fill('Core draft stays available');
+    await page.getByLabel('Email body', { exact: true }).fill('Native Access and draft storage do not depend on optional module setup.');
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.getByText('Draft saved. Nothing was sent.', { exact: true })).toBeVisible();
+    expect(await app.count('newsletter_campaigns')).toBe(1); expect(app.sends()).toBe(0);
+  } finally { await app.close(); }
+});

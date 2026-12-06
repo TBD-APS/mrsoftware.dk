@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(message, status = 0, code) { super(message); this.status = status; this.code = code; }
+  constructor(message, status = 0, code, unsent) { super(message); this.status = status; this.code = code; this.unsent = unsent; }
 }
 export async function apiJson(path, { method = 'GET', body, signal, timeoutMs = 15_000 } = {}) {
   const timeout = AbortSignal.timeout(timeoutMs);
@@ -13,6 +13,6 @@ export async function apiJson(path, { method = 'GET', body, signal, timeoutMs = 
   } catch { throw new ApiError('Could not connect. Please try again.'); }
   let result;
   try { result = await response.json(); } catch { throw new ApiError('The server could not complete the request. Please try again.', response.status); }
-  if (!response.ok) throw new ApiError(typeof result.error === 'string' ? result.error : 'Please try again.', response.status, result.code);
+  if (!response.ok) throw new ApiError(typeof result.error === 'string' ? result.error : 'Please try again.', response.status, result.code, result.unsent);
   return result;
 }

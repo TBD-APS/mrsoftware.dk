@@ -92,6 +92,7 @@ for (const outage of [false, true]) test('a pause after claim releases only a kn
   features.state.onRead = () => { if (features.state.reads === 2) { features.state.enabled = false; features.state.unavailable = outage; } };
   const denied = await app.call('POST', sendPath(item), confirm(item), options);
   assert.equal(denied.status, outage ? 503 : 403); assert.equal(sends, 0);
+  assert.deepEqual(denied.body.unsent, { campaignId: item.id, revision: item.revision + 2, status: 'approved', providerStarted: false });
   const retained = (await app.call('GET', base)).body.campaigns[0];
   assert.equal(retained.status, 'approved'); assert.equal(retained.revision, item.revision + 2); assert.equal(retained.delivery, null);
   assert.deepEqual(retained.approval, item.approval);
@@ -124,4 +125,19 @@ test('actual bundled Worker uses native signed Access and the original machine S
   assert.deepEqual(metadata.workspace, workspace); assert.equal(features.state.exchanges, 1);
   features.state.revoked = true;
   assert.equal((await app.request('/api/v1/features', { host: 'backoffice.mrsoftware.dk', jwt })).status, 503);
+});
+
+test('partial metadata configuration never blocks native core session or draft access', async t => {
+  const app = await createCommercialHarness(t);
+  for (const env of [{ AUTHY_FEATURE_CLIENT_ID: workspace.registeredClient }, { ...authyCustomerFixture().settings, AUTHY_FEATURE_PRIVATE_JWK: '{}' }]) {
+    const options = { env, host: app.env.BACKOFFICE_HOST };
+    const session = await app.call('GET', '/api/backoffice/session', undefined, options);
+    assert.equal(session.status, 200);
+    assert.deepEqual(session.body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
+    assert.equal((await app.call('GET', base, undefined, options)).status, 200);
+    assert.equal((await app.call('GET', '/api/backoffice/state', undefined, options)).status, 200);
+    const metadata = await app.call('GET', '/api/v1/features', undefined, options);
+    assert.equal(metadata.status, 503); assert.equal(metadata.body.code, 'authy_features_unavailable');
+    assert.throws(() => customerReaderSettings(env), CustomerModuleError);
+  }
 });

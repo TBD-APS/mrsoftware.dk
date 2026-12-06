@@ -17,6 +17,15 @@ function disabled(value) {
   for (const button of container.querySelectorAll('button, input, textarea, select')) button.disabled = value || button.dataset.locked === 'true' || button.dataset.moduleDenied === 'true';
 }
 async function refresh() { state = await apiJson(path); }
+function recoverUnsentRevision(error) {
+  const item = state?.campaigns.find(record => record.id === selected), unsent = error.unsent;
+  if (!item || item.status !== 'approved' || unsent?.campaignId !== item.id || unsent.status !== 'approved' ||
+      unsent.providerStarted !== false || !Number.isSafeInteger(unsent.revision) || unsent.revision !== item.revision + 2) return false;
+  // Update only the known-unsent CAS cursor. Keep mounted text, native edit locks
+  // and approval evidence; never redraw or retry a business/provider operation.
+  item.revision = unsent.revision;
+  return true;
+}
 async function run(callback, success) {
   if (busy) return;
   busy = true;
@@ -33,8 +42,13 @@ async function run(callback, success) {
     notice.focus();
   } catch (error) {
     if ([401, 403].includes(error.status) && !moduleDenial(error)) { loseAccess(error); return; }
-    if (moduleDenial(error)) await modules.refresh();
-    failure.textContent = error.message;
+    let unsent = false;
+    if (moduleDenial(error)) {
+      unsent = recoverUnsentRevision(error);
+      for (const input of container.querySelectorAll('[data-delivery-confirmation]')) input.checked = false;
+      await modules.refresh();
+    }
+    failure.textContent = (unsent ? 'Nothing was sent. ' : '') + error.message;
     failure.hidden = false;
   } finally { busy = false; disabled(false); }
 }
@@ -85,7 +99,7 @@ function editor() {
     if (item.status === 'approved') {
       out.append(muted('Approved for ' + item.approval.count + ' active subscribers. Editing the draft clears approval.'));
       if (state.sendingEnabled && item.approval.count > 0) {
-        const check = el('input', { type: 'checkbox', required: true });
+        const check = el('input', { type: 'checkbox', required: true, 'data-delivery-confirmation': true });
         const send = el('form', { className: 'workspace-form' }, el('label', {}, check, ' I confirm delivery to the approved audience.'), el('button', { type: 'submit', className: 'button', 'data-requires-saved': true, 'data-newsletter-send': true }, 'Send newsletter'));
         send.addEventListener('submit', event => {
           event.preventDefault();

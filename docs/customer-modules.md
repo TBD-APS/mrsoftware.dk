@@ -21,7 +21,9 @@ identity and allowed emails. Native origin checks and all record/revision rules
 still apply. Neither an Access subject/email nor a request field selects the
 Authy customer. The fixed deployment-owned mapping is separate from the human
 session. `/api/v1/features` is a private, no-store, GET-only metadata endpoint
-with no query or tenant override. This legacy HTTP application does not install
+with no query or tenant override. Missing or malformed reader settings leave the
+native session available with unknown module scope; only the optional module
+closes. Release preflight still rejects partial configuration. This legacy HTTP application does not install
 or claim an MCP endpoint.
 
 Only sending an approved newsletter needs the optional module. Public company
@@ -64,7 +66,11 @@ required even when Authy enables the module.
 
 If the second check denies a known unsent claim, a compare-and-swap restores its
 approval and advances the revision. No message has been submitted. Sending later
-requires the new revision and another explicit confirmation. Once a provider
+requires the new revision and another explicit confirmation. The known-unsent
+error carries only that campaign/revision cursor. The editor applies it only to
+the same approved campaign, retains mounted input and edit locks, clears the old
+confirmation and waits for a fresh explicit action; it never retries or redraws
+a draft because of metadata recovery. Once a provider
 request has started, the existing accepted receipt or uncertain hold is retained,
 including during a module pause. Recovery never replays that request. Receipt
 inspection is core recovery access, not a licensed delivery operation.
