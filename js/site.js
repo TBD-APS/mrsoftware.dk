@@ -248,7 +248,7 @@
           if (!entries[0].isIntersecting) return;
           storyObserver.disconnect();
           loadStoryCarousel();
-        }, { rootMargin: '200px 0px' });
+        }, { rootMargin: '320px 0px' });
         storyObserver.observe(storyPosters.closest('[data-story-carousel]'));
       } else {
         loadStoryCarousel();

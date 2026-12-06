@@ -1,16 +1,7 @@
-.hero-demo-link { display: contents; }
 .mini-demo-action .related-links > h2 {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-.hero-demo-link > a {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: 48px; padding: .8rem 1rem; border: 1px solid var(--hairline-dark-strong);
-  border-radius: var(--radius); color: var(--ink);
-  font: inherit; font-size: .875rem; font-weight: 600; text-decoration: none;
-}
-.hero-demo-link > a:hover { color: var(--accent); background: var(--rose); border-color: var(--accent); }
-.hero-demo-link > a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .mini-demo { border-bottom: 1px solid var(--hairline-light); scroll-margin-top: 6rem; }
 .mini-demo [hidden] { display: none !important; }
 .mini-demo h2 { font-size: var(--fs-heading); line-height: 1.15; }

@@ -4,6 +4,11 @@
   // The company website and dashboard share the same static deployment.
   if (window.location.hostname !== 'dashboard.mrsoftware.dk') return;
 
+  var stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = '/css/development-overview.css';
+  document.head.appendChild(stylesheet);
+
   function mount() {
     var main = document.querySelector('main');
     if (!main || document.getElementById('development-overview')) return;

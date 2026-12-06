@@ -20,16 +20,27 @@ function addStoryPosters(cards, template) {
   return true;
 }
 
-for (const carousel of document.querySelectorAll('[data-story-carousel]')) {
+function loadHomeStoryStyles() {
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = '/css/home-story-carousel.css';
+  return new Promise(resolve => {
+    sheet.addEventListener('load', () => resolve(true), { once: true });
+    sheet.addEventListener('error', () => resolve(false), { once: true });
+    document.head.append(sheet);
+  });
+}
+
+async function enhanceStoryCarousel(carousel) {
   const track = carousel.querySelector('[data-story-track]');
   const previous = carousel.querySelector('[data-story-previous]');
   const next = carousel.querySelector('[data-story-next]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const cards = [...track.children];
-  if (cards.length < 2) continue;
+  if (cards.length < 2) return;
 
   const posters = carousel.querySelector('[data-story-posters]');
-  if (posters && !addStoryPosters(cards, posters)) continue;
+  if (posters && (!(await loadHomeStoryStyles()) || !addStoryPosters(cards, posters))) return;
   const status = carousel.querySelector('[data-story-status]');
   let current = cards[0];
   if (status) current.dataset.storyCurrent = '';
@@ -72,3 +83,5 @@ for (const carousel of document.querySelectorAll('[data-story-carousel]')) {
   window.addEventListener('resize', updateCarousel);
   updateCarousel();
 }
+
+document.querySelectorAll('[data-story-carousel]').forEach(enhanceStoryCarousel);

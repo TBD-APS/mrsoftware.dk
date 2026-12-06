@@ -34,7 +34,8 @@ test('Homepage cases match the active title and open the story in the current la
     const base = publicBase(app) + (phone ? 'da/' : '');
     const carouselRequests = [];
     page.on('request', request => {
-      if (new URL(request.url()).pathname === '/js/story-carousel.js') carouselRequests.push(request.url());
+      const { pathname } = new URL(request.url());
+      if (['/js/story-carousel.js', '/css/home-story-carousel.css'].includes(pathname)) carouselRequests.push(pathname);
     });
     await page.goto(base);
     await expect(page.locator('.hero-media img')).toBeVisible();
@@ -46,7 +47,7 @@ test('Homepage cases match the active title and open the story in the current la
     const active = gallery.locator('[data-story-current]');
     const title = active.locator('.home-story-title');
     await expect(next).toBeVisible();
-    expect(carouselRequests).toHaveLength(1);
+    expect(carouselRequests).toEqual(['/js/story-carousel.js', '/css/home-story-carousel.css']);
     await expect(previous).toBeDisabled();
     await expect(title).toHaveText(phone ? 'Tilbuddet' : 'The offer');
     for (const name of phone ? ['Opgaven', 'Forsendelsen', 'Valgene'] : ['The job', 'The shipment', 'The choices']) {

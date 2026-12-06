@@ -46,59 +46,7 @@
   [data-story-carousel][data-carousel-ready] [data-story-track] { grid-auto-columns: 87%; }
 }
 
-.home-story-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--s1) var(--s3);
-}
-.home-story-heading h2 { margin-block-end: 0; }
-.home-story-heading .story-carousel-controls { margin-inline-start: auto; }
-.product-stories[data-carousel-ready] [data-story-track] {
-  display: grid;
-  grid-auto-columns: 100%;
-  scroll-snap-type: x mandatory;
-}
-.product-stories[data-carousel-ready] [data-story-track] > a {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  scroll-snap-align: start;
-  overflow: clip;
-  border: 1px solid var(--hairline-light);
-  border-radius: var(--radius);
-  background: var(--paper-raised);
-  color: var(--ink);
-  text-decoration: none;
-}
-.product-stories[data-carousel-ready] a:hover .home-story-title,
-.product-stories[data-carousel-ready] a:focus-visible .home-story-title { text-decoration: underline; }
-.product-stories [data-story-track] picture {
-  display: block;
-  overflow: hidden;
-  background: var(--paper);
-}
-.product-stories .story-card-image {
-  aspect-ratio: 16 / 7;
-  border-radius: 0;
-}
-.home-story-caption {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s2);
-  padding: var(--s1) var(--s2);
-  font: 500 clamp(1.3rem, 3vw, 2rem) / 1.2 var(--serif);
-}
-.home-story-caption > [aria-hidden] { font-family: var(--sans); }
-@media (max-width: 760px) {
-  .product-stories .story-card-image { aspect-ratio: 4 / 3; }
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .product-stories [data-story-current] .home-story-title { animation: story-title-arrival 200ms var(--ease) both; }
-  .product-stories .story-card-image { transition: transform 280ms var(--ease); }
-  .product-stories a:focus-visible .story-card-image { transform: scale(1.035); }
   /* Keep content visible even before the existing observer reports a section. */
   .js [data-reveal],
   .js [data-reveal].is-visible { opacity: 1; transform: none; transition: none; }
@@ -109,7 +57,6 @@
   .home .hero-media-frame img { animation: hero-arrival 1.6s var(--ease) both; }
 
   @media (hover: hover) and (pointer: fine) {
-    .product-stories a:hover .story-card-image { transform: scale(1.035); }
     .home .hero-actions .button { transition: translate 180ms var(--ease), background-color 180ms var(--ease); }
     .home .hero-actions .button:hover { translate: 0 -2px; }
     [data-story-carousel] .use { transition: translate 180ms var(--ease), border-color 180ms var(--ease); }
@@ -137,11 +84,6 @@
 @keyframes hero-arrival {
   from { transform: scale(1.035); }
   to { transform: none; }
-}
-
-@keyframes story-title-arrival {
-  from { opacity: .65; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
 }
 
 @keyframes section-arrival {
