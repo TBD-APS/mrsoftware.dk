@@ -90,6 +90,7 @@
   padding: var(--s1) var(--s2);
   font: 500 clamp(1.3rem, 3vw, 2rem) / 1.2 var(--serif);
 }
+.home-story-caption > [aria-hidden] { font-family: var(--sans); }
 @media (max-width: 760px) {
   .product-stories .story-card-image { aspect-ratio: 4 / 3; }
 }
