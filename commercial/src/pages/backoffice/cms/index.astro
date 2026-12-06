@@ -65,8 +65,8 @@ const documentKey = { scope: editorialScope, entry: 'home-hero' };
       </div>
       <div class="editorial-toolbar">
         <div class="editorial-locales" role="group" aria-label="Forhåndsvisningens sprog">
-          <button type="button" class="button" data-locale="da" aria-pressed="true">Dansk</button>
-          <button type="button" class="button" data-locale="en" aria-pressed="false" lang="en">English</button>
+          <button type="button" class="button" data-locale="da" aria-pressed="true">Dansk <span class="editorial-locale-state" data-locale-state aria-hidden="true" hidden></span></button>
+          <button type="button" class="button" data-locale="en" aria-pressed="false"><span lang="en">English</span> <span class="editorial-locale-state" data-locale-state aria-hidden="true" hidden></span></button>
         </div>
         <div class="editorial-tools">
           <div id="editorial-revision-select" hidden>

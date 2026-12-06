@@ -171,6 +171,8 @@ test('editor compares the MCP draft in Danish and English and the publisher conf
   const pageResponse = await page.goto(browserOrigin + path);
   expect(pageResponse.status()).toBe(200);
   expect(pageResponse.headers()['cache-control']).toBe('private, no-store');
+  await expect(page.getByRole('button', { name: 'Dansk' })).toHaveAccessibleDescription('1 ændring');
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAccessibleDescription('Uændret');
   const current = page.getByRole('article', { name: 'Nuværende' });
   const proposed = page.getByRole('article', { name: 'Forhåndsvisning' });
   await expect(current.getByRole('heading', { level: 3 })).toContainText(original.da.heading);
@@ -226,6 +228,21 @@ test('editor compares the MCP draft in Danish and English and the publisher conf
   expect(final.audit.filter(item => item.action === 'publish')).toHaveLength(1);
   await expect(current.getByRole('heading', { level: 3 })).toContainText(copy.da.heading);
   await expect(page.getByRole('button', { name: 'Udgiv revision' })).toBeHidden();
+});
+
+test('marks the missing language before switching the CMS preview', async ({ page, cms }) => {
+  await cms.draft({ da: { ...original.da, heading: 'Ny dansk topsektion' } });
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + path);
+  const danish = page.getByRole('button', { name: 'Dansk' });
+  const english = page.getByRole('button', { name: 'English' });
+  await expect(danish).toHaveAccessibleDescription('1 ændring');
+  await expect(english).toHaveAccessibleDescription('Oversættelse mangler i revisionen');
+  await expect(english.locator('[data-locale-state]')).toBeVisible();
+  await english.click();
+  await expect(page.getByText('Revisionen mangler engelsk tekst.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Godkend revision' })).toBeHidden();
+  expect(await cms.read()).toMatchObject({ approvedRevision: null, publishedRevision: null });
 });
 
 test('requires a new review after a concurrent change and preserves the newer draft', async ({ page, cms }) => {
