@@ -7,6 +7,7 @@ import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
 import { commercialPreflight, commercialWorker, commercialAccount, readCommercialDeployments, UUID } from './commercial-release-config.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment, visibilityPause } from './cloudflare-visibility.mjs';
+import { customerReaderSettings } from '../commercial/server/customer-modules.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -49,7 +50,8 @@ export async function deployCommercial(env = process.env, {
   const eligibility = await authorize();
   const prepared = await preflight(env);
   const config = structuredClone(prepared.config);
-  const mediaSecretsPath = config.r2_buckets?.some(bucket => bucket.binding === 'YOUTUBE_MEDIA') ? configPath + '.media-secrets.json' : null;
+  const customerReader = customerReaderSettings(env);
+  const mediaSecretsPath = config.r2_buckets?.some(bucket => bucket.binding === 'YOUTUBE_MEDIA') || customerReader ? configPath + '.media-secrets.json' : null;
   config.main = path.resolve(root, config.main);
   config.assets.directory = path.resolve(root, config.assets.directory);
   for (const database of config.d1_databases) database.migrations_dir = path.resolve(root, database.migrations_dir);
@@ -66,9 +68,14 @@ export async function deployCommercial(env = process.env, {
     await writeFile(configPath, JSON.stringify(config, null, 2), { mode: 0o600 });
     const common = ['--config', configPath, '--experimental-provision=false'];
     if (mediaSecretsPath) {
-      const key = env.ELEVEN_CREATIVE_API_KEY?.trim();
-      if (!key) throw Error('The protected ElevenLabs Image & Video key is required');
-      await writeFile(mediaSecretsPath, JSON.stringify({ ELEVEN_CREATIVE_API_KEY: key }), { mode: 0o600, flag: 'wx' });
+      const secrets = {};
+      if (config.r2_buckets?.some(bucket => bucket.binding === 'YOUTUBE_MEDIA')) {
+        const key = env.ELEVEN_CREATIVE_API_KEY?.trim();
+        if (!key) throw Error('The protected ElevenLabs Image & Video key is required');
+        secrets.ELEVEN_CREATIVE_API_KEY = key;
+      }
+      if (customerReader) secrets.AUTHY_FEATURE_PRIVATE_JWK = env.AUTHY_FEATURE_PRIVATE_JWK;
+      await writeFile(mediaSecretsPath, JSON.stringify(secrets), { mode: 0o600, flag: 'wx' });
       common.push('--secrets-file', mediaSecretsPath);
     }
     if (prepared.initial) {

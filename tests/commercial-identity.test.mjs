@@ -15,10 +15,10 @@ const token = (overrides = {}) => {
 };
 const session = (jwt, env = {}) => app.fetch(new Request('https://backoffice.mrsoftware.dk/api/backoffice/session', { headers: jwt ? { 'Cf-Access-Jwt-Assertion': jwt } : {} }), { ...commercialSettings, ...env });
 
-test('Signed RS256 Access identity exposes only the allowed email', async () => {
+test('Signed RS256 Access identity keeps the allowed email separate from customer metadata', async () => {
   const response = await session(await token());
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { email: 'william@example.test' });
+  assert.deepEqual(await response.json(), { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
 });
 

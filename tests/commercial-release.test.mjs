@@ -394,3 +394,43 @@ test('configured voice requires the reviewed USD 50 policy and the private ledge
   assert.equal(value.config.vars.SALES_VOICE_API_KEY, undefined);
   assert.equal(value.config.migrations, undefined);
 });
+
+test('Authy reader preflight rejects partial configuration before cloud reads and keeps private signing material out of Worker vars', async () => {
+  const { authyCustomerFixture } = await import('./helpers/authy-customer.mjs');
+  const { commercialPreflight } = await import('../tools/commercial-release-config.mjs');
+  const fixture = authyCustomerFixture();
+  let reads = 0;
+  await assert.rejects(commercialPreflight({ ...releaseEnv, AUTHY_FEATURE_CLIENT_ID: fixture.settings.AUTHY_FEATURE_CLIENT_ID }, { request: async () => { reads++; throw Error('no reads'); } }));
+  assert.equal(reads, 0);
+  const env = { ...releaseEnv, ...fixture.settings };
+  const result = await commercialPreflight(env, { request: cloudflareRead(env) });
+  assert.equal(result.config.vars.AUTHY_FEATURE_CLIENT_ID, fixture.settings.AUTHY_FEATURE_CLIENT_ID);
+  assert.equal(result.config.vars.AUTHY_FEATURE_CONNECTION_ID, fixture.settings.AUTHY_FEATURE_CONNECTION_ID);
+  assert.equal(result.config.vars.AUTHY_FEATURE_PRIVATE_JWK, undefined);
+  assert.doesNotMatch(JSON.stringify(result.config), /"d"|PRIVATE_JWK/);
+  const update = { ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update' };
+  await assert.rejects(commercialPreflight(update, { request: async (url, init) => url.endsWith('/settings') ? Response.json({ success: true, result: { bindings: [{ name: 'AUTHY_FEATURE_CLIENT_ID', text: fixture.settings.AUTHY_FEATURE_CLIENT_ID }] } }) : cloudflareRead(update)(url, init) }), /would remove the configured Authy customer reader/);
+});
+
+test('normal commercial version uploads put Authy private material only in an ephemeral secret file and always remove it', async t => {
+  const { authyCustomerFixture } = await import('./helpers/authy-customer.mjs');
+  const { deployCommercial } = await import('../tools/deploy-commercial.mjs');
+  const fixture = authyCustomerFixture(), env = { ...releaseEnv, ...fixture.settings };
+  const f = await commercialFixture(t);
+  f.deps.run = async args => {
+    assert.equal(args.includes('--secrets-file'), true);
+    const file = args[args.indexOf('--secrets-file') + 1];
+    const secret = JSON.parse(await readFile(file));
+    assert.deepEqual(Object.keys(secret), ['AUTHY_FEATURE_PRIVATE_JWK']);
+    assert.equal(secret.AUTHY_FEATURE_PRIVATE_JWK, fixture.settings.AUTHY_FEATURE_PRIVATE_JWK);
+    assert.doesNotMatch(await readFile(f.deps.configPath, 'utf8'), /PRIVATE_JWK/);
+    return [{ type: 'deploy', worker_name: 'mrsoftware-commercial', version_id: next }];
+  };
+  const result = await deployCommercial(env, f.deps);
+  assert.equal(result.state, 'verified');
+  assert.doesNotMatch(await readFile(f.deps.receiptPath, 'utf8'), /PRIVATE_JWK|"d"/);
+  await assert.rejects(readFile(f.deps.configPath + '.media-secrets.json'), /ENOENT/);
+  f.deps.run = async () => { throw Error('synthetic upload refused'); };
+  await assert.rejects(deployCommercial(env, f.deps), /No automatic retry/);
+  await assert.rejects(readFile(f.deps.configPath + '.media-secrets.json'), /ENOENT/);
+});

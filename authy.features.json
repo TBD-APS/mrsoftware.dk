@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "applicationId": "mrsoftware-website",
+  "features": [
+    {
+      "key": "newsletter-delivery",
+      "name": "Newsletter delivery",
+      "description": "Send explicitly approved newsletters to subscribers with documented consent.",
+      "group": "Newsletter",
+      "dependencies": [],
+      "customImplementation": false
+    }
+  ]
+}

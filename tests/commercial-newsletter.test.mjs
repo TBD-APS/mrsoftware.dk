@@ -4,6 +4,8 @@ import { createApplication } from '../commercial/server/application.mjs';
 import { sendViaResend } from '../commercial/server/newsletter.mjs';
 import { createCommercialHarness } from './helpers/commercial.mjs';
 
+import { authyCustomerFixture } from './helpers/authy-customer.mjs';
+
 const base = '/api/backoffice/newsletter';
 const envEnabled = { NEWSLETTER_SEND_ENABLED: 'true', NEWSLETTER_FROM_EMAIL: 'letters@example.test', NEWSLETTER_RESEND_API_KEY: 're_fixture' };
 const draft = { subject: 'A safer route', language: 'en', body: 'A new test newsletter.\nDo not send without permission.' };
@@ -44,9 +46,10 @@ test('newsletter drafts, approval and export stay private and send fails closed'
 
 test('approved send pins exact consented audience, prevents replay, and honours one-click suppression', async t => {
   const app = await createCommercialHarness(t);
-  const env = { ...app.env, ...envEnabled };
+  const features = authyCustomerFixture();
+  const env = { ...app.env, ...envEnabled, ...features.settings };
   const requests = [];
-  const service = createApplication({
+  const service = createApplication({ customerFeatureReader: features.reader,
     verifyIdentity: async () => ({ sub: 'fixture', email: 'william@example.test' }),
     newsletterSender: async (messages, options) => {
       requests.push({ messages, options });
@@ -95,9 +98,10 @@ test('approved send pins exact consented audience, prevents replay, and honours 
 
 test('provider timeout becomes uncertain without exposing recipient or allowing automatic retry', async t => {
   const app = await createCommercialHarness(t);
-  const env = { ...app.env, ...envEnabled };
+  const features = authyCustomerFixture();
+  const env = { ...app.env, ...envEnabled, ...features.settings };
   let attempts = 0;
-  const service = createApplication({ verifyIdentity: async () => ({ sub: 'fixture', email: 'william@example.test' }), newsletterSender: async () => { attempts++; throw Error('PRIVATE reader@example.test token potentially accepted'); } });
+  const service = createApplication({ customerFeatureReader: features.reader, verifyIdentity: async () => ({ sub: 'fixture', email: 'william@example.test' }), newsletterSender: async () => { attempts++; throw Error('PRIVATE reader@example.test token potentially accepted'); } });
   const post = async (route, body) => service.fetch(new Request('https://' + env.BACKOFFICE_HOST + route, { method: 'POST', headers: { Origin: 'https://' + env.BACKOFFICE_HOST, 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' }, body: JSON.stringify(body) }), env);
   await post(base + '/subscribers', optIn());
   const created = (await (await post(base + '/campaigns', draft)).json()).item;

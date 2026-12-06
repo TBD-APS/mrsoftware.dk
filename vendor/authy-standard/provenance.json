@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/TBD-APS/boney",
+  "source": "a1e181063992108739c877d23a178d0f53ab121a",
+  "release": "packages-2026.12.06",
+  "releaseId": 470922544,
+  "publicationRun": 47611789273,
+  "publicationConclusion": "success",
+  "releaseAssetSha256": "da8791339df233c5a60d195c28e46ba8016f80a1d4209165887d7d643b451fbe",
+  "manifestSha256": "6a8356da54cab4ef3e42b09ba626b1de67e446a4eeaf9e759c5cea52f2eaac20",
+  "selection": {
+    "ecosystem": "npm",
+    "id": "@mr-software/feature-flags",
+    "version": "0.3.0",
+    "file": "npm/mr-software-feature-flags-0.3.0.tgz",
+    "integrity": "sha512-wfLEkjyiaAn3UwO8baeH3LELigiuoBrEq53Vz4RaI/vnlvAvLeFN8GHAbAdWHS/2D41ruaKjH1stv9lWzS8ZxQ==",
+    "dependency": false
+  }
+}

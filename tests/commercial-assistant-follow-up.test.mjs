@@ -103,7 +103,7 @@ test('private sessions are default-off and require a selected open opportunity a
       } }),
     },
   };
-  assert.deepEqual((await h.call('GET', '/api/backoffice/session')).body, { email: 'william@example.test' });
+  assert.deepEqual((await h.call('GET', '/api/backoffice/session')).body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
   assert.equal((await h.call('POST', path, body)).status, 503);
   assert.equal((await h.call('POST', path, body, { env, host: h.env.DEMO_HOST })).status, 404);
   assert.equal((await h.call('POST', path, body, { env, omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
@@ -111,7 +111,7 @@ test('private sessions are default-off and require a selected open opportunity a
   assert.equal((await h.call('POST', path, { ...body, agentId: 'other' }, { env })).status, 400);
   assert.equal(calls, 0);
   const available = await h.call('GET', '/api/backoffice/session', undefined, { env });
-  assert.deepEqual(available.body, { email: 'william@example.test', salesVoice: true });
+  assert.deepEqual(available.body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null }, salesVoice: true });
   const session = await h.call('POST', path, body, { env });
   assert.equal(session.status, 200);
   assert.equal(session.headers.get('Cache-Control'), 'private, no-store');

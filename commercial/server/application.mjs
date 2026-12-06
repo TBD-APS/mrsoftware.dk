@@ -13,6 +13,7 @@ import { byScore, toLead, usableCompany } from './leads.mjs';
 import { employeeBands, leadPresets } from '../shared/lead-presets.mjs';
 import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
+import { customerWorkspace, readCustomerFeatures } from './customer-modules.mjs';
 
 const productionIdentity = accessVerifier();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -81,7 +82,7 @@ function monthlyCredits(env) {
   return cap;
 }
 
-export function createApplication({ verifyIdentity = productionIdentity, cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender } = {}) {
+export function createApplication({ verifyIdentity = productionIdentity, cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender, customerFeatureReader = readCustomerFeatures } = {}) {
   return {
     async fetch(request, env = {}) {
       try {
@@ -110,6 +111,13 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           const email = identity.email.toLowerCase();
           if (!settings.allowedEmails.has(email)) throw new HttpError(403, 'This account cannot access the sales workspace.');
           actor = { sub: identity.sub, email };
+        }
+
+        if (path === '/api/v1/features') {
+          if (!onPrivateHost) notFound();
+          if (request.method !== 'GET') methodNotAllowed();
+          if (url.search) throw new HttpError(400, 'Workspace modules do not accept query parameters.');
+          return json(await customerFeatureReader(env, request.signal));
         }
 
         if (path === '/api/catalog') {
@@ -162,7 +170,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
 
         if (path === '/api/backoffice/session') {
           if (request.method !== 'GET') methodNotAllowed();
-          return json({ email: actor.email, ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
+          return json({ email: actor.email, customerWorkspace: customerWorkspace(env), ...(salesVoiceAvailable(env, actor.email) ? { salesVoice: true } : {}) });
         }
 
         if (path === '/api/backoffice/voice/session') {
@@ -189,7 +197,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           return json(await createStore(env.DB).state());
         }
 
-        const newsletter = await handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite: () => requireJsonWrite(request, url), clock, send: newsletterSender });
+        const newsletter = await handleNewsletter({ request, path, env, actor, onDemoHost, requireWrite: () => requireJsonWrite(request, url), clock, send: newsletterSender, customerFeatureReader });
         if (newsletter) return actor ? protectedResponse(newsletter) : newsletter;
 
         if (path === '/api/backoffice/today') {
@@ -369,7 +377,7 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
         return request.method === 'HEAD' ? new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers }) : response;
       } catch (error) {
         const status = error instanceof HttpError ? error.status : 503;
-        let response = json({ error: error instanceof HttpError ? error.message : 'Sales storage is unavailable. Please try again later.' }, status);
+        let response = json({ error: error instanceof HttpError ? error.message : 'Sales storage is unavailable. Please try again later.', ...(error instanceof HttpError && error.code ? { code: error.code } : {}) }, status);
         if (status === 429) response.headers.set('Retry-After', '3600');
         if (request.method === 'HEAD') response = protectedResponse(response, true);
         return allowCompanyEnquiry(request, response);

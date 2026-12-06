@@ -26,7 +26,7 @@ test('built production Worker authorizes both approved users and attributes thei
     const jwt = await app.token({ sub, email });
     const session = await app.request('/api/backoffice/session', { host: 'backoffice.mrsoftware.dk', jwt });
     assert.equal(session.status, 200);
-    assert.deepEqual(await session.json(), { email: email.toLowerCase() });
+    assert.deepEqual(await session.json(), { email: email.toLowerCase(), customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
     assert.equal(session.headers.get('cache-control'), 'private, no-store');
     assert.equal((await app.request('/backoffice/', { host: 'backoffice.mrsoftware.dk', jwt })).status, 200);
     const today = await app.request('/api/backoffice/today?date=2030-11-20', { host: 'backoffice.mrsoftware.dk', jwt });
