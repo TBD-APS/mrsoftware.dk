@@ -57,7 +57,6 @@ do not use real customer data for the initial verification.
 
 ## Isolated production ledger rollout
 
-The owner-protected commercial workflow supports a default-off `voice_mode`.
 The first `configured` update additionally selects `provision_voice_ledger` to
 create the route-less `mrsoftware-sales-voice-ledger` Worker and its SQLite
 namespace. Its credential comes from Key Vault's `elevenlabs-backoffice-api-key`.
@@ -74,7 +73,8 @@ session cost under the approved USD 50 cap; model output and duration settings
 alone do not establish a billable USD bound. The initial deployment confirms
 the private Danish agent's 120-second limit and response limit using a GET; it
 does not mint a token. No fixture price or opening value is production evidence.
-Select `off` to publish without voice; it does not delete persisted holds.
+An explicit `disable` removes the commercial voice bindings and retains the
+ledger and its persisted holds.
 
 All callers use one durable ledger. The current pilot conservatively retains
 each full reservation, including unresolved holds across UTC month boundaries.
@@ -132,3 +132,28 @@ For one authorized pilot, use the microphone on the named demo opportunity,
 confirm the shown date, and verify the stored date and one audited write in
 Today. A provider failure or wrong tool shape is not a passed UAT. Keep
 normal access off until the real provider round trip and charges are verified.
+
+### One additional session on the same reviewed pilot
+
+The normal pilot admits one session per agent version. The owner can select
+`allow_second_voice_session` on a configured commercial **update** for an
+already approved retry. Keep the agent, version, original expiry, operator,
+demo opportunity and budget settings exactly as they are on the two serving
+Workers. Leave `provision_voice_ledger` off. The release verifies one ended
+controlled session and checks for active or uncertain reservations before
+upload and promotion. It uploads the ledger code with the same SQLite
+namespace and inherited secrets, then verifies that exact version at 100%.
+This choice updates the ledger alone. The already verified commercial version
+continues to serve the same approved pilot.
+
+An expired policy stops the retry before provider verification. The release
+checks the same expiry again after the final owner-authorization check and
+before promotion. A new window requires separate approval and a matching
+reviewed policy on both serving Workers.
+
+The existing ledger charges the original reservation in full and checks the
+same reviewed cap before the second session. A third admission is refused
+before the provider is called. If the upgrade needs rollback, use the exact
+previous ledger version recorded in the release log under the owner-approved
+rollback procedure. The original quota then applies against the same SQLite
+history, including any reservation made by the retry.

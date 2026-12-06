@@ -24,6 +24,10 @@ on:
         description: First deployment only; create the isolated sales voice ledger
         type: boolean
         default: false
+      allow_second_voice_session:
+        description: Approve one additional session on the existing reviewed voice pilot
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,6 +54,11 @@ jobs:
         run: node tools/release-eligibility.mjs
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Require a configured update for an explicit voice retry
+        if: inputs.allow_second_voice_session && (inputs.voice_mode != 'configured' || inputs.provision_voice_ledger || inputs.release_mode != 'update')
+        run: |
+          echo "::error::The explicit voice retry requires a configured update of the existing ledger."
+          exit 1
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - name: Retain company and commercial browser evidence
@@ -95,7 +104,7 @@ jobs:
           client-id: ${{ vars.COMMERCIAL_AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.COMMERCIAL_AZURE_TENANT_ID }}
           allow-no-subscriptions: true
-      - name: Verify the pinned metered agent and provision only if requested
+      - name: Verify the pinned metered agent and apply approved ledger changes
         if: inputs.voice_mode == 'configured'
         shell: bash
         run: |
@@ -108,6 +117,10 @@ jobs:
           printf '::add-mask::%s\n' "$key"
           if [[ "$SALES_VOICE_PROVISION" != "true" ]]; then
             SALES_VOICE_API_KEY="$key" node tools/prepare-sales-voice-ledger.mjs --verify-only
+            unset key
+            if [[ "$SALES_VOICE_ALLOW_SECOND_SESSION" == "true" ]]; then
+              node tools/update-sales-voice-ledger.mjs
+            fi
             exit 0
           fi
           SALES_VOICE_API_KEY="$key" node tools/prepare-sales-voice-ledger.mjs
@@ -132,10 +145,12 @@ jobs:
           SALES_VOICE_MONTHLY_USD: '50'
           SALES_VOICE_REVIEWED_POLICY: ${{ vars.SALES_VOICE_REVIEWED_POLICY }}
           SALES_VOICE_PROVISION: ${{ inputs.provision_voice_ledger }}
+          SALES_VOICE_ALLOW_SECOND_SESSION: ${{ inputs.allow_second_voice_session }}
           SALES_VOICE_PROVIDER_SECRET_ID: ${{ vars.SALES_VOICE_PROVIDER_SECRET_ID }}
           SALES_VOICE_CALLBACK_SECRET: ${{ secrets.SALES_VOICE_CALLBACK_SECRET }}
           WRANGLER_SEND_METRICS: 'false'
       - name: Verify resources, release the commercial Worker and run GET-only smoke
+        if: ${{ !inputs.allow_second_voice_session }}
         shell: bash
         run: |
           if [[ "$COMMERCIAL_MEDIA_MODE" != "base-only" && "$COMMERCIAL_YOUTUBE_MEDIA_BUCKET" == "mrsoftware-youtube-media" ]]; then
