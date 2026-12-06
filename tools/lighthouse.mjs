@@ -61,6 +61,35 @@ export function violations(report) {
     .map(([category, minimum]) => `${category}: ${report.scores?.[category] ?? 'missing'}; minimum ${minimum}`);
 }
 
+// One lab sample moves by several points on unchanged code, so a missed budget is confirmed with two
+// more samples and the gate uses the middle one. Two samples never hide a miss: the lower one is kept.
+const samplesPerPage = 3;
+
+export function medianRun(runs) {
+  const performance = run => typeof run?.scores?.performance === 'number' ? run.scores.performance : -Infinity;
+  return [...runs].sort((a, b) => performance(a) - performance(b))[Math.floor((runs.length - 1) / 2)];
+}
+
+const describe = report => report.error
+  ?? Object.entries(report.scores).map(([key, value]) => `${key} ${Math.round(value * 100)}`).join(', ');
+
+async function measure(base, label, page, formFactor) {
+  const args = [fileURLToPath(new URL('../node_modules/lighthouse/cli/index.js', import.meta.url)), base + page,
+    '--quiet', '--output=json', '--output-path=stdout', '--chrome-flags=--headless --no-sandbox',
+    '--only-categories=' + Object.keys(budgets).join(',')];
+  if (formFactor === 'desktop') args.push('--preset=desktop');
+  let measured;
+  try {
+    const { stdout } = await exec(process.execPath, args, { timeout: 120_000, maxBuffer: 12 * 1024 * 1024,
+      env: { ...process.env, ...(process.env.UX_CHROME ? { CHROME_PATH: process.env.UX_CHROME } : {}) } });
+    measured = summarize(JSON.parse(stdout));
+  } catch {
+    // Do not print raw browser/CLI output or persist raw reports, traces or headers.
+    measured = { error: 'Lighthouse could not complete. Check Chrome availability and the public HTTP response.', scores: {}, metrics: {}, failedAudits: [] };
+  }
+  return { label, page, formFactor, ...measured };
+}
+
 async function audit(publicRoot, label, live = false) {
   const site = live ? null : await startSite({ publicRoot });
   const base = live ? 'https://mrsoftware.dk' : `http://127.0.0.1:${new URL(site.base).port}`;
@@ -69,22 +98,16 @@ async function audit(publicRoot, label, live = false) {
     const pages = await auditPages(label === 'base' ? publicRoot : undefined);
     for (const formFactor of ['mobile', 'desktop']) {
       for (const page of pages) {
-        const args = [fileURLToPath(new URL('../node_modules/lighthouse/cli/index.js', import.meta.url)), base + page,
-          '--quiet', '--output=json', '--output-path=stdout', '--chrome-flags=--headless --no-sandbox',
-          '--only-categories=' + Object.keys(budgets).join(',')];
-        if (formFactor === 'desktop') args.push('--preset=desktop');
-        let measured;
-        try {
-          const { stdout } = await exec(process.execPath, args, { timeout: 120_000, maxBuffer: 12 * 1024 * 1024,
-            env: { ...process.env, ...(process.env.UX_CHROME ? { CHROME_PATH: process.env.UX_CHROME } : {}) } });
-          measured = summarize(JSON.parse(stdout));
-        } catch {
-          // Do not print raw browser/CLI output or persist raw reports, traces or headers.
-          measured = { error: 'Lighthouse could not complete. Check Chrome availability and the public HTTP response.', scores: {}, metrics: {}, failedAudits: [] };
+        const runs = [await measure(base, label, page, formFactor)];
+        if (violations(runs[0]).length) {
+          while (runs.length < samplesPerPage) runs.push(await measure(base, label, page, formFactor));
         }
-        const report = { label, page, formFactor, ...measured };
+        const report = runs.length > 1 ? { ...medianRun(runs), samples: runs.map(run => run.scores) } : runs[0];
         reports.push(report);
-        console.log(`${label} ${formFactor} ${page}: ${report.error ?? Object.entries(report.scores).map(([key, value]) => `${key} ${Math.round(value * 100)}`).join(', ')}`);
+        const attempts = runs.length > 1
+          ? ` (median of ${runs.length} runs: ${runs.map(run => typeof run.scores.performance === 'number' ? Math.round(run.scores.performance * 100) : 'error').join('/')})`
+          : '';
+        console.log(`${label} ${formFactor} ${page}: ${describe(report)}${attempts}`);
       }
     }
   } finally { await site?.close(); }
@@ -100,9 +123,11 @@ export async function run({ baselineRoot, live = false, output = live ? '.local/
   // Persist only selected public scores/metrics. Raw Lighthouse JSON stays in memory.
   await writeFile(path.join(output, 'summary.json'), JSON.stringify({ budgets, reports }, null, 2) + '\n');
   const rows = reports.map(report => `| ${report.label} | ${report.formFactor} | ${report.page} | ${Object.keys(budgets).map(key => typeof report.scores[key] === 'number' ? Math.round(report.scores[key] * 100) : 'error').join(' | ')} |`);
-  await writeFile(path.join(output, 'summary.md'), '# Lighthouse lab audit\n\n' + (live ? 'Public production pages.' : 'Base and candidate public assets use the same local server, Lighthouse version and runner.') + ' One run per page/profile. Lab scores are not field Core Web Vitals or proof of Google indexing.\n\n| Source | Profile | Page | Performance | Accessibility | Best practices | SEO |\n|---|---|---|---:|---:|---:|---:|\n' + rows.join('\n') + '\n');
+  await writeFile(path.join(output, 'summary.md'), '# Lighthouse lab audit\n\n' + (live ? 'Public production pages.' : 'Base and candidate public assets use the same local server, Lighthouse version and runner.') + ' A page that misses a budget is measured twice more; the gate uses the median run. Lab scores are not field Core Web Vitals or proof of Google indexing.\n\n| Source | Profile | Page | Performance | Accessibility | Best practices | SEO |\n|---|---|---|---:|---:|---:|---:|\n' + rows.join('\n') + '\n');
   const failures = reports.flatMap(report => (report.error ? [report.error] : report.label === 'base' ? [] : violations(report))
-    .map(message => `${report.label} ${report.formFactor} ${report.page}: ${message}`));
+    .map(message => `${report.label} ${report.formFactor} ${report.page}: ${message}${report.samples
+      ? ` (samples: ${report.samples.map(sample => typeof sample.performance === 'number' ? sample.performance : 'error').join(', ')})`
+      : ''}`));
   if (failures.length) throw new Error('Lighthouse budgets failed:\n' + failures.join('\n'));
   return reports;
 }

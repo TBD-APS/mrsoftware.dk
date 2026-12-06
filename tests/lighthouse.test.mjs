@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { auditPages, budgets, summarize, violations } from '../tools/lighthouse.mjs';
+import { auditPages, budgets, medianRun, summarize, violations } from '../tools/lighthouse.mjs';
 
 const result = () => ({ categories: Object.fromEntries(Object.keys(budgets).map(key => [key, { score: 1 }])), audits: {} });
 
@@ -55,4 +55,19 @@ test('failures retain selectors and query-free source identity for diagnosis', (
   assert.deepEqual(report.failedAudits[0].sources, [{ host: 'static.example.test', file: 'script.js', line: 7 },
     { host: 'example.test', file: 'main.js', line: 0, component: 'cloudflare-challenge' }]);
   assert.doesNotMatch(JSON.stringify(report), /do-not-copy|https:|snippet/);
+});
+
+test('a missed budget is gated on the median of three runs, never on the highest one', () => {
+  const sample = performance => ({ scores: { performance, accessibility: 1, 'best-practices': 1, seo: 1 } });
+  const low = sample(0.88), middle = sample(0.92), high = sample(0.95);
+  assert.equal(medianRun([low, middle, high]), middle);
+  assert.equal(medianRun([high, low, middle]), middle);
+  assert.equal(medianRun([low]), low);
+  // Two samples keep the lower score, so a confirmation cannot turn one miss into a pass.
+  assert.equal(medianRun([low, high]), low);
+  // An incomplete run is the weakest sample and cannot lift a completed one above the gate.
+  const incomplete = { error: 'Lighthouse could not complete.', scores: {} };
+  assert.equal(medianRun([incomplete, low, high]), low);
+  assert.equal(violations(medianRun([low, middle, high])).length, 0);
+  assert.deepEqual(violations(medianRun([low, incomplete, low])), ['performance: 0.88; minimum 0.9']);
 });
