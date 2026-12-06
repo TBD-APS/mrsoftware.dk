@@ -95,6 +95,11 @@ export const graph = {
       "href": "/da/demo/shippy/"
     },
     {
+      "id": "demo-shippy-card",
+      "title": "Shippy",
+      "href": "/da/demo/#demo-shippy-card"
+    },
+    {
       "id": "carrier-context",
       "title": "Integrationer til transportører",
       "href": "/da/integrations/#carriers"
@@ -377,6 +382,13 @@ export const graph = {
       {
         "id": "to:shippy-walkthrough",
         "toId": "shippy-walkthrough"
+      }
+    ],
+    "demo-shippy-card": [
+      {
+        "id": "to:shippy",
+        "toId": "shippy",
+        "label": "Se, hvordan Shippy virker"
       }
     ],
     "carrier-context": [

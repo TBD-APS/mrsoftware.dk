@@ -94,6 +94,11 @@
       "href": "/demo/shippy/"
     },
     {
+      "id": "demo-shippy-card",
+      "title": "Shippy",
+      "href": "/demo/#demo-shippy-card"
+    },
+    {
       "id": "carrier-context",
       "title": "Carrier integrations",
       "href": "/integrations/#carriers"
@@ -376,6 +381,13 @@
       {
         "id": "to:shippy-walkthrough",
         "toId": "shippy-walkthrough"
+      }
+    ],
+    "demo-shippy-card": [
+      {
+        "id": "to:shippy",
+        "toId": "shippy",
+        "label": "See how Shippy works"
       }
     ],
     "carrier-context": [

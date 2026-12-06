@@ -34,6 +34,8 @@ Contact and its enquiry form, the read-only demo detail views, the roadmap repor
 - The homepage now offers a 5.9-second silent edit of the public Workslip and Shippy clips. Its 421 kB download starts when a visitor plays it. The responsive poster remains the initial view.
 - The homepage, stories index and Workslip case use the existing reveal observer to animate visible content once. The stories index shows the four illustrated cases in a swipeable rail with keyboard controls and a static layout without JavaScript. The Workslip case keeps its overview in view on larger screens as the three handoffs scroll by. The site uses its native anchor scrolling and respects reduced motion.
 
+- The public menu shows the current page and the current section on Integrationer. Touch presses respond before release, and confirmed requests and sample approvals receive a short highlight. Shippy presents the existing stages as a sticky desktop walkthrough. The demo overview links directly to the Shippy product with a shared-image transition on supported browsers, and the Integrationer poster moves gently with scroll. The motion effects respect reduced motion.
+
 ## Verification
 
 - `npm run check:locales` checks that the Danish HTML matches the English source and translation catalogue. `npm test` covers the company site and commercial entry points. The editorial hero journey covers poster requests on desktop and phone, playback with reduced motion, keyboard activation and focus, a playback failure, and the no-JavaScript view. The Worker test checks cache headers and a video range response.

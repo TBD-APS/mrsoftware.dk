@@ -26,6 +26,8 @@
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/product-content.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/product-motion.css">
+  <link rel="stylesheet" href="/css/shippy-transition.css">
   <script src="/js/hero-media.js" defer></script>
   <script src="/js/site.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
@@ -113,7 +115,7 @@
             <div class="hero-media-frame">
               <picture>
                 <source media="(max-width: 760px)" srcset="/assets/hero/editorial/shippy-compact.2aba444127bf.webp" width="768" height="576">
-                <img src="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp" width="1120" height="700" alt="Illustration of a crane lifting a container at a freight terminal" decoding="async">
+                <img class="shippy-transition-image" src="/assets/hero/editorial/shippy-wide.e4cd20522e70.webp" width="1120" height="700" alt="Illustration of a crane lifting a container at a freight terminal" decoding="async" fetchpriority="high">
               </picture>
               <button class="button hero-media-play" data-mr-button="plain" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Play the short film</button>
               <video id="hero-film" aria-label="Workflow illustration" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
@@ -194,18 +196,24 @@
       </div>
     </section>
     <section class="section band-paper" aria-labelledby="ship-heading">
-      <div class="page-width">
-        <div class="section-head" data-reveal>
+      <div class="page-width shipment-story">
+        <div class="section-head">
           <p class="label">One shipment, step by step</p>
           <div class="section-copy">
             <h2 class="heading" id="ship-heading">From the purchase order to saved delivery.</h2>
             <p class="lead">An example of the portal workflow with example records. Booking is simulated; customs declarations and invoicing hand-off are not implemented.</p>
             <p class="shipment-context-link" data-link-list-from="shippy-shipment-context" data-link-list-heading=""><a href="/stories/the-shipment/#shipment-ready">Follow the goods from the supplier</a></p>
           </div>
+          <div class="shipment-progress" aria-hidden="true"><span></span></div>
         </div>
-        <figure class="flow-figure section-body" role="img" aria-label="Illustration with example records: a purchase order, review, simulated booking, documents, status and delivery." data-reveal>
-          <ol class="flow" aria-hidden="true"><li><span class="step-n">01</span><h3>Purchase order</h3><p>Create an order with sample goods and planned delivery.</p></li><li><span class="step-n">02</span><h3>Review</h3><p>The assigned forwarder approves the order.</p></li><li><span class="step-n">03</span><h3>Booking</h3><p>A simulated booking stores a walkthrough reference. Nothing goes to a carrier.</p></li><li><span class="step-n">04</span><h3>Documents</h3><p>Upload files and save links on the order.</p></li><li><span class="step-n">05</span><h3>Status</h3><p>Read saved milestones and distinguish planned delivery from an observation.</p></li><li><span class="step-n">06</span><h3>Delivery</h3><p>Record delivery in the walkthrough workflow.</p></li></ol>
-        </figure>
+        <ol class="shipment-stages" role="list" aria-labelledby="ship-heading">
+          <li data-reveal><span class="step-n" aria-hidden="true">01</span><div><h3>Purchase order</h3><p>Create an order with sample goods and planned delivery.</p></div></li>
+          <li data-reveal><span class="step-n" aria-hidden="true">02</span><div><h3>Review</h3><p>The assigned forwarder approves the order.</p></div></li>
+          <li data-reveal><span class="step-n" aria-hidden="true">03</span><div><h3>Booking</h3><p>A simulated booking stores a walkthrough reference. Nothing goes to a carrier.</p></div></li>
+          <li data-reveal><span class="step-n" aria-hidden="true">04</span><div><h3>Documents</h3><p>Upload files and save links on the order.</p></div></li>
+          <li data-reveal><span class="step-n" aria-hidden="true">05</span><div><h3>Status</h3><p>Read saved milestones and distinguish planned delivery from an observation.</p></div></li>
+          <li data-reveal><span class="step-n" aria-hidden="true">06</span><div><h3>Delivery</h3><p>Record delivery in the walkthrough workflow.</p></div></li>
+        </ol>
       </div>
     </section>
 

@@ -53,6 +53,7 @@ test('Request a walkthrough posts one enquiry and shows the receipt', async ({ p
     await form.getByRole('checkbox').check();
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText(reference);
+    await expect(page.locator('#book-demo-result')).toHaveAttribute('data-feedback', 'confirmed');
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
     expect(await layerEvents(page)).toEqual(['js', 'demo_enquiry_submitted']);
     expect(seen).toHaveLength(1);
@@ -91,6 +92,7 @@ test('A failed booking ends the busy state and keeps the email path', async ({ p
     await form.getByRole('checkbox').check();
     await form.getByRole('button', { name: 'Request a walkthrough' }).click();
     await expect(page.locator('#book-demo-result')).toContainText('Sales storage is unavailable');
+    await expect(page.locator('#book-demo-result')).not.toHaveAttribute('data-feedback', 'confirmed');
     await expect(form).not.toHaveAttribute('aria-busy', 'true');
     expect(await layerEvents(page)).toEqual(['js']);
     await expect(form.getByRole('button', { name: 'Request a walkthrough' })).toBeEnabled();

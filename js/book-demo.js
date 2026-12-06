@@ -43,6 +43,7 @@ if (form && result) {
     form.setAttribute('aria-busy', 'true');
     button.disabled = true;
     result.hidden = false;
+    delete result.dataset.feedback;
     result.textContent = translate(sending);
     try {
       const fields = {
@@ -74,6 +75,7 @@ if (form && result) {
       }
       form.reset();
       result.textContent = translate(received).replace('{reference}', () => payload.reference);
+      result.dataset.feedback = 'confirmed';
       pending = null;
       // The enquiry event is a Google tag, so it waits for the same Allow choice as the container.
       try {

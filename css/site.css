@@ -127,6 +127,27 @@
 }
 /* whitelabel-first-paint:end */
 
+html:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button])[data-touch-pressed] {
+  background-size: 100% 100%;
+  border-color: var(--mr-kind);
+  color: var(--mr-kind-text);
+  transition: none;
+}
+
+[data-feedback="confirmed"] {
+  padding: .55em .75em;
+  border-inline-start: 3px solid var(--ok);
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--ok) 9%, var(--paper));
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-feedback="confirmed"] { animation: confirmation-arrive .25s var(--ease) both; }
+  @keyframes confirmation-arrive {
+    from { opacity: .7; translate: 0 3px; }
+    to { opacity: 1; translate: none; }
+  }
+}
+
 @font-face {
   font-family: "Newsreader";
   font-style: normal;
@@ -336,8 +357,18 @@ code { font-family: var(--mono); font-size: .9em; }
 }
 .nav a:not(.button):hover, .nav a[aria-current] { color: var(--ink); }
 /* SAS-586: the hovered item turns bold without shifting its neighbours; the bold width is reserved by a hidden copy. */
-.nav > a:not(.button), .nav-group > a { flex-direction: column; justify-content: center; }
+.nav > a:not(.button), .nav-group > a { position: relative; flex-direction: column; justify-content: center; }
 .nav > a:not(.button)::after, .nav-group > a::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; pointer-events: none; }
+.nav > a:not(.button)[aria-current]::before,
+.nav-group > a[aria-current]::before,
+.nav-group:has(.nav-sub [aria-current]) > a::before {
+  content: "";
+  position: absolute;
+  inset: auto 14px 5px;
+  block-size: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
 .nav > a:not(.button):hover, .nav > a:not(.button):focus-visible, .nav-group:hover > a, .nav-group:focus-within > a { color: var(--ink); font-weight: 600; }
 .nav > :first-child { margin-left: auto; }
 .nav-group { position: relative; }
@@ -345,7 +376,8 @@ code { font-family: var(--mono); font-size: .9em; }
 .nav-group:hover > .nav-sub, .nav-group:focus-within > .nav-sub { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .nav-group.is-closed > .nav-sub { opacity: 0; visibility: hidden; }
 .nav .nav-sub a { min-height: 40px; padding: 0 12px; display: flex; align-items: center; color: var(--muted-on-light); font-size: .875rem; border-radius: 6px; }
-.nav .nav-sub a:hover, .nav .nav-sub a:focus-visible { color: var(--ink); background: var(--paper-raised); }
+.nav .nav-sub a:hover, .nav .nav-sub a:focus-visible, .nav .nav-sub a[aria-current] { color: var(--ink); background: var(--paper-raised); }
+.nav .nav-sub a[aria-current] { box-shadow: inset 2px 0 var(--accent); }
 .nav .button { margin-left: auto; min-height: 40px; padding: 8px 18px; }
 .nav-toggle { display: none; width: 44px; height: 44px; padding: 0; color: var(--ink); background: transparent; border: 1px solid var(--hairline-dark-strong); border-radius: 6px; }
 .nav-toggle-bars, .nav-toggle-bars::before, .nav-toggle-bars::after { display: block; width: 18px; height: 1.5px; margin: 0 auto; background: currentColor; transition: transform .3s var(--ease), opacity .2s var(--ease); }
@@ -834,11 +866,32 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .nav > :first-child { margin-left: 0; }
   .nav-group { display: flex; flex-direction: column; }
   .nav-group > a::after, .nav > a:not(.button)::after { display: none; }
+  .nav > a:not(.button)[aria-current]::before,
+  .nav-group > a[aria-current]::before,
+  .nav-group:has(.nav-sub [aria-current]) > a::before { inset-inline: 0; width: 2rem; }
   .nav-sub { display: none; }
   .nav a:not(.button) { min-height: 56px; padding: 0; color: var(--ink); font-family: var(--serif); font-size: var(--fs-title); border-bottom: 1px solid var(--hairline-light); }
   .nav .button { min-height: 52px; margin: var(--s3) 0 0; font-size: .875rem; }
   .site-header:has(.nav.open) { background: var(--paper); border-bottom-color: var(--hairline-light); }
   body.menu-open { overflow: hidden; }
+}
+
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  .js .nav {
+    display: flex;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    translate: 0 6px;
+    transition: opacity .16s var(--ease), translate .16s var(--ease), visibility 0s linear .16s;
+  }
+  .js .nav.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    translate: none;
+    transition-delay: 0s;
+  }
 }
 
 @media (max-width: 760px) {

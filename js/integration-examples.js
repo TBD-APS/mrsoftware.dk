@@ -24,6 +24,7 @@ approveReply.hidden = false;
 approveReply.addEventListener('click', () => {
   const message = 'Sample reply approved. No email was sent.';
   replyStatus.textContent = danish ? labels[message] : message;
+  replyStatus.dataset.feedback = 'confirmed';
   approveReply.disabled = true;
 });
 
