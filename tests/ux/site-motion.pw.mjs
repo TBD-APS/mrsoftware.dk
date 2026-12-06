@@ -32,12 +32,21 @@ test('Homepage cases match the active title and open the story in the current la
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const phone = testInfo.project.name === 'phone';
     const base = publicBase(app) + (phone ? 'da/' : '');
+    const carouselRequests = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/js/story-carousel.js') carouselRequests.push(request.url());
+    });
+    await page.goto(base);
+    await expect(page.locator('.hero-media img')).toBeVisible();
+    expect(carouselRequests).toHaveLength(0);
     await page.goto(base + '#stories');
     const gallery = page.locator('#stories');
     const next = gallery.getByRole('button', { name: phone ? 'Næste historie' : 'Next story' });
     const previous = gallery.getByRole('button', { name: phone ? 'Forrige historie' : 'Previous story' });
     const active = gallery.locator('[data-story-current]');
     const title = active.locator('.home-story-title');
+    await expect(next).toBeVisible();
+    expect(carouselRequests).toHaveLength(1);
     await expect(previous).toBeDisabled();
     await expect(title).toHaveText(phone ? 'Tilbuddet' : 'The offer');
     for (const name of phone ? ['Opgaven', 'Forsendelsen', 'Valgene'] : ['The job', 'The shipment', 'The choices']) {
