@@ -350,6 +350,54 @@ test('configured media releases still require successful ElevenLabs entitlement 
   assert.deepEqual(checked, ['/v1/flows/image', '/v1/flows/video']);
 });
 
+test('default commercial releases protect sales voice on every serving version without activating a pilot', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const workflow = await readFile(new URL('../.github/workflows/deploy-commercial.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /voice_mode:\n[^\n]+\n[^\n]+\n\s+default: preserve\n\s+type: choice\n\s+options: \[preserve, configured, disable\]/);
+  const env = {
+    ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update',
+    SALES_VOICE_AGENT_ID: 'agent_reviewed', SALES_VOICE_PILOT_EMAIL: 'owner@synthetic-company.dk',
+  };
+  const baseBindings = [
+    { name: 'DB', type: 'd1', id: databaseId },
+    { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
+    { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' },
+  ];
+  const liveBindings = [
+    { name: 'SALES_ASSISTANT_ACTIONS_ENABLED', type: 'plain_text', text: 'true' },
+    { name: 'SALES_VOICE_AGENT_ID', type: 'plain_text', text: 'agent_private_fixture' },
+    { name: 'SALES_VOICE_BUDGET', type: 'durable_object_namespace' },
+  ];
+  const versions = [{ version_id: previous, percentage: 90 }, { version_id: next, percentage: 10 }];
+  const readVersions = [];
+  const attempt = (active, input = {}) => preflight({ ...env, ...input }, { request: async (url, options) => {
+    assert.equal(new URL(url).hostname, 'api.cloudflare.com');
+    if (url.endsWith('/mrsoftware-commercial/settings')) return Response.json({ success: true, result: { bindings: baseBindings } });
+    if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions }] } });
+    if (url.includes('/versions/')) {
+      const id = url.split('/').at(-1);
+      readVersions.push(id);
+      return Response.json({ success: true, result: { id, resources: { bindings: id === next ? active : baseBindings } } });
+    }
+    return cloudflareRead(env)(url, options);
+  } });
+  const normal = await attempt(baseBindings, { COMMERCIAL_MEDIA_MODE: 'base-only' });
+  assert.deepEqual(readVersions.splice(0).sort(), [previous, next]);
+  assert.equal(normal.config.durable_objects, undefined);
+  assert.doesNotMatch(JSON.stringify(normal.config.vars), /SALES_(?:VOICE|ASSISTANT)/);
+  await assert.rejects(attempt(liveBindings), error => {
+    assert.match(error.message, /would remove sales voice bindings.*voice_mode=configured.*voice_mode=disable/);
+    assert.doesNotMatch(error.message, /agent_private_fixture/);
+    return true;
+  });
+  assert.deepEqual(readVersions.splice(0).sort(), [previous, next]);
+  await assert.rejects(attempt(null), /Cannot verify sales voice bindings/);
+  await assert.rejects(attempt(liveBindings, { COMMERCIAL_VOICE_MODE: 'off' }), /supported sales voice release mode/);
+  const disabled = await attempt(liveBindings, { COMMERCIAL_VOICE_MODE: 'disable', COMMERCIAL_MEDIA_MODE: 'base-only' });
+  assert.equal(disabled.config.durable_objects, undefined);
+  assert.doesNotMatch(JSON.stringify(disabled.config), /SALES_(?:VOICE|ASSISTANT)|agent_private_fixture/);
+});
+
 test('configured voice requires the reviewed USD 50 policy and the private ledger with matching version and secret', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
   const env = {
