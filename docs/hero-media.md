@@ -6,7 +6,7 @@ The English source pages and their generated Danish counterparts use the same me
 
 | Priority | English | Danish | Hero |
 | --- | --- | --- | --- |
-| 1 | `/` | `/da/` | Loading-bay still and the two existing customer paths |
+| 1 | `/` | `/da/` | Loading-bay still, a short film from both workflows and the two existing customer paths |
 | 1 | `/products/workslip/` | `/da/products/workslip/` | On-site registration still and film; existing job timeline |
 | 1 | `/products/shippy/` | `/da/products/shippy/` | Container handling still and film; existing purchase order timeline |
 | 2 | `/products/roady/` | `/da/products/roady/` | Vehicle routing still and film |
@@ -28,9 +28,11 @@ Contact and its enquiry form, the read-only demo detail views, the roadmap repor
 
 ## Changelog
 
-- Added responsive 1120 × 700 and 768 × 576 WebP crops to 17 page pairs. The posters add 15–43 kB to a phone page and 21–73 kB to a desktop page. Each page loads one image. Existing product workflow timelines and navigation remain in the HTML.
+- Added responsive 1120 × 700 and 768 × 576 WebP crops to 17 page pairs. The posters add 15–43 kB to a phone page and 21–73 kB to a desktop page. Each hero loads one image. Existing product workflow timelines and navigation remain in the HTML.
 - Added four 3.7–6.1-second, 960 × 540 films to illustrate on-site registration, shipment updates, vehicle routing and data exchange. The player requests the 266–411 kB MP4 after a visitor activates Play. The native player has no audio track or automatic repeat. The poster and localized description are available with reduced motion or JavaScript disabled and remain available if playback fails.
 - The optimized files use fingerprinted filenames under `assets/hero/editorial/` and the site's existing Cloudflare static asset binding. The Worker gives successful media requests an immutable cache lifetime and handles single byte ranges for video. The homepage CMS continues to manage its existing heading and CTA fields.
+- The homepage now offers a 5.9-second silent edit of the public Workslip and Shippy clips. Its 421 kB download starts when a visitor plays it. The responsive poster remains the initial view.
+- The homepage, stories index and Workslip case use the existing reveal observer to animate visible content once. The stories index shows the four illustrated cases in a swipeable rail with keyboard controls and a static layout without JavaScript. The Workslip case keeps its overview in view on larger screens as the three handoffs scroll by. The site uses its native anchor scrolling and respects reduced motion.
 
 ## Verification
 

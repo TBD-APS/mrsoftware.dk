@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/css/linking.css">
   <link rel="stylesheet" href="/css/development-overview.css">
   <link rel="stylesheet" href="/css/hero-media.css">
+  <link rel="stylesheet" href="/css/site-motion.css">
   <script src="/js/development-overview.js" defer></script>
   <script type="application/ld+json">
 {
@@ -68,6 +69,7 @@
   </script>
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
+  <script src="/js/hero-media.js" defer></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/">
@@ -112,13 +114,17 @@
             </div>
             <nav id="customer-stories" class="make-workflow hero-case-links" aria-label="Kundecases" data-link-list-from="home-customer-paths" data-link-list-heading=""><a href="/da/stories/the-job/">VVS: Timer og KLS-dokumentation fra montøren</a><a href="/da/stories/the-shipment/">Fragt: Overblik over forsendelser uden jagt i mailtråde</a></nav>
           </div>
-          <figure class="hero-media">
+          <figure class="hero-media" data-hero-video="/assets/hero/editorial/home.dd5793f1f454.mp4">
             <div class="hero-media-frame">
               <picture>
                 <source media="(max-width: 760px)" srcset="/assets/hero/editorial/home-compact.cc7ae4466ecd.webp" width="768" height="576">
                 <img src="/assets/hero/editorial/home-wide.f1c7605de7cc.webp" width="1120" height="700" alt="Illustration af en trailer ved en læsserampe" decoding="async" fetchpriority="high">
               </picture>
+              <button class="button hero-media-play" type="button" aria-controls="hero-film" hidden><span class="hero-media-play-icon" aria-hidden="true"></span> Afspil det korte klip</button>
+              <video id="hero-film" aria-label="Illustration af arbejdsgangen" aria-describedby="hero-film-caption" controls muted playsinline preload="none" hidden></video>
             </div>
+            <p class="hero-media-error" role="status" data-label-video-error="Klippet kunne ikke afspilles. Prøv igen."></p>
+            <figcaption class="hero-media-caption" id="hero-film-caption">Illustrerede eksempler på registrering af arbejde på stedet og håndtering af en fragtcontainer.</figcaption>
           </figure>
         </div>
         <div class="company-jump-links contact-actions"><a href="#foundation">Hvorfor vælge os?</a><a href="#who">Mød Rasmus og William</a></div>
@@ -134,14 +140,14 @@
 
     <section class="section" id="results" aria-labelledby="results-heading">
       <div class="page-width split-band">
-        <div class="copy">
+        <div class="copy" data-reveal>
           <p class="eyebrow">Workslip · Kundecase</p>
           <h2 class="heading" id="results-heading">Fra papirsager til søgbar KLS-dokumentation</h2>
           <p class="lead"><strong>Før.</strong> VVS-virksomheden havde sagerne på papir og tastede oplysningerne igen på kontoret.</p>
           <p class="lead"><strong>Efter.</strong> Montøren registrerer arbejdet, timerne og kontrollerne én gang ude på opgaven. På kontoret kan de søge efter sagen og dens KLS-dokumentation.</p>
           <p class="text-link" data-link-list-from="home-workslip-proof" data-link-list-heading=""><a href="/da/stories/the-job/">Læs kundehistorien om VVS og KLS</a></p>
         </div>
-        <figure class="workslip-step">
+        <figure class="workslip-step" data-reveal>
           <div class="workslip-frame"><img src="/assets/images/stories/workslip/sagsdetaljer.webp" width="1398" height="764" alt="En fiktiv badeværelsessag med sagens historik" loading="lazy" decoding="async"></div>
           <figcaption class="story-label">Skærmbillede fra den danske Workslip-demo med en fiktiv sag.</figcaption>
         </figure>
@@ -213,7 +219,7 @@
             <a class="button button-secondary" href="https://guessy.mrsoftware.dk/">Spil Guessy <span aria-hidden="true">↗</span></a>
           </article>
         </section>
-        <section class="product-stories" id="stories" aria-label="Historier">
+        <section class="product-stories" id="stories" aria-label="Historier" data-reveal>
           <p class="eyebrow">Historier</p>
           <div class="product-story-links" id="stories-heading" data-link-list-from="home-stories" data-link-list-heading="Fire arbejdsdage og valgene bag dem."><h2>Fire arbejdsdage og valgene bag dem.</h2><a href="/da/stories/the-offer/">Tilbuddet</a><a href="/da/stories/the-job/">Opgaven</a><a href="/da/stories/the-shipment/">Forsendelsen</a><a href="/da/stories/the-choices/">Valgene</a></div>
         </section>
