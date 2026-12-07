@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "TBD-APS/boney",
+  "sourceRevision": "d95027cc789e2408f1492bc932f92cf434a7a3b7",
+  "files": {
+    "Boney.Delivery.csproj": "64955c88647e30ca545b819c413027452015e5e4e6e350dd6a22d4dbda9a5dfd",
+    "Json.cs": "df1764c9948f465de335370c6501124708b01acaafa0f15efdad99b1b8919cd8",
+    "DeliveryProfile.cs": "3b5b2d92c435cc8f311505d539ac75e3c185d2eb4c002e4f92380f2deec6f8a2",
+    "GitHubReleaseGate.cs": "b1e9009480ffb03bba7c81a0ad6b6b3c186d4d7fda81e2db22e7a613db31229f",
+    "ReleasePipeline.cs": "e21db6a88521c2ac2f1b23905cf7ff276a483cedb4c50d688a990f966bc46532",
+    "FileReleaseStore.cs": "41f6e7e6a4d90e0213e3e4960b03defda7f668369fa2e9047452997efcda1256",
+    "AzureBlobReleaseStore.cs": "c1b09f376ef15602f75e482d47832ec4816a5a4e6823d606e0548a0c08f55750",
+    "ReleaseRisk.cs": "53b7ba727e1ff2cc1607e59348ef1d7b13fd1fa0052867a7ebac3b86fc28c971",
+    "TrackedSources.cs": "a88930438e320373fcb245acc2d7caf512b17575c65e35dcfb431d5f18b20fff",
+    "DeliverySnapshot.cs": "3ab8e1d956908832459c3446a2ebd16115ac752475474c14cb754d0e30442bb8",
+    "DeliveryScaffold.cs": "1d299ccbf3409b81623661267d3bd21b1cc3a485cf877eecc6ab24021c18e681",
+    "ReferenceRelease.cs": "fc3b528e8fec2e3ca8a6da2f8b29f5aab1167a8f8321869e0e319b0b2b4bf2ed",
+    "DeliveryCommandLine.cs": "a5f497ef48ba15024b14558ea4117c65214a4728bab553e3fc8bb3300915463d",
+    "CSharpProcessAdapter.cs": "c83cebb316783ee200bbe7013d0e11dcc6285954559991907d4a5ee83906ecc1",
+    "Program.cs": "1b4bc39c93fa4eb99c2bf290f3a2abb05f6292b38f2bc3d06fba3615982852e5",
+    "DeliveryPolicyProtocol.cs": "f06b1745cab6746525bb2af69654dd21bfd09a6f3454027717a7c6a7327cee8c"
+  }
+}

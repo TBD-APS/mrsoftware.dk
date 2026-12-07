@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "product": "mrsoftware-commercial",
+  "repository": "TBD-APS/mrsoftware.dk",
+  "branch": "main",
+  "mergerIds": [31623093],
+  "events": ["push"],
+  "ci": { "workflow": "ux-gate.yml", "events": ["push"], "requiredJobs": ["ux-gate"] },
+  "environments": {
+    "production": { "githubEnvironment": "mrsoftware-commercial-production", "migration": "none", "recovery": "manual" }
+  }
+}
