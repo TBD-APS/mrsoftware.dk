@@ -1,6 +1,6 @@
 const SNAPSHOT_URL = 'https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json';
 const REPOSITORY_ID = /^[a-z0-9_.-]{1,100}$/;
-const EXCLUDED = new Set(['saassy', 'mr-saassy']);
+const EXCLUDED = new Set(['saassy', 'mr-saassy', 'greeny', 'guessy']);
 const VERSION = /^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
 const MAX_BYTES = 1_048_576;
 const PRIVATE_TEXT = /https?:|www\.|[\w.-]+\/[\w.-]+|\b[\da-f]{7,40}\b|[<>\x00-\x1f\x7f]/i;

@@ -3,7 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const posterRoutes = [
-  '', 'products/workslip/', 'products/shippy/', 'products/tradey/', 'products/roady/', 'products/producey/', 'products/greeny/',
+  '', 'products/workslip/', 'products/shippy/', 'products/tradey/', 'products/roady/', 'products/producey/',
   'integrations/', 'demo/', 'stories/', 'stories/the-job/', 'stories/the-shipment/', 'stories/the-offer/',
   'stories/the-choices/', 'research/', 'roadmap/', 'cases/dansk-auto-logik/',
 ];

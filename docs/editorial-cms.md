@@ -1,6 +1,6 @@
 # Website editorial CMS
 
-The public Worker `mrsoftware` renders approved website content on both languages of the homepage and the Workslip product page. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. Both Workers use the dedicated `EDITORIAL_CMS` D1 binding with scope `website / mr-software / company`. [Pinned Boney CMS v1 source](../vendor/boney/cms-v1/SOURCE.md)
+The public Worker `mrsoftware` renders approved website content on both languages of the homepage, the Workslip product page and the Choices story. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. Both Workers use the dedicated `EDITORIAL_CMS` D1 binding with scope `website / mr-software / company`. [Pinned Boney CMS v1 source](../vendor/boney/cms-v1/SOURCE.md)
 
 ## Private operations
 
@@ -30,6 +30,12 @@ The public and preview renderers use the same `data-cms-field` IDs on the existi
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
+## The Choices story
+
+Use the existing API or MCP operations with entry `the-choices`. The shared `hero-story` template version `v1` admits `/stories/the-choices/` for English and `/da/stories/the-choices/` for Danish. The two locales share stable hero and story slot IDs. The story may reference the bundled `choices-workflow` image variant with its own localized alt text.
+
+Only a current publication changes the hero heading and CTA and the first story section. The language switch, canonical URLs, footer and rest of the story come from the bundled pages. An unavailable or withdrawn publication uses bundled content. A rendered publication returns `X-Cms-Page-Revision` and `Cache-Control: no-store`.
+
 ## Activation prerequisites
 
 All four switches are off unless the relevant Worker receives the exact string `true`.
@@ -39,7 +45,7 @@ All four switches are off unless the relevant Worker receives the exact string `
 | Backoffice | `CMS_BACKOFFICE_ENABLED` | Mount private CMS API and MCP |
 | Backoffice | `CMS_AUTHORING_ENABLED` | Allow authorized editors to save drafts |
 | Backoffice | `CMS_PUBLISH_ENABLED` | Allow authorized publishers to approve, publish, roll back and withdraw |
-| Public | `CMS_PUBLIC_ENABLED` | Render approved editorial revisions on the homepage and Workslip product page |
+| Public | `CMS_PUBLIC_ENABLED` | Render approved editorial revisions on the homepage, Workslip product page and Choices story |
 
 1. Confirm D1 capacity within the existing budget. Apply the CMS migration to a dedicated database named `mrsoftware-editorial` in the existing Workers account. Set the shared GitHub repository variable `EDITORIAL_CMS_D1_DATABASE_ID` to that database's UUID. Both protected release environments use this setting for the `EDITORIAL_CMS` binding. [CMS migration](../cms/migrations/0001_editorial_documents.sql)
 2. Verify the existing Access application forwards the signed-in person's JWT on both CMS paths. Set the separate comma-separated `CMS_EDITOR_SUBJECTS` and `CMS_PUBLISHER_SUBJECTS` variables in `mrsoftware-commercial-production` to the approved existing users' Access subjects. Configure the encrypted `CMS_CONFIRMATION_KEY` Worker secret on `mrsoftware-commercial` before enabling writes. Its value is 32 random bytes encoded as 64 lowercase hex characters. Release preflight and upload verification use the secret's binding name and type.

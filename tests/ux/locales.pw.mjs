@@ -36,7 +36,7 @@ test('every Danish public page loads with translated navigation and no horizonta
   } finally { await app.close(); }
 });
 
-test('Danish examples keep selections, approval messages and computed values in Danish', async ({ page, context }, testInfo) => {
+test('Danish examples keep selections and approval messages in Danish', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -50,11 +50,6 @@ test('Danish examples keep selections, approval messages and computed values in 
     await page.locator('#outlook-example summary').click();
     await page.locator('#approve-sample-reply').click();
     await expect(page.locator('#sample-reply-status')).toHaveText('Eksempelsvar godkendt. Ingen mail blev sendt.');
-    await page.locator('#greeny-distance').selectOption('250');
-    await expect(page.locator('#greeny-total')).toHaveText('45 kg CO₂e');
-    await expect(page.locator('#greeny-energy')).toHaveText('7,5 kg CO₂e');
-    await expect(page.locator('#greeny-activity')).toHaveText('375 ton-km');
-    await page.locator('#greeny-example').scrollIntoViewIfNeeded();
     await testInfo.attach(`danish-example-${testInfo.project.name}`, { body: await page.screenshot(), contentType: 'image/png' });
   } finally { await app.close(); }
 });
@@ -75,7 +70,7 @@ test('Danish legal, case and error recovery links work without JavaScript', asyn
     const response = await view.goto(companyBase(app) + 'da/denne-side-findes-ikke/');
     expect(response.status()).toBe(404);
     await expect(view.locator('html')).toHaveAttribute('lang', 'da');
-    await expect(view.locator('h1')).toHaveText('Denne side findes ikke på hjemmesiden.');
+    await expect(view.locator('h1')).toHaveText('Vi kunne ikke finde siden.');
     await testInfo.attach(`danish-recovery-${testInfo.project.name}`, { body: await view.screenshot(), contentType: 'image/png' });
     await view.locator('.hero-actions a[href="/da/"]').click();
     await expect(view).toHaveURL(new URL('/da/', companyBase(app)).href);

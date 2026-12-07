@@ -11,19 +11,13 @@ export const graph = {
       "id": "home",
       "title": "Forside",
       "href": "/da/",
-      "summary": "Software til handel, fragt og service i marken."
+      "summary": "Små ændringer i arbejdsgangene, der sparer tid i forsyningskæden."
     },
     {
       "id": "use-cases",
       "title": "Løsninger",
       "href": "/da/#solutions",
       "summary": "Fire arbejdsgange, under udvikling og i brug."
-    },
-    {
-      "id": "free-products",
-      "title": "Gratis værktøjer",
-      "href": "/da/#free-products",
-      "summary": "Prøv gratis software, som MR Software har bygget og delt."
     },
     {
       "id": "stories",
@@ -161,12 +155,6 @@ export const graph = {
       "title": "Produktet Roady",
       "href": "/da/products/roady/",
       "summary": "Køretøjstransporter, gemte stop og hændelser mærket som observeret eller planlagt. eksemplet er opdigtet."
-    },
-    {
-      "id": "greeny",
-      "title": "Greeny",
-      "href": "/da/products/greeny/",
-      "summary": "Fra et energibilag til en rapport, som en person godkender. Den offentlige gennemgang er fiktiv."
     },
     {
       "id": "contact",
@@ -508,13 +496,6 @@ export const graph = {
       {
         "id": "to:product-pricing",
         "toId": "product-pricing"
-      }
-    ],
-    "greeny": [
-      {
-        "id": "to:contact",
-        "toId": "contact",
-        "label": "Bed om en gennemgang"
       }
     ],
     "workslip": [

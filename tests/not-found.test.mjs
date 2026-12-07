@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
 
 const origin = 'https://mrsoftware.dk';
@@ -71,4 +77,44 @@ test('unknown Danish addresses recover in Danish with the same status and noinde
   const head = await request('/da/ukendt/', { method: 'HEAD', files });
   assert.equal(head.status, 404);
   assert.equal(await head.text(), '');
+});
+
+test('the production worker receives localized 404 pages from the actual asset runtime', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'site-not-found-'));
+  let runtime;
+  t.after(async () => {
+    try { await runtime?.dispose(); }
+    finally { await rm(root, { recursive: true, force: true }); }
+  });
+  await mkdir(join(root, 'da'));
+  await Promise.all(['404.html', 'da/404.html'].map(file => copyFile(new URL('../' + file, import.meta.url), join(root, file))));
+  const { workerOptions: { assets, compatibilityDate } } = unstable_getMiniflareWorkerOptions(fileURLToPath(new URL('../wrangler.jsonc', import.meta.url)));
+  const { outputFiles: [{ text }] } = await build({
+    stdin: {
+      contents: `import { createDashboardHandler } from './dashboard/handler.mjs';
+        export default { fetch: createDashboardHandler({ files: {}, verifyAccess: () => { throw Error('Public route must not check Access'); } }) };`,
+      resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+    },
+    bundle: true, format: 'esm', write: false,
+  });
+  runtime = new Miniflare(convertV4MiniflareOptions({
+    rootPath: root,
+    compatibilityDate,
+    assets: { ...assets, directory: root },
+    modules: true,
+    script: text,
+  }));
+
+  for (const [prefix, lang] of [['', 'en'], ['/da', 'da']]) {
+    const url = origin + prefix + '/unknown-contact-route/';
+    const response = await runtime.dispatchFetch(url, { headers: { Accept: 'text/html' }, redirect: 'manual' });
+    assert.equal(response.status, 404);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+    const html = await response.text();
+    assert.ok(html.includes(`<html lang="${lang}"`));
+    assert.ok(html.includes(`href="${prefix}/contact/#customer-support"`));
+    const head = await runtime.dispatchFetch(url, { method: 'HEAD', headers: { Accept: 'text/html' }, redirect: 'manual' });
+    assert.equal(head.status, 404);
+    assert.equal(await head.text(), '');
+  }
 });

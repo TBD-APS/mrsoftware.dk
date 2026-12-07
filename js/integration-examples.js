@@ -27,25 +27,3 @@ approveReply.addEventListener('click', () => {
   replyStatus.dataset.feedback = 'confirmed';
   approveReply.disabled = true;
 });
-
-const distance = document.getElementById('greeny-distance');
-const total = document.getElementById('greeny-total');
-const driving = document.getElementById('greeny-driving');
-const energy = document.getElementById('greeny-energy');
-const activity = document.getElementById('greeny-activity');
-const estimateFormat = new Intl.NumberFormat(danish ? 'da-DK' : 'en', { maximumFractionDigits: 1 });
-
-// Use the Greeny road transport synthetic fixture's mass and two sample factors.
-function updateEstimate() {
-  const tonneKm = 1.5 * Number(distance.value);
-  const drivingKg = tonneKm * 0.10;
-  const energyKg = tonneKm * 0.02;
-  total.textContent = `${estimateFormat.format(drivingKg + energyKg)} kg CO₂e`;
-  driving.textContent = `${estimateFormat.format(drivingKg)} kg CO₂e`;
-  energy.textContent = `${estimateFormat.format(energyKg)} kg CO₂e`;
-  activity.textContent = `${estimateFormat.format(tonneKm)} ${danish ? labels['tonne-km'] : 'tonne-km'}`;
-}
-
-distance.disabled = false;
-distance.addEventListener('change', updateEstimate);
-window.addEventListener('pageshow', updateEstimate);

@@ -2,6 +2,7 @@ import { createCms } from '../vendor/boney/cms-v1/worker.js';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMedia } from './editorial-media.mjs';
 import { applyEditorialFields, editorialPages, editorialRoute, homePageEntry } from './editorial-pages.mjs';
+import { choicesEntry, choicesPaths, choicesMedia, withEditorialChoices } from './editorial-choices.mjs';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 export const editorialEntries = Object.freeze({
@@ -10,12 +11,12 @@ export const editorialEntries = Object.freeze({
 });
 const policy = {
   blockKind({ scope, entry }) {
-    return Object.keys(editorialScope).every(key => editorialScope[key] === scope[key]) && Object.hasOwn(editorialEntries, entry)
-      ? editorialEntries[entry]
-      : null;
+    if (!Object.keys(editorialScope).every(key => editorialScope[key] === scope[key])) return null;
+    if (entry === choicesEntry) return 'page';
+    return Object.hasOwn(editorialEntries, entry) ? editorialEntries[entry] : null;
   },
-  // This template has no approved public CMS media slot.
-  isPublicVariant: () => false,
+  isPublicVariant: (document, variant) => document.entry === choicesEntry && variant === choicesMedia.variant,
+  isPagePath: (document, locale, path) => document.entry === choicesEntry && choicesPaths[locale] === path,
 };
 
 export function createHomeEditorialCms(store, isEnabled) {
@@ -135,6 +136,10 @@ export function withStoredEditorialHome(next) {
     if (url.pathname.startsWith(publicMediaPath)) return publishedMedia(request, env, url, store);
     if (env.CMS_PUBLIC_ENABLED !== 'true') return next(request, env, context);
     const cms = { readPublic: (document, locale) => readStoredEditorialBlock(store, document, locale) };
+    const choicesLocale = Object.keys(choicesPaths).find(locale => choicesPaths[locale] === url.pathname);
+    if (choicesLocale && url.hostname === 'mrsoftware.dk' && ['GET', 'HEAD'].includes(request.method)) {
+      return withEditorialChoices(next, { scope: editorialScope, entry: choicesEntry }, choicesLocale, cms)(request, env, context);
+    }
     return withEditorialHome(next, cms)(request, env, context);
   };
 }

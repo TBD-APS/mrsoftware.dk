@@ -6,8 +6,8 @@ const browserOrigin = workerOrigin;
 const path = '/backoffice/cms/';
 const documentKey = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
 const original = {
-  da: { kind: 'hero', heading: 'Software til VVS', emphasis: 'og fragt.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
-  en: { kind: 'hero', heading: 'Software for plumbing', emphasis: 'and freight.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
+  da: { kind: 'hero', heading: 'Spar tid i', emphasis: 'forsyningskæden.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
+  en: { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
 };
 const withHeading = heading => ({ ...original, da: { ...original.da, heading } });
 
@@ -85,8 +85,12 @@ const test = base.extend({
         loseNextPublicationReceipt() { loseReceipt = true; },
       });
     } finally {
-      await context.unrouteAll({ behavior: 'wait' });
-      for (const callback of cleanup) await callback();
+      try {
+        // Close the live preview and stop its polling while requests still use the test Worker.
+        await context.close();
+      } finally {
+        for (const callback of cleanup) await callback();
+      }
     }
   },
 });
@@ -94,7 +98,7 @@ const test = base.extend({
 test('editor changes text and uploads new media on the homepage preview before saving a bilingual draft', async ({ page, cms }) => {
   await page.goto(browserOrigin + '/backoffice/cms/live/');
   const preview = page.frameLocator('#preview-frame');
-  await expect(preview.locator('#hero-heading')).toContainText('Software til VVS');
+  await expect(preview.locator('#hero-heading')).toContainText(original.da.heading);
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
   const heading = preview.getByRole('textbox', { name: 'Overskrift', exact: true });
   await heading.fill('Nyt overblik til montører');
@@ -108,7 +112,7 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(preview.locator('#hero-film')).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/video\//);
   expect((await cms.read()).draft).toBeNull();
   await page.getByLabel('Sprog').selectOption('en');
-  await expect(heading).toHaveText('Software for plumbing');
+  await expect(heading).toHaveText(original.en.heading);
   await heading.fill('A new view for field teams');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
   await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Kladde' }).first()).toBeVisible();
@@ -134,7 +138,7 @@ test('live preview updates after an MCP draft and publishes exactly the reviewed
   await page.goto(browserOrigin + livePath);
   const frame = page.frameLocator('#preview-frame');
   const heading = frame.locator('#hero-heading');
-  await expect(heading).toContainText('Software til VVS');
+  await expect(heading).toContainText(original.da.heading);
   await expect(page.getByRole('button', { name: 'Udgiv', exact: true })).toBeHidden();
 
   const first = await cms.draft(withHeading('Live kladde fra MCP'));
