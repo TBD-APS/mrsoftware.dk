@@ -216,9 +216,11 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   const productHeading = field('hero-heading');
   await expect(productHeading).toBeVisible();
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await productHeading.fill('Registrér arbejde undervejs');
   await page.getByLabel('Sprog').selectOption('en');
   await expect(productHeading).toContainText('Record work on site');
+  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await productHeading.fill('Capture work at the job site');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
   await expect(page.locator('#preview-status')).toHaveText('Kladde');
