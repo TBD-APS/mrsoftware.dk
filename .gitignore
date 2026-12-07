@@ -8,6 +8,7 @@ node_modules/
 .ux-gate/
 test-results/
 .local/
+.evidence/
 .commercial-dist/
 .astro/
 /roadmap/report/

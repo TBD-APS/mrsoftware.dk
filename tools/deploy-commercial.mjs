@@ -47,8 +47,11 @@ export async function deployCommercial(env = process.env, {
   deployVersion = versionId => createCommercialDeployment(env, versionId),
   waitForVersion = versionId => waitForWorkerVersion(env, commercialWorker, versionId), sleep = visibilityPause,
   smoke = () => commercialReadiness(fetch, { assetPropagation: true }), receiptPath = '.local/commercial-release-receipt.json', configPath = '.local/wrangler-commercial-release.json',
+  artifactDigest,
 } = {}) {
   if (env.GITHUB_ACTIONS !== 'true' || !env.CLOUDFLARE_API_TOKEN?.trim() || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) throw Error('Commercial production requires the approved release Action and credentials');
+  if (artifactDigest !== undefined && !/^[a-f0-9]{64}$/.test(artifactDigest)) throw Error('The commercial asset digest is invalid');
+  const releaseMessage = `GitHub main ${env.GITHUB_SHA}${artifactDigest ? ` assets sha256:${artifactDigest}` : ''}`;
   const eligibility = await authorize();
   const prepared = await preflight(env);
   const config = structuredClone(prepared.config);
@@ -60,6 +63,7 @@ export async function deployCommercial(env = process.env, {
   delete config.$schema;
   const receipt = { worker: commercialWorker, repository: REPOSITORY, sha: env.GITHUB_SHA, pullRequest: eligibility.pullRequest,
     runUrl: `https://github.com/${REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`, attempt: env.GITHUB_RUN_ATTEMPT,
+    ...(artifactDigest && { artifactDigest }),
     rollback: prepared.initial ? 'unavailable-initial-release' : 'previous-commercial-version', previousDeploymentId: prepared.previous?.id ?? null,
     previousVersions: prepared.previous?.versions ?? null, state: 'prepared' };
   await mkdir(path.dirname(receiptPath), { recursive: true });
@@ -83,17 +87,19 @@ export async function deployCommercial(env = process.env, {
     if (prepared.initial) {
       await authorize();
       receipt.state = 'deploying'; await save();
-      const output = await run(['deploy', ...common, '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA}`]);
+      const output = await run(['deploy', ...common, '--tag', env.GITHUB_SHA, '--message', releaseMessage]);
       const releases = output.filter(item => item.type === 'deploy' && item.worker_name === commercialWorker && UUID.test(item.version_id));
       if (releases.length !== 1) throw Error('Wrangler did not confirm one initial commercial version');
       receipt.versionId = releases[0].version_id;
     } else {
       receipt.state = 'uploading'; await save();
-      const output = await run(['versions', 'upload', ...common, '--tag', env.GITHUB_SHA, '--message', `GitHub main ${env.GITHUB_SHA}`]);
+      const output = await run(['versions', 'upload', ...common, '--tag', env.GITHUB_SHA, '--message', releaseMessage]);
       const versions = output.filter(item => item.type === 'version-upload' && item.worker_name === commercialWorker && UUID.test(item.version_id));
       if (versions.length !== 1) throw Error('Wrangler did not identify one uploaded commercial version');
       receipt.versionId = versions[0].version_id; receipt.state = 'uploaded'; await save();
-      verifyEditorialUpload(config, await waitForVersion(receipt.versionId));
+      const uploaded = await waitForVersion(receipt.versionId);
+      verifyEditorialUpload(config, uploaded);
+      if (artifactDigest && uploaded?.annotations?.['workers/message'] !== releaseMessage) throw Error('The uploaded commercial version did not confirm the admitted asset digest');
       await authorize();
       receipt.state = 'deploying'; await save();
       const deployment = await deployVersion(receipt.versionId);

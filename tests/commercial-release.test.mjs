@@ -194,6 +194,26 @@ test('commercial release waits for its uploaded version before rechecking main a
   assert.deepEqual(order, ['authorize', 'upload', 'visible', 'authorize', 'deploy']);
 });
 
+test('shared delivery matches the admitted asset digest on the uploaded version before promotion', async t => {
+  const deploy = await implementation('deployCommercial');
+  const artifactDigest = 'b'.repeat(64);
+  const env = { ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update' };
+  const message = `GitHub main ${env.GITHUB_SHA} assets sha256:${artifactDigest}`;
+  const f = await commercialFixture(t, {
+    artifactDigest,
+    preflight: async () => ({ initial: false, previous: { id: 'old', versions: [{ version_id: previous, percentage: 100 }] },
+      config: { name: 'mrsoftware-commercial', main: 'commercial/worker.mjs', assets: { directory: '.commercial-dist' }, d1_databases: [] } }),
+    waitForVersion: async () => ({ annotations: { 'workers/message': 'Wrong publication archive' } }),
+  });
+  await assert.rejects(deploy(env, f.deps), /did not confirm the admitted asset digest/);
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.writes[0].at(-1), message);
+  f.deps.waitForVersion = async () => ({ annotations: { 'workers/message': message } });
+  const receipt = await deploy(env, f.deps);
+  assert.equal(receipt.artifactDigest, artifactDigest);
+  assert.deepEqual(f.writes.at(-1), ['api-deploy', next]);
+});
+
 test('commercial release rechecks stale provider reads without repeating an upload or deployment', async t => {
   const deploy = await implementation('deployCommercial');
   let reads = 0;

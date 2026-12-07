@@ -7,6 +7,7 @@ wrangler.jsonc
 .wrangler/**
 .ux-gate/**
 .local/**
+.evidence/**
 .dev.vars*
 .env*
 node_modules/**
