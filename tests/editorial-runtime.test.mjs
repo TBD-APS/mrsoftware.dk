@@ -11,8 +11,8 @@ const backoffice = 'https://backoffice.mrsoftware.dk';
 const company = 'https://mrsoftware.dk';
 const document = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
 const baseline = {
-  da: { kind: 'hero', heading: 'Software til VVS', emphasis: 'og fragt.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
-  en: { kind: 'hero', heading: 'Software for plumbing', emphasis: 'and freight.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
+  da: { kind: 'hero', heading: 'Spar tid i', emphasis: 'forsyningskæden.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
+  en: { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
 };
 const withHeading = heading => ({ ...baseline, da: { ...baseline.da, heading } });
 

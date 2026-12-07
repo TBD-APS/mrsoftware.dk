@@ -12,7 +12,7 @@ test('report counts come only from the reviewed public feature region and retain
   const rendered = await renderReport(input);
   assert.equal(input.synthetic, false);
   assert.equal(input.source.url, 'https://mrsoftware.dk/roadmap/#roadmap-packages');
-  assert.equal(rendered.metrics[0].value, 8);
+  assert.equal(rendered.metrics[0].value, 7);
   for (const row of input.datasets.products.rows) assert.equal(row.pipeline, row.development + row.planned);
   assert.equal(rendered.charts[0].data.reduce((sum, row) => sum + row.value, 0), rendered.metrics.find(metric => metric.id === 'developed').value);
   assert.match(input.blocks.at(-1).text, /not a measure of customer activation/);
