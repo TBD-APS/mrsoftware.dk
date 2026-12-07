@@ -5,6 +5,8 @@ export const origin = 'https://mrsoftware.dk';
 export const normalize = value => value.replace(/\s+/g, ' ').trim();
 const humanAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'data-detail', 'data-label-open', 'data-label-close', 'data-label-ok', 'data-label-warning', 'data-label-down', 'data-label-probe', 'data-label-health', 'data-label-unreachable', 'data-label-static', 'data-label-last-check', 'data-label-completion', 'data-related-heading', 'data-link-list-heading']);
 humanAttributes.add('data-label-video-error');
+humanAttributes.add('data-label-pause');
+humanAttributes.add('data-label-play');
 for (const label of ['updated', 'unreleased', 'unavailable', 'last-known', 'stale', 'failed', 'website']) humanAttributes.add(`data-version-${label}`);
 for (const label of ['components', 'sign-in', 'contract', 'origin', 'product', 'empty']) humanAttributes.add(`data-graph-${label}`);
 for (const label of ['unreleased', 'unavailable', 'no-notes']) humanAttributes.add(`data-history-${label}`);
