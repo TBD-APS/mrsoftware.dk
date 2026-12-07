@@ -1,7 +1,7 @@
 import { accessVerifier, identitySettings } from '../commercial/server/identity.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
-import { editorialOperations, editorialPermissions } from './editorial-operations.mjs';
+import { canTranslateEditorial, editorialOperations, editorialPermissions } from './editorial-operations.mjs';
 import { handleEditorialMcp } from './editorial-mcp.mjs';
 import { liveFramePath, livePreviewPath, liveStylePrefix, liveTemplatePrefix, serveEditorialFrame } from './editorial-live-preview.mjs';
 import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './editorial-media.mjs';
@@ -19,6 +19,7 @@ const statuses = new Map([
   ['stale_version', 409], ['stale_revision', 409], ['approval_required', 409], ['invalid_transition', 409],
   ['idempotency_key_reused', 409], ['withdrawn_revision', 409], ['write_conflict', 409], ['store_unavailable', 503],
   ['confirmation_unavailable', 503],
+  ['translation_unavailable', 503], ['invalid_translation', 422],
   ['media_unavailable', 503], ['media_unsupported', 415], ['media_too_large', 413],
 ]);
 
@@ -84,6 +85,7 @@ async function serveEditorialUi(request, env, actor, permissions, path, pagePath
       if (env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit')) {
         element.setAttribute('data-can-edit', 'true');
         if (env.EDITORIAL_CMS_MEDIA) element.setAttribute('data-can-upload', 'true');
+        if (canTranslateEditorial(env, permissions)) element.setAttribute('data-can-translate', 'true');
       }
     },
   }).on('[data-backoffice-link]', {
@@ -139,7 +141,8 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
       const { issuer, audience } = identitySettings(env);
       const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });
-      if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond);
+      if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond,
+        { canTranslate: canTranslateEditorial(env, permissions) });
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));
     } catch (error) {
       if (error instanceof HttpError) return refuse('invalid_request', error.status);

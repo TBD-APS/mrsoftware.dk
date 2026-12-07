@@ -28,6 +28,14 @@ Editors can choose **Redigér** and type in the marked fields on the page. For t
 
 The public and preview renderers use the same `data-cms-field` IDs on the existing pages. The Backoffice build checks the English and Danish ID sets and generates the private catalogue from those pages. Add a field once to the English template or its generator, then regenerate the Danish pages with `npm run build:locales`. Public delivery uses the exact approved per-page revision and reports it as `X-Cms-Page-Revision`.
 
+### Translation suggestions
+
+When the private Boney service is configured, edit the text in one language and choose **Oversæt og gem**. Backoffice passes the changed fields to Argos, saves the two languages as one draft, and opens the translated preview. Choose **Gem kladde** when you want to save your own edits in either language, including corrections to a suggestion. The media and link destinations use the existing localized draft values.
+
+Call `POST /api/cms/v1/translate` or `cms_v1_translate` with the document, `expectedVersion` from `read`, `sourceLocale`, and the edited fields as `{ id, text }` objects. For the homepage hero, use `heading`, `emphasis` and `cta-label`. For the Workslip case, use `heading`, `body` and `link-label`. Use the IDs from the page catalogue for the other text fields. Apply the returned fields to the target locale of the draft, keep the remaining fields, and use the normal draft preview and confirmation. Translation requires the editor role and the current authoring version.
+
+After Boney has verified the private translation service, set `BONEY_TRANSLATION_WORKER=boney-translation` in the protected Backoffice release environment. The Backoffice release verifies the service binding on the uploaded version. Refresh the connected MCP app's tools to discover `cms_v1_translate`. [Boney Argos service](https://github.com/TBD-APS/boney/tree/main/integrations/argos)
+
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
 ## The Choices story

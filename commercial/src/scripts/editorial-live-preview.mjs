@@ -1,6 +1,7 @@
 import { apiJson, ApiError } from './api.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
 import { mountInlineEditor, readInlineContent, uploadInlineMedia } from './editorial-inline.mjs';
+import { applyEditorialTranslations, editorialTranslationPlan } from '../../../vendor/boney/cms-v1/translation.js';
 
 const root = document.querySelector('[data-editorial]');
 const scope = JSON.parse(root.dataset.scope);
@@ -17,12 +18,14 @@ const cancel = byId('cancel');
 const publicationError = byId('publish-error');
 const edit = byId('edit');
 const save = byId('save');
+const translate = byId('translate');
 const discard = byId('discard');
 const editActions = byId('edit-actions');
 const editNote = byId('edit-note');
 const canEdit = root.dataset.canEdit === 'true';
 const canUpload = root.dataset.canUpload === 'true';
 const canPublish = root.dataset.canPublish === 'true';
+const canTranslate = root.dataset.canTranslate === 'true';
 
 const entryFromUrl = new URL(location.href).searchParams.get('entry');
 if (Array.from(entry.options).some(option => option.value === entryFromUrl)) entry.value = entryFromUrl;
@@ -37,6 +40,7 @@ let editor;
 
 const call = (entry, action, args = {}) => apiJson('/api/cms/v1/' + action, {
   method: 'POST', body: { document: { scope, entry }, ...args },
+  ...(action === 'translate' && { timeoutMs: 30_000 }),
 });
 
 function showError(element, message = '') {
@@ -55,6 +59,11 @@ function updateControls() {
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
+  const readyToTranslate = canTranslate && editorialPlan();
+  translate.hidden = !canTranslate || !editor;
+  translate.disabled = !readyToTranslate || save.disabled;
+  save.classList.toggle('primary', !readyToTranslate);
+  save.classList.toggle('secondary', Boolean(readyToTranslate));
   discard.disabled = Boolean(editor?.busy);
 }
 
@@ -141,6 +150,10 @@ function editChanged() {
   updateControls();
 }
 
+function editorialPlan() {
+  return editor && editorialTranslationPlan(editor.content, editor.originalContent, editor.record.page?.fields);
+}
+
 function mountEditing() {
   mountInlineEditor(frame.contentDocument, selection.entry, selection.locale, editor, {
     canUpload, changed: editChanged,
@@ -188,7 +201,8 @@ edit.addEventListener('click', async () => {
       }
     }
     const media = structuredClone(record.draft?.media ?? {});
-    editor = { record, content, media, originalMedia: structuredClone(media), original: JSON.stringify([content, media]), busy: false };
+    editor = { record, content, media, originalContent: structuredClone(content),
+      originalMedia: structuredClone(media), original: JSON.stringify([content, media]), busy: false };
     mountEditing();
   } catch { showError(error, 'Redigeringen kunne ikke åbnes. Hent previewet igen.'); }
   finally { opening = false; updateControls(); }
@@ -203,34 +217,55 @@ discard.addEventListener('click', () => {
   refresh();
 });
 
-save.addEventListener('click', async () => {
+async function saveDraft(plan) {
   if (save.disabled) return;
   const { record, content, media, originalMedia } = editor;
   const changes = Object.fromEntries(Object.entries(media).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(originalMedia[name])));
-  const payload = JSON.stringify({ content, changes });
-  if (payload !== editor.savePayload) {
-    editor.savePayload = payload;
-    editor.idempotencyKey = crypto.randomUUID();
-  }
   editor.busy = true;
   updateControls();
-  status.textContent = 'Gemmer kladde…';
+  let translating = Boolean(plan);
+  status.textContent = translating ? 'Oversætter…' : 'Gemmer kladde…';
   showError(error);
   try {
+    if (plan) {
+      const { sourceLocale, targetLocale, fields } = plan;
+      const proposed = await call(selection.entry, 'translate', { expectedVersion: record.version, sourceLocale, fields });
+      if (proposed.version !== record.version || proposed.locale !== targetLocale ||
+          proposed.fields?.length !== fields.length || !proposed.fields.every(({ id }, index) => id === fields[index].id)) {
+        throw new ApiError('', 503, 'translation_unavailable');
+      }
+      applyEditorialTranslations(content[targetLocale], proposed.fields, record.page?.fields[targetLocale]);
+      translating = false;
+      status.textContent = 'Gemmer kladde…';
+    }
+    const payload = JSON.stringify({ content, changes });
+    if (payload !== editor.savePayload) {
+      editor.savePayload = payload;
+      editor.idempotencyKey = crypto.randomUUID();
+    }
     await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
       ...(Object.keys(changes).length && { media: changes }) });
     editor = undefined;
     reviewed = undefined;
+    if (plan) {
+      locale.value = plan.targetLocale;
+      selection = { entry: selection.entry, locale: plan.targetLocale };
+    }
     updateControls();
     refresh();
   } catch (failure) {
     editor.busy = false;
     editChanged();
     const message = failure.status === 409 ? 'En nyere kladde er gemt. Dine ændringer vises stadig her.'
+      : failure.code === 'invalid_translation' ? 'Oversættelsen passer ikke i feltet. Du kan rette teksten og gemme kladden.'
+      : translating ? 'Oversættelsen kunne ikke gennemføres. Du kan stadig gemme kladden.'
       : failure.code === 'invalid_content' ? 'Kontrollér de markerede tekster, og prøv igen.' : 'Kladden kunne ikke gemmes. Prøv igen.';
     showError(error, message);
   }
-});
+}
+
+save.addEventListener('click', () => saveDraft());
+translate.addEventListener('click', () => { if (!translate.disabled) saveDraft(editorialPlan()); });
 
 function publicationChanges(page, preview) {
   const changes = preview.locales.flatMap(({ locale, published, proposed }) => {

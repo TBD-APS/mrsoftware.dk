@@ -247,6 +247,20 @@
         }
       }
     },
+    "textField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        }
+      }
+    },
     "fields": {
       "type": "object",
       "additionalProperties": false,
@@ -256,20 +270,7 @@
         "fields": {
           "type": "array",
           "maxItems": 128,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["id", "text"],
-            "properties": {
-              "id": { "$ref": "#/$defs/identifier" },
-              "text": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 1200,
-                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
-              }
-            }
-          }
+          "items": { "$ref": "#/$defs/textField" }
         }
       }
     },
@@ -350,6 +351,24 @@
       "properties": {
         "document": {
           "$ref": "#/$defs/document"
+        }
+      }
+    },
+    "translate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document", "expectedVersion", "sourceLocale", "fields"],
+      "properties": {
+        "document": { "$ref": "#/$defs/document" },
+        "expectedVersion": {
+          "anyOf": [{ "$ref": "#/$defs/revision" }, { "type": "null" }]
+        },
+        "sourceLocale": { "enum": ["da", "en"] },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 128,
+          "items": { "$ref": "#/$defs/textField" }
         }
       }
     },
