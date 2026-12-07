@@ -83,7 +83,7 @@ test('unconfigured releases explicitly turn CMS off while keeping the existing d
 });
 
 test('the owner workflows carry the shared D1 input and only their own CMS settings', async () => {
-  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
+  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_ARGOS_QUEUE_ENABLED', 'CMS_ARGOS_CLIENT_ID', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
   for (const [file, variables] of [
     ['deploy.yml', ['CMS_PUBLIC_ENABLED']],
     ['deploy-commercial.yml', privateVariables],
@@ -95,7 +95,7 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
       return name;
     });
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
-    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN/);
+    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN|CMS_ARGOS_CLIENT_SECRET/);
   }
 });
 
@@ -374,4 +374,27 @@ test('CMS and Authy coexist without copying either private key into Worker vars'
   assert.equal(config.vars.CMS_CONFIRMATION_KEY, undefined);
   assert.deepEqual(config.secrets.required, ['CMS_CONFIRMATION_KEY']);
   assert.equal(fixture.state.exchanges, 0);
+});
+
+test('the private queue cannot get traffic without its Entra binding and D1 ledger', async () => {
+  const values = { ...optIn, CMS_ARGOS_QUEUE_ENABLED: 'true', CMS_ARGOS_CLIENT_ID: '22222222-3333-4444-5555-666666666666' };
+  const secret = { name: 'CMS_ARGOS_CLIENT_SECRET', type: 'secret_text' };
+  const request = ({ ledger = true, credential = true } = {}) => async (url, opts) => {
+    if (url.endsWith('/query') && JSON.parse(opts.body).sql.includes('editorial_translation_jobs_v1')) {
+      return Response.json({ success: true, result: [{ success: true, results: ledger ? [{ name: 'editorial_translation_jobs_v1' }] : [] }] });
+    }
+    const result = await provider()(url, opts);
+    if (!url.endsWith('/workers/scripts/mrsoftware-commercial/settings') || !credential) return result;
+    const body = await result.json();
+    body.result.bindings.push(secret);
+    return Response.json(body);
+  };
+  await assert.rejects(configure.private(values, request({ credential: false })), /CMS_ARGOS_CLIENT_SECRET secret binding/);
+  await assert.rejects(configure.private(values, request({ ledger: false })), /Argos CMS migration/);
+  const privateConfig = await configure.private(values, request());
+  assert.equal(privateConfig.vars.CMS_ARGOS_QUEUE_ENABLED, 'true');
+  assert.equal(privateConfig.vars.CMS_ARGOS_CLIENT_ID, values.CMS_ARGOS_CLIENT_ID);
+  assert.ok(privateConfig.secrets.required.includes(secret.name));
+  const publicConfig = await configure.public(values, request());
+  assert.ok(!Object.keys(publicConfig.vars).some(name => name.startsWith('CMS_ARGOS_')));
 });

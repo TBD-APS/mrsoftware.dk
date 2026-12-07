@@ -1,7 +1,7 @@
 import { accessVerifier, identitySettings } from '../commercial/server/identity.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
-import { canTranslateEditorial, editorialOperations, editorialPermissions } from './editorial-operations.mjs';
+import { canQueueEditorial, canTranslateEditorial, editorialOperations, editorialPermissions } from './editorial-operations.mjs';
 import { handleEditorialMcp } from './editorial-mcp.mjs';
 import { liveFramePath, livePreviewPath, liveStylePrefix, liveTemplatePrefix, serveEditorialFrame } from './editorial-live-preview.mjs';
 import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './editorial-media.mjs';
@@ -15,11 +15,11 @@ const verifyAccess = accessVerifier();
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' };
 const statuses = new Map([
   ['forbidden', 403], ['feature_disabled', 403], ['confirmation_invalid', 403], ['confirmation_expired', 403],
-  ['unknown_entry', 404], ['revision_not_found', 404], ['unknown_operation', 404],
+  ['unknown_entry', 404], ['translation_job_not_found', 404], ['revision_not_found', 404], ['unknown_operation', 404],
   ['stale_version', 409], ['stale_revision', 409], ['approval_required', 409], ['invalid_transition', 409],
   ['idempotency_key_reused', 409], ['withdrawn_revision', 409], ['write_conflict', 409], ['store_unavailable', 503],
   ['confirmation_unavailable', 503],
-  ['translation_unavailable', 503], ['invalid_translation', 422],
+  ['translation_rate_limited', 429], ['translation_unavailable', 503], ['invalid_translation', 422],
   ['media_unavailable', 503], ['media_unsupported', 415], ['media_too_large', 413],
 ]);
 
@@ -85,7 +85,8 @@ async function serveEditorialUi(request, env, actor, permissions, path, pagePath
       if (env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit')) {
         element.setAttribute('data-can-edit', 'true');
         if (env.EDITORIAL_CMS_MEDIA) element.setAttribute('data-can-upload', 'true');
-        if (canTranslateEditorial(env, permissions)) element.setAttribute('data-can-translate', 'true');
+        if (canTranslateEditorial(env, permissions) || canQueueEditorial(env, permissions)) element.setAttribute('data-can-translate', 'true');
+        if (canQueueEditorial(env, permissions)) element.setAttribute('data-can-queue-translation', 'true');
       }
     },
   }).on('[data-backoffice-link]', {
@@ -142,7 +143,7 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       const { issuer, audience } = identitySettings(env);
       const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond,
-        { canTranslate: canTranslateEditorial(env, permissions) });
+        { canTranslate: canTranslateEditorial(env, permissions), canQueue: canQueueEditorial(env, permissions) });
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));
     } catch (error) {
       if (error instanceof HttpError) return refuse('invalid_request', error.status);
