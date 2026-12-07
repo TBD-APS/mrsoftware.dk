@@ -85,8 +85,12 @@ const test = base.extend({
         loseNextPublicationReceipt() { loseReceipt = true; },
       });
     } finally {
-      await context.unrouteAll({ behavior: 'wait' });
-      for (const callback of cleanup) await callback();
+      try {
+        // Close the live preview and stop its polling while requests still use the test Worker.
+        await context.close();
+      } finally {
+        for (const callback of cleanup) await callback();
+      }
     }
   },
 });
