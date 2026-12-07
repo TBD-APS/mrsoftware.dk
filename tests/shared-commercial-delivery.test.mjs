@@ -38,4 +38,9 @@ test('the shared release uses exact main CI and preserves the disabled cutover a
   assert.match(source, /COMMERCIAL_RELEASE_MODE: update/);
   assert.match(source, /COMMERCIAL_MEDIA_MODE: base-only/);
   assert.match(source, /COMMERCIAL_VOICE_MODE: preserve/);
+  const readiness = source.split('  website-ready:\n')[1].split('  release:\n')[0];
+  assert.match(readiness, /website-release-proof\.mjs --wait/);
+  assert.doesNotMatch(readiness, /id-token:|environment:|secrets\./);
+  assert.match(source, /needs: \[prepare, website-ready\]/);
+  assert(source.indexOf('website-release-proof.mjs >') < source.indexOf('az login'), 'Website proof must precede broker authentication');
 });

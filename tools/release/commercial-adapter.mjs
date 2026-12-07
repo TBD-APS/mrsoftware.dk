@@ -9,6 +9,7 @@ import { deployCommercial, wrangler } from '../deploy-commercial.mjs';
 import { commercialWorker, readCommercialDeployments, UUID } from '../commercial-release-config.mjs';
 import { waitForWorkerVersion } from '../cloudflare-visibility.mjs';
 import { commercialReadiness } from '../commercial-readiness.mjs';
+import { verifyWebsiteRelease } from './website-release-proof.mjs';
 
 const repository = 'TBD-APS/mrsoftware.dk';
 const workflow = '.github/workflows/release-commercial-shared.yml';
@@ -37,6 +38,14 @@ async function authorize(env) {
   verifyCommercialRun(env, await response.json());
   return JSON.parse(execFileSync('dotnet', [env.BONEY_DELIVERY_DLL, 'admit', '--profile', 'commercial.delivery.json',
     '--revision', env.GITHUB_SHA], { encoding: 'utf8', timeout: 45000, stdio: ['ignore', 'pipe', 'pipe'] }));
+}
+
+export function authorizeCommercialPromotion(env, { admit = authorize, verifyWebsite = verifyWebsiteRelease } = {}) {
+  return async () => {
+    const admission = await admit(env);
+    await verifyWebsite(env.GITHUB_SHA);
+    return admission;
+  };
 }
 
 async function artifact(env) {
@@ -75,7 +84,7 @@ async function execute(stage, { context, environment, candidate }, env) {
   if (stage === 'deploy') {
     await mkdir('.commercial-dist');
     execFileSync('tar', ['-xzf', env.COMMERCIAL_ASSETS_ARCHIVE, '-C', '.commercial-dist', '--no-same-owner', '--no-same-permissions'], { timeout: 60000 });
-    await deployCommercial(env, { authorize: () => authorize(env), run: args => wrangler(args, { quiet: true }), receiptPath, artifactDigest: input.digest });
+    await deployCommercial(env, { authorize: authorizeCommercialPromotion(env), run: args => wrangler(args, { quiet: true }), receiptPath, artifactDigest: input.digest });
     return { revision: context.sha, artifactDigest: input.digest };
   }
 

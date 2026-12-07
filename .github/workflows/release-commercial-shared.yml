@@ -74,8 +74,26 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  release:
+  website-ready:
     needs: prepare
+    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.23.5'
+      - name: Wait for the verified public website receipt for this SHA
+        run: node tools/release/website-release-proof.mjs --wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release:
+    needs: [prepare, website-ready]
     if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
     environment: mrsoftware-commercial-production
     permissions:
@@ -108,6 +126,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           dotnet "$BONEY_DELIVERY_DLL" admit --profile commercial.delivery.json --revision "$GITHUB_SHA" >/dev/null
+          mkdir -p .evidence/delivery
+          node tools/release/website-release-proof.mjs > .evidence/delivery/website-release.json
           [[ "$BROKER_CLIENT_ID" =~ ^[0-9a-f-]{36}$ && "$BROKER_TENANT_ID" =~ ^[0-9a-f-]{36}$ && "$BROKER_VAULT" =~ ^[a-z][a-z0-9-]{2,23}$ ]]
           export AZURE_CONFIG_DIR
           AZURE_CONFIG_DIR=$(mktemp -d "$RUNNER_TEMP/commercial-az.XXXXXXXX")
@@ -167,6 +187,7 @@ jobs:
           path: |
             .evidence/delivery/release-result.json
             .evidence/delivery/cloudflare.json
+            .evidence/delivery/website-release.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 30
