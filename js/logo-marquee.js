@@ -54,5 +54,16 @@
     follow();
   }
 
-  document.querySelectorAll('[data-logo-marquee]').forEach(enhance);
+  // The logo files wait until the page has loaded: on a slow phone they would otherwise share the line with the
+  // first screen. Each logo sits in a <picture> whose blank source applies only while scripting is on, so a visitor
+  // without JavaScript gets the logos at once. Removing that source loads the real file.
+  function ready() {
+    document.querySelectorAll('[data-logo-marquee]').forEach(strip => {
+      strip.querySelectorAll('picture > source[media="(scripting: enabled)"]').forEach(source => source.remove());
+      enhance(strip);
+    });
+  }
+
+  if (document.readyState === 'complete') ready();
+  else window.addEventListener('load', ready, { once: true });
 })();

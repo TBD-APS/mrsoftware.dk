@@ -8,6 +8,7 @@
 .logo-marquee { display: flex; overflow: hidden; }
 .logo-marquee-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s4) var(--s6); width: 100%; margin: 0; padding: 0 var(--gutter); list-style: none; }
 .logo-marquee-group li { display: flex; align-items: center; }
+.logo-marquee-group picture { display: contents; }
 .logo-marquee img { display: block; width: auto; height: 40px; max-width: 150px; object-fit: contain; filter: grayscale(1); opacity: .72; }
 
 /* Two copies of the row, each at least as wide as the strip, slide one full width and start over. */
