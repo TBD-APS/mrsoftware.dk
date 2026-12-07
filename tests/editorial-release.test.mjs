@@ -18,6 +18,8 @@ const previous = '11111111-1111-4111-8111-111111111111';
 const next = '22222222-2222-4222-8222-222222222222';
 const editorial = { name: 'EDITORIAL_CMS', type: 'd1', id: editorialId };
 const secret = { name: 'CMS_CONFIRMATION_KEY', type: 'secret_text' };
+const translationOrigin = 'https://translation.example.test';
+const translationSecret = { name: 'CMS_TRANSLATION_TOKEN', type: 'secret_text' };
 const env = {
   GITHUB_ACTIONS: 'true', GITHUB_SHA: 'a'.repeat(40), APP_VERSION: '1.2.3', DASHBOARD_SNAPSHOT_DIR: '/synthetic/only',
   CLOUDFLARE_ACCOUNT_ID: commercialAccount, CLOUDFLARE_API_TOKEN: 'synthetic-token',
@@ -32,7 +34,7 @@ const optIn = {
 const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
 const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 
-function provider({ peer = [editorial], signingSecret = secret, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
+function provider({ peer = [editorial], signingSecret = secret, translation = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
   return async (url, options) => {
     const target = new URL(url);
     assert.equal(target.origin, 'https://api.cloudflare.com');
@@ -47,6 +49,7 @@ function provider({ peer = [editorial], signingSecret = secret, database = { uui
       'workers/scripts/mrsoftware-commercial/settings': { bindings: [
         { name: 'DB', type: 'd1', id: salesId }, { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
         { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' }, ...(signingSecret ? [signingSecret] : []),
+        ...(translation ? [translationSecret] : []),
       ] },
     };
     if (endpoint.endsWith('/query')) {
@@ -80,9 +83,11 @@ test('unconfigured releases explicitly turn CMS off while keeping the existing d
 });
 
 test('the owner workflows carry the shared D1 input and only their own CMS settings', async () => {
+  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
   for (const [file, variables] of [
     ['deploy.yml', ['CMS_PUBLIC_ENABLED']],
-    ['deploy-commercial.yml', ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS']],
+    ['deploy-commercial.yml', privateVariables],
+    ['release-commercial-shared.yml', privateVariables],
   ]) {
     const workflow = await readFile(path.join(root, '.github/workflows', file), 'utf8');
     const cms = [...workflow.matchAll(/^ +((?:EDITORIAL_CMS|CMS)_\w+): \$\{\{ vars\.(\w+) \}\}$/gm)].map(([, name, variable]) => {
@@ -90,22 +95,25 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
       return name;
     });
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
-    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY/);
-    assert.equal(workflow.includes('BONEY_TRANSLATION_WORKER'), file === 'deploy-commercial.yml');
+    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN/);
   }
 });
 
-test('only Backoffice binds the configured Boney translation service and verifies the uploaded binding', async () => {
-  const settings = { ...optIn, BONEY_TRANSLATION_WORKER: 'boney-translation' };
+test('only Backoffice receives the Argos origin and verifies the uploaded credential binding', async () => {
+  const settings = { ...optIn, CMS_TRANSLATION_ORIGIN: translationOrigin };
   const site = await configure.public(settings, provider());
-  const backoffice = await configure.private(settings, provider());
-  assert.equal(site.services?.some(service => service.binding === 'BONEY_TRANSLATION') ?? false, false);
-  assert.deepEqual(backoffice.services, [{ binding: 'BONEY_TRANSLATION', service: 'boney-translation' }]);
-  const translate = { name: 'BONEY_TRANSLATION', type: 'service', service: 'boney-translation' };
+  const backoffice = await configure.private(settings, provider({ translation: true }));
+  assert.equal(site.vars.CMS_TRANSLATION_ORIGIN, undefined);
+  assert.equal(site.secrets, undefined);
+  assert.equal(backoffice.vars.CMS_TRANSLATION_ORIGIN, translationOrigin);
+  assert.equal(backoffice.vars.CMS_TRANSLATION_TOKEN, undefined);
+  assert.deepEqual(backoffice.secrets.required, ['CMS_CONFIRMATION_KEY', 'CMS_TRANSLATION_TOKEN']);
   const bindings = [...Object.entries(environmentVars(backoffice)).map(([name, text]) => ({ name, type: 'plain_text', text })), editorial, secret];
-  assert.doesNotThrow(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, translate] } }));
-  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings } }), /translation binding/);
-  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, { ...translate, service: 'unexpected' }] } }), /translation binding/);
+  assert.doesNotThrow(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, translationSecret] } }));
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings } }), /CMS_TRANSLATION_TOKEN secret binding/);
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, { ...translationSecret, type: 'plain_text' }] } }), /CMS_TRANSLATION_TOKEN secret binding/);
+  await assert.rejects(configure.private(settings, provider()), /already have the CMS_TRANSLATION_TOKEN secret binding/);
+  await assert.rejects(configure.private({ ...settings, CMS_TRANSLATION_ORIGIN: 'http://translation.example.test' }, provider()), /must be an HTTPS origin/);
   await assert.rejects(configure.private({ ...settings, CMS_AUTHORING_ENABLED: 'false' }, provider()), /requires CMS authoring/);
 });
 
@@ -243,7 +251,7 @@ async function releaseFixture(t, which, patchVersion) {
   let deployed = false;
   const deps = {
     authorize: async () => ({ pullRequest: 123 }),
-    preflight: settings => isPublic ? configure.public(settings, provider()) : commercialPreflight(settings, { request: provider() }),
+    preflight: settings => isPublic ? configure.public(settings, provider()) : commercialPreflight(settings, { request: provider({ translation: true }) }),
     readDeployments: async () => deployed ? [{ id: 'new', versions: [{ version_id: next, percentage: 100 }] }] : deployments,
     run: async args => {
       writes.push(args);
@@ -259,8 +267,8 @@ async function releaseFixture(t, which, patchVersion) {
       assert.equal(id, next);
       const bindings = Object.entries(uploaded.vars).map(([name, text]) => ({ name, text, type: 'plain_text' }));
       bindings.push(...uploaded.d1_databases.map(item => ({ name: item.binding, id: item.database_id, type: 'd1' })));
-      bindings.push(...(uploaded.services ?? []).map(item => ({ name: item.binding, service: item.service, type: 'service' })));
       if (!isPublic) bindings.push(secret);
+      if (uploaded.vars.CMS_TRANSLATION_ORIGIN) bindings.push(translationSecret);
       return { id, resources: { bindings: patchVersion(bindings) } };
     },
     deployVersion: async id => { deployed = true; writes.push(['promote', id]); return { id: 'new' }; },
@@ -297,7 +305,7 @@ async function isolatedWorkerSources(t) {
   await Promise.all([mkdir(path.join(project, '.local'), { recursive: true }), mkdir(path.join(project, '.commercial-dist'), { recursive: true }), mkdir(inputs)]);
   await Promise.all([
     ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
-      'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'vendor/boney/translation-v1', 'tools/prepare-dashboard.mjs', 'migrations/elevenlabs',
+      'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'vendor/argos-translation/v1', 'tools/prepare-dashboard.mjs', 'migrations/elevenlabs',
     ].map(source => cp(path.join(root, source), path.join(project, source), { recursive: true })),
     symlink(path.join(root, 'node_modules'), path.join(project, 'node_modules')),
     writeFile(path.join(project, 'index.html'), '<h1>Synthetic company</h1>'),
@@ -313,7 +321,7 @@ test('pinned Wrangler dry-runs the two release bundles with the accepted CMS set
   const { dir, project, inputs } = await isolatedWorkerSources(t);
   for (const which of Object.keys(configure)) {
     const fixture = await releaseFixture(t, which, records => records);
-    assert.equal((await fixture.run({ ...optIn, BONEY_TRANSLATION_WORKER: 'boney-translation' })).state, 'verified');
+    assert.equal((await fixture.run({ ...optIn, CMS_TRANSLATION_ORIGIN: translationOrigin })).state, 'verified');
     assert.ok(!fixture.writes[0].includes('--secrets-file'));
     const config = fixture.uploaded();
     const relocate = original => path.join(project, path.relative(root, original));
@@ -339,12 +347,12 @@ test('pinned Wrangler dry-runs the two release bundles with the accepted CMS set
       assert.match(output, /env\.ELEVENLABS_INBOX/);
       assert.match(output, /env\.CMS_PUBLIC_ENABLED/);
       assert.doesNotMatch(output, /CMS_(AUTHORING|PUBLISHER|BACKOFFICE|CONFIRMATION)/);
-      assert.doesNotMatch(output, /BONEY_TRANSLATION/);
+      assert.doesNotMatch(output, /CMS_TRANSLATION/);
     } else {
       assert.match(output, /env\.DB/);
       assert.match(output, /env\.CMS_EDITOR_SUBJECTS/);
       assert.match(output, /env\.CMS_PUBLISHER_SUBJECTS/);
-      assert.match(output, /env\.BONEY_TRANSLATION/);
+      assert.match(output, /env\.CMS_TRANSLATION_ORIGIN/);
       assert.doesNotMatch(output, /CMS_PUBLIC_ENABLED/);
     }
   }

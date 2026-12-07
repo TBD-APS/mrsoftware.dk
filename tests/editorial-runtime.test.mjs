@@ -80,7 +80,7 @@ async function startWorkers(t, { translator } = {}) {
           const settings = {
             disabled: { CMS_BACKOFFICE_ENABLED: undefined },
             'draft-off': { CMS_AUTHORING_ENABLED: undefined },
-            'translation-off': { BONEY_TRANSLATION: undefined },
+            'translation-off': { CMS_TRANSLATION_TOKEN: undefined },
             'publish-off': { CMS_PUBLISH_ENABLED: undefined },
             'role-removed': { CMS_PUBLISHER_SUBJECTS: 'other-publisher' },
             offline: { EDITORIAL_CMS: undefined },
@@ -113,14 +113,20 @@ async function startWorkers(t, { translator } = {}) {
   };
   const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' },
     r2Buckets: { EDITORIAL_CMS_MEDIA: 'synthetic-editorial-media' } };
+  const translationOrigin = 'https://translation.example.test';
+  const translationToken = 'cms-translation-fixture';
   const privateNames = ['authoring', 'second-authoring'];
   const publicNames = ['reader-a', 'reader-b', 'reader-cold'];
   const runtime = new Miniflare(convertV4MiniflareOptions({ workers: [
     ...privateNames.map(name => ({
-      ...base, name, script: privateScript, compatibilityDate: '2026-10-23', bindings: settings,
+      ...base, name, script: privateScript, compatibilityDate: '2026-10-23',
+      bindings: { ...settings, ...(translator && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }) },
       compatibilityFlags: ['nodejs_compat'],
-      ...(translator && { serviceBindings: { BONEY_TRANSLATION: translator } }),
       outboundService: request => {
+        if (translator && request.url === `${translationOrigin}/v1/translate`) {
+          assert.equal(request.headers.get('Authorization'), `Bearer ${translationToken}`);
+          return translator(request);
+        }
         assert.equal(request.url, `${settings.ACCESS_ISSUER}/cdn-cgi/access/certs`);
         return Response.json({ keys: [jwk] });
       },

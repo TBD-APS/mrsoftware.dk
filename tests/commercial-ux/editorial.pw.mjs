@@ -3,6 +3,8 @@ import { productionCommercial } from '../helpers/production-commercial.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
 const browserOrigin = workerOrigin;
+const translationOrigin = 'https://translation.example.test';
+const translationToken = 'cms-translation-fixture';
 const path = '/backoffice/cms/';
 const documentKey = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
 const original = {
@@ -21,15 +23,18 @@ const test = base.extend({
         editorial: true, bindings: {
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: 'cms-editor', CMS_PUBLISHER_SUBJECTS: 'synthetic-owner', CMS_CONFIRMATION_KEY: '01'.repeat(32),
+          ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
         },
-        ...(translation && { serviceBindings: { BONEY_TRANSLATION: async request => {
+        ...(translation && { outbound: async request => {
+          expect(request.url).toBe(`${translationOrigin}/v1/translate`);
+          expect(request.headers.get('Authorization')).toBe(`Bearer ${translationToken}`);
           expect(await request.json()).toEqual({ from: 'da', to: 'en', texts: ['Overblik over dagens opgaver'] });
           if (translationUnavailable) {
             translationUnavailable = false;
             return new Response(null, { status: 503 });
           }
           return Response.json({ translations: ['An overview of today’s tasks'] });
-        } } }),
+        } }),
       });
       const editor = await app.token({ sub: 'cms-editor', email: 'editor-only@example.test' });
       const publisher = await app.token();

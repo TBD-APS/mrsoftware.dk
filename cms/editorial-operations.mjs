@@ -1,6 +1,6 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { editorialTextLimits, oppositeLocale, validateEditorialTranslation } from '../vendor/boney/cms-v1/translation.js';
-import { translateTexts, TranslationError } from '../vendor/boney/translation-v1/worker.js';
+import { translateTexts, TranslationError } from '../vendor/argos-translation/v1/translation.mjs';
 import { createHomeEditorialCms, editorialEntries, editorialScope } from './editorial-home.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { createConfirmation } from './confirmation.mjs';
@@ -30,7 +30,8 @@ export function editorialPermissions(env, subject) {
 export const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export const canTranslateEditorial = (env, permissions) =>
-  env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') && typeof env.BONEY_TRANSLATION?.fetch === 'function';
+  env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') &&
+  Boolean(env.CMS_TRANSLATION_ORIGIN && env.CMS_TRANSLATION_TOKEN);
 
 async function suggestTranslation(env, store, cms, grant, input) {
   const { entry } = input.document ?? {};
@@ -46,7 +47,7 @@ async function suggestTranslation(env, store, cms, grant, input) {
   const locale = oppositeLocale(input.sourceLocale);
   let texts;
   try {
-    texts = await translateTexts(env.BONEY_TRANSLATION, {
+    texts = await translateTexts({ origin: env.CMS_TRANSLATION_ORIGIN, token: env.CMS_TRANSLATION_TOKEN }, {
       from: input.sourceLocale, to: locale, texts: input.fields.map(field => field.text),
     });
   } catch (error) {
