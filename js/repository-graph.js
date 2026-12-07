@@ -1,11 +1,10 @@
 // Relations recorded by the repositories' manifests and product documentation.
 const connections = [
-  ...['website', 'guessy', 'filey', 'producey', 'roady', 'saley', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey', 'workslip', 'zavn']
+  ...['website', 'filey', 'producey', 'roady', 'saley', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey', 'workslip', 'zavn']
     .map(repo => [repo, 'boney', 'components']),
-  ...['filey', 'guessy', 'producey', 'roady', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey']
+  ...['filey', 'producey', 'roady', 'shippy', 'shoppy', 'speccy', 'supporty', 'tradey']
     .map(repo => [repo, 'authy', 'signIn']),
   ['boney', 'authy', 'contract'],
-  ['greeny', 'shippy', 'contract'],
   ['platform', 'roady', 'contract'],
   ['saley', 'website', 'origin'],
   ['website', 'workslip', 'product'],

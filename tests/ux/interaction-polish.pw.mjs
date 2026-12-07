@@ -10,7 +10,7 @@ test('Touch starts the shared button response before release and cancels without
   try {
     await prepareContext(context, app.base);
     await page.goto(publicBase(app) + 'da/integrations/');
-    const button = page.locator('.hero-actions a[href="#greeny-example"]');
+    const button = page.locator('.hero-actions a[href="#examples"]');
     await button.scrollIntoViewIfNeeded();
     const bounds = await button.boundingBox();
     const session = await context.newCDPSession(page);
@@ -21,9 +21,9 @@ test('Touch starts the shared button response before release and cancels without
     await expect(button).toHaveCSS('background-size', /^100% 100%/);
     await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
     await expect(button).not.toHaveAttribute('data-touch-pressed', '');
-    await expect(page).not.toHaveURL(/#greeny-example/);
+    await expect(page).not.toHaveURL(/#examples/);
     await button.tap();
-    await expect(page).toHaveURL(/#greeny-example$/);
+    await expect(page).toHaveURL(/#examples$/);
     await expect(button).not.toHaveAttribute('data-touch-pressed', '');
   } finally { await app.close(); }
 });

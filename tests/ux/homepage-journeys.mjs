@@ -11,14 +11,14 @@ export const homepageJourneys = [
     task: 'Understand MR Software on arrival',
     budget: 0,
     target: null,
-    expectedHeading: /Software for plumbing and freight/,
+    expectedHeading: /Save time across your supply chain/,
   },
   {
     id: 'find-solutions',
     task: 'Find the use cases',
     budget: 1,
     target: '#solutions',
-    expectedHeading: /Start with the work you need to get done/,
+    expectedHeading: /Small changes that save time/,
   },
   {
     id: 'see-results',

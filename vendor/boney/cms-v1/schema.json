@@ -6,7 +6,7 @@
     "identifier": {
       "type": "string",
       "maxLength": 80,
-      "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+      "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$(?![\\s\\S])"
     },
     "revision": {
       "type": "string",
@@ -171,6 +171,82 @@
         }
       }
     },
+    "navigationItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "destination"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+        },
+        "destination": { "$ref": "#/$defs/identifier" }
+      }
+    },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "version", "items"],
+      "properties": {
+        "kind": { "const": "navigation" },
+        "version": { "const": "v1" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": { "$ref": "#/$defs/navigationItem" }
+        }
+      }
+    },
+    "pageBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "content"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "content": {
+          "oneOf": [
+            { "$ref": "#/$defs/hero" },
+            { "$ref": "#/$defs/story" }
+          ]
+        }
+      }
+    },
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "path", "template", "blocks"],
+      "properties": {
+        "kind": { "const": "page" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "path": {
+          "$ref": "#/$defs/link/properties/path",
+          "minLength": 2,
+          "not": { "pattern": "#" }
+        },
+        "template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {
+            "id": { "const": "hero-story" },
+            "version": { "const": "v1" }
+          }
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 2,
+          "prefixItems": [
+            { "$ref": "#/$defs/pageBlock", "properties": { "content": { "$ref": "#/$defs/hero" } } },
+            { "$ref": "#/$defs/pageBlock", "properties": { "content": { "$ref": "#/$defs/story" } } }
+          ],
+          "items": false
+        }
+      }
+    },
     "block": {
       "oneOf": [
         {
@@ -178,6 +254,12 @@
         },
         {
           "$ref": "#/$defs/story"
+        },
+        {
+          "$ref": "#/$defs/navigation"
+        },
+        {
+          "$ref": "#/$defs/page"
         }
       ]
     },

@@ -353,64 +353,6 @@
     ]
   },
   {
-    "id": "greeny",
-    "name": "Greeny",
-    "features": [
-      {
-        "id": "greeny-report-pdfs",
-        "title": "ESG report previews and PDFs",
-        "summary": "Preview and export a versioned ESG report as a PDF.",
-        "source": {
-          "path": "README.md",
-          "stage": "developed"
-        }
-      },
-      {
-        "id": "greeny-report-sharing",
-        "title": "Controlled report sharing",
-        "summary": "Keep customer reports private and create expiring links when sharing is approved.",
-        "source": {
-          "path": "docs/report-authorization.md",
-          "stage": "developed"
-        }
-      },
-      {
-        "id": "greeny-electricity-review",
-        "title": "Electricity evidence review",
-        "summary": "Review extracted electricity totals before using them in an example report.",
-        "source": {
-          "path": "docs/demo-workspace.md",
-          "stage": "developed"
-        }
-      },
-      {
-        "id": "greeny-road-carbon",
-        "title": "Estimated emissions from road freight",
-        "summary": "Estimate emissions for one part of a journey using distance, load and a checked emissions factor.",
-        "source": {
-          "path": "docs/shipment-carbon.md",
-          "stage": "developed"
-        }
-      },
-      {
-        "id": "energy-and-data-reports",
-        "title": "Energy and data savings reports",
-        "summary": "Add energy and data savings to ESG reports, with the evidence behind the figures.",
-        "source": {
-          "issue": "SAS-529"
-        }
-      },
-      {
-        "id": "greeny-shipment-reports",
-        "title": "Sustainability reports from shipment data",
-        "summary": "Use each part of a shipment to build a report and see which figures and assumptions went into the emissions estimates.",
-        "source": {
-          "issue": "SAS-515"
-        }
-      }
-    ]
-  },
-  {
     "id": "mr-saassy",
     "name": "MR SAAS’y",
     "features": [

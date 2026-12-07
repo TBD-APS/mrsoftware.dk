@@ -13,7 +13,6 @@ The English source pages and their generated Danish counterparts use the same me
 | 2 | `/integrations/` | `/da/integrations/` | Warehouse equipment still and film |
 | 2 | `/products/tradey/` | `/da/products/tradey/` | Food trading still |
 | 2 | `/products/producey/` | `/da/products/producey/` | Production line still |
-| 2 | `/products/greeny/` | `/da/products/greeny/` | Energy and emissions still |
 | 2 | `/demo/` | `/da/demo/` | Demo setup still; existing walkthrough links |
 | 3 | `/stories/` | `/da/stories/` | Work handoff still |
 | 3 | `/stories/the-job/` | `/da/stories/the-job/` | Workslip still and existing product screenshots |

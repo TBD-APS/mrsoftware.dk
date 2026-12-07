@@ -100,7 +100,7 @@ for (const language of ['en', 'da']) {
       await prepareContext(context, app.base);
       const view = await context.newPage();
       const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-      for (const product of ['workslip', 'tradey', 'shippy', 'roady', 'greeny', 'producey']) {
+      for (const product of ['workslip', 'tradey', 'shippy', 'roady', 'producey']) {
         const address = `${base}${language === 'da' ? 'da/' : ''}products/${product}/`;
         await view.goto(address);
         const hero = view.locator('.product-hero');
@@ -117,8 +117,6 @@ for (const language of ['en', 'da']) {
         const caption = workflow.locator('figcaption');
         if (product === 'producey') {
           await expect(caption).toContainText(language === 'da' ? 'Planlagt' : 'Planned');
-        } else if (product === 'greeny') {
-          await expect(caption).toContainText(language === 'da' ? 'Ikke en revideret rapport' : 'Not an audited report');
         } else {
           const timeline = language === 'da' ? '.*tidslinje.*' : '.+timeline';
           await expect(caption).toHaveText(new RegExp('^' + product + ' · ' + timeline + '$', 'i'));

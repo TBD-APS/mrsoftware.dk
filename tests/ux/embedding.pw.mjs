@@ -30,7 +30,7 @@ test('Each dashboard address opens the matching private view', async ({ page, co
       await expect(page.locator('#development-open')).toHaveAttribute('href', source);
       await expect(page.locator('#development-views [aria-current="page"]')).toHaveText(label);
       await expect(page.locator('main h1')).toHaveCount(1);
-      await expect(page.locator('main #hero-heading')).toHaveAccessibleName('Software for plumbing and freight.');
+      await expect(page.locator('main #hero-heading')).toHaveAccessibleName('Save time across your supply chain.');
     }
   } finally { await app.close(); }
 });
@@ -66,8 +66,8 @@ test('The public company homepage never requests the private overview', async ({
     const requests = [];
     page.on('request', request => { if (new URL(request.url()).pathname.startsWith('/_development/')) requests.push(request.url()); });
     await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk'));
-    await expect(page).toHaveTitle('Software for orders, shipping and field service | MR Software');
-    await expect(page.locator('main h1')).toHaveAccessibleName('Software for plumbing and freight.');
+    await expect(page).toHaveTitle('Save time across your supply chain | MR Software');
+    await expect(page.locator('main h1')).toHaveAccessibleName('Save time across your supply chain.');
     await expect(page.locator('#development-overview, #development-frame')).toHaveCount(0);
     // The location finder lives on the contact page, so the homepage embeds nothing.
     await expect(page.locator('iframe')).toHaveCount(0);

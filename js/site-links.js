@@ -10,19 +10,13 @@ export const graph = {
       "id": "home",
       "title": "Home",
       "href": "/",
-      "summary": "Software for trading, shipping and field service."
+      "summary": "Small workflow changes that save time across the supply chain."
     },
     {
       "id": "use-cases",
       "title": "Use cases",
       "href": "/#solutions",
       "summary": "Four workflows, in development and in use."
-    },
-    {
-      "id": "free-products",
-      "title": "Free tools",
-      "href": "/#free-products",
-      "summary": "Try free software built and shared by MR Software."
     },
     {
       "id": "stories",
@@ -160,12 +154,6 @@ export const graph = {
       "title": "Roady product",
       "href": "/products/roady/",
       "summary": "Vehicle transports, saved stops and events labelled observed or planned. The walkthrough is fictional."
-    },
-    {
-      "id": "greeny",
-      "title": "Greeny",
-      "href": "/products/greeny/",
-      "summary": "From an energy document to a report a person approves. The public walkthrough is fictional."
     },
     {
       "id": "contact",
@@ -509,13 +497,6 @@ export const graph = {
         "toId": "product-pricing"
       }
     ],
-    "greeny": [
-      {
-        "id": "to:contact",
-        "toId": "contact",
-        "label": "Ask for a walkthrough"
-      }
-    ],
     "workslip": [
       {
         "id": "to:workslip-demo",
@@ -729,5 +710,4 @@ export const graph = {
       }
     ]
   }
-}
-;
+};

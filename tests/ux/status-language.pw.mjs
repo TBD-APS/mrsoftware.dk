@@ -9,7 +9,7 @@ test('the daily release list distinguishes published, missing and stale versions
     const snapshot = {
       checkedAt: '2026-12-01T07:00:00.000Z', stale: true, apps: {
         website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
-        guessy: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
+        producey: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
         boney: { status: 'unreleased' },
         shippy: { status: 'unavailable' },
         'new-app': { status: 'unreleased' },
@@ -34,7 +34,7 @@ test('the daily release list distinguishes published, missing and stale versions
       await expect(versions.getByRole('status')).toContainText(stale);
       await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
       await expect(versions.locator('#live-website-version')).toContainText('1.0.2');
-      await expect(versions.locator('[data-version-app="guessy"]')).toContainText(lastKnown);
+      await expect(versions.locator('[data-version-app="producey"]')).toContainText(lastKnown);
       await expect(versions.locator('[data-version-app="boney"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="new-app"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
@@ -60,7 +60,7 @@ test('the repository graph selects documented connections and includes repos wit
     await prepareContext(context, app.base);
     await context.route('**/api/app-versions', route => route.fulfill({ json: {
       checkedAt: '2026-12-01T07:00:00.000Z', stale: false, apps: Object.fromEntries(
-        ['website', 'boney', 'authy', 'shippy', 'greeny', 'test-app'].map(id => [id, { status: 'unreleased' }])
+        ['website', 'boney', 'authy', 'shippy', 'test-app'].map(id => [id, { status: 'unreleased' }])
       ),
     } }));
     const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
@@ -68,14 +68,14 @@ test('the repository graph selects documented connections and includes repos wit
     await page.getByRole('link', { name: 'Se forbindelser mellem repos' }).click();
     const network = page.locator('#repository-network');
     const details = network.locator('.repository-connections');
-    await expect(network.getByRole('button')).toHaveCount(6);
+    await expect(network.getByRole('button')).toHaveCount(5);
     await expect(network.getByRole('button', { name: 'Boney' })).toHaveAttribute('aria-pressed', 'true');
     const shippy = network.getByRole('button', { name: 'Shippy' });
     await shippy.focus();
     await shippy.press('Enter');
     await expect(shippy).toHaveAttribute('aria-pressed', 'true');
     await expect(details.getByRole('heading')).toHaveText('Shippy');
-    await expect(details.getByRole('listitem')).toHaveText(['Boney Fælles komponenter', 'Authy Login', 'Greeny Integrationskontrakt']);
+    await expect(details.getByRole('listitem')).toHaveText(['Boney Fælles komponenter', 'Authy Login']);
     await network.getByRole('button', { name: 'Test App' }).click();
     await expect(details.getByText('Ingen dokumenterede forbindelser i grafen.')).toBeVisible();
     expect(await network.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);

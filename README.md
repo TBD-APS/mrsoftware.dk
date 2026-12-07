@@ -20,12 +20,12 @@ The public demos and the sales workspace are a separate Worker.
 - `/products/workslip/`, `/products/tradey/`, `/products/shippy/`, `/products/producey/`
 - `/stories/`, `/stories/the-offer/`, `/stories/the-job/`, `/stories/the-shipment/`, `/stories/the-choices/`
 - `/roadmap/`, `/roadmap/report/`, and the standalone report `/roadmap/report/roadmap.html`
-- `/products/roady/` and `/products/greeny/`
+- `/products/roady/`
 - `/cases/dansk-auto-logik/` — illustrative pilot, not a customer-verified result
 - `/contact/`
 - `/integrations/`
 - `/status/`
-- `/demo/` and the read-only views `/demo/workslip/`, `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`, `/demo/greeny/`
+- `/demo/` and the read-only views `/demo/workslip/`, `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
 - `/research/`
 - `/foodtrader/`, `/privacy-policy/`, `/terms-of-service/`, `/data-deletion/`
 - `/sikkerhed-og-dataprivatliv/` and `/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/`

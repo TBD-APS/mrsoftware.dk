@@ -148,17 +148,21 @@ test('Product links and factual result labels stay explicit', async ({ page, con
   }
 });
 
-test('Visitors can open Guessy from the free tools section', async ({ page, context }) => {
+test('Public pages omit retired products and their old routes return 404', async ({ page, context }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
-    await page.route('https://guessy.mrsoftware.dk/', route => route.fulfill({ body: 'Guessy' }));
-    await page.goto(publicBase(app.base));
-    const freeTools = page.getByRole('region', { name: 'Free tools' });
-    await expect(freeTools.getByRole('heading', { name: 'Guessy' })).toBeVisible();
-    await expect(page.locator('.site-footer').getByRole('link', { name: 'Guessy' })).toHaveAttribute('href', 'https://guessy.mrsoftware.dk/');
-    await freeTools.getByRole('link', { name: 'Play Guessy' }).click();
-    await expect(page).toHaveURL('https://guessy.mrsoftware.dk/');
+    const base = publicBase(app.base);
+    for (const locale of ['', 'da/']) {
+      for (const route of ['', 'demo/', 'integrations/', 'roadmap/', 'roadmap/report/']) {
+        expect((await page.goto(base + locale + route)).status()).toBe(200);
+        await expect(page.locator('a[href*="guessy" i], a[href*="greeny" i]')).toHaveCount(0);
+        await expect(page.locator('body')).not.toContainText(/\b(?:Guessy|Greeny)\b/i);
+      }
+      for (const route of ['demo/greeny/', 'products/greeny/']) {
+        expect((await page.goto(base + locale + route)).status()).toBe(404);
+      }
+    }
   } finally {
     await app.close();
   }
@@ -296,8 +300,10 @@ test('Contact shows company details without an external map', async ({ page, con
     await page.goto(publicBase(app.base) + 'contact/');
     const contact = page.locator('#main');
     await expect(contact.locator('iframe')).toHaveCount(0);
-    await expect(contact.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
-    await expect(contact.locator('#details').getByText('DK46743091', { exact: true })).toBeVisible();
+    const details = contact.locator('#details');
+    await expect(details.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
+    await expect(details.getByText('DK46743091', { exact: true })).toBeVisible();
+    await expect(contact.locator('#customer-support').getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=MR%20Software%20support');
     await testInfo.attach('contact-' + testInfo.project.name, { body: await contact.screenshot(), contentType: 'image/png' });
   } finally {
     await app.close();
@@ -364,7 +370,7 @@ test('The hero keeps its message and actions visible without waiting for media o
     await context.route('**/assets/hero/**', route => route.abort());
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
-    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Software for plumbing and freight.');
+    await expect(page.locator('#hero-heading')).toHaveAccessibleName('Save time across your supply chain.');
     const paths = page.getByRole('navigation', { name: 'Customer stories' }).getByRole('link');
     await expect(paths).toHaveCount(2);
     for (const link of await paths.all()) await expect(link).toBeInViewport({ ratio: 1 });

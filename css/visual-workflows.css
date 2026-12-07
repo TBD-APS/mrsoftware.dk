@@ -37,13 +37,6 @@
 .capability-flow li:not(:last-child)::after { content: ''; position: absolute; left: 16px; right: -14px; top: 8px; border-top: 1px solid var(--accent); }
 .package-progress { display: block; height: 7px; background: var(--paper-raised); border: 1px solid var(--hairline-light); overflow: hidden; margin-bottom: 8px; }
 .package-progress > span { display: block; height: 100%; background: var(--accent); }
-.roadmap-body .greeny-roadmap { max-width: none; background: var(--paper-raised); border-color: var(--accent); margin-top: 48px; }
-.roadmap-body .greeny-text-link { color: var(--accent); }
-.large-workflow { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; padding: 0; margin: 24px 0; gap: 24px; }
-.large-workflow li { display: grid; justify-items: center; text-align: center; position: relative; gap: 12px; }
-.large-workflow li > span { display: grid; place-items: center; width: 64px; height: 64px; border: 1px solid var(--accent); border-radius: 50%; background: var(--paper); color: var(--accent); font-size: 2rem; z-index: 1; }
-.large-workflow li:not(:last-child)::after { content: ''; position: absolute; left: calc(50% + 32px); right: calc(-50% + 8px); top: 32px; border-top: 1px solid var(--accent); }
-.large-workflow strong { font-size: 1rem; }
 .boney-showcase { max-width: none; }
 .reuse-map { margin: 28px 0; }
 .reuse-lane { display: grid; grid-template-columns: 1.5fr 36px 1fr 1.2fr; align-items: center; gap: 16px; padding: 20px 0; border-top: 1px solid var(--hairline-light); }
@@ -71,7 +64,6 @@
   .handoff-record::before { bottom: 100%; }.handoff-record::after { top: 100%; }
   .reuse-lane { grid-template-columns: minmax(0,1fr) 24px minmax(0,1fr); gap: 10px; }
   .reuse-lane p { grid-column: 3; }.reuse-lane > div { grid-row: span 2; }
-  .large-workflow { gap: 12px; }.large-workflow strong { font-size: .875rem; }
   .roadmap-feature-details .roadmap-count { display: block; margin: 4px 0 0; }
   .use-case-example .float { padding: 14px; }
   .use-case-cards .scene { aspect-ratio: auto; min-height: 270px; }

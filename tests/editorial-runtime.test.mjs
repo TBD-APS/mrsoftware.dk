@@ -11,8 +11,8 @@ const backoffice = 'https://backoffice.mrsoftware.dk';
 const company = 'https://mrsoftware.dk';
 const document = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
 const baseline = {
-  da: { kind: 'hero', heading: 'Software til VVS', emphasis: 'og fragt.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
-  en: { kind: 'hero', heading: 'Software for plumbing', emphasis: 'and freight.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
+  da: { kind: 'hero', heading: 'Spar tid i', emphasis: 'forsyningskæden.', cta: { label: 'Bed om en gennemgang', path: '/da/contact/#book-demo' } },
+  en: { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
 };
 const withHeading = heading => ({ ...baseline, da: { ...baseline.da, heading } });
 
@@ -37,6 +37,9 @@ async function startWorkers(t) {
       import app from './worker.mjs';
       import da from './da/index.html';
       import en from './index.html';
+      import choicesDa from './da/stories/the-choices/index.html';
+      import choicesEn from './stories/the-choices/index.html';
+      const pages = { '/': en, '/da/': da, '/stories/the-choices/': choicesEn, '/da/stories/the-choices/': choicesDa };
       export default {
         fetch(request, env, context) {
           const enabled = request.headers.get('X-Fixture-Mode') !== 'disabled';
@@ -49,10 +52,10 @@ async function startWorkers(t) {
             } },
             ASSETS: { fetch(source) {
               const path = new URL(source.url).pathname;
-              if (path !== '/' && path !== '/da/') return new Response(null, { status: 404 });
+              if (!Object.hasOwn(pages, path)) return new Response(null, { status: 404 });
               const headers = { 'Content-Type': 'text/html; charset=utf-8', ETag: '"bundled"' };
               if (source.headers.get('If-None-Match') === '"bundled"') return new Response(null, { status: 304, headers });
-              return new Response(source.method === 'HEAD' ? null : path === '/da/' ? da : en, { headers });
+              return new Response(source.method === 'HEAD' ? null : pages[path], { headers });
             } },
           }, context);
         },
@@ -384,4 +387,78 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   await expectCode(concurrent.find(({ status }) => status === 409).json(), 'stale_version');
   const winner = await concurrent.find(({ status }) => status === 200).json();
   assert.equal((await api('read', {}, editor)).version, winner.version);
+});
+
+test('Choices uses the Boney template on both existing routes through the same API and MCP', async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const authoring = workers.get('authoring');
+  const website = workers.get('reader-a');
+  const page = { ...document, entry: 'the-choices' };
+  const paths = { da: '/da/stories/the-choices/', en: '/stories/the-choices/' };
+  const send = async (operation, args, actor, transport) => {
+    const body = { document: page, ...args };
+    const isMcp = transport === 'mcp';
+    const response = await authoring.fetch(backoffice + (isMcp ? '/mcp/cms' : `/api/cms/v1/${operation}`), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', 'Cf-Access-Jwt-Assertion': actor },
+      body: JSON.stringify(isMcp ? { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: `cms_v1_${operation}`, arguments: body } } : body),
+    });
+    const result = await response.json();
+    return isMcp ? JSON.parse(result.result.content[0].text) : result;
+  };
+  const confirm = async (operation, args, actor = publisher, transport = 'api') => {
+    const preview = await send(operation, args, actor, transport);
+    assert.equal(preview.status, 'confirmation_required');
+    return send(operation, { ...args, confirmationToken: preview.confirmationToken }, actor, transport);
+  };
+  const copy = heading => Object.fromEntries(Object.entries(paths).map(([locale, path]) => [locale, {
+    kind: 'page', id: page.entry, path, template: { id: 'hero-story', version: 'v1' }, blocks: [
+      { id: 'hero', content: { ...baseline[locale], heading } },
+      { id: 'story', content: { kind: 'story', heading: 'Editorial story', body: 'Fewer emails & one order',
+        link: baseline[locale].cta, media: { variant: 'choices-workflow', alt: 'Warehouse, orders & paperwork' } } },
+    ],
+  }]));
+  const fallback = {};
+  for (const [locale, path] of Object.entries(paths)) fallback[locale] = await (await website.fetch(company + path)).text();
+  const draft = (content, expectedVersion = null) => ({ content, expectedVersion, idempotencyKey: crypto.randomUUID() });
+  const publish = async revision => {
+    const args = { expectedVersion: revision.version, revision: revision.revision };
+    const approved = await confirm('approve', { ...args, idempotencyKey: crypto.randomUUID() });
+    return confirm('publish', { ...args, expectedVersion: approved.version, idempotencyKey: crypto.randomUUID() });
+  };
+
+  const firstCopy = copy('Editorial heading');
+  const wrongPath = { ...firstCopy, da: { ...firstCopy.da, path: paths.en } };
+  assert.deepEqual(await send('draft', draft(wrongPath), editor, 'api'), { error: { code: 'invalid_content' } });
+  const first = await confirm('draft', draft(firstCopy), editor, 'mcp');
+  assert.equal((await send('preview', { revision: first.revision }, editor, 'api')).locales[0].proposed.path, paths.da);
+  assert.equal(await (await website.fetch(company + paths.da)).text(), fallback.da);
+  const firstPublication = await publish(first);
+  assert.equal(firstPublication.publishedRevision, first.revision);
+  for (const [locale, path] of Object.entries(paths)) {
+    const response = await website.fetch(company + path, { headers: { 'If-None-Match': '"bundled"' } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Cms-Page-Revision'), first.revision);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('ETag'), null);
+    const html = await response.text();
+    assert.ok(html.includes('Editorial heading') && html.includes('Fewer emails &amp; one order'));
+    assert.ok(html.includes('Warehouse, orders &amp; paperwork'));
+    for (const pattern of [/<link rel="canonical"[^>]+>/, /<a class="language-switch"[^>]+>[^<]+<\/a>/, /<footer[\s\S]+?<\/footer>/]) {
+      assert.equal(html.match(pattern)?.[0], fallback[locale].match(pattern)?.[0]);
+    }
+    assert.equal((await website.fetch(company + path, { method: 'HEAD' })).headers.get('X-Cms-Page-Revision'), first.revision);
+  }
+  const second = await send('draft', draft(copy('Second editorial heading'), firstPublication.version), editor, 'api');
+  const secondPublication = await publish(second);
+  const rollback = await confirm('rollback', { expectedVersion: secondPublication.version, expectedPublishedRevision: second.revision,
+    revision: first.revision, reason: 'Restore the first revision', idempotencyKey: crypto.randomUUID() }, publisher, 'mcp');
+  assert.equal(rollback.publishedRevision, first.revision);
+  assert.equal((await website.fetch(company + paths.da)).headers.get('X-Cms-Page-Revision'), first.revision);
+  const offline = await website.fetch(company + paths.da, { headers: { 'X-Fixture-Mode': 'offline' } });
+  assert.equal(offline.headers.get('X-Cms-Page-Revision'), null);
+  assert.equal(await offline.text(), fallback.da);
+  await confirm('withdraw', { expectedVersion: rollback.version, expectedPublishedRevision: first.revision,
+    reason: 'Use bundled copy', idempotencyKey: crypto.randomUUID() });
+  assert.equal(await (await website.fetch(company + paths.en)).text(), fallback.en);
 });

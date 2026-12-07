@@ -128,6 +128,9 @@ test('Danish contact without JavaScript shows plain fallback and keeps email ava
     const page = await context.newPage();
     await page.goto(publicBase(app.base) + 'da/contact/#book-demo');
     expect(await page.locator('#book-demo-form noscript').innerText()).toBe('Denne formular kræver JavaScript. Brug e-mail-linket ovenfor.');
-    await expect(page.locator('main .make-contact .hero-actions a')).toHaveAttribute('href', /^mailto:/);
+    const hero = page.locator('main .make-contact .hero-actions');
+    await expect(hero.getByRole('link', { name: 'Skriv til os', exact: true })).toHaveAttribute('href', /^mailto:wp@mrsoftware\.dk\?subject=Samtale%20om%20/);
+    await expect(hero.getByRole('link', { name: 'Kundeservice', exact: true })).toHaveAttribute('href', '#customer-support');
+    await expect(page.locator('#customer-support').getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=Kundeservice%20hos%20MR%20Software');
   } finally { await context.close(); await app.close(); }
 });

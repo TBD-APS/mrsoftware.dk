@@ -36,7 +36,7 @@ test('find the package overview, compare counts and jump to the feature list', a
     const roadyLink = packages.getByRole('link', { name: /Roady/ });
     await expect(roadyLink).toContainText('0 developed · 2 in the pipeline');
     expect(await packages.evaluate(nav => {
-      const showcase = document.getElementById('greeny-showcase');
+      const showcase = document.getElementById('boney-modules');
       return Boolean(showcase && (nav.compareDocumentPosition(showcase) & Node.DOCUMENT_POSITION_FOLLOWING));
     })).toBe(true);
     await roadyLink.scrollIntoViewIfNeeded();
@@ -72,7 +72,7 @@ test('find reusable Boney modules and the products that use them', async ({ page
     await prepareContext(context, app.base);
     await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'roadmap/');
     const packages = page.getByRole('navigation', { name: 'Packages' });
-    await expect(packages.getByRole('link')).toHaveCount(8);
+    await expect(packages.getByRole('link')).toHaveCount(7);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     await page.getByRole('link', { name: 'See what the products share', exact: true }).click();
     await expect(page).toHaveURL(/#boney-modules$/);
