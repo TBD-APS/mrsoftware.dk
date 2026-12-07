@@ -99,7 +99,7 @@ test('local links retain query and section, and shared assets and external produ
   const pages = new Set(['/', '/contact/', '/products/producey/']);
   assert.equal(localizeLink('../producey/?from=demo#availability', '/products/tradey/', pages), '/da/products/producey/?from=demo#availability');
   assert.equal(localizeLink('/assets/image.svg', '/', pages), '/assets/image.svg');
-  assert.equal(localizeLink('https://greeny.mrsoftware.dk/', '/', pages), 'https://greeny.mrsoftware.dk/');
+  assert.equal(localizeLink('https://workslip.mrsoftware.dk/', '/', pages), 'https://workslip.mrsoftware.dk/');
   assert.equal(localizeLink('https://mrsoftware.dk.example.com/contact/', '/', pages), 'https://mrsoftware.dk.example.com/contact/');
   assert.equal(localizeLink('https://MRSoftware.dk/contact/', '/', pages), 'https://mrsoftware.dk/da/contact/');
   assert.equal(localizeLink('#contact', '/', pages), '#contact');

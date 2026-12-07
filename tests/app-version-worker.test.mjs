@@ -17,12 +17,12 @@ test('the actual bundled production entrypoint serves release identity and reads
   });
   const identity = { version: '1.0.0', revision: 'a'.repeat(40) };
   const checkedAt = new Date().toISOString();
-  const apps = {
+  const publicApps = {
     website: { status: 'released', version: '1.0.0', publishedAt: checkedAt },
-    guessy: { status: 'unreleased' },
     boney: { status: 'unreleased' },
     shippy: { status: 'unavailable' },
   };
+  const apps = { ...publicApps, greeny: { status: 'unreleased' }, guessy: { status: 'unreleased' } };
   const calls = [];
   let redirect = false;
   const runtime = new Miniflare(convertV4MiniflareOptions({
@@ -44,7 +44,7 @@ test('the actual bundled production entrypoint serves release identity and reads
   assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions', { method: 'POST' })).status, 405);
   const feed = await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions');
   assert.equal(feed.status, 200);
-  assert.deepEqual(await feed.json(), { schemaVersion: 1, checkedAt, stale: false, apps });
+  assert.deepEqual(await feed.json(), { schemaVersion: 1, checkedAt, stale: false, apps: publicApps });
   redirect = true;
   assert.equal((await runtime.dispatchFetch('https://mrsoftware.dk/api/app-versions')).status, 503);
   assert.deepEqual(calls, Array(2).fill('https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json'));

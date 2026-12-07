@@ -7,6 +7,7 @@ const version = { version: '1.2.3', publishedAt: '2026-12-03T11:00:00Z' };
 const input = () => ({ schemaVersion: 1, checkedAt, apps: {
   website: { status: 'released', ...version, revision: 'private value' },
   guessy: { status: 'unavailable', ...version, link: 'private value' },
+  greeny: { status: 'released', ...version },
   saassy: { status: 'unreleased' },
   'mr-saassy': { status: 'released', ...version },
   shippy: { status: 'unavailable' },
@@ -15,7 +16,7 @@ const input = () => ({ schemaVersion: 1, checkedAt, apps: {
 const request = (path = '/api/app-versions', init) => new Request('https://mrsoftware.dk' + path, init);
 const handler = (fetchSnapshot, now = Date.parse(checkedAt)) => withAppVersions(() => new Response('next', { status: 404 }), { fetchSnapshot, now: () => now });
 
-test('only the fixed public route publishes the dated repository inventory without SaaSy or private fields', async () => {
+test('only the fixed public route publishes the dated repository inventory without excluded apps or private fields', async () => {
   let fetchCount = 0;
   const handle = handler((url, options) => {
     fetchCount++;
@@ -35,7 +36,6 @@ test('only the fixed public route publishes the dated repository inventory witho
   assert.deepEqual(await response.json(), {
     schemaVersion: 1, checkedAt: '2026-12-04T07:00:00.000Z', stale: true, apps: {
       website: { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
-      guessy: { status: 'unavailable', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
       shippy: { status: 'unavailable' },
       'new-app': { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
     },
@@ -80,6 +80,8 @@ test('release history keeps distinct valid versions and projects only plain-text
       { version: '1.2.4-rc.1', publishedAt: version.publishedAt },
     ],
     'mr-saassy': [version],
+    greeny: [version],
+    guessy: [version],
     unrelated: [version],
   };
   const response = await handler(() => Response.json(data))(request());

@@ -160,13 +160,13 @@ test('refuses duplicate feature anchors and ambiguous output regions', () => {
   assert.throws(() => renderRoadmap(template.repeat(2), [], new Map()), /one public feature region/);
 });
 
-test('keeps all eight approved packages in the public inventory', async () => {
+test('keeps all seven approved packages in the public inventory', async () => {
   const inventory = JSON.parse(await readFile(new URL('../tools/public-features.json', import.meta.url), 'utf8'));
   const packages = new Set(inventory.map(item => item.id));
-  for (const id of ['authy', 'boney', 'greeny', 'mr-saassy', 'roady', 'shippy', 'tradey', 'zavn']) {
+  for (const id of ['authy', 'boney', 'mr-saassy', 'roady', 'shippy', 'tradey', 'zavn']) {
     assert.ok(packages.has(id), `Missing package ${id}`);
   }
-  for (const id of ['workslip', 'mrsoftware-website', 'donor-trust-network', 'auktionshus-watch']) {
+  for (const id of ['greeny', 'workslip', 'mrsoftware-website', 'donor-trust-network', 'auktionshus-watch']) {
     assert.ok(!packages.has(id), `Excluded package ${id}`);
   }
   assert.ok(inventory.every(item => item.features.length > 0));
