@@ -41,7 +41,7 @@ jobs:
   validate:
     if: ${{ github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == '1' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
