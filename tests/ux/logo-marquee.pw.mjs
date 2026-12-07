@@ -20,7 +20,7 @@ for (const locale of ['', 'da/']) {
       await expect(groups).toHaveCount(2);
       await expect(groups.nth(1)).toHaveAttribute('aria-hidden', 'true');
       await expect(groups.nth(1).locator('img:not([alt=""])')).toHaveCount(0);
-      await expect(strip.getByRole('img')).toHaveCount(6);
+      await expect(strip.getByRole('img')).toHaveCount(7);
       await expect(groups.first()).toHaveCSS('animation-play-state', 'running');
 
       // Both copies are the same width and each fills the strip, so sliding one width lands on a copy.
@@ -61,7 +61,7 @@ test('Visitors who ask for less motion see the logos standing still', async ({ b
     await expect(band.locator('.logo-marquee-group')).toHaveCount(1);
     await expect(band.locator('[data-logo-marquee]')).not.toHaveClass(/is-moving/);
     await expect(band.locator('.logo-marquee-toggle')).toBeHidden();
-    await expect(band.getByRole('img')).toHaveCount(6);
+    await expect(band.getByRole('img')).toHaveCount(7);
     for (const image of await band.getByRole('img').all()) await expect(image).toBeInViewport();
   } finally {
     await context.close();
@@ -79,7 +79,7 @@ test('Without JavaScript the logos stand still and wrap', async ({ browser, page
     const band = plain.locator('.logo-band');
     await expect(band.locator('.logo-marquee-group')).toHaveCount(1);
     await expect(band.locator('.logo-marquee-toggle')).toBeHidden();
-    await expect(band.getByRole('heading', { name: 'Who we work with' })).toBeAttached();
+    await expect(band.getByRole('heading', { name: 'Systems and carriers we connect to' })).toBeAttached();
     expect(await plain.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally {
     await context.close();

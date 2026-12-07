@@ -988,13 +988,14 @@
   "Opening hours": "Åbningstider",
   "Monday to Friday, 08:00–20:00 Danish time. You can email us at any time.": "Mandag til fredag kl. 08.00–20.00 dansk tid. Du kan skrive til os, når det passer dig.",
   "MR Software support": "Kundeservice hos MR Software",
-  "Who we work with": "Dem, vi arbejder med",
   "Pause logos": "Sæt logoerne på pause",
   "Play logos": "Start logoerne",
-  "Placeholder logo 1": "Pladsholder-logo 1",
-  "Placeholder logo 2": "Pladsholder-logo 2",
-  "Placeholder logo 3": "Pladsholder-logo 3",
-  "Placeholder logo 4": "Pladsholder-logo 4",
-  "Placeholder logo 5": "Pladsholder-logo 5",
-  "Placeholder logo 6": "Pladsholder-logo 6"
+  "Systems and carriers we connect to": "Systemer og fragtfirmaer, vi forbinder til",
+  "Maersk": "Maersk",
+  "DHL": "DHL",
+  "Danske Fragtmænd": "Danske Fragtmænd",
+  "Opter": "Opter",
+  "Microsoft": "Microsoft",
+  "Outlook": "Outlook",
+  "UPS": "UPS"
 }

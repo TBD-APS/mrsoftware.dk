@@ -8,7 +8,7 @@
 .logo-marquee { display: flex; overflow: hidden; }
 .logo-marquee-group { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--s4) var(--s6); width: 100%; margin: 0; padding: 0 var(--gutter); list-style: none; }
 .logo-marquee-group li { display: flex; align-items: center; }
-.logo-marquee img { display: block; width: auto; height: 40px; max-width: 200px; object-fit: contain; filter: grayscale(1); opacity: .72; }
+.logo-marquee img { display: block; width: auto; height: 40px; max-width: 150px; object-fit: contain; filter: grayscale(1); opacity: .72; }
 
 /* Two copies of the row, each at least as wide as the strip, slide one full width and start over. */
 .logo-marquee.is-moving { -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
@@ -29,5 +29,5 @@
   .logo-band { padding-block: var(--s4); }
   .logo-marquee-group { gap: var(--s3) var(--s4); }
   .logo-marquee.is-moving .logo-marquee-group { padding-right: var(--s4); }
-  .logo-marquee img { height: 32px; max-width: 150px; }
+  .logo-marquee img { height: 32px; max-width: 120px; }
 }
