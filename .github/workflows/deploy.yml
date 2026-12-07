@@ -83,6 +83,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           EDITORIAL_CMS_D1_DATABASE_ID: ${{ vars.EDITORIAL_CMS_D1_DATABASE_ID }}
+          EDITORIAL_CMS_MEDIA_BUCKET: ${{ vars.EDITORIAL_CMS_MEDIA_BUCKET }}
           CMS_PUBLIC_ENABLED: ${{ vars.CMS_PUBLIC_ENABLED }}
           WRANGLER_SEND_METRICS: 'false'
           APP_VERSION: ${{ steps.release-version.outputs.version }}

@@ -53,10 +53,10 @@ const test = base.extend({
         const url = new URL(request.url());
         if (url.origin !== browserOrigin) return route.abort();
         const method = request.method();
-        const body = request.postData() ?? undefined;
+        const body = request.postDataBuffer() ?? undefined;
         const browserHeaders = await request.allHeaders();
         const headers = {};
-        for (const name of ['content-type', 'x-requested-with', 'origin']) {
+        for (const name of ['content-type', 'content-length', 'x-requested-with', 'x-upload-length', 'origin']) {
           if (browserHeaders[name]) headers[name] = browserHeaders[name] === browserOrigin ? workerOrigin : browserHeaders[name];
         }
         const response = await dispatch(url.pathname + url.search, viewer, { method, body, headers });
@@ -89,6 +89,37 @@ const test = base.extend({
       for (const callback of cleanup) await callback();
     }
   },
+});
+
+test('editor changes text and uploads new media on the homepage preview before saving a bilingual draft', async ({ page, cms }) => {
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const preview = page.frameLocator('#preview-frame');
+  await expect(preview.locator('#hero-heading')).toContainText('Software til VVS');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  const heading = preview.getByRole('textbox', { name: 'Overskrift', exact: true });
+  await heading.fill('Nyt overblik til montører');
+  await preview.locator('input[type="file"][accept*="image/webp"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+  const photo = preview.locator('.hero-media picture img');
+  await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
+  await preview.getByLabel('Alt-tekst').fill('Trailer ved rampen');
+  await preview.locator('input[type="file"][accept="video/mp4"]').setInputFiles('assets/hero/editorial/home.dd5793f1f454.mp4');
+  await expect(preview.locator('.hero-media')).toHaveAttribute('data-hero-video', /\/api\/cms\/v1\/media\/home-hero\/video\//);
+  await preview.getByRole('button', { name: 'Se video', exact: true }).click();
+  await expect(preview.locator('#hero-film')).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/video\//);
+  expect((await cms.read()).draft).toBeNull();
+  await page.getByLabel('Sprog').selectOption('en');
+  await expect(heading).toHaveText('Software for plumbing');
+  await heading.fill('A new view for field teams');
+  await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+  await expect(page.getByRole('status', { name: '' }).filter({ hasText: 'Kladde' }).first()).toBeVisible();
+  const { draft, publishedRevision } = await cms.read();
+  expect(draft.content.da.heading).toBe('Nyt overblik til montører');
+  expect(draft.content.en.heading).toBe('A new view for field teams');
+  expect(draft.media.image.alt.da).toBe('Trailer ved rampen');
+  expect(draft.media.video.key).toMatch(/^home-hero\/video\//);
+  expect(publishedRevision).toBeNull();
+  await expect(page.getByRole('button', { name: 'Redigér', exact: true })).toBeVisible();
+  await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
 });
 
 test('live preview updates after an MCP draft and publishes exactly the reviewed revision', async ({ page, cms }, testInfo) => {

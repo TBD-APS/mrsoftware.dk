@@ -175,6 +175,7 @@ jobs:
           COMMERCIAL_MEDIA_MODE: ${{ inputs.media_mode }}
           COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
           EDITORIAL_CMS_D1_DATABASE_ID: ${{ vars.EDITORIAL_CMS_D1_DATABASE_ID }}
+          EDITORIAL_CMS_MEDIA_BUCKET: ${{ vars.EDITORIAL_CMS_MEDIA_BUCKET }}
           CMS_BACKOFFICE_ENABLED: ${{ vars.CMS_BACKOFFICE_ENABLED }}
           CMS_AUTHORING_ENABLED: ${{ vars.CMS_AUTHORING_ENABLED }}
           CMS_PUBLISH_ENABLED: ${{ vars.CMS_PUBLISH_ENABLED }}

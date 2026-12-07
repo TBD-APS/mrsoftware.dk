@@ -4,6 +4,8 @@ const secretName = 'CMS_CONFIRMATION_KEY';
 const website = 'mrsoftware';
 const commercial = 'mrsoftware-commercial';
 const databaseSetting = 'EDITORIAL_CMS_D1_DATABASE_ID';
+const mediaBinding = 'EDITORIAL_CMS_MEDIA';
+const mediaBucket = 'mrsoftware-editorial-media';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
 function flag(env, name) {
@@ -41,13 +43,14 @@ async function readCloudflare(env, request, check, endpoint, sql) {
 
 const named = (bindings, name) => bindings.filter(binding => binding?.name === name);
 const matchingDatabase = (bindings, id) => bindings.length === 1 && bindings[0].type === 'd1' && bindings[0].id === id;
+const matchingMedia = bindings => bindings.length === 1 && bindings[0].type === 'r2_bucket' && bindings[0].bucket_name === mediaBucket;
 
 function hasSigningSecret(bindings) {
   const secrets = Array.isArray(bindings) ? named(bindings, secretName) : [];
   return secrets.length === 1 && secrets[0].type === 'secret_text';
 }
 
-async function verifyPeer(read, worker, id, required) {
+async function verifyPeer(read, worker, id, required, media) {
   const endpoint = `workers/scripts/${worker}`;
   const { deployments } = await read(`${worker} deployments`, `${endpoint}/deployments`);
   const versions = deployments?.[0]?.versions;
@@ -59,6 +62,11 @@ async function verifyPeer(read, worker, id, required) {
     if (version.id !== versionId || !Array.isArray(version.resources?.bindings)) throw Error('Editorial peer binding evidence is incomplete');
     const bindings = named(version.resources.bindings, bindingName);
     if ((required || bindings.length) && !matchingDatabase(bindings, id)) throw Error(`The serving ${worker} version must bind the same EDITORIAL_CMS database`);
+    const buckets = named(version.resources.bindings, mediaBinding);
+    if (buckets.length && (!media || !matchingMedia(buckets))) throw Error(`The serving ${worker} version must keep the approved editorial media bucket`);
+    if (media && worker === website && (!matchingMedia(buckets) || !version.resources.bindings.some(binding => binding.name === 'CMS_PUBLIC_ENABLED' && binding.type === 'plain_text' && binding.text === 'true'))) {
+      throw Error('Release the public editorial media route before enabling Backoffice uploads');
+    }
   }
 }
 
@@ -75,11 +83,18 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   const authoring = vars.CMS_AUTHORING_ENABLED === 'true';
   const publishing = vars.CMS_PUBLISH_ENABLED === 'true';
   const id = (env[databaseSetting] ?? '').trim();
+  const media = (env.EDITORIAL_CMS_MEDIA_BUCKET ?? '').trim();
   const enabled = publishing || authoring || vars.CMS_PUBLIC_ENABLED === 'true' || vars.CMS_BACKOFFICE_ENABLED === 'true';
   if ((enabled && !id) || (id && (!uuid.test(id) || /^0+(?:-0+)+$/.test(id)))) throw Error(`CMS requires a valid dedicated ${databaseSetting}`);
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
   if (publishing && !vars.CMS_PUBLISHER_SUBJECTS) throw Error('CMS publication requires CMS_PUBLISHER_SUBJECTS');
+  if (media && (media !== mediaBucket || !id || (isPublic ? vars.CMS_PUBLIC_ENABLED !== 'true' : vars.CMS_BACKOFFICE_ENABLED !== 'true'))) {
+    throw Error(`Editorial media requires the dedicated ${mediaBucket} bucket and an enabled CMS`);
+  }
+  if (config.r2_buckets?.some(binding => binding.binding === mediaBinding || binding.bucket_name === mediaBucket)) {
+    throw Error('Editorial media must use a separate release-owned R2 binding');
+  }
   if ((authoring || publishing) && !hasSigningSecret(currentBindings)) throw Error(`The commercial Worker must already have the ${secretName} secret binding`);
   if (config.d1_databases.some(binding => binding.binding === bindingName || (id && binding.database_id === id))) {
     throw Error('EDITORIAL_CMS must use a separate release-owned D1 binding');
@@ -96,9 +111,10 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
       if (!Array.isArray(schema) || schema.length !== 1 || schema[0]?.success !== true || !Array.isArray(schema[0].results)
           || schema[0].results[0]?.name !== 'editorial_documents_v1') throw Error('Apply the approved CMS migration before configuring EDITORIAL_CMS');
     }
-    await verifyPeer(read, isPublic ? commercial : website, id, isPublic || publishing);
+    await verifyPeer(read, isPublic ? commercial : website, id, isPublic || publishing, media);
     config.d1_databases.push({ binding: bindingName, database_id: id, database_name: databaseName, migrations_dir: 'cms/migrations' });
   }
+  if (media) (config.r2_buckets ??= []).push({ binding: mediaBinding, bucket_name: media });
   config.vars = { ...config.vars, ...vars };
   if (authoring || publishing) config.secrets = { ...config.secrets, required: [...new Set([...(config.secrets?.required ?? []), secretName])] };
   return config;
@@ -116,6 +132,9 @@ export function verifyEditorialUpload(config, version) {
   })) throw Error('Uploaded CMS flags or subject mappings do not match the release configuration');
   const editorial = named(bindings, bindingName);
   if (database ? !matchingDatabase(editorial, database.database_id) : editorial.length) throw Error('Uploaded EDITORIAL_CMS binding does not match the release configuration');
+  const media = config.r2_buckets?.some(bucket => bucket.binding === mediaBinding);
+  const buckets = named(bindings, mediaBinding);
+  if (media ? !matchingMedia(buckets) : buckets.length) throw Error('Uploaded editorial media binding does not match the release configuration');
   if (config.secrets?.required?.includes(secretName) && !hasSigningSecret(bindings)) throw Error('Uploaded Worker is missing its CMS confirmation secret binding');
   if (config.name === website && bindings.some(binding => binding?.name?.startsWith('CMS_') && binding.name !== 'CMS_PUBLIC_ENABLED')) {
     throw Error('Uploaded website version has private CMS settings');

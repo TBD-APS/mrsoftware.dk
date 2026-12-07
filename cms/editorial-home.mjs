@@ -1,5 +1,6 @@
 import { createCms } from '../vendor/boney/cms-v1/worker.js';
 import { createD1EditorialStore } from './d1-store.mjs';
+import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMedia } from './editorial-media.mjs';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
 export const editorialEntries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
@@ -17,7 +18,9 @@ export function createHomeEditorialCms(store, isEnabled) {
   return createCms({ store, policy: { ...policy, isEnabled } });
 }
 
-export function applyEditorialHome(rewriter, hero, story) {
+export function applyEditorialHome(rewriter, hero, story, {
+  heroMedia, storyMedia, locale = 'en', mediaUrl = key => publicMediaPath + key,
+} = {}) {
   const render = (selector, text, path) => rewriter.on(selector, {
     element(element) {
       element.setInnerContent(text);
@@ -42,7 +45,40 @@ export function applyEditorialHome(rewriter, hero, story) {
     if (story.link) render('#results .text-link > a', story.link.label, story.link.path);
     else rewriter.on('#results .text-link', { element(element) { element.remove(); } });
   }
+  if (mediaKeyParts(heroMedia?.image?.key)?.entry === 'home-hero') {
+    rewriter.on('.hero-media picture > source', { element(element) { element.remove(); } });
+    rewriter.on('.hero-media picture > img', { element(element) {
+      element.setAttribute('src', mediaUrl(heroMedia.image.key));
+      element.setAttribute('alt', heroMedia.image.alt?.[locale] ?? '');
+      element.removeAttribute('srcset');
+    } });
+  }
+  if (mediaKeyParts(heroMedia?.video?.key)?.kind === 'video') {
+    rewriter.on('.hero-media[data-hero-video]', { element(element) {
+      element.setAttribute('data-hero-video', mediaUrl(heroMedia.video.key));
+    } });
+    rewriter.on('.hero-media video', { element(element) {
+      element.removeAttribute('aria-describedby');
+      element.setAttribute('aria-label', locale === 'da' ? 'Forsidevideo' : 'Homepage video');
+    } });
+    rewriter.on('.hero-media-caption', { element(element) { element.remove(); } });
+  }
+  if (mediaKeyParts(storyMedia?.image?.key)?.entry === 'workslip-case') {
+    rewriter.on('#results .workslip-frame img', { element(element) {
+      element.setAttribute('src', mediaUrl(storyMedia.image.key));
+      element.setAttribute('alt', storyMedia.image.alt?.[locale] ?? '');
+      element.removeAttribute('srcset');
+    } });
+    rewriter.on('#results .story-label', { element(element) { element.remove(); } });
+  }
   return rewriter;
+}
+
+export async function readStoredEditorialBlock(store, document, locale) {
+  const state = await store.read(document);
+  const cms = createHomeEditorialCms({ read: () => state });
+  const published = await cms.readPublic(document, locale);
+  return published && { ...published, media: findEditorialRevision(state, published.revision)?.media };
 }
 
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
@@ -78,14 +114,32 @@ export function withEditorialHome(next, cms) {
     if (story) headers.set('X-Cms-Case-Revision', story.revision);
     const html = new Response(source.body, { status: source.status, headers });
     return request.method === 'HEAD' || !hero && !story ? html
-      : applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block).transform(html);
+      : applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block, { heroMedia: hero?.media, storyMedia: story?.media, locale }).transform(html);
   };
 }
 
 export function withStoredEditorialHome(next) {
   return (request, env, context) => {
+    const url = new URL(request.url);
+    const store = createD1EditorialStore(env.EDITORIAL_CMS);
+    if (url.pathname.startsWith(publicMediaPath)) return publishedMedia(request, env, url, store);
     if (env.CMS_PUBLIC_ENABLED !== 'true') return next(request, env, context);
-    const cms = createHomeEditorialCms(createD1EditorialStore(env.EDITORIAL_CMS));
+    const cms = { readPublic: (document, locale) => readStoredEditorialBlock(store, document, locale) };
     return withEditorialHome(next, cms)(request, env, context);
   };
+}
+
+async function publishedMedia(request, env, url, store) {
+  const missing = () => new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  if (url.hostname !== 'mrsoftware.dk' || env.CMS_PUBLIC_ENABLED !== 'true' || !env.EDITORIAL_CMS_MEDIA) return missing();
+  const key = url.pathname.slice(publicMediaPath.length);
+  const ref = mediaKeyParts(key);
+  if (!ref) return missing();
+  try {
+    const published = await readStoredEditorialBlock(store, { scope: editorialScope, entry: ref.entry }, 'en');
+    if (published?.media?.[ref.kind]?.key !== key) return missing();
+    return await readEditorialMedia(env.EDITORIAL_CMS_MEDIA, request, key, 'public');
+  } catch {
+    return new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
 }
