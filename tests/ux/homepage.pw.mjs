@@ -300,8 +300,10 @@ test('Contact shows company details without an external map', async ({ page, con
     await page.goto(publicBase(app.base) + 'contact/');
     const contact = page.locator('#main');
     await expect(contact.locator('iframe')).toHaveCount(0);
-    await expect(contact.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
-    await expect(contact.locator('#details').getByText('DK46743091', { exact: true })).toBeVisible();
+    const details = contact.locator('#details');
+    await expect(details.getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk');
+    await expect(details.getByText('DK46743091', { exact: true })).toBeVisible();
+    await expect(contact.locator('#customer-support').getByRole('link', { name: 'wp@mrsoftware.dk', exact: true })).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=MR%20Software%20support');
     await testInfo.attach('contact-' + testInfo.project.name, { body: await contact.screenshot(), contentType: 'image/png' });
   } finally {
     await app.close();
