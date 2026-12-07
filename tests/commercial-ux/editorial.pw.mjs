@@ -12,14 +12,24 @@ const original = {
 const withHeading = heading => ({ ...original, da: { ...original.da, heading } });
 
 const test = base.extend({
-  cms: async ({ context }, use) => {
+  translation: [false, { option: true }],
+  cms: async ({ context, translation }, use) => {
     const cleanup = [];
+    let translationUnavailable = false;
     try {
       const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
         editorial: true, bindings: {
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: 'cms-editor', CMS_PUBLISHER_SUBJECTS: 'synthetic-owner', CMS_CONFIRMATION_KEY: '01'.repeat(32),
         },
+        ...(translation && { serviceBindings: { BONEY_TRANSLATION: async request => {
+          expect(await request.json()).toEqual({ from: 'da', to: 'en', texts: ['Overblik over dagens opgaver'] });
+          if (translationUnavailable) {
+            translationUnavailable = false;
+            return new Response(null, { status: 503 });
+          }
+          return Response.json({ translations: ['An overview of today’s tasks'] });
+        } } }),
       });
       const editor = await app.token({ sub: 'cms-editor', email: 'editor-only@example.test' });
       const publisher = await app.token();
@@ -83,6 +93,7 @@ const test = base.extend({
         ...app, editor, publisher, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
         loseNextPublicationReceipt() { loseReceipt = true; },
+        failNextTranslation() { translationUnavailable = true; },
       });
     } finally {
       try {
@@ -93,6 +104,35 @@ const test = base.extend({
       }
     }
   },
+});
+
+test.describe('translation enabled', () => {
+  test.use({ translation: true });
+
+  test('one edited language is translated and saved into a bilingual preview', async ({ page, cms }) => {
+    const document = { ...documentKey, entry: 'home-page' };
+    await page.goto(browserOrigin + '/backoffice/cms/live/?entry=home-page');
+    const heading = page.frameLocator('#preview-frame').locator('[data-cms-field="use-cases-heading"]');
+    await expect(heading).toBeVisible();
+    await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+    await expect(heading).toHaveAttribute('contenteditable', 'plaintext-only');
+    await heading.fill('Overblik over dagens opgaver');
+    cms.failNextTranslation();
+    await page.getByRole('button', { name: 'Oversæt og gem', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Oversættelsen kunne ikke gennemføres' })).toBeVisible();
+    await expect(heading).toHaveText('Overblik over dagens opgaver');
+    expect((await cms.read(document)).draft).toBeNull();
+    await page.getByRole('button', { name: 'Oversæt og gem', exact: true }).click();
+    await expect(page.getByLabel('Sprog')).toHaveValue('en');
+    await expect(heading).toHaveText('An overview of today’s tasks');
+    await expect(page.locator('#preview-status')).toHaveText('Kladde');
+    const record = await cms.read(document);
+    expect(record.draft.content).toEqual({
+      da: { kind: 'fields', fields: [{ id: 'use-cases-heading', text: 'Overblik over dagens opgaver' }] },
+      en: { kind: 'fields', fields: [{ id: 'use-cases-heading', text: 'An overview of today’s tasks' }] },
+    });
+    expect(record.publishedRevision).toBeNull();
+  });
 });
 
 test('editor changes text and uploads new media on the homepage preview before saving a bilingual draft', async ({ page, cms }) => {

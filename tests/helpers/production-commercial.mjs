@@ -7,7 +7,7 @@ import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
-export async function productionCommercial(t, { allowedEmails = 'owner@example.test', bindings = {}, outbound, editorial = false } = {}) {
+export async function productionCommercial(t, { allowedEmails = 'owner@example.test', bindings = {}, outbound, editorial = false, serviceBindings } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'commercial-worker-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const configPath = path.join(root, 'wrangler.commercial.jsonc');
@@ -26,7 +26,7 @@ export async function productionCommercial(t, { allowedEmails = 'owner@example.t
   const settings = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', ACCESS_ISSUER: 'https://commercial-test.cloudflareaccess.com', ACCESS_AUDIENCE: 'synthetic-commercial-audience', ALLOWED_EMAILS: allowedEmails, ...bindings };
   const d1Databases = editorial ? ['DB', 'EDITORIAL_CMS'] : ['DB'];
   const mf = new Miniflare(convertV4MiniflareOptions({ rootPath: path.join(directory, 'bundle'), compatibilityDate: workerOptions.compatibilityDate, assets: workerOptions.assets, scriptPath: path.join(directory, 'bundle', script), modules: true, bindings: settings, outboundService, d1Databases,
-    ...(editorial && { r2Buckets: ['EDITORIAL_CMS_MEDIA'] }) }));
+    ...(editorial && { r2Buckets: ['EDITORIAL_CMS_MEDIA'] }), serviceBindings }));
   t.after(() => mf.dispose());
   const db = await mf.getD1Database('DB');
   const migrations = path.join(root, 'commercial/migrations');

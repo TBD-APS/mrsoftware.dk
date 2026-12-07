@@ -1,5 +1,7 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
-import { createHomeEditorialCms, editorialScope } from './editorial-home.mjs';
+import { editorialTextLimits, oppositeLocale, validateEditorialTranslation } from '../vendor/boney/cms-v1/translation.js';
+import { translateTexts, TranslationError } from '../vendor/boney/translation-v1/worker.js';
+import { createHomeEditorialCms, editorialEntries, editorialScope } from './editorial-home.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
@@ -8,6 +10,7 @@ import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
 export const operations = new Map([
   ['read', { permission: 'read', schema: 'read', description: 'Read the editorial version and history. Use home-page or workslip-page to discover the editable text fields and bundled copy.' }],
   ['preview', { permission: 'read', schema: 'preview', description: 'Inspect the localized diff for an exact revision.' }],
+  ['translate', { permission: 'edit', schema: 'translate', readOnly: true, description: 'Suggest translations for changed text fields. Use the returned locale and field texts in a draft for the same document version. Use the page catalogue field IDs, or heading, emphasis, cta-label, body and link-label for structured blocks.' }],
   ['draft', { permission: 'edit', schema: 'draft', description: 'Save localized content as an immutable draft. For a fields entry, send the complete list of text overrides per language, including any overrides that should be kept.' }],
   ['approve', { permission: 'publish', schema: 'revisionChange', description: 'Approve the exact current draft revision.' }],
   ['publish', { permission: 'publish', schema: 'revisionChange', description: 'Activate the exact approved revision.' }],
@@ -25,6 +28,38 @@ export function editorialPermissions(env, subject) {
 }
 
 export const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+export const canTranslateEditorial = (env, permissions) =>
+  env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') && typeof env.BONEY_TRANSLATION?.fetch === 'function';
+
+async function suggestTranslation(env, store, cms, grant, input) {
+  const { entry } = input.document ?? {};
+  if (!Object.hasOwn(editorialEntries, entry)) throw new CmsError('unknown_entry');
+  if (!['da', 'en'].includes(input.sourceLocale)) throw new CmsError('invalid_request');
+  const { version } = await cms.callApi('read', { document: input.document }, grant);
+  const catalogue = Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields : {};
+  const kind = editorialEntries[entry];
+  if (!validateEditorialTranslation(input, editorialTextLimits(kind, catalogue[input.sourceLocale]))) {
+    throw new CmsError('invalid_request');
+  }
+  if (input.expectedVersion !== version) throw new CmsError('stale_version');
+  const locale = oppositeLocale(input.sourceLocale);
+  let texts;
+  try {
+    texts = await translateTexts(env.BONEY_TRANSLATION, {
+      from: input.sourceLocale, to: locale, texts: input.fields.map(field => field.text),
+    });
+  } catch (error) {
+    if (error instanceof TranslationError) throw new CmsError(error.code);
+    throw error;
+  }
+  const fields = input.fields.map(({ id }, index) => ({ id, text: texts[index].replace(/\s+/gu, ' ').trim() }));
+  if (!validateEditorialTranslation({ ...input, sourceLocale: locale, fields }, editorialTextLimits(kind, catalogue[locale]))) {
+    throw new CmsError('invalid_translation');
+  }
+  if (((await store.read(input.document))?.version ?? null) !== version) throw new CmsError('stale_version');
+  return { version, locale, fields };
+}
 
 function withDraftFields(store, assets) {
   return {
@@ -57,6 +92,10 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     if (!operation) throw new CmsError('unknown_operation');
     if (!permissions.includes(operation.permission)) throw new CmsError('forbidden');
     if (!object(input)) throw new CmsError('invalid_request');
+    if (action === 'translate') {
+      if (!canTranslateEditorial(env, permissions)) throw new CmsError('feature_disabled');
+      return suggestTranslation(env, store, cms, grant, input);
+    }
     const call = (engine, args) => transport === 'api'
       ? engine.callApi(action, args, grant)
       : engine.callMcp(`cms_v1_${action}`, args, grant, true);

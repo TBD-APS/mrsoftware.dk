@@ -31,7 +31,7 @@ async function bundle(source) {
   return outputFiles[0].text;
 }
 
-async function startWorkers(t) {
+async function startWorkers(t, { translator } = {}) {
   const [publicScript, privateScript, { privateKey, publicKey }] = await Promise.all([
     bundle(`
       import app from './worker.mjs';
@@ -80,6 +80,7 @@ async function startWorkers(t) {
           const settings = {
             disabled: { CMS_BACKOFFICE_ENABLED: undefined },
             'draft-off': { CMS_AUTHORING_ENABLED: undefined },
+            'translation-off': { BONEY_TRANSLATION: undefined },
             'publish-off': { CMS_PUBLISH_ENABLED: undefined },
             'role-removed': { CMS_PUBLISHER_SUBJECTS: 'other-publisher' },
             offline: { EDITORIAL_CMS: undefined },
@@ -90,7 +91,10 @@ async function startWorkers(t) {
             }
             return Response.json({
               paths: { da: '/da/products/workslip/', en: '/products/workslip/' },
-              fields: { da: [{ id: 'hero-heading', text: 'Registrér arbejdet på stedet.' }], en: [{ id: 'hero-heading', text: 'Record work on site.' }] },
+              fields: {
+                da: [{ id: 'hero-heading', text: 'Registrér arbejdet på stedet.' }, { id: 'features-heading', text: 'Sagen, fra arbejdssted til kontor.' }],
+                en: [{ id: 'hero-heading', text: 'Record work on site.' }, { id: 'features-heading', text: 'The job record, from field to office.' }],
+              },
             });
           } };
           return app.fetch(new Request(request, { headers }), { ...env, ASSETS: assets, ...settings[mode] }, context);
@@ -115,6 +119,7 @@ async function startWorkers(t) {
     ...privateNames.map(name => ({
       ...base, name, script: privateScript, compatibilityDate: '2026-10-23', bindings: settings,
       compatibilityFlags: ['nodejs_compat'],
+      ...(translator && { serviceBindings: { BONEY_TRANSLATION: translator } }),
       outboundService: request => {
         assert.equal(request.url, `${settings.ACCESS_ISSUER}/cdn-cgi/access/certs`);
         return Response.json({ keys: [jwk] });
@@ -428,6 +433,98 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
     idempotencyKey: 'product-withdraw', reason: 'Restore bundled Workslip copy',
   });
   assert.equal((await page('reader-cold', productPath)).headers.get('X-Cms-Page-Revision'), null);
+});
+
+test('translation suggestions share API and MCP permissions and rollback reads the saved translation', async t => {
+  const requests = [];
+  let available = true;
+  const { workers, issueJwt } = await startWorkers(t, { translator: async request => {
+    assert.equal(request.headers.get('Cf-Access-Jwt-Assertion'), null);
+    requests.push(await request.json());
+    return available ? Response.json({ translations: ['A saved translation'] }) : new Response(null, { status: 503 });
+  } });
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const product = { ...document, entry: 'workslip-page' };
+  const post = (path, body, actor, mode) => workers.get('authoring').fetch(backoffice + path, {
+    method: 'POST', body: JSON.stringify(body),
+    headers: {
+      'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware',
+      'Cf-Access-Jwt-Assertion': actor, ...(mode && { 'X-Fixture-Mode': mode }),
+    },
+  });
+  const api = async (action, args = {}, actor = editor, { status = 200, mode } = {}) => {
+    const response = await post('/api/cms/v1/' + action, { document: product, ...args }, actor, mode);
+    const value = await response.json();
+    assert.equal(response.status, status, JSON.stringify(value));
+    return value;
+  };
+  const mcp = async (method, params, mode) => {
+    const response = await post('/mcp/cms', { jsonrpc: '2.0', id: 1, method, params }, editor, mode);
+    assert.equal(response.status, 200);
+    return (await response.json()).result;
+  };
+  const change = async (action, args, actor = publisher) => {
+    const prepared = await api(action, args, actor);
+    assert.equal(prepared.status, 'confirmation_required');
+    return api(action, { ...args, confirmationToken: prepared.confirmationToken, idempotencyKey: crypto.randomUUID() }, actor);
+  };
+  const translate = { expectedVersion: null, sourceLocale: 'da', fields: [{ id: 'features-heading', text: 'En gemt oversættelse' }] };
+  const hidden = await mcp('tools/list', {}, 'translation-off');
+  assert.ok(!hidden.tools.some(tool => tool.name === 'cms_v1_translate'));
+  const advertised = (await mcp('tools/list', {})).tools.find(tool => tool.name === 'cms_v1_translate');
+  assert.equal(advertised.annotations.readOnlyHint, true);
+  assert.deepEqual(await api('translate', translate, publisher, { status: 403 }), { error: { code: 'forbidden' } });
+  assert.deepEqual(await api('translate', translate, editor, { status: 403, mode: 'draft-off' }), { error: { code: 'feature_disabled' } });
+  await api('translate', { ...translate, document: { ...product, scope: { ...product.scope, tenant: 'another-tenant' } } }, editor, { status: 403 });
+  assert.deepEqual(await api('translate', { ...translate, fields: [{ id: 'unlisted', text: 'Secret' }] }, editor, { status: 400 }),
+    { error: { code: 'invalid_request' } });
+  assert.equal(requests.length, 0);
+
+  const suggestion = await api('translate', translate);
+  assert.deepEqual(suggestion, { version: null, locale: 'en', fields: [{ id: 'features-heading', text: 'A saved translation' }] });
+  const proposed = await mcp('tools/call', { name: 'cms_v1_translate', arguments: { document: product, ...translate } });
+  assert.deepEqual(JSON.parse(proposed.content[0].text), suggestion);
+  assert.deepEqual(requests, Array(2).fill({ from: 'da', to: 'en', texts: ['En gemt oversættelse'] }));
+  assert.equal((await api('read')).version, null);
+  available = false;
+  assert.deepEqual(await api('translate', translate, editor, { status: 503 }), { error: { code: 'translation_unavailable' } });
+  assert.equal((await api('read')).version, null);
+
+  const block = fields => ({ kind: 'fields', fields });
+  const publish = async (expectedVersion, content) => {
+    const args = { document: product, expectedVersion, content, idempotencyKey: crypto.randomUUID() };
+    const draftCall = async argumentsForTool => {
+      const { content, isError } = await mcp('tools/call', { name: 'cms_v1_draft', arguments: argumentsForTool });
+      assert.equal(Boolean(isError), false, content[0].text);
+      return JSON.parse(content[0].text);
+    };
+    const prepared = await draftCall(args);
+    assert.equal(prepared.status, 'confirmation_required');
+    assert.deepEqual(Object.fromEntries(prepared.preview.locales.map(({ locale, proposed }) => [locale, proposed])), content);
+    const draft = await draftCall({ ...args, confirmationToken: prepared.confirmationToken });
+    const approval = await change('approve', { expectedVersion: draft.version, revision: draft.revision });
+    const { version } = await change('publish', { expectedVersion: approval.version, revision: draft.revision });
+    return { version, revision: draft.revision };
+  };
+  const first = await publish(null, { da: block(translate.fields), en: block(suggestion.fields) });
+  assert.deepEqual(await api('translate', translate, editor, { status: 409 }), { error: { code: 'stale_version' } });
+  const second = await publish(first.version, {
+    da: block([{ id: 'features-heading', text: 'Nyere dansk tekst' }]),
+    en: block([{ id: 'features-heading', text: 'Newer English copy' }]),
+  });
+  await change('rollback', {
+    expectedVersion: second.version, expectedPublishedRevision: second.revision, revision: first.revision,
+    reason: 'Restore the reviewed translation',
+  });
+  for (const [path, text] of [
+    ['/da/products/workslip/', 'En gemt oversættelse'],
+    ['/products/workslip/', 'A saved translation'],
+  ]) {
+    const response = await workers.get('reader-cold').fetch(company + path);
+    assert.equal(response.headers.get('X-Cms-Page-Revision'), first.revision);
+    assert.match(await response.text(), new RegExp('id="features-heading"[^>]*>' + text + '</h2>', 'u'));
+  }
+  assert.equal(requests.length, 3);
 });
 
 test('Choices uses the Boney template on both existing routes through the same API and MCP', async t => {

@@ -8,7 +8,7 @@ import test from 'node:test';
 import { commercialAccount, commercialPreflight } from '../tools/commercial-release-config.mjs';
 import { deployCommercial } from '../tools/deploy-commercial.mjs';
 import { deployProduction, websiteReleaseConfig } from '../tools/deploy-production.mjs';
-import { configureEditorialRelease } from '../tools/editorial-release-config.mjs';
+import { configureEditorialRelease, verifyEditorialUpload } from '../tools/editorial-release-config.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const editorialId = '33333333-3333-4333-8333-333333333333';
@@ -91,7 +91,22 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
     });
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
     assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY/);
+    assert.equal(workflow.includes('BONEY_TRANSLATION_WORKER'), file === 'deploy-commercial.yml');
   }
+});
+
+test('only Backoffice binds the configured Boney translation service and verifies the uploaded binding', async () => {
+  const settings = { ...optIn, BONEY_TRANSLATION_WORKER: 'boney-translation' };
+  const site = await configure.public(settings, provider());
+  const backoffice = await configure.private(settings, provider());
+  assert.equal(site.services?.some(service => service.binding === 'BONEY_TRANSLATION') ?? false, false);
+  assert.deepEqual(backoffice.services, [{ binding: 'BONEY_TRANSLATION', service: 'boney-translation' }]);
+  const translate = { name: 'BONEY_TRANSLATION', type: 'service', service: 'boney-translation' };
+  const bindings = [...Object.entries(environmentVars(backoffice)).map(([name, text]) => ({ name, type: 'plain_text', text })), editorial, secret];
+  assert.doesNotThrow(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, translate] } }));
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings } }), /translation binding/);
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, { ...translate, service: 'unexpected' }] } }), /translation binding/);
+  await assert.rejects(configure.private({ ...settings, CMS_AUTHORING_ENABLED: 'false' }, provider()), /requires CMS authoring/);
 });
 
 test('editorial media is staged on the public Worker before Backoffice enables uploads', async () => {
@@ -244,6 +259,7 @@ async function releaseFixture(t, which, patchVersion) {
       assert.equal(id, next);
       const bindings = Object.entries(uploaded.vars).map(([name, text]) => ({ name, text, type: 'plain_text' }));
       bindings.push(...uploaded.d1_databases.map(item => ({ name: item.binding, id: item.database_id, type: 'd1' })));
+      bindings.push(...(uploaded.services ?? []).map(item => ({ name: item.binding, service: item.service, type: 'service' })));
       if (!isPublic) bindings.push(secret);
       return { id, resources: { bindings: patchVersion(bindings) } };
     },
@@ -281,7 +297,7 @@ async function isolatedWorkerSources(t) {
   await Promise.all([mkdir(path.join(project, '.local'), { recursive: true }), mkdir(path.join(project, '.commercial-dist'), { recursive: true }), mkdir(inputs)]);
   await Promise.all([
     ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
-      'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'tools/prepare-dashboard.mjs', 'migrations/elevenlabs',
+      'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'vendor/boney/translation-v1', 'tools/prepare-dashboard.mjs', 'migrations/elevenlabs',
     ].map(source => cp(path.join(root, source), path.join(project, source), { recursive: true })),
     symlink(path.join(root, 'node_modules'), path.join(project, 'node_modules')),
     writeFile(path.join(project, 'index.html'), '<h1>Synthetic company</h1>'),
@@ -297,7 +313,7 @@ test('pinned Wrangler dry-runs the two release bundles with the accepted CMS set
   const { dir, project, inputs } = await isolatedWorkerSources(t);
   for (const which of Object.keys(configure)) {
     const fixture = await releaseFixture(t, which, records => records);
-    assert.equal((await fixture.run(optIn)).state, 'verified');
+    assert.equal((await fixture.run({ ...optIn, BONEY_TRANSLATION_WORKER: 'boney-translation' })).state, 'verified');
     assert.ok(!fixture.writes[0].includes('--secrets-file'));
     const config = fixture.uploaded();
     const relocate = original => path.join(project, path.relative(root, original));
@@ -323,10 +339,12 @@ test('pinned Wrangler dry-runs the two release bundles with the accepted CMS set
       assert.match(output, /env\.ELEVENLABS_INBOX/);
       assert.match(output, /env\.CMS_PUBLIC_ENABLED/);
       assert.doesNotMatch(output, /CMS_(AUTHORING|PUBLISHER|BACKOFFICE|CONFIRMATION)/);
+      assert.doesNotMatch(output, /BONEY_TRANSLATION/);
     } else {
       assert.match(output, /env\.DB/);
       assert.match(output, /env\.CMS_EDITOR_SUBJECTS/);
       assert.match(output, /env\.CMS_PUBLISHER_SUBJECTS/);
+      assert.match(output, /env\.BONEY_TRANSLATION/);
       assert.doesNotMatch(output, /CMS_PUBLIC_ENABLED/);
     }
   }

@@ -13,8 +13,8 @@ const draftContent = {
   minProperties: 1,
   properties: schema.$defs.content.properties,
 };
-const tools = Array.from(operations, ([operation, { permission, schema: definition, description }]) => {
-  const write = permission !== 'read';
+const tools = Array.from(operations, ([operation, { permission, schema: definition, description, readOnly }]) => {
+  const write = permission !== 'read' && !readOnly;
   const base = schema.$defs[definition];
   return {
     name: prefix + operation,
@@ -34,7 +34,7 @@ const tools = Array.from(operations, ([operation, { permission, schema: definiti
   };
 });
 
-export async function handleEditorialMcp(message, call, protocolVersion, respond) {
+export async function handleEditorialMcp(message, call, protocolVersion, respond, { canTranslate } = {}) {
   const error = (code, message, id = null, status = 200) => respond({ jsonrpc: '2.0', id, error: { code, message } }, status);
   if (protocolVersion !== null && !supportedVersions.includes(protocolVersion)) {
     return error(-32600, 'Unsupported MCP protocol version', null, 400);
@@ -54,7 +54,7 @@ export async function handleEditorialMcp(message, call, protocolVersion, respond
     });
   }
   if (method === 'ping') return success({});
-  if (method === 'tools/list') return success({ tools });
+  if (method === 'tools/list') return success({ tools: canTranslate ? tools : tools.filter(tool => tool.name !== prefix + 'translate') });
   if (method !== 'tools/call') return error(-32601, 'Method not found', id);
   if (typeof params?.name !== 'string' || !params.name.startsWith(prefix) || !object(params.arguments)) {
     return error(-32602, 'Invalid params', id);

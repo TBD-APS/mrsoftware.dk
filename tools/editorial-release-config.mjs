@@ -6,6 +6,8 @@ const commercial = 'mrsoftware-commercial';
 const databaseSetting = 'EDITORIAL_CMS_D1_DATABASE_ID';
 const mediaBinding = 'EDITORIAL_CMS_MEDIA';
 const mediaBucket = 'mrsoftware-editorial-media';
+const translationBinding = 'BONEY_TRANSLATION';
+const translationWorker = 'boney-translation';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
 function flag(env, name) {
@@ -84,11 +86,14 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   const publishing = vars.CMS_PUBLISH_ENABLED === 'true';
   const id = (env[databaseSetting] ?? '').trim();
   const media = (env.EDITORIAL_CMS_MEDIA_BUCKET ?? '').trim();
+  const translation = isPublic ? '' : (env.BONEY_TRANSLATION_WORKER ?? '').trim();
   const enabled = publishing || authoring || vars.CMS_PUBLIC_ENABLED === 'true' || vars.CMS_BACKOFFICE_ENABLED === 'true';
   if ((enabled && !id) || (id && (!uuid.test(id) || /^0+(?:-0+)+$/.test(id)))) throw Error(`CMS requires a valid dedicated ${databaseSetting}`);
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
   if (publishing && !vars.CMS_PUBLISHER_SUBJECTS) throw Error('CMS publication requires CMS_PUBLISHER_SUBJECTS');
+  if (translation && (translation !== translationWorker || !authoring)) throw Error('Editorial translation requires CMS authoring and the private boney-translation Worker');
+  if (config.services?.some(service => service.binding === translationBinding)) throw Error('Editorial translation must use a release-owned service binding');
   if (media && (media !== mediaBucket || !id || (isPublic ? vars.CMS_PUBLIC_ENABLED !== 'true' : vars.CMS_BACKOFFICE_ENABLED !== 'true'))) {
     throw Error(`Editorial media requires the dedicated ${mediaBucket} bucket and an enabled CMS`);
   }
@@ -115,6 +120,7 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
     config.d1_databases.push({ binding: bindingName, database_id: id, database_name: databaseName, migrations_dir: 'cms/migrations' });
   }
   if (media) (config.r2_buckets ??= []).push({ binding: mediaBinding, bucket_name: media });
+  if (translation) (config.services ??= []).push({ binding: translationBinding, service: translation });
   config.vars = { ...config.vars, ...vars };
   if (authoring || publishing) config.secrets = { ...config.secrets, required: [...new Set([...(config.secrets?.required ?? []), secretName])] };
   return config;
@@ -135,6 +141,11 @@ export function verifyEditorialUpload(config, version) {
   const media = config.r2_buckets?.some(bucket => bucket.binding === mediaBinding);
   const buckets = named(bindings, mediaBinding);
   if (media ? !matchingMedia(buckets) : buckets.length) throw Error('Uploaded editorial media binding does not match the release configuration');
+  const translation = config.services?.find(service => service.binding === translationBinding);
+  const translators = named(bindings, translationBinding);
+  if (translation ? translators.length !== 1 || translators[0].type !== 'service' || translators[0].service !== translation.service : translators.length) {
+    throw Error('Uploaded editorial translation binding does not match the release configuration');
+  }
   if (config.secrets?.required?.includes(secretName) && !hasSigningSecret(bindings)) throw Error('Uploaded Worker is missing its CMS confirmation secret binding');
   if (config.name === website && bindings.some(binding => binding?.name?.startsWith('CMS_') && binding.name !== 'CMS_PUBLIC_ENABLED')) {
     throw Error('Uploaded website version has private CMS settings');
