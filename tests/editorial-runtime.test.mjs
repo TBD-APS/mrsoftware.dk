@@ -37,9 +37,15 @@ async function startWorkers(t) {
       import app from './worker.mjs';
       import da from './da/index.html';
       import en from './index.html';
+      import workslipEn from './products/workslip/index.html';
+      import workslipDa from './da/products/workslip/index.html';
       import choicesDa from './da/stories/the-choices/index.html';
       import choicesEn from './stories/the-choices/index.html';
-      const pages = { '/': en, '/da/': da, '/stories/the-choices/': choicesEn, '/da/stories/the-choices/': choicesDa };
+      const pages = {
+        '/': en, '/da/': da,
+        '/products/workslip/': workslipEn, '/da/products/workslip/': workslipDa,
+        '/stories/the-choices/': choicesEn, '/da/stories/the-choices/': choicesDa,
+      };
       export default {
         fetch(request, env, context) {
           const enabled = request.headers.get('X-Fixture-Mode') !== 'disabled';
@@ -78,7 +84,16 @@ async function startWorkers(t) {
             'role-removed': { CMS_PUBLISHER_SUBJECTS: 'other-publisher' },
             offline: { EDITORIAL_CMS: undefined },
           };
-          return app.fetch(new Request(request, { headers }), { ...env, ...settings[mode] }, context);
+          const assets = { fetch(source) {
+            if (new URL(source.url).pathname !== '/backoffice/cms/live/templates/workslip-page/fields.json') {
+              return new Response(null, { status: 404 });
+            }
+            return Response.json({
+              paths: { da: '/da/products/workslip/', en: '/products/workslip/' },
+              fields: { da: [{ id: 'hero-heading', text: 'Registrér arbejdet på stedet.' }], en: [{ id: 'hero-heading', text: 'Record work on site.' }] },
+            });
+          } };
+          return app.fetch(new Request(request, { headers }), { ...env, ASSETS: assets, ...settings[mode] }, context);
         },
       };
     `),
@@ -387,6 +402,32 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   await expectCode(concurrent.find(({ status }) => status === 409).json(), 'stale_version');
   const winner = await concurrent.find(({ status }) => status === 200).json();
   assert.equal((await api('read', {}, editor)).version, winner.version);
+
+  const product = { ...document, entry: 'workslip-page' };
+  const fields = {
+    da: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Tid & opgaver' }] },
+    en: { kind: 'fields', fields: [] },
+  };
+  const catalog = await mcp('read', { document: product }, editor);
+  assert.equal(catalog.page.fields.da[0].id, 'hero-heading');
+  const unknown = { ...fields, da: { kind: 'fields', fields: [{ id: 'unknown-field', text: 'Other copy' }] } };
+  await expectCode(mcp('draft', { document: product, ...draftArgs(null, 'product-invalid', unknown) }, editor), 'invalid_content');
+  assert.equal((await api('read', { document: product }, editor)).version, null);
+  const productDraft = await commit(mcp, 'draft', { document: product, ...draftArgs(null, 'product-draft', fields) }, editor);
+  const productPath = '/da/products/workslip/';
+  assert.equal((await page('reader-a', productPath)).headers.get('X-Cms-Page-Revision'), null);
+  const productApproval = await commit(api, 'approve', { document: product, ...changeArgs(productDraft.version, productDraft.revision, 'product-approve') });
+  const productPublication = await commit(api, 'publish', { document: product, ...changeArgs(productApproval.version, productDraft.revision, 'product-publish') });
+  const productHtml = await page('reader-b', productPath, { conditional: true });
+  assert.equal(productHtml.headers.get('X-Cms-Page-Revision'), productDraft.revision);
+  assert.match(await productHtml.text(), /<span style="--i:0">Tid<\/span> <span style="--i:1">&amp;<\/span> <span style="--i:2">opgaver<\/span>/u);
+  assert.match(await (await page('reader-a', '/products/workslip/')).text(), /<span style="--i:0">Record<\/span>/u);
+  assert.equal((await page('reader-a', '/da/')).headers.get('X-Cms-Page-Revision'), null);
+  await commit(mcp, 'withdraw', {
+    document: product, expectedVersion: productPublication.version, expectedPublishedRevision: productDraft.revision,
+    idempotencyKey: 'product-withdraw', reason: 'Restore bundled Workslip copy',
+  });
+  assert.equal((await page('reader-cold', productPath)).headers.get('X-Cms-Page-Revision'), null);
 });
 
 test('Choices uses the Boney template on both existing routes through the same API and MCP', async t => {

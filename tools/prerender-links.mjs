@@ -1,9 +1,25 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parse } from 'parse5';
+import { parse, parseFragment, serialize } from 'parse5';
 import { checkGraph, renderRelatedLinks, linksOn, escapeHtml } from '../js/linking.js';
 import { readSocialAccounts, renderSocialLinks } from './social-links.mjs';
+
+function markLinkFields(html, prefix, items, compact) {
+  const fragment = parseFragment(html);
+  let linkIndex = 0;
+  function visit(node, linkId) {
+    if (node.tagName === 'a') linkId = items[linkIndex++].place.id;
+    const className = node.attrs?.find(attr => attr.name === 'class')?.value;
+    const field = node.tagName === 'h2' ? 'heading'
+      : compact && node.tagName === 'a' || className === 'related-link-title' ? linkId + '-label'
+      : className === 'related-link-summary' ? linkId + '-summary' : null;
+    if (field) node.attrs.push({ name: 'data-cms-field', value: prefix + '-' + field });
+    for (const child of node.childNodes ?? []) visit(child, linkId);
+  }
+  visit(fragment);
+  return serialize(fragment);
+}
 
 // Render from the same catalogue and renderer as the editor and browser. Link
 // cards must already be in the first HTML response, including without scripts.
@@ -28,7 +44,11 @@ export function renderLinkSlots(source, graph, socialAccounts = []) {
       const html = compact
         ? (heading ? `<h2>${escapeHtml(heading)}</h2>` : '') + linksOn(graph, from).map(({ link, place }) => `<a href="${escapeHtml(place.href)}">${escapeHtml(link.label ?? place.title)}</a>`).join('')
         : renderRelatedLinks(graph, from, { heading: attributes['data-related-heading'] });
-      updates.push({ start: startTag.endOffset, end: endTag.startOffset, html });
+      const fieldPrefix = attributes['data-cms-links'];
+      updates.push({
+        start: startTag.endOffset, end: endTag.startOffset,
+        html: fieldPrefix ? markLinkFields(html, fieldPrefix, linksOn(graph, from), compact) : html,
+      });
       return;
     }
     for (const child of node.childNodes ?? []) visit(child);

@@ -6,7 +6,7 @@ const DEFAULTS = {
   homepageCta: {
     eyebrow: 'Get started',
     heading: 'Tell us where the work gets stuck.',
-    lead: 'Write a few lines about the workflow. We reply by email and tell you whether software is the right fix.',
+    lead: 'Tell us about one task that costs time each week. We reply by email with a first step you can try.',
     primaryLabel: 'Request a walkthrough',
     primaryHref: '/contact/#book-demo',
     secondaryLabel: 'Email us',
@@ -33,12 +33,12 @@ export function renderHomepageCtaBlock(cta) {
   return `<section class="section band-rose" id="contact" aria-labelledby="contact-heading">
       <div class="page-width" data-reveal>
         <span class="section-anchor" id="get-started-cta" aria-hidden="true"></span>
-        <p class="eyebrow">${escapeHtml(cta.eyebrow)}</p>
-        <h2 class="heading" id="contact-heading">${escapeHtml(cta.heading)}</h2>
-        <p class="lead">${escapeHtml(cta.lead)}</p>
+        <p class="eyebrow" data-cms-field="contact-kicker">${escapeHtml(cta.eyebrow)}</p>
+        <h2 class="heading" data-cms-field="contact-heading" id="contact-heading">${escapeHtml(cta.heading)}</h2>
+        <p class="lead" data-cms-field="contact-intro">${escapeHtml(cta.lead)}</p>
         <div class="hero-actions contact-actions" style="margin-top: var(--s4);">
-          <a class="button button-primary" href="${escapeAttr(cta.primaryHref)}">${escapeHtml(cta.primaryLabel)}</a>
-          <a class="button button-secondary" data-variant="outline" href="${escapeAttr(cta.secondaryHref)}">${escapeHtml(cta.secondaryLabel)}</a>
+          <a class="button button-primary" href="${escapeAttr(cta.primaryHref)}" data-cms-field="contact-primary-link">${escapeHtml(cta.primaryLabel)}</a>
+          <a class="button button-secondary" data-variant="outline" href="${escapeAttr(cta.secondaryHref)}" data-cms-field="contact-secondary-link">${escapeHtml(cta.secondaryLabel)}</a>
         </div>
       </div>
     </section>`;

@@ -1,11 +1,11 @@
 # Website editorial CMS
 
-The public Worker `mrsoftware` renders approved website content on the two homepages and the localized Choices story. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. The configured scope is `website / mr-software / company`, with the `home-hero`, `workslip-case` and `the-choices` entries. The CMS requires a dedicated `EDITORIAL_CMS` binding shared by these two Workers. [Boney CMS v1](https://github.com/TBD-APS/boney/tree/d95027cc789e2408f1492bc932f92cf434a7a3b7/contracts/cms/v1)
+The public Worker `mrsoftware` renders approved website content on both languages of the homepage, the Workslip product page and the Choices story. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. Both Workers use the dedicated `EDITORIAL_CMS` D1 binding with scope `website / mr-software / company`. [Pinned Boney CMS v1 source](../vendor/boney/cms-v1/SOURCE.md)
 
 ## Private operations
 
 Backoffice opens on [CMS](https://backoffice.mrsoftware.dk/backoffice/). Editors can
-save and preview localized drafts for the homepage hero and Workslip case. The
+save and preview localized drafts for the homepage and Workslip product page. The
 [Feature flags](https://backoffice.mrsoftware.dk/backoffice/feature-flags/) page
 shows the active backoffice switches and the current Authy newsletter delivery
 decision.
@@ -16,13 +16,17 @@ Editors can save a draft and use `preview` to inspect the exact revision and its
 
 Every MCP write and every publisher API operation takes two requests. Submit the operation arguments to obtain `status: "confirmation_required"`, a localized `preview`, `confirmationToken` and `expiresAt`. The client shows the preview and asks the signed-in person to confirm. Submit the same change arguments plus the returned token and a client-generated `idempotencyKey` to commit. The token expires after ten minutes and binds the actor, transport, operation and exact change arguments. A fresh permission and feature check and a D1 version check govern the commit. Retry with the same token and key after a lost response. After expiry, inspect `read` or request the same operation with the exact key and arguments to recover an already committed receipt. Drafts through the backoffice and API save with the regular v1 arguments. The existing Vite CTA editor operates on checked-in files.
 
-## Homepage review in Backoffice
+## Live preview in Backoffice
 
-Open **Live preview** to see either editable block in the full homepage layout. The selected draft is refreshed while the preview is visible. Save a draft via CMS, API or MCP to see the change in place. Switch between Danish and English in the toolbar. Publishers can choose **Udgiv** and confirm the exact revision on screen. This records the approval and publication through the existing API. If the draft changes during confirmation, review the new preview before trying again. [Live preview](https://backoffice.mrsoftware.dk/backoffice/cms/live/)
+Open **Live preview** and select the homepage hero, the Workslip case on the homepage, the other homepage texts or the Workslip product page. The selected draft is refreshed while the preview is visible. Save a draft via CMS, API or MCP to see the change in place. Switch between Danish and English in the toolbar. Publishers can choose **Udgiv** and review the exact revision on screen before confirming. This records the approval and publication through the existing API. If the draft changes during confirmation, review the latest preview. [Live preview](https://backoffice.mrsoftware.dk/backoffice/cms/live/)
 
 Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
 
-Editors can choose **Redigér** and type in the marked fields on the page. Select a replacement image or homepage video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing the text through MCP carries the selected media into the new draft.
+Editors can choose **Redigér** and type in the marked fields on the page. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
+
+`home-page` and `workslip-page` use the shared `fields` block. Call `cms_v1_read` for the entry to find the admitted field IDs and bundled copy in `page.fields`. When drafting, send each desired override as `{ "id": "hero-heading", "text": "…" }` inside the locale's `{ "kind": "fields", "fields": [...] }` block. Include any earlier overrides that should carry forward. An empty list keeps the bundled copy for that language. The existing `home-hero` and `workslip-case` entries own their headline, case body, link labels and selected media.
+
+The public and preview renderers use the same `data-cms-field` IDs on the existing pages. The Backoffice build checks the English and Danish ID sets and generates the private catalogue from those pages. Add a field once to the English template or its generator, then regenerate the Danish pages with `npm run build:locales`. Public delivery uses the exact approved per-page revision and reports it as `X-Cms-Page-Revision`.
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
@@ -41,7 +45,7 @@ All four switches are off unless the relevant Worker receives the exact string `
 | Backoffice | `CMS_BACKOFFICE_ENABLED` | Mount private CMS API and MCP |
 | Backoffice | `CMS_AUTHORING_ENABLED` | Allow authorized editors to save drafts |
 | Backoffice | `CMS_PUBLISH_ENABLED` | Allow authorized publishers to approve, publish, roll back and withdraw |
-| Public | `CMS_PUBLIC_ENABLED` | Read editorial projections for the two homepages |
+| Public | `CMS_PUBLIC_ENABLED` | Render approved editorial revisions on the homepage, Workslip product page and Choices story |
 
 1. Confirm D1 capacity within the existing budget. Apply the CMS migration to a dedicated database named `mrsoftware-editorial` in the existing Workers account. Set the shared GitHub repository variable `EDITORIAL_CMS_D1_DATABASE_ID` to that database's UUID. Both protected release environments use this setting for the `EDITORIAL_CMS` binding. [CMS migration](../cms/migrations/0001_editorial_documents.sql)
 2. Verify the existing Access application forwards the signed-in person's JWT on both CMS paths. Set the separate comma-separated `CMS_EDITOR_SUBJECTS` and `CMS_PUBLISHER_SUBJECTS` variables in `mrsoftware-commercial-production` to the approved existing users' Access subjects. Configure the encrypted `CMS_CONFIRMATION_KEY` Worker secret on `mrsoftware-commercial` before enabling writes. Its value is 32 random bytes encoded as 64 lowercase hex characters. Release preflight and upload verification use the secret's binding name and type.

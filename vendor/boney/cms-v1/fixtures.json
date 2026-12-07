@@ -33,6 +33,10 @@
       ]
     }
   },
+  "fields": {
+    "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "Arbejdet samlet ét sted" }] },
+    "en": { "kind": "fields", "fields": [] }
+  },
   "invalidSubpageFields": [
     { "field": "id", "value": "different-story" },
     { "field": "path", "value": "/backoffice/" },
@@ -42,6 +46,8 @@
     { "field": "template", "value": { "id": "hero-story", "version": "v2" } }
   ],
   "invalid": [
+    { "entry": "text-fields", "content": { "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "<b>Copy</b>" }] } } },
+    { "entry": "text-fields", "content": { "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "First" }, { "id": "intro-heading", "text": "Second" }] } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "<b>Hello</b>", "emphasis": "there", "cta": { "label": "Go", "path": "/demo/" } } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "//example.invalid/" } } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "/%2Fexample.invalid/" } } } },

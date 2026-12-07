@@ -62,7 +62,7 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
 
   function checkEntry(document) {
     const kind = policy.blockKind(document);
-    require(['hero', 'story', 'navigation', 'page'].includes(kind), 'unknown_entry');
+    require(['hero', 'story', 'navigation', 'page', 'fields'].includes(kind), 'unknown_entry');
     return kind;
   }
 
@@ -95,6 +95,13 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
     return slot(hero, 'hero') && slot(story, 'story') && hero.id !== story.id;
   }
 
+  function validFields(block) {
+    if (!shape(block, ['kind', 'fields']) || block.kind !== 'fields' ||
+      !Array.isArray(block.fields) || block.fields.length > 128) return false;
+    return block.fields.every(field => shape(field, ['id', 'text']) && identifier(field.id) && text(field.text, 1200)) &&
+      new Set(block.fields.map(field => field.id)).size === block.fields.length;
+  }
+
   function checkContent(document, content, complete) {
     require(shape(content, [], locales) && locales.some(locale => content[locale] != null), 'invalid_content');
     if (complete) require(locales.every(locale => content[locale] != null), 'missing_locale');
@@ -104,6 +111,7 @@ export function createCms({ store, policy, now = () => new Date().toISOString() 
       if (block == null) continue;
       if (kind === 'navigation') require(validNavigation(document, block), 'invalid_content');
       else if (kind === 'page') require(validPage(document, locale, block), 'invalid_content');
+      else if (kind === 'fields') require(validFields(block), 'invalid_content');
       else require(validEditorialBlock(document, block, kind), 'invalid_content');
     }
     if (kind === 'navigation' && content.da && content.en) {

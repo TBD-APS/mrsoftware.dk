@@ -1,6 +1,7 @@
 ---
 import { editorialScope } from '../../../../../../cms/editorial-home.mjs';
 import { liveFramePath } from '../../../../../../cms/editorial-live-preview.mjs';
+import { editorialPages, homePageEntry } from '../../../../../../cms/editorial-pages.mjs';
 import '../../../../styles/backoffice.css';
 ---
 <!doctype html>
@@ -17,8 +18,16 @@ import '../../../../styles/backoffice.css';
       <a class="back-link" href="/backoffice/cms/">← CMS</a>
       <h1>Live preview</h1>
       <select id="preview-entry" aria-label="Indholdsblok">
-        <option value="home-hero">Forsidens top</option>
-        <option value="workslip-case">Workslip-casen</option>
+        <optgroup label="Forsiden">
+          <option value="home-hero">Forsidens top</option>
+          <option value="workslip-case">Workslip-casen</option>
+          <option value={homePageEntry}>{editorialPages[homePageEntry].title}</option>
+        </optgroup>
+        <optgroup label="Produktsider">
+          {Object.entries(editorialPages).filter(([entry]) => entry !== homePageEntry).map(([entry, page]) =>
+            <option value={entry}>{page.title}</option>
+          )}
+        </optgroup>
       </select>
       <select id="preview-locale" aria-label="Sprog">
         <option value="da">Dansk</option>
@@ -64,8 +73,10 @@ import '../../../../styles/backoffice.css';
   }
   iframe { flex: 1; width: 100%; min-height: 65dvh; border: 0; }
   .preview-error { padding: 10px clamp(12px, 3vw, 30px); color: var(--accent); }
-  dialog { width: min(440px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: var(--ink); background: var(--paper); }
+  dialog { width: min(440px, calc(100% - 24px)); max-height: 85dvh; border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: var(--ink); background: var(--paper); }
   dialog::backdrop { background: rgb(24 21 19 / 45%); }
   #preview-confirmation p + p { margin-top: 6px; }
+  #preview-confirmation ul { padding-inline-start: 1.25rem; }
+  #preview-confirmation li + li { margin-top: .5rem; }
   .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 </style>

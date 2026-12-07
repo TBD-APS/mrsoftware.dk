@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { products, productRoutes, publicOrigin, recordRoutes } from '../commercial/src/data/scenarios.mjs';
 import { writeCommercialAssetPolicy } from './commercial-asset-policy.mjs';
 import { liveStylePrefix, liveTemplatePrefix } from '../cms/editorial-live-preview.mjs';
+import { editorialPages } from '../cms/editorial-pages.mjs';
+import { collectEditorialFields } from './editorial-fields.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicDir = path.join(root, 'commercial/public');
@@ -147,8 +149,17 @@ export async function buildCommercial() {
   await verifyAuthyStandard();
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
-  for (const [locale, file] of [['da', 'da/index.html'], ['en', 'index.html']]) {
-    await save(diskPath(liveTemplatePrefix + locale + '.txt'), await readFile(path.join(root, file)));
+  for (const [entry, page] of Object.entries(editorialPages)) {
+    const directory = liveTemplatePrefix + entry + '/';
+    const fields = {};
+    for (const [locale, route] of Object.entries(page.paths)) {
+      const html = await readFile(path.join(root, route, 'index.html'), 'utf8');
+      fields[locale] = collectEditorialFields(html);
+      await save(diskPath(directory + locale + '.txt'), html);
+    }
+    const ids = locale => fields[locale].map(field => field.id).sort().join(' ');
+    if (ids('da') !== ids('en')) throw new Error('CMS fields differ between languages for ' + entry);
+    await save(diskPath(directory + 'fields.json'), JSON.stringify({ ...page, fields }));
   }
   // The frame shares the homepage styles and serves its fonts on the frame's origin.
   const homepageStyle = (await readFile(path.join(root, 'css/site.css'), 'utf8'))

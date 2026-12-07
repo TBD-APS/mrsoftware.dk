@@ -247,6 +247,32 @@
         }
       }
     },
+    "fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "fields"],
+      "properties": {
+        "kind": { "const": "fields" },
+        "fields": {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": {
+              "id": { "$ref": "#/$defs/identifier" },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1200,
+                "pattern": "^[^<>\\u0000-\\u001f\\u007f-\\u009f]+$"
+              }
+            }
+          }
+        }
+      }
+    },
     "block": {
       "oneOf": [
         {
@@ -260,6 +286,9 @@
         },
         {
           "$ref": "#/$defs/page"
+        },
+        {
+          "$ref": "#/$defs/fields"
         }
       ]
     },
