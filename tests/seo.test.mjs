@@ -167,3 +167,23 @@ test('research describes the two visible proposals and links their actual public
     assert.ok((await readFile(new URL('..' + new URL(item.url).pathname, import.meta.url))).subarray(0, 5).equals(Buffer.from('%PDF-')));
   }
 });
+
+test('the homepage question list matches its FAQ structured data in both languages', async () => {
+  for (const path of ['/', '/da/']) {
+    const { document, structured } = await page(path);
+    const faq = structured.find(item => item['@type'] === 'FAQPage');
+    assert.ok(faq, `FAQPage structured data missing on ${path}`);
+    const section = elements(document, 'section').find(node => attribute(node, 'id') === 'questions');
+    const normalize = value => value.replace(/\s+/g, ' ').trim();
+    const visible = elements(section, 'details').map(item => ({
+      question: normalize(text(elements(item, 'summary')[0])),
+      answer: normalize(text(elements(item, 'p')[0])),
+    }));
+    assert.deepEqual(faq.mainEntity.map(item => item.name), visible.map(item => item.question), path);
+    // Each structured answer is the visible answer, without the link that follows it.
+    for (const [index, item] of faq.mainEntity.entries()) {
+      assert.equal(item.acceptedAnswer['@type'], 'Answer');
+      assert.ok(visible[index].answer.startsWith(item.acceptedAnswer.text), `${path}: ${item.name}`);
+    }
+  }
+});

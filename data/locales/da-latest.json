@@ -967,7 +967,6 @@
   "Illustration of a transport pilot with fictional details.": "Illustration af et transportpilotprojekt med fiktive detaljer.",
   "Save time across your supply chain | MR Software": "Spar tid i forsyningskæden | MR Software",
   "MR Software in Aarhus helps teams save time on offers, orders and shipments. Start with one small change and try it with sample data.": "MR Software i Aarhus hjælper teams med at spare tid på tilbud, ordrer og forsendelser. Start med én lille ændring, og prøv den med eksempeldata.",
-  "Start with one small change. Enter details once and keep documents with the order.": "Start med én lille ændring. Registrér oplysninger én gang, og saml bilagene på ordren.",
   "Small changes that save time.": "Små ændringer, der sparer tid.",
   "Use the buyer’s request to draft an offer. Review it in the same workflow before sending.": "Brug køberens forespørgsel til at lave et udkast til tilbuddet. Gennemgå det samme sted, før I sender det.",
   "Keep the packing list and transport documents with the order, so customers can find them themselves.": "Saml pakkelisten og transportdokumenterne på ordren, så kunderne selv kan finde dem.",
@@ -987,5 +986,15 @@
   "Include the product name, what you were trying to do and any error message. Do not send passwords or personal data.": "Skriv hvilket produkt det gælder, hvad du prøvede at gøre, og hvad fejlbeskeden sagde. Send ikke adgangskoder eller personoplysninger.",
   "Opening hours": "Åbningstider",
   "Monday to Friday, 08:00–20:00 Danish time. You can email us at any time.": "Mandag til fredag kl. 08.00–20.00 dansk tid. Du kan skrive til os, når det passer dig.",
-  "MR Software support": "Kundeservice hos MR Software"
+  "MR Software support": "Kundeservice hos MR Software",
+  "Start with one small change, without replacing your systems. Enter details once and keep documents with the order.": "Start med én lille ændring uden at udskifte jeres systemer. Registrér oplysninger én gang, og saml bilagene på ordren.",
+  "Do we have to replace our ERP or transport system?": "Skal vi udskifte vores ERP- eller transportsystem?",
+  "No. We connect to the systems you already use. First we check what your systems can share, then we agree which connections your project needs.": "Nej. Vi forbinder de systemer, I allerede bruger. Først undersøger vi, hvad jeres systemer kan dele. Derefter aftaler vi, hvilke forbindelser jeres projekt har brug for.",
+  "Is this a big IT project?": "Er det et stort IT-projekt?",
+  "No. We start with one task and build a small version your team tries first. Your team decides what we build next.": "Nej. Vi starter med én opgave og bygger en lille version, som jeres medarbejdere prøver først. I bestemmer, hvad vi bygger bagefter.",
+  "Can we try it before we talk to you?": "Kan vi prøve det, før vi taler med jer?",
+  "Yes. The walkthroughs and product examples need no sign-in and use example records, not customer data.": "Ja. Gennemgangene og produkteksemplerne kræver intet login og bruger eksempler, ikke kundedata.",
+  "It depends on the products and connections you need.": "Det afhænger af de produkter og forbindelser, I har brug for.",
+  "How do you handle our data?": "Hvordan håndterer I vores data?",
+  "Access, approvals and how data is handled are written down in public, together with our test results and known gaps.": "Adgang, godkendelser og håndtering af data er beskrevet offentligt sammen med vores testresultater og kendte mangler."
 }
