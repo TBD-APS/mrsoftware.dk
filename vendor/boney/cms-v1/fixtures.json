@@ -7,12 +7,62 @@
     "da": { "kind": "story", "heading": "Et bedre overblik", "body": "Se, hvordan holdet arbejder.", "media": { "variant": "fixture-card", "alt": "Holdet på arbejde" } },
     "en": { "kind": "story", "heading": "A clearer view", "body": "See how the team works.", "media": { "variant": "fixture-card", "alt": "The team at work" } }
   },
+  "navigation": {
+    "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Forside", "destination": "home" }, { "id": "workflow", "label": "Arbejdsgange", "destination": "workflows" }] },
+    "en": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Home", "destination": "home" }, { "id": "workflow", "label": "Workflows", "destination": "workflows" }] }
+  },
+  "subpage": {
+    "da": {
+      "kind": "page",
+      "id": "shipment-story",
+      "path": "/da/stories/shipment/",
+      "template": { "id": "hero-story", "version": "v1" },
+      "blocks": [
+        { "id": "intro", "content": { "kind": "hero", "heading": "Følg varerne", "emphasis": "fra lager til kunde.", "cta": { "label": "Se demo", "path": "/da/demo/" } } },
+        { "id": "body", "content": { "kind": "story", "heading": "Samme ordre", "body": "Dokumenterne ligger sammen med ordren.", "media": { "variant": "fixture-card", "alt": "Varer på lageret" } } }
+      ]
+    },
+    "en": {
+      "kind": "page",
+      "id": "shipment-story",
+      "path": "/stories/shipment/",
+      "template": { "id": "hero-story", "version": "v1" },
+      "blocks": [
+        { "id": "intro", "content": { "kind": "hero", "heading": "Follow the goods", "emphasis": "from warehouse to customer.", "cta": { "label": "See demo", "path": "/demo/" } } },
+        { "id": "body", "content": { "kind": "story", "heading": "The same order", "body": "The documents stay with the order.", "media": { "variant": "fixture-card", "alt": "Goods at the warehouse" } } }
+      ]
+    }
+  },
+  "fields": {
+    "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "Arbejdet samlet ét sted" }] },
+    "en": { "kind": "fields", "fields": [] }
+  },
+  "invalidSubpageFields": [
+    { "field": "id", "value": "different-story" },
+    { "field": "path", "value": "/backoffice/" },
+    { "field": "path", "value": "https://example.invalid/" },
+    { "field": "path", "value": "/da/stories/shipment/#intro" },
+    { "field": "template", "value": { "id": "unknown", "version": "v1" } },
+    { "field": "template", "value": { "id": "hero-story", "version": "v2" } }
+  ],
   "invalid": [
+    { "entry": "text-fields", "content": { "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "<b>Copy</b>" }] } } },
+    { "entry": "text-fields", "content": { "da": { "kind": "fields", "fields": [{ "id": "intro-heading", "text": "First" }, { "id": "intro-heading", "text": "Second" }] } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "<b>Hello</b>", "emphasis": "there", "cta": { "label": "Go", "path": "/demo/" } } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "//example.invalid/" } } } },
     { "entry": "home", "content": { "da": { "kind": "hero", "heading": "Hello", "emphasis": "there", "cta": { "label": "Go", "path": "/%2Fexample.invalid/" } } } },
     { "entry": "home", "content": { "da": { "kind": "story", "heading": "Story", "body": "Wrong kind for home." } } },
     { "entry": "case", "content": { "da": { "kind": "story", "heading": "Story", "body": "Example", "media": { "variant": "another-site-card", "alt": "Example" } } } },
-    { "entry": "case", "content": { "da": { "kind": "story", "heading": "Story", "body": "Example", "media": { "variant": "fixture-card", "alt": " " } } } }
+    { "entry": "case", "content": { "da": { "kind": "story", "heading": "Story", "body": "Example", "media": { "variant": "fixture-card", "alt": " " } } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v2", "items": [{ "id": "start", "label": "Forside", "destination": "home" }] } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Forside", "destination": "other-site" }] } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start\n", "label": "Forside", "destination": "home" }] } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Forside", "destination": "https://example.invalid/" }] } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "<b>Forside</b>", "destination": "home" }] } } },
+    { "entry": "primary-menu", "content": { "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Forside", "destination": "home" }, { "id": "start", "label": "Anden", "destination": "workflows" }] } } },
+    { "entry": "primary-menu", "content": {
+      "da": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Forside", "destination": "home" }] },
+      "en": { "kind": "navigation", "version": "v1", "items": [{ "id": "start", "label": "Home", "destination": "workflows" }] }
+    } }
   ]
 }

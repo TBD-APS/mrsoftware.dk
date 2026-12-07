@@ -191,6 +191,51 @@ test('live preview switches to the Workslip case and keeps a partial translation
   expect((await cms.read(story)).publishedRevision).toBeNull();
 });
 
+test('named homepage and Workslip text fields share inline and MCP drafts', async ({ page, cms }) => {
+  const home = { ...documentKey, entry: 'home-page' };
+  const product = { ...documentKey, entry: 'workslip-page' };
+  const livePath = '/backoffice/cms/live/';
+  const field = id => page.frameLocator('#preview-frame').locator('[data-cms-field="' + id + '"]');
+  expect((await cms.dispatch(livePath + 'templates/home-page/fields.json', cms.editor)).status).toBe(404);
+  await page.goto(browserOrigin + livePath + '?entry=home-page');
+  const homeHeading = field('use-cases-heading');
+  const catalog = await cms.read(home);
+  expect(catalog.page.fields.da.find(item => item.id === 'use-cases-heading').text).toBeTruthy();
+  await expect(homeHeading).toBeVisible();
+  await cms.draft({
+    da: { kind: 'fields', fields: [{ id: 'use-cases-heading', text: 'Arbejdsgange fra MCP' }] },
+    en: { kind: 'fields', fields: [] },
+  }, null, home);
+  await expect(homeHeading).toHaveText('Arbejdsgange fra MCP', { timeout: 10_000 });
+
+  await page.getByLabel('Indholdsblok').selectOption('workslip-page');
+  const productHeading = field('hero-heading');
+  await expect(productHeading).toBeVisible();
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  await productHeading.fill('Registrér arbejde undervejs');
+  await page.getByLabel('Sprog').selectOption('en');
+  await expect(productHeading).toContainText('Record work on site');
+  await productHeading.fill('Capture work at the job site');
+  await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  const draft = (await cms.read(product)).draft;
+  expect(draft.content).toEqual({
+    da: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Registrér arbejde undervejs' }] },
+    en: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Capture work at the job site' }] },
+  });
+
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + livePath + '?entry=workslip-page');
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
+  await expect(dialog).toContainText('Registrér arbejde undervejs');
+  await expect(dialog).toContainText('Capture work at the job site');
+  await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read(product)).publishedRevision).toBe(draft.info.id);
+  expect((await cms.read(home)).publishedRevision).toBeNull();
+});
+
 test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {
   const copy = withHeading('Overblik for montører');
   const draft = await cms.draft(copy);

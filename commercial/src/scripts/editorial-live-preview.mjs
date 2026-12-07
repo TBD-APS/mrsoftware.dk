@@ -170,7 +170,7 @@ edit.addEventListener('click', async () => {
   try {
     const other = target.locale === 'da' ? 'en' : 'da';
     const content = structuredClone(record.draft?.content ?? {});
-    content[target.locale] ??= readInlineContent(frame.contentDocument, target.entry);
+    content[target.locale] ??= readInlineContent(frame.contentDocument, target.entry, record.page);
     if (!content[other]) {
       const response = await fetch(frameUrl({ entry: target.entry, locale: other }, version), {
         credentials: 'same-origin', signal: AbortSignal.timeout(15_000),
@@ -179,7 +179,13 @@ edit.addEventListener('click', async () => {
       const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
       const { previewVersion, previewEntry, previewLocale } = doc.documentElement.dataset;
       if (previewVersion !== version || previewEntry !== target.entry || previewLocale !== other) throw new ApiError('', 409);
-      content[other] = readInlineContent(doc, target.entry);
+      content[other] = readInlineContent(doc, target.entry, record.page);
+    }
+    if (record.page) {
+      for (const language of ['da', 'en']) {
+        const known = new Set(record.page.fields[language].map(field => field.id));
+        content[language].fields = content[language].fields.filter(field => known.has(field.id));
+      }
     }
     const media = structuredClone(record.draft?.media ?? {});
     editor = { record, content, media, originalMedia: structuredClone(media), original: JSON.stringify([content, media]), busy: false };
@@ -226,22 +232,61 @@ save.addEventListener('click', async () => {
   }
 });
 
-publish.addEventListener('click', () => {
+function publicationChanges(page, preview) {
+  const changes = preview.locales.flatMap(({ locale, published, proposed }) => {
+    const fields = block => new Map(block?.fields.map(({ id, text }) => [id, text]));
+    const before = fields(published);
+    const after = fields(proposed);
+    return page.fields[locale].flatMap(({ id, text }) => {
+      const oldText = before.get(id) ?? text;
+      const newText = after.get(id) ?? text;
+      if (oldText === newText) return [];
+      const item = document.createElement('li');
+      item.lang = locale;
+      item.textContent = oldText + ' → ' + newText;
+      return [item];
+    });
+  });
+  if (!changes.length) return 'Ingen tekstændringer.';
+  const list = document.createElement('ul');
+  list.append(...changes);
+  return list;
+}
+
+publish.addEventListener('click', async () => {
   if (publish.disabled) return;
   const { record, target } = reviewed;
   const revision = record.draft.info.id;
-  intent = {
-    entry: target.entry, revision, version: record.version,
-    action: record.approvedRevision === revision ? 'publish' : 'approve',
-  };
-  byId('confirmation').replaceChildren(...['da', 'en'].map(language => {
-    const paragraph = document.createElement('p');
-    paragraph.lang = language;
-    paragraph.textContent = record.draft.content[language].heading;
-    return paragraph;
-  }));
-  showError(publicationError);
-  dialog.showModal();
+  opening = true;
+  updateControls();
+  try {
+    const confirmation = byId('confirmation');
+    if (record.page) {
+      const preview = await call(target.entry, 'preview', { revision });
+      if (preview.version !== record.version || preview.revision !== revision) throw new ApiError('', 409, 'stale_version');
+      confirmation.replaceChildren(publicationChanges(record.page, preview));
+    } else {
+      confirmation.replaceChildren(...['da', 'en'].map(language => {
+        const paragraph = document.createElement('p');
+        paragraph.lang = language;
+        paragraph.textContent = record.draft.content[language].heading;
+        return paragraph;
+      }));
+    }
+    intent = {
+      entry: target.entry, revision, version: record.version,
+      action: record.approvedRevision === revision ? 'publish' : 'approve',
+    };
+    showError(publicationError);
+    dialog.showModal();
+  } catch (failure) {
+    reviewed = undefined;
+    loadingFrame = undefined;
+    showError(error, failure.status === 409 ? 'Kladden har ændret sig. Gennemgå den nye forhåndsvisning.' : 'Kladden kunne ikke hentes til udgivelse.');
+  } finally {
+    opening = false;
+    updateControls();
+  }
 });
 
 async function commitStep() {

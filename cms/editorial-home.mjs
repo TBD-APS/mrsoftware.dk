@@ -1,9 +1,13 @@
 import { createCms } from '../vendor/boney/cms-v1/worker.js';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMedia } from './editorial-media.mjs';
+import { applyEditorialFields, editorialPages, editorialRoute, homePageEntry } from './editorial-pages.mjs';
 
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
-export const editorialEntries = Object.freeze({ 'home-hero': 'hero', 'workslip-case': 'story' });
+export const editorialEntries = Object.freeze({
+  'home-hero': 'hero', 'workslip-case': 'story',
+  ...Object.fromEntries(Object.keys(editorialPages).map(entry => [entry, 'fields'])),
+});
 const policy = {
   blockKind({ scope, entry }) {
     return Object.keys(editorialScope).every(key => editorialScope[key] === scope[key]) && Object.hasOwn(editorialEntries, entry)
@@ -95,9 +99,10 @@ export function withEditorialHome(next, cms) {
 
   return async (request, env, context) => {
     const url = new URL(request.url);
-    const locale = url.pathname === '/' ? 'en' : url.pathname === '/da/' ? 'da' : null;
-    if (!locale || url.hostname !== 'mrsoftware.dk' || !['GET', 'HEAD'].includes(request.method))
+    const route = editorialRoute(url.pathname);
+    if (!route || url.hostname !== 'mrsoftware.dk' || !['GET', 'HEAD'].includes(request.method))
       return next(request, env, context);
+    const { entry, locale } = route;
 
     // An ETag for the bundled asset cannot also validate a CMS projection.
     const inputHeaders = new Headers(request.headers);
@@ -109,12 +114,17 @@ export function withEditorialHome(next, cms) {
     const headers = new Headers(source.headers);
     for (const header of ['ETag', 'Last-Modified', 'Content-Length', 'Content-Encoding']) headers.delete(header);
     headers.set('Cache-Control', 'no-store');
-    const [hero, story] = await Promise.all(Object.keys(editorialEntries).map(entry => read(entry, locale)));
+    const [page, hero, story] = await Promise.all([
+      read(entry, locale),
+      ...(entry === homePageEntry ? [read('home-hero', locale), read('workslip-case', locale)] : []),
+    ]);
     if (hero) headers.set('X-Cms-Home-Revision', hero.revision);
     if (story) headers.set('X-Cms-Case-Revision', story.revision);
+    if (page) headers.set('X-Cms-Page-Revision', page.revision);
     const html = new Response(source.body, { status: source.status, headers });
-    return request.method === 'HEAD' || !hero && !story ? html
-      : applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block, { heroMedia: hero?.media, storyMedia: story?.media, locale }).transform(html);
+    if (request.method === 'HEAD' || !page && !hero && !story) return html;
+    const rewriter = applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block, { heroMedia: hero?.media, storyMedia: story?.media, locale });
+    return applyEditorialFields(rewriter, page?.block).transform(html);
   };
 }
 

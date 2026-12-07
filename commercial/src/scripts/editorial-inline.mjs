@@ -18,7 +18,12 @@ const limit = { image: 10, video: 64 };
 const plain = value => value.replace(/\s+/gu, ' ').trim();
 const text = (doc, selector) => plain(doc.querySelector(selector)?.textContent ?? '');
 
-export function readInlineContent(doc, entry) {
+export function readInlineContent(doc, entry, page) {
+  if (page) {
+    const overrides = new Map(Array.from(doc.querySelectorAll('[data-cms-field][data-cms-override]'), node =>
+      [node.dataset.cmsField, node.dataset.cmsOverride]));
+    return { kind: 'fields', fields: Array.from(overrides, ([id, text]) => ({ id, text })) };
+  }
   const link = selector => {
     const node = doc.querySelector(selector);
     return node ? { label: plain(node.textContent), path: node.getAttribute('href') } : null;
@@ -141,6 +146,40 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
   syncAlt();
 }
 
+function editText(node, label, update) {
+  node.contentEditable = 'plaintext-only';
+  node.dataset.inlineField = '';
+  node.setAttribute('role', 'textbox');
+  node.setAttribute('aria-label', label);
+  node.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); node.blur(); }
+  });
+  node.addEventListener('input', () => update(plain(node.textContent)));
+}
+
+function mountPageFields(doc, locale, editor, changed) {
+  const draft = editor.content[locale];
+  const defaults = new Map(editor.record.page.fields[locale].map(({ id, text }) => [id, text]));
+  const values = new Map(draft.fields.map(({ id, text }) => [id, text]));
+  const copies = Map.groupBy(doc.querySelectorAll('[data-cms-field]'), node => node.dataset.cmsField);
+  for (const [id, nodes] of copies) {
+    const bundled = defaults.get(id);
+    if (bundled === undefined) continue;
+    for (const node of nodes) {
+      const current = values.get(id) ?? bundled;
+      if (plain(node.textContent) !== plain(current)) node.textContent = current;
+      if (node.closest('[aria-hidden="true"]')) continue;
+      editText(node, bundled.slice(0, 100), value => {
+        if (value === bundled) values.delete(id);
+        else values.set(id, value);
+        draft.fields = Array.from(values, ([id, text]) => ({ id, text }));
+        for (const copy of nodes) if (copy !== node) copy.textContent = value;
+        changed();
+      });
+    }
+  }
+}
+
 export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload }) {
   const css = doc.createElement('style');
   css.textContent = `
@@ -155,21 +194,17 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
     .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #d5ccc8; border-radius: 6px; background: #fffaf5; color: #281e1c; font: inherit; }
   `;
   doc.head.appendChild(css);
+  if (editor.record.page) {
+    mountPageFields(doc, locale, editor, changed);
+    return;
+  }
   const draft = editor.content[locale];
   if (entry === 'workslip-case') Array.from(doc.querySelectorAll('#results .copy > p.lead')).slice(1).forEach(node => { node.hidden = true; });
   for (const [selector, label, [field, child]] of textFields[entry]) {
     const node = doc.querySelector(selector);
     if (!node || draft[field] == null) continue;
     node.textContent = child ? draft[field][child] : draft[field];
-    node.contentEditable = 'plaintext-only';
-    node.dataset.inlineField = '';
-    node.setAttribute('role', 'textbox');
-    node.setAttribute('aria-label', label);
-    node.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); node.blur(); }
-    });
-    node.addEventListener('input', () => {
-      const value = plain(node.textContent);
+    editText(node, label, value => {
       if (child) draft[field][child] = value;
       else draft[field] = value;
       changed();
