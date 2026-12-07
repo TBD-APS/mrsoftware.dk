@@ -89,7 +89,8 @@ async function startWorkers(t) {
     CMS_PUBLISHER_SUBJECTS: 'site-publisher,other-publisher', CMS_CONFIRMATION_KEY: '01'.repeat(32),
     CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
   };
-  const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' } };
+  const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' },
+    r2Buckets: { EDITORIAL_CMS_MEDIA: 'synthetic-editorial-media' } };
   const privateNames = ['authoring', 'second-authoring'];
   const publicNames = ['reader-a', 'reader-b', 'reader-cold'];
   const runtime = new Miniflare(convertV4MiniflareOptions({ workers: [
@@ -116,6 +117,93 @@ async function startWorkers(t) {
     .setAudience(claims.audience ?? settings.ACCESS_AUDIENCE).setIssuedAt().setExpirationTime('15m').sign(privateKey);
   return { workers, issueJwt };
 }
+
+test('a visual draft saves its media with the text and only the published revision serves the files', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const authoring = workers.get('authoring');
+  const website = workers.get('reader-a');
+  const privatePath = '/api/cms/v1/media/';
+  const upload = (kind, body, type, jwt) => authoring.fetch(backoffice + privatePath + 'home-hero/' + kind, {
+    method: 'POST', body, headers: { 'Content-Type': type, 'X-Requested-With': 'MRSoftware', 'X-Upload-Length': String(body.length),
+      ...(jwt && { 'Cf-Access-Jwt-Assertion': jwt }) },
+  });
+  const request = (action, args, jwt = editor) => authoring.fetch(backoffice + '/api/cms/v1/' + action, {
+    method: 'POST', body: JSON.stringify({ document, ...args }), headers: {
+      'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', 'Cf-Access-Jwt-Assertion': jwt,
+    },
+  });
+  const editThroughMcp = async args => {
+    const send = async input => {
+      const response = await authoring.fetch(backoffice + '/mcp/cms', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Cf-Access-Jwt-Assertion': editor },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cms_v1_draft', arguments: { document, ...input } } }),
+      });
+      assert.equal(response.status, 200);
+      return JSON.parse((await response.json()).result.content[0].text);
+    };
+    const review = await send(args);
+    assert.equal(review.status, 'confirmation_required');
+    return send({ ...args, confirmationToken: review.confirmationToken });
+  };
+  const commit = async (action, args) => {
+    const preview = await request(action, args, publisher);
+    assert.equal(preview.status, 200);
+    const { confirmationToken } = await preview.json();
+    const result = await request(action, { ...args, confirmationToken }, publisher);
+    assert.equal(result.status, 200);
+    return result.json();
+  };
+
+  const image = await readFile(new URL('../assets/hero/editorial/home-wide.f1c7605de7cc.webp', import.meta.url));
+  const video = await readFile(new URL('../assets/hero/editorial/home.dd5793f1f454.mp4', import.meta.url));
+  assert.equal((await upload('image', image, 'image/webp')).status, 401);
+  assert.equal((await upload('image', image, 'image/webp', publisher)).status, 403);
+  assert.equal((await upload('image', image, 'image/jpeg', editor)).status, 415);
+  const uploaded = await Promise.all([upload('image', image, 'image/webp', editor), upload('video', video, 'video/mp4', editor)]);
+  for (const response of uploaded) assert.equal(response.status, 201);
+  const [{ key: imageKey }, { key: videoKey }] = await Promise.all(uploaded.map(response => response.json()));
+  const publicPath = '/cms-media/';
+  assert.equal((await website.fetch(company + publicPath + imageKey)).status, 404);
+  assert.equal((await authoring.fetch(backoffice + privatePath + imageKey)).status, 401);
+  const preview = await authoring.fetch(backoffice + privatePath + imageKey, { headers: { 'Cf-Access-Jwt-Assertion': editor } });
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(Buffer.from(await preview.arrayBuffer()), image);
+
+  const media = { image: { key: imageKey, alt: { da: 'En trailer på rampen', en: 'A trailer at the dock' } }, video: { key: videoKey } };
+  const args = { expectedVersion: null, idempotencyKey: 'visual-draft', content: baseline, media };
+  const prepared = await request('draft', args);
+  assert.equal(prepared.status, 200);
+  const first = await prepared.json();
+  assert.deepEqual(await (await request('draft', args)).json(), first);
+  const conflicting = { ...args, media: { ...media, image: { ...media.image, alt: { da: 'En anden tekst', en: 'Different text' } } } };
+  assert.equal((await request('draft', conflicting)).status, 409);
+  const latest = await editThroughMcp({ expectedVersion: first.version, content: withHeading('Forsidens nye kladde'), idempotencyKey: 'visual-mcp-copy' });
+  const read = await (await request('read', {})).json();
+  assert.deepEqual(read.draft.media, media);
+  assert.equal(read.draft.info.id, latest.revision);
+  assert.equal((await website.fetch(company + publicPath + videoKey)).status, 404);
+
+  const revision = latest.revision;
+  const approved = await commit('approve', { expectedVersion: latest.version, revision, idempotencyKey: 'visual-approve' });
+  const published = await commit('publish', { expectedVersion: approved.version, revision, idempotencyKey: 'visual-publish' });
+  const live = await (await website.fetch(company + '/da/')).text();
+  assert.ok(live.includes('Forsidens nye kladde'));
+  assert.ok(live.includes(`src="${publicPath}${imageKey}"`));
+  assert.ok(live.includes(`data-hero-video="${publicPath}${videoKey}"`));
+  assert.match(live, /alt="En trailer på rampen"/);
+  const range = await website.fetch(company + publicPath + videoKey, { headers: { Range: 'bytes=0-31' } });
+  assert.equal(range.status, 206);
+  assert.equal(range.headers.get('Content-Range'), `bytes 0-31/${video.length}`);
+  assert.deepEqual(Buffer.from(await range.arrayBuffer()), video.subarray(0, 32));
+  const head = await website.fetch(company + publicPath + imageKey, { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('Content-Length'), String(image.length));
+  await commit('withdraw', { expectedVersion: published.version, expectedPublishedRevision: published.publishedRevision,
+    idempotencyKey: 'visual-withdraw', reason: 'Finish the synthetic release check' });
+  assert.equal((await website.fetch(company + publicPath + imageKey)).status, 404);
+});
 
 test('signed website CMS roles confirm exact revisions across the Worker API, MCP and public D1 readers', { timeout: 30000 }, async t => {
   const { workers, issueJwt } = await startWorkers(t);

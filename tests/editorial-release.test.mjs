@@ -89,9 +89,21 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
       assert.equal(name, variable);
       return name;
     });
-    assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', ...variables]);
+    assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
     assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY/);
   }
+});
+
+test('editorial media is staged on the public Worker before Backoffice enables uploads', async () => {
+  const settings = { ...optIn, EDITORIAL_CMS_MEDIA_BUCKET: 'mrsoftware-editorial-media' };
+  const expected = { binding: 'EDITORIAL_CMS_MEDIA', bucket_name: settings.EDITORIAL_CMS_MEDIA_BUCKET };
+  const liveMedia = { name: expected.binding, type: 'r2_bucket', bucket_name: expected.bucket_name };
+  assert.deepEqual((await configure.public(settings, provider())).r2_buckets, [expected]);
+  await assert.rejects(configure.private(settings, provider()), /Release the public editorial media route/);
+  const served = [editorial, liveMedia, { name: 'CMS_PUBLIC_ENABLED', type: 'plain_text', text: 'true' }];
+  assert.deepEqual((await configure.private(settings, provider({ peer: served }))).r2_buckets, [expected]);
+  await assert.rejects(configure.public({ ...settings, EDITORIAL_CMS_MEDIA_BUCKET: 'mrsoftware-youtube-media' }, provider()), /dedicated/);
+  await assert.rejects(configure.public(optIn, provider({ peer: [editorial, liveMedia] })), /keep the approved editorial media bucket/);
 });
 
 test('CMS release preflight requires a dedicated migrated D1 and rejects conflicting serving bindings', async () => {

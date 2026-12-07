@@ -1,5 +1,6 @@
 import { apiJson, ApiError } from './api.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
+import { mountInlineEditor, readInlineContent, uploadInlineMedia } from './editorial-inline.mjs';
 
 const root = document.querySelector('[data-editorial]');
 const scope = JSON.parse(root.dataset.scope);
@@ -14,6 +15,14 @@ const error = byId('error');
 const confirm = byId('confirm');
 const cancel = byId('cancel');
 const publicationError = byId('publish-error');
+const edit = byId('edit');
+const save = byId('save');
+const discard = byId('discard');
+const editActions = byId('edit-actions');
+const editNote = byId('edit-note');
+const canEdit = root.dataset.canEdit === 'true';
+const canUpload = root.dataset.canUpload === 'true';
+const canPublish = root.dataset.canPublish === 'true';
 
 const entryFromUrl = new URL(location.href).searchParams.get('entry');
 if (Array.from(entry.options).some(option => option.value === entryFromUrl)) entry.value = entryFromUrl;
@@ -23,8 +32,9 @@ let reviewed;
 let intent;
 let reading = false;
 let publishing = false;
+let opening = false;
+let editor;
 
-publish.hidden = root.dataset.canPublish !== 'true';
 const call = (entry, action, args = {}) => apiJson('/api/cms/v1/' + action, {
   method: 'POST', body: { document: { scope, entry }, ...args },
 });
@@ -34,10 +44,24 @@ function showError(element, message = '') {
   element.hidden = !message;
 }
 
-function updatePublishButton() {
+function updateControls() {
   const record = reviewed?.record;
   const draft = record?.draft;
-  publish.disabled = publishing || !draft?.content.da || !draft.content.en || draft.info.id === record.publishedRevision;
+  publish.hidden = !canPublish || Boolean(editor);
+  publish.disabled = publishing || opening || !draft?.content.da || !draft.content.en || draft.info.id === record.publishedRevision;
+  edit.hidden = !canEdit || Boolean(editor);
+  edit.disabled = !reviewed || publishing || opening;
+  editActions.hidden = editNote.hidden = !editor;
+  entry.disabled = Boolean(editor) || opening;
+  locale.disabled = Boolean(editor?.busy) || opening;
+  save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
+  discard.disabled = Boolean(editor?.busy);
+}
+
+function frameUrl(target, version) {
+  const path = new URL(root.dataset.framePath, location.origin);
+  path.search = new URLSearchParams({ ...target, version });
+  return path.href;
 }
 
 function openFrame(target, record) {
@@ -47,26 +71,24 @@ function openFrame(target, record) {
   const scrollY = previous?.target.entry === target.entry ? frame.contentWindow?.scrollY : null;
   loadingFrame = { target, record, version, scrollY };
   reviewed = undefined;
-  updatePublishButton();
+  updateControls();
   status.textContent = 'Henter forhåndsvisning…';
-  const path = new URL(root.dataset.framePath, location.origin);
-  path.search = new URLSearchParams({ ...target, version });
   frame.hidden = false;
-  frame.src = path.href;
+  frame.src = frameUrl(target, version);
 }
 
 async function refresh() {
-  if (document.hidden || reading || publishing || dialog.open) return;
+  if (document.hidden || reading || publishing || dialog.open || editor || opening) return;
   const target = selection;
   reading = true;
   try {
     const record = await call(target.entry, 'read');
-    if (target === selection) openFrame(target, record);
+    if (target === selection && !editor && !opening) openFrame(target, record);
   } catch (failure) {
-    if (target !== selection) return;
+    if (target !== selection || editor || opening) return;
     reviewed = undefined;
     loadingFrame = undefined;
-    updatePublishButton();
+    updateControls();
     status.textContent = '';
     showError(error, [401, 403].includes(failure.status) ? 'Log ind igen for at se kladden.' : 'Forhåndsvisningen kunne ikke opdateres. Vi prøver igen.');
   } finally {
@@ -94,22 +116,115 @@ frame.addEventListener('load', () => {
   else if (selection.entry === 'workslip-case') doc.getElementById('results')?.scrollIntoView();
   reviewed = current;
   showError(error);
+  if (editor) { mountEditing(); return; }
   const draft = current.record.draft;
   const unpublished = draft && draft.info.id !== current.record.publishedRevision;
   status.textContent = unpublished
     ? draft.content.da && draft.content.en ? 'Kladde' : 'Kladde · ét sprog mangler'
     : 'Udgivet version';
-  updatePublishButton();
+  updateControls();
 });
 
 function changeSelection() {
   selection = { entry: entry.value, locale: locale.value };
   reviewed = undefined;
-  updatePublishButton();
-  refresh();
+  updateControls();
+  if (editor) openFrame(selection, editor.record);
+  else refresh();
 }
 entry.addEventListener('change', changeSelection);
 locale.addEventListener('change', changeSelection);
+
+function editChanged() {
+  editor.dirty = JSON.stringify([editor.content, editor.media]) !== editor.original;
+  status.textContent = editor.dirty ? 'Ændringer' : 'Redigering';
+  updateControls();
+}
+
+function mountEditing() {
+  mountInlineEditor(frame.contentDocument, selection.entry, selection.locale, editor, {
+    canUpload, changed: editChanged,
+    async upload(kind, file) {
+      editor.busy = true;
+      updateControls();
+      showError(error);
+      status.textContent = 'Uploader…';
+      try { return await uploadInlineMedia(selection.entry, kind, file); }
+      catch (failure) {
+        const message = failure.code === 'media_too_large' ? 'Filen er for stor. Vælg et billede på op til 10 MB eller en video på op til 64 MB.'
+          : failure.code === 'media_unsupported' ? 'Vælg et JPG-, PNG- eller WebP-billede eller en MP4-video.'
+            : 'Filen kunne ikke uploades. Prøv igen.';
+        showError(error, message);
+      } finally { editor.busy = false; editChanged(); }
+    },
+  });
+  editChanged();
+}
+
+edit.addEventListener('click', async () => {
+  if (!reviewed || opening || publishing) return;
+  opening = true;
+  const { record, target, version } = reviewed;
+  showError(error);
+  updateControls();
+  try {
+    const other = target.locale === 'da' ? 'en' : 'da';
+    const content = structuredClone(record.draft?.content ?? {});
+    content[target.locale] ??= readInlineContent(frame.contentDocument, target.entry);
+    if (!content[other]) {
+      const response = await fetch(frameUrl({ entry: target.entry, locale: other }, version), {
+        credentials: 'same-origin', signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new ApiError('', response.status);
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const { previewVersion, previewEntry, previewLocale } = doc.documentElement.dataset;
+      if (previewVersion !== version || previewEntry !== target.entry || previewLocale !== other) throw new ApiError('', 409);
+      content[other] = readInlineContent(doc, target.entry);
+    }
+    const media = structuredClone(record.draft?.media ?? {});
+    editor = { record, content, media, originalMedia: structuredClone(media), original: JSON.stringify([content, media]), busy: false };
+    mountEditing();
+  } catch { showError(error, 'Redigeringen kunne ikke åbnes. Hent previewet igen.'); }
+  finally { opening = false; updateControls(); }
+});
+
+discard.addEventListener('click', () => {
+  if (!editor || editor.busy) return;
+  editor = undefined;
+  loadingFrame = undefined;
+  reviewed = undefined;
+  updateControls();
+  refresh();
+});
+
+save.addEventListener('click', async () => {
+  if (save.disabled) return;
+  const { record, content, media, originalMedia } = editor;
+  const changes = Object.fromEntries(Object.entries(media).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(originalMedia[name])));
+  const payload = JSON.stringify({ content, changes });
+  if (payload !== editor.savePayload) {
+    editor.savePayload = payload;
+    editor.idempotencyKey = crypto.randomUUID();
+  }
+  editor.busy = true;
+  updateControls();
+  status.textContent = 'Gemmer kladde…';
+  showError(error);
+  try {
+    await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
+      ...(Object.keys(changes).length && { media: changes }) });
+    editor = undefined;
+    reviewed = undefined;
+    updateControls();
+    refresh();
+  } catch (failure) {
+    editor.busy = false;
+    editChanged();
+    const message = failure.status === 409 ? 'En nyere kladde er gemt. Dine ændringer vises stadig her.'
+      : failure.code === 'invalid_content' ? 'Kontrollér de markerede tekster, og prøv igen.' : 'Kladden kunne ikke gemmes. Prøv igen.';
+    showError(error, message);
+  }
+});
 
 publish.addEventListener('click', () => {
   if (publish.disabled) return;
@@ -142,7 +257,7 @@ async function commitStep() {
 confirm.addEventListener('click', async () => {
   if (!intent || publishing) return;
   publishing = confirm.disabled = cancel.disabled = true;
-  updatePublishButton();
+  updateControls();
   showError(publicationError);
   try {
     // The operator confirms the displayed draft once. Both audited transitions
@@ -166,7 +281,7 @@ confirm.addEventListener('click', async () => {
     }
   } finally {
     publishing = confirm.disabled = cancel.disabled = false;
-    updatePublishButton();
+    updateControls();
     if (!dialog.open) refresh();
   }
 });
@@ -176,4 +291,5 @@ dialog.addEventListener('close', () => { intent = undefined; });
 document.addEventListener('visibilitychange', refresh);
 window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 setInterval(refresh, 2_500);
+updateControls();
 refresh();

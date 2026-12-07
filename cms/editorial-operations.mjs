@@ -2,6 +2,7 @@ import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { createHomeEditorialCms, editorialScope } from './editorial-home.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { createConfirmation } from './confirmation.mjs';
+import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
 
 export const operations = new Map([
   ['read', { permission: 'read', schema: 'read', description: 'Read the editorial version and history.' }],
@@ -41,27 +42,36 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const call = (engine, args) => transport === 'api'
       ? engine.callApi(action, args, grant)
       : engine.callMcp(`cms_v1_${action}`, args, grant, true);
-    if (operation.permission === 'read' || (transport === 'api' && action === 'draft')) return call(cms, input);
+    const engine = (storage, key, media) => action === 'draft'
+      ? createHomeEditorialCms(withDraftMedia(storage, subject, key, media), isEnabled)
+      : createHomeEditorialCms(storage, isEnabled);
+    if (operation.permission === 'read') return call(cms, input);
+    if (transport === 'api' && action === 'draft') {
+      const { media, ...args } = input;
+      const changes = media === undefined ? undefined : await validateDraftMedia(env.EDITORIAL_CMS_MEDIA, args.document?.entry, media);
+      return call(engine(store, args.idempotencyKey, changes), args);
+    }
 
     const { confirmationToken, idempotencyKey, ...args } = input;
     const intent = { transport, action, args };
     if (Object.hasOwn(input, 'confirmationToken')) {
       await confirmation.verify(intent, confirmationToken);
-      return call(cms, { ...args, idempotencyKey });
+      return call(engine(store, idempotencyKey), { ...args, idempotencyKey });
     }
 
     // Run the same business transition against a request-local snapshot to inspect it.
     // Only the confirmed call can compare-and-exchange the authoritative row.
     let before;
     let after;
-    const inspection = createHomeEditorialCms({
+    const key = Object.hasOwn(input, 'idempotencyKey') ? idempotencyKey : crypto.randomUUID();
+    const inspection = engine({
       async read(document) { before = await store.read(document); return before; },
       async compareExchange(_document, _version, next) { after = next; return true; },
-    }, isEnabled);
-    const result = await call(inspection, { ...args, idempotencyKey: Object.hasOwn(input, 'idempotencyKey') ? idempotencyKey : crypto.randomUUID() });
+    }, key);
+    const result = await call(inspection, { ...args, idempotencyKey: key });
     if (!after) return { recorded: result };
-    const published = before?.revisions.find(revision => revision.info.id === before.published)?.content;
-    const proposed = action === 'withdraw' ? null : after.revisions.find(revision => revision.info.id === result.revision)?.content;
+    const published = findEditorialRevision(before, before?.published);
+    const proposed = action === 'withdraw' ? null : findEditorialRevision(after, result.revision);
     return {
       status: 'confirmation_required',
       ...await confirmation.issue(intent),
@@ -70,7 +80,8 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
         revision: action === 'draft' ? null : result.revision,
         publishedRevision: before?.published ?? null,
         reason: args.reason ?? null,
-        locales: ['da', 'en'].map(locale => ({ locale, published: published?.[locale] ?? null, proposed: proposed?.[locale] ?? null })),
+        ...(published?.media || proposed?.media ? { media: { published: published?.media ?? null, proposed: proposed?.media ?? null } } : {}),
+        locales: ['da', 'en'].map(locale => ({ locale, published: published?.content[locale] ?? null, proposed: proposed?.content[locale] ?? null })),
       },
     };
   };

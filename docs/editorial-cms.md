@@ -1,6 +1,6 @@
 # Website editorial CMS
 
-The public Worker `mrsoftware` renders approved website content on `/` and `/da/`. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. The configured scope is `website / mr-software / company`, with the `home-hero` and `workslip-case` entries. Media needs an approved public variant and a template slot. Other entries in `data/locales/pages.json` use Git-managed content. The existing D1 bindings belong to ElevenLabs and sales. The CMS requires a dedicated `EDITORIAL_CMS` binding shared by these two Workers. [Boney CMS v1](https://github.com/TBD-APS/boney/tree/c6bd02ed50778952f29497a2cc6f430d69d8aab5/contracts/cms/v1)
+The public Worker `mrsoftware` renders approved website content on `/` and `/da/`. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. The configured scope is `website / mr-software / company`, with the `home-hero` and `workslip-case` entries. Other entries in `data/locales/pages.json` use Git-managed content. The existing D1 bindings belong to ElevenLabs and sales. The CMS requires a dedicated `EDITORIAL_CMS` binding shared by these two Workers. [Boney CMS v1](https://github.com/TBD-APS/boney/tree/c6bd02ed50778952f29497a2cc6f430d69d8aab5/contracts/cms/v1)
 
 ## Private operations
 
@@ -21,6 +21,10 @@ Every MCP write and every publisher API operation takes two requests. Submit the
 Open **Live preview** to see either editable block in the full homepage layout. The selected draft is refreshed while the preview is visible. Save a draft via CMS, API or MCP to see the change in place. Switch between Danish and English in the toolbar. Publishers can choose **Udgiv** and confirm the exact revision on screen. This records the approval and publication through the existing API. If the draft changes during confirmation, review the new preview before trying again. [Live preview](https://backoffice.mrsoftware.dk/backoffice/cms/live/)
 
 Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
+
+Editors can choose **Redigér** and type in the marked fields on the page. Select a replacement image or homepage video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing the text through MCP carries the selected media into the new draft.
+
+Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
 ## Activation prerequisites
 

@@ -4,6 +4,7 @@ import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { editorialOperations, editorialPermissions } from './editorial-operations.mjs';
 import { handleEditorialMcp } from './editorial-mcp.mjs';
 import { liveFramePath, livePreviewPath, liveStylePrefix, liveTemplatePrefix, serveEditorialFrame } from './editorial-live-preview.mjs';
+import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './editorial-media.mjs';
 
 const apiPrefix = '/api/cms/v1/';
 const mcpPath = '/mcp/cms';
@@ -18,6 +19,7 @@ const statuses = new Map([
   ['stale_version', 409], ['stale_revision', 409], ['approval_required', 409], ['invalid_transition', 409],
   ['idempotency_key_reused', 409], ['withdrawn_revision', 409], ['write_conflict', 409], ['store_unavailable', 503],
   ['confirmation_unavailable', 503],
+  ['media_unavailable', 503], ['media_unsupported', 415], ['media_too_large', 413],
 ]);
 
 function respond(result, status = 200, extra = {}) {
@@ -79,6 +81,10 @@ async function serveEditorialUi(request, env, actor, permissions, path, pagePath
   return new HTMLRewriter().on('[data-editorial]', {
     element(element) {
       if (env.CMS_PUBLISH_ENABLED === 'true' && permissions.includes('publish')) element.setAttribute('data-can-publish', 'true');
+      if (env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit')) {
+        element.setAttribute('data-can-edit', 'true');
+        if (env.EDITORIAL_CMS_MEDIA) element.setAttribute('data-can-upload', 'true');
+      }
     },
   }).on('[data-backoffice-link]', {
     element(element) {
@@ -116,6 +122,16 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       if (isFrame) {
         if (request.method !== 'GET') return refuse('method_not_allowed', 405, { Allow: 'GET' });
         return await serveEditorialFrame(url, env, actor, permissions);
+      }
+      if (url.pathname.startsWith(privateMediaPath)) {
+        const path = url.pathname.slice(privateMediaPath.length);
+        if (request.method !== 'POST') return await readEditorialMedia(env.EDITORIAL_CMS_MEDIA, request, path, 'private');
+        if (!permissions.includes('edit') || env.CMS_AUTHORING_ENABLED !== 'true' || request.headers.get('X-Requested-With') !== 'MRSoftware') {
+          return refuse('forbidden', 403);
+        }
+        const [entry, kind, extra] = path.split('/');
+        if (extra !== undefined) return refuse('unknown_operation', 404);
+        return respond(await uploadEditorialMedia(env.EDITORIAL_CMS_MEDIA, request, entry, kind), 201);
       }
       if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
       if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
