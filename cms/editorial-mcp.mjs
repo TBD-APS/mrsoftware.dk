@@ -13,9 +13,11 @@ const draftContent = {
   minProperties: 1,
   properties: schema.$defs.content.properties,
 };
-const tools = Array.from(operations, ([operation, { permission, schema: definition, description, readOnly }]) => {
+const jobId = { type: 'string', format: 'uuid' };
+const tools = Array.from(operations, ([operation, { permission, schema: definition, description, readOnly, queue }]) => {
   const write = permission !== 'read' && !readOnly;
-  const base = schema.$defs[definition];
+  const base = !definition ? { type: 'object', additionalProperties: false, required: ['jobId'], properties: { jobId } }
+    : queue ? { ...schema.$defs[definition], required: [...schema.$defs[definition].required, 'jobId'], properties: { ...schema.$defs[definition].properties, jobId } } : schema.$defs[definition];
   return {
     name: prefix + operation,
     description: write ? `${description} Show the preview to the person and wait for their explicit confirmation before using the token.` : description,
@@ -30,11 +32,11 @@ const tools = Array.from(operations, ([operation, { permission, schema: definiti
         },
       }),
     },
-    annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: operation !== 'translation-collect', openWorldHint: false },
   };
 });
 
-export async function handleEditorialMcp(message, call, protocolVersion, respond, { canTranslate } = {}) {
+export async function handleEditorialMcp(message, call, protocolVersion, respond, { canTranslate, canQueue } = {}) {
   const error = (code, message, id = null, status = 200) => respond({ jsonrpc: '2.0', id, error: { code, message } }, status);
   if (protocolVersion !== null && !supportedVersions.includes(protocolVersion)) {
     return error(-32600, 'Unsupported MCP protocol version', null, 400);
@@ -54,7 +56,7 @@ export async function handleEditorialMcp(message, call, protocolVersion, respond
     });
   }
   if (method === 'ping') return success({});
-  if (method === 'tools/list') return success({ tools: canTranslate ? tools : tools.filter(tool => tool.name !== prefix + 'translate') });
+  if (method === 'tools/list') return success({ tools: tools.filter(tool => (canTranslate || tool.name !== prefix + 'translate') && (canQueue || !tool.name.startsWith(prefix + 'translation-'))) });
   if (method !== 'tools/call') return error(-32601, 'Method not found', id);
   if (typeof params?.name !== 'string' || !params.name.startsWith(prefix) || !object(params.arguments)) {
     return error(-32602, 'Invalid params', id);

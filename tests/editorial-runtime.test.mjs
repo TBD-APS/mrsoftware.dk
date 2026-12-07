@@ -31,7 +31,7 @@ async function bundle(source) {
   return outputFiles[0].text;
 }
 
-async function startWorkers(t, { translator } = {}) {
+async function startWorkers(t, { translator, queueTransport } = {}) {
   const [publicScript, privateScript, { privateKey, publicKey }] = await Promise.all([
     bundle(`
       import app from './worker.mjs';
@@ -120,9 +120,10 @@ async function startWorkers(t, { translator } = {}) {
   const runtime = new Miniflare(convertV4MiniflareOptions({ workers: [
     ...privateNames.map(name => ({
       ...base, name, script: privateScript, compatibilityDate: '2026-10-23',
-      bindings: { ...settings, ...(translator && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }) },
+      bindings: { ...settings, ...(translator && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }), ...(queueTransport && { CMS_ARGOS_QUEUE_ENABLED: 'true', CMS_ARGOS_CLIENT_ID: '22222222-3333-4444-5555-666666666666', CMS_ARGOS_CLIENT_SECRET: 'cms-argos-fixture' }) },
       compatibilityFlags: ['nodejs_compat'],
       outboundService: request => {
+        if (queueTransport && (/^https:\/\/(login\.microsoftonline\.com|stargoscmsp103ca4\.queue\.core\.windows\.net)\//.test(request.url))) return queueTransport(request);
         if (translator && request.url === `${translationOrigin}/v1/translate`) {
           assert.equal(request.headers.get('Authorization'), `Bearer ${translationToken}`);
           return translator(request);
@@ -139,6 +140,8 @@ async function startWorkers(t, { translator } = {}) {
   const db = await runtime.getD1Database('EDITORIAL_CMS', 'authoring');
   const migration = await readFile(new URL('../cms/migrations/0001_editorial_documents.sql', import.meta.url), 'utf8');
   await db.prepare(migration).run();
+  const ledger = await readFile(new URL('../cms/migrations/0002_editorial_translation_jobs.sql', import.meta.url), 'utf8');
+  for (const statement of ledger.split(';').map(text => text.trim()).filter(Boolean)) await db.prepare(statement).run();
   const workers = new Map(await Promise.all([...privateNames, ...publicNames].map(async name => [name, await runtime.getWorker(name)])));
   const issueJwt = (subject, claims = {}) => new SignJWT({
     email: `${subject}@example.test`, ...claims,
@@ -605,4 +608,63 @@ test('Choices uses the Boney template on both existing routes through the same A
   await confirm('withdraw', { expectedVersion: rollback.version, expectedPublishedRevision: first.revision,
     reason: 'Use bundled copy', idempotencyKey: crypto.randomUUID() });
   assert.equal(await (await website.fetch(company + paths.en)).text(), fallback.en);
+});
+
+test('the private queue tool requires confirmation and previews only the originating draft', { timeout: 30000 }, async t => {
+  const jobId = '12345678-2222-4333-8444-555555555555';
+  let enqueued = 0;
+  let acknowledged = 0;
+  const { workers, issueJwt } = await startWorkers(t, { queueTransport: async request => {
+    const url = new URL(request.url);
+    if (url.hostname === 'login.microsoftonline.com') {
+      assert.equal(new URLSearchParams(await request.text()).get('client_secret'), 'cms-argos-fixture');
+      return Response.json({ access_token: 'fixture-token', token_type: 'Bearer' });
+    }
+    assert.equal(request.headers.get('Authorization'), 'Bearer fixture-token');
+    if (request.method === 'POST') {
+      enqueued++;
+      const encoded = (await request.text()).match(/<MessageText>([^<]+)<\/MessageText>/)[1];
+      assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64')), {
+        version: 1, jobId, request: { from: 'da', to: 'en', texts: ['Sælg æbler'] },
+      });
+      return new Response(null, { status: 201 });
+    }
+    if (request.method === 'DELETE') {
+      acknowledged++;
+      return new Response(null, { status: 204 });
+    }
+    const encoded = Buffer.from(JSON.stringify({ version: 1, jobId, result: { translations: ['Sell apples'] } })).toString('base64');
+    return new Response('<QueueMessagesList><QueueMessage><MessageId>12345678-1111-4333-8444-555555555555</MessageId><PopReceipt>YQ==</PopReceipt><MessageText>' + encoded + '</MessageText></QueueMessage></QueueMessagesList>');
+  } });
+  const worker = workers.get('authoring');
+  const editor = await issueJwt('site-editor');
+  const publisher = await issueJwt('site-publisher');
+  const headers = token => ({ 'Cf-Access-Jwt-Assertion': token, 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' });
+  const api = (action, input, actor = editor) => worker.fetch(backoffice + '/api/cms/v1/' + action, {
+    method: 'POST', headers: headers(actor), body: JSON.stringify(input),
+  });
+  const mcp = async (action, args) => {
+    const response = await worker.fetch(backoffice + '/mcp/cms', { method: 'POST', headers: headers(editor), body: JSON.stringify({
+      jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cms_v1_' + action, arguments: args },
+    }) });
+    return JSON.parse((await response.json()).result.content[0].text);
+  };
+  const draft = await api('draft', { document, expectedVersion: null, idempotencyKey: '13245678-2222-4333-8444-555555555555', content: baseline });
+  assert.equal(draft.status, 200);
+  const { version } = await draft.json();
+  const args = { jobId, document, expectedVersion: version, sourceLocale: 'da', fields: [{ id: 'heading', text: 'Sælg æbler' }] };
+  const review = await mcp('translation-start', args);
+  assert.equal(review.status, 'confirmation_required');
+  assert.equal(enqueued, 0);
+  const submitted = await mcp('translation-start', { ...args, confirmationToken: review.confirmationToken });
+  assert.equal(submitted.status, 'queued', JSON.stringify(submitted));
+  assert.equal(enqueued, 1);
+  assert.equal((await api('translation-status', { jobId }, publisher)).status, 403);
+  const result = await api('translation-collect', { jobId });
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { status: 'ready', jobId, version, locale: 'en', fields: [{ id: 'heading', text: 'Sell apples' }] });
+  assert.equal(acknowledged, 1);
+  const unchanged = await (await api('read', { document })).json();
+  assert.equal(unchanged.version, version);
+  assert.equal(unchanged.publishedRevision, null);
 });
