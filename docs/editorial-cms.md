@@ -1,6 +1,6 @@
 # Website editorial CMS
 
-The public Worker `mrsoftware` renders approved website content on `/` and `/da/`. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. The configured scope is `website / mr-software / company`, with the `home-hero` and `workslip-case` entries. Other entries in `data/locales/pages.json` use Git-managed content. The existing D1 bindings belong to ElevenLabs and sales. The CMS requires a dedicated `EDITORIAL_CMS` binding shared by these two Workers. [Boney CMS v1](https://github.com/TBD-APS/boney/tree/c6bd02ed50778952f29497a2cc6f430d69d8aab5/contracts/cms/v1)
+The public Worker `mrsoftware` renders approved website content on the two homepages and the localized Choices story. The `mrsoftware-commercial` Worker authenticates private editorial requests on `https://backoffice.mrsoftware.dk`. The configured scope is `website / mr-software / company`, with the `home-hero`, `workslip-case` and `the-choices` entries. The CMS requires a dedicated `EDITORIAL_CMS` binding shared by these two Workers. [Boney CMS v1](https://github.com/TBD-APS/boney/tree/d95027cc789e2408f1492bc932f92cf434a7a3b7/contracts/cms/v1)
 
 ## Private operations
 
@@ -25,6 +25,12 @@ Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhol
 Editors can choose **Redigér** and type in the marked fields on the page. Select a replacement image or homepage video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing the text through MCP carries the selected media into the new draft.
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
+
+## The Choices story
+
+Use the existing API or MCP operations with entry `the-choices`. The shared `hero-story` template version `v1` admits `/stories/the-choices/` for English and `/da/stories/the-choices/` for Danish. The two locales share stable hero and story slot IDs. The story may reference the bundled `choices-workflow` image variant with its own localized alt text.
+
+Only a current publication changes the hero heading and CTA and the first story section. The language switch, canonical URLs, footer and rest of the story come from the bundled pages. An unavailable or withdrawn publication uses bundled content. A rendered publication returns `X-Cms-Page-Revision` and `Cache-Control: no-store`.
 
 ## Activation prerequisites
 
