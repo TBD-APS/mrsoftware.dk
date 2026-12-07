@@ -157,9 +157,12 @@ test('a visual draft saves its media with the text and only the published revisi
 
   const image = await readFile(new URL('../assets/hero/editorial/home-wide.f1c7605de7cc.webp', import.meta.url));
   const video = await readFile(new URL('../assets/hero/editorial/home.dd5793f1f454.mp4', import.meta.url));
-  assert.equal((await upload('image', image, 'image/webp')).status, 401);
-  assert.equal((await upload('image', image, 'image/webp', publisher)).status, 403);
-  assert.equal((await upload('image', image, 'image/jpeg', editor)).status, 415);
+  // Access and role checks can respond before the client finishes sending a
+  // file. Keep those requests bodyless and exercise actual transfer below.
+  const noMedia = new Uint8Array();
+  assert.equal((await upload('image', noMedia, 'image/webp')).status, 401);
+  assert.equal((await upload('image', noMedia, 'image/webp', publisher)).status, 403);
+  assert.equal((await upload('image', image.subarray(0, 12), 'image/jpeg', editor)).status, 415);
   const uploaded = await Promise.all([upload('image', image, 'image/webp', editor), upload('video', video, 'video/mp4', editor)]);
   for (const response of uploaded) assert.equal(response.status, 201);
   const [{ key: imageKey }, { key: videoKey }] = await Promise.all(uploaded.map(response => response.json()));
