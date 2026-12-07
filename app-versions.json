@@ -1,12 +1,14 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-06T16:54:31Z",
+  "checkedAt": "2026-12-07T06:06:01Z",
   "apps": {
     "authy": {
       "status": "unreleased"
     },
     "boney": {
-      "status": "unreleased"
+      "status": "released",
+      "version": "1.1.0",
+      "publishedAt": "2026-12-06T21:27:18Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -24,8 +26,8 @@
     },
     "website": {
       "status": "released",
-      "version": "1.15.0",
-      "publishedAt": "2026-12-06T16:53:14Z"
+      "version": "1.18.0",
+      "publishedAt": "2026-12-06T22:04:11Z"
     },
     "platform": {
       "status": "unreleased"
@@ -34,7 +36,9 @@
       "status": "unreleased"
     },
     "roady": {
-      "status": "unreleased"
+      "status": "released",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-06T18:02:08Z"
     },
     "saley": {
       "status": "unreleased"
@@ -45,7 +49,9 @@
       "publishedAt": "2026-12-06T16:38:07Z"
     },
     "shoppy": {
-      "status": "unreleased"
+      "status": "released",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-06T18:08:38Z"
     },
     "speccy": {
       "status": "unreleased"
@@ -64,6 +70,42 @@
     }
   },
   "history": {
+    "boney": [
+      {
+        "version": "1.1.0",
+        "publishedAt": "2026-12-06T21:27:18Z",
+        "notes": {
+          "da": [
+            "Organisationer kan selv være leverandør af deres kundeportal.",
+            "Den fælles hjælpetekst ved markørhold findes på dansk og engelsk.",
+            "Verificerede pakkereleases får et versionsnummer for hele repoet."
+          ],
+          "en": [
+            "Organisations can act as their own customer portal provider.",
+            "The shared hover text is available in Danish and English.",
+            "Verified package bundles also get a repository-wide version."
+          ]
+        }
+      },
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-06T18:06:21Z",
+        "notes": {
+          "da": [
+            "Produktstarteren har fælles temaer og knapdesign.",
+            "Funktioner kan styres pr. kunde.",
+            "Tilføjede en valgfri CMS-funktion til redaktionelle udgivelser.",
+            "Leverancer sættes på pause, når kunden har slået den tilhørende funktion fra."
+          ],
+          "en": [
+            "The product starter includes shared themes and button styles.",
+            "Features can be managed per customer.",
+            "Added an optional CMS for editorial publications.",
+            "Deliveries pause when the customer has disabled the corresponding feature."
+          ]
+        }
+      }
+    ],
     "guessy": [
       {
         "version": "0.1.1",
@@ -97,6 +139,80 @@
       }
     ],
     "website": [
+      {
+        "version": "1.18.0",
+        "publishedAt": "2026-12-06T22:04:11Z",
+        "notes": {
+          "da": [
+            "CMS-forhåndsvisningen viser oversættelsesstatus."
+          ],
+          "en": [
+            "The CMS preview shows translation status."
+          ]
+        }
+      },
+      {
+        "version": "1.17.2",
+        "publishedAt": "2026-12-06T21:34:55Z",
+        "notes": {
+          "da": [
+            "Integrationssiden er fjernet fra websitets hovednavigation."
+          ],
+          "en": [
+            "The Integrations page was removed from the website navigation."
+          ]
+        }
+      },
+      {
+        "version": "1.17.1",
+        "publishedAt": "2026-12-06T21:17:35Z",
+        "notes": {
+          "da": [
+            "Kladder fra CMS-integrationen understøtter både dansk og engelsk."
+          ],
+          "en": [
+            "Drafts from the CMS integration support both Danish and English."
+          ]
+        }
+      },
+      {
+        "version": "1.17.0",
+        "publishedAt": "2026-12-06T20:44:58Z",
+        "notes": {
+          "da": [
+            "Forsiden har fået et galleri med historier.",
+            "Forsendelsesnavigationen forbliver synlig under rulning."
+          ],
+          "en": [
+            "Added a story gallery to the homepage.",
+            "Shipment navigation stays visible while scrolling."
+          ]
+        }
+      },
+      {
+        "version": "1.16.0",
+        "publishedAt": "2026-12-06T19:17:31Z",
+        "notes": {
+          "da": [
+            "Redaktører kan forhåndsvise CMS-kladder på forsiden før udgivelse.",
+            "Hjælpeteksten ved markørhold vises på dansk på danske sider.",
+            "Tilføjede fælles visuel feedback og animationer i produktvisningerne."
+          ],
+          "en": [
+            "Editors can preview CMS drafts on the homepage before publishing.",
+            "Hover text is shown in Danish on Danish pages.",
+            "Added shared interaction feedback and motion to product views."
+          ]
+        }
+      },
+      {
+        "version": "1.15.1",
+        "publishedAt": "2026-12-06T17:16:12Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.15.0",
         "publishedAt": "2026-12-06T16:53:14Z",
@@ -432,6 +548,26 @@
         }
       }
     ],
+    "roady": [
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-06T18:02:08Z",
+        "notes": {
+          "da": [
+            "Kontosiden viser, hvad der er verificeret om din adgang.",
+            "Filtrér på kommende og leverede ordrer, og behold filteret, når du går tilbage.",
+            "Se sporingshistorikken for butikkens egne leverancer.",
+            "Se kilderne til tidlige og forsinkede leverancer i demoen."
+          ],
+          "en": [
+            "The account page shows what has been verified about your access.",
+            "Filter upcoming and delivered orders and keep the filter when you go back.",
+            "See tracking history for your store's own deliveries.",
+            "See source history for early and late deliveries in the demo."
+          ]
+        }
+      }
+    ],
     "shippy": [
       {
         "version": "0.1.1",
@@ -458,6 +594,26 @@
             "The customer portal shows the modules each customer can access.",
             "Report shipment damage and follow the claim in Shippy.",
             "Share purchase orders and order updates with connected products."
+          ]
+        }
+      }
+    ],
+    "shoppy": [
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-06T18:08:38Z",
+        "notes": {
+          "da": [
+            "The Room samler butikken og medarbejdernes backoffice på samme website.",
+            "Gæstekassen er gjort hurtigere, og en kladde til GLS-afhentning kan tage udgangspunkt i leveringsadressen.",
+            "Checkout kan afprøves i Stripes testmiljø med kontrol af lagerbeholdningen.",
+            "Rettede login efter en afvist backoffice-session."
+          ],
+          "en": [
+            "The Room brings the storefront and backoffice together on one website.",
+            "Guest checkout is faster, and a GLS pickup draft can use the delivery address.",
+            "Checkout can be tested in Stripe's sandbox with inventory verification.",
+            "Fixed sign-in after a rejected backoffice session."
           ]
         }
       }
