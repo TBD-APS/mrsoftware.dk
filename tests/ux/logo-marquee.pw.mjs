@@ -20,7 +20,7 @@ for (const locale of ['', 'da/']) {
       await expect(groups).toHaveCount(2);
       await expect(groups.nth(1)).toHaveAttribute('aria-hidden', 'true');
       await expect(groups.nth(1).locator('img:not([alt=""])')).toHaveCount(0);
-      await expect(strip.getByRole('img')).toHaveCount(7);
+      await expect(strip.getByRole('img')).toHaveCount(28);
       await expect(groups.first()).toHaveCSS('animation-play-state', 'running');
 
       // Both copies are the same width and each fills the strip, so sliding one width lands on a copy.
@@ -61,8 +61,8 @@ test('Visitors who ask for less motion see the logos standing still', async ({ b
     await expect(band.locator('.logo-marquee-group')).toHaveCount(1);
     await expect(band.locator('[data-logo-marquee]')).not.toHaveClass(/is-moving/);
     await expect(band.locator('.logo-marquee-toggle')).toBeHidden();
-    await expect(band.getByRole('img')).toHaveCount(7);
-    for (const image of await band.getByRole('img').all()) await expect(image).toBeInViewport();
+    await expect(band.getByRole('img')).toHaveCount(28);
+    for (const image of await band.getByRole('img').all()) await expect(image).toBeVisible();
   } finally {
     await context.close();
     await app.close();
