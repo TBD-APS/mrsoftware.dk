@@ -248,6 +248,40 @@
       </div>
     </section>
 
+    <section class="section band-rose" id="time-cost" aria-labelledby="time-cost-heading">
+      <link rel="stylesheet" href="/css/time-cost.css" fetchpriority="low">
+      <div class="page-width time-cost-layout">
+        <div class="copy" data-reveal>
+          <p class="eyebrow" data-cms-field="time-cost-kicker">Work it out</p>
+          <h2 class="heading" id="time-cost-heading" data-cms-field="time-cost-heading">How much time does one manual task take?</h2>
+          <p class="lead" data-cms-field="time-cost-intro">Pick a task your team repeats, such as typing in an order again or looking for a shipping document. Move the sliders to match your week.</p>
+          <p class="time-cost-note" data-cms-field="time-cost-note">The numbers stay on this page. Nothing is sent.</p>
+        </div>
+        <form class="time-cost" data-time-cost aria-label="Time calculator">
+          <div class="time-cost-field">
+            <label for="time-cost-count">Times a month</label>
+            <output for="time-cost-count" data-time-cost-show="count">200</output>
+            <input id="time-cost-count" name="count" type="range" min="10" max="2000" step="10" value="200">
+          </div>
+          <div class="time-cost-field">
+            <label for="time-cost-minutes">Minutes each time</label>
+            <output for="time-cost-minutes" data-time-cost-show="minutes">10</output>
+            <input id="time-cost-minutes" name="minutes" type="range" min="1" max="60" step="1" value="10">
+          </div>
+          <dl class="time-cost-results">
+            <div><dt>Hours a month</dt><dd><output data-time-cost-result="month">33</output></dd></div>
+            <div><dt>Working days a year</dt><dd><output data-time-cost-result="days">54</output></dd></div>
+            <div><dt>Hours saved a year for each minute you cut</dt><dd><output data-time-cost-result="minute">40</output></dd></div>
+          </dl>
+          <p class="time-cost-how">How we work it out: times a month × minutes each time × 12 months. A working day is 7.4 hours.</p>
+          <div class="time-cost-action">
+            <a class="button button-primary" href="/contact/#book-demo">Show us the task</a>
+            <p>We reply by email with a first step you can try.</p>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <section class="section band-paper" id="integrations" aria-labelledby="integrations-heading">
       <div class="page-width split-band">
         <div class="copy" data-reveal>
@@ -360,5 +394,6 @@
     </div>
   </footer>
   <script type="module" src="/js/related.js"></script>
+  <script type="module" src="/js/time-cost.js"></script>
 </body>
 </html>

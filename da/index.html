@@ -288,6 +288,40 @@
       </div>
     </section>
 
+    <section class="section band-rose" id="time-cost" aria-labelledby="time-cost-heading">
+      <link rel="stylesheet" href="/css/time-cost.css" fetchpriority="low">
+      <div class="page-width time-cost-layout">
+        <div class="copy" data-reveal>
+          <p class="eyebrow" data-cms-field="time-cost-kicker">Regn det ud</p>
+          <h2 class="heading" id="time-cost-heading" data-cms-field="time-cost-heading">Hvor meget tid tager én manuel opgave?</h2>
+          <p class="lead" data-cms-field="time-cost-intro">Vælg en opgave, I gentager, fx at taste en ordre ind igen eller lede efter et fragtdokument. Flyt skyderne, så de passer til jeres hverdag.</p>
+          <p class="time-cost-note" data-cms-field="time-cost-note">Tallene bliver på siden. Intet bliver sendt.</p>
+        </div>
+        <form class="time-cost" data-time-cost aria-label="Tidsberegner">
+          <div class="time-cost-field">
+            <label for="time-cost-count">Gange om måneden</label>
+            <output for="time-cost-count" data-time-cost-show="count">200</output>
+            <input id="time-cost-count" name="count" type="range" min="10" max="2000" step="10" value="200">
+          </div>
+          <div class="time-cost-field">
+            <label for="time-cost-minutes">Minutter hver gang</label>
+            <output for="time-cost-minutes" data-time-cost-show="minutes">10</output>
+            <input id="time-cost-minutes" name="minutes" type="range" min="1" max="60" step="1" value="10">
+          </div>
+          <dl class="time-cost-results">
+            <div><dt>Timer om måneden</dt><dd><output data-time-cost-result="month">33</output></dd></div>
+            <div><dt>Arbejdsdage om året</dt><dd><output data-time-cost-result="days">54</output></dd></div>
+            <div><dt>Timer sparet om året for hvert minut, I skærer væk</dt><dd><output data-time-cost-result="minute">40</output></dd></div>
+          </dl>
+          <p class="time-cost-how">Sådan regner vi: gange om måneden × minutter hver gang × 12 måneder. En arbejdsdag er 7,4 timer.</p>
+          <div class="time-cost-action">
+            <a class="button button-primary" href="/da/contact/#book-demo">Vis os opgaven</a>
+            <p>Vi svarer på mail med et første skridt, I kan prøve.</p>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <section class="section band-paper" id="integrations" aria-labelledby="integrations-heading">
       <div class="page-width split-band">
         <div class="copy" data-reveal>
@@ -400,5 +434,6 @@
     </div>
   </footer>
   <script type="module" src="/js/related.js"></script>
+  <script type="module" src="/js/time-cost.js"></script>
 </body>
 </html>

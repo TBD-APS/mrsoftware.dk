@@ -1,0 +1,31 @@
+/* Homepage time calculator: two sliders and three results, worked out in the browser. */
+.time-cost-layout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s3); align-items: start; }
+.time-cost-layout > .copy { grid-column: span 5; }
+.time-cost-layout > .time-cost { grid-column: 7 / -1; }
+.time-cost-note { margin: var(--s3) 0 0; color: var(--muted-on-rose); font-size: .875rem; }
+
+.time-cost { display: grid; gap: var(--s3); padding: var(--s4); border: 1px solid var(--hairline-light); border-radius: var(--radius); background: var(--paper); }
+.time-cost-field { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--s1) var(--s2); }
+.time-cost-field label { font-weight: 600; }
+.time-cost-field output { font-family: var(--mono); font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.time-cost-field input[type="range"] { grid-column: 1 / -1; width: 100%; min-height: 44px; margin: 0; accent-color: var(--ink); cursor: grab; }
+.time-cost-field input[type="range"]:active { cursor: grabbing; }
+
+.time-cost-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin: 0; padding: var(--s3) 0 0; border-top: 1px solid var(--hairline-light); }
+.time-cost-results > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: var(--s1); }
+.time-cost-results dt { color: var(--muted-on-light); font-size: .875rem; line-height: 1.4; }
+.time-cost-results dd { margin: 0; }
+.time-cost-results output { font-family: var(--mono); font-size: clamp(1.75rem, 1.3rem + 1.2vw, 2.25rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--ok); }
+.time-cost-how { margin: 0; color: var(--muted-on-light); font-size: .8125rem; line-height: 1.5; }
+.time-cost-action { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.time-cost-action p { margin: 0; color: var(--muted-on-light); font-size: .875rem; }
+
+@media (max-width: 1023px) {
+  .time-cost-layout > .copy, .time-cost-layout > .time-cost { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .time-cost { padding: var(--s3) var(--s2); }
+  .time-cost-results { grid-template-columns: 1fr; }
+  .time-cost-results > div { flex-direction: row; justify-content: space-between; align-items: baseline; }
+  .time-cost-results dt { max-width: 22ch; }
+}
