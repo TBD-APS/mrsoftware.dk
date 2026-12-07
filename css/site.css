@@ -1272,6 +1272,14 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #results .text-link a { display: inline-flex; align-items: center; min-height: 44px; }
 #results .workslip-step { grid-column: 6 / -1; }
 #results figcaption { display: block; }
+/* Before and after, one under the other: the old step in red, the new step in green.
+   They stay direct children of .copy, because the CMS edits `#results .copy > p.lead`.
+   A CMS body replaces both with one plain paragraph, so the marks need the pair. */
+#results p.before-after-before:has(+ p.before-after-after:not([hidden])), #results p.before-after-before + p.before-after-after { margin: var(--s2) 0 0; padding: var(--s2) var(--s3); border-left: 4px solid var(--bad); border-radius: 0 var(--radius) var(--radius) 0; background: var(--paper); }
+#results p.before-after-before:has(+ p.before-after-after:not([hidden])) { margin-top: var(--s3); }
+#results p.before-after-before:has(+ p.before-after-after:not([hidden])) strong { color: var(--bad); }
+#results p.before-after-before + p.before-after-after { border-left-color: var(--ok); }
+#results p.before-after-before + p.before-after-after strong { color: var(--ok); }
 @media (max-width: 1023px) {
   #results .workslip-step { grid-column: 1 / -1; }
 }
