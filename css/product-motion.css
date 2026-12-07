@@ -18,7 +18,6 @@
 
 @media (min-width: 861px) {
   .section-nav { position: sticky; inset-block-start: calc(var(--header-h) + 1px); z-index: 19; }
-  .section-nav ~ #greeny-example,
   .section-nav ~ #examples,
   .section-nav ~ #categories { scroll-margin-block-start: calc(var(--header-h) + 60px); }
 }

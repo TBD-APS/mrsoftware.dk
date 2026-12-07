@@ -62,8 +62,7 @@
             <h1 class="blur-in" id="integrations-title"><span style="--i:0">Connect</span> <span style="--i:1">the</span> <span style="--i:2">systems</span> <span style="--i:3">you</span> <span style="--i:4">already</span> <span style="--i:5">use.</span></h1>
             <p class="lead">Tell us what you use and what needs to move between systems. We check which interfaces are available and agree what the connection should do. The examples below are samples, not live connections.</p>
             <div class="hero-actions">
-              <a class="button button-primary" href="#greeny-example">Try Greeny</a>
-              <a class="button button-secondary" data-variant="outline" href="#examples">Try Excel and Outlook</a>
+              <a class="button button-primary" href="#examples">Try Excel and Outlook</a>
               <a class="button button-secondary" data-variant="outline" href="#categories">See what we connect to</a>
             </div>
           </div>
@@ -86,52 +85,10 @@
 
     <nav class="section-nav" aria-label="On this page">
       <div class="page-width">
-        <a href="#greeny-example">Greeny</a>
         <a href="#examples">Excel and Outlook examples</a>
         <a href="#categories">What we can connect</a>
       </div>
     </nav>
-
-    <section class="section greeny-spotlight" id="greeny-example" aria-labelledby="greeny-example-heading">
-      <div class="page-width greeny-spotlight-layout">
-        <div class="greeny-spotlight-copy">
-          <p class="greeny-product-label">Greeny · ESG reporting</p>
-          <h2 class="heading" id="greeny-example-heading">See where freight emissions come from.</h2>
-          <p>Change the road distance to see how it affects the estimate. Greeny shows the share from driving and the share from supplying the fuel or electricity.</p>
-          <p>In Greeny, you can also review electricity figures, preview an ESG report and open the PDF.</p>
-          <a class="button button-primary" href="https://greeny.mrsoftware.dk/">Open the Greeny workspace</a>
-          <a class="greeny-text-link" href="/roadmap/#package-greeny">See Greeny’s roadmap</a>
-        </div>
-
-        <div class="greeny-estimate" id="greeny-estimate">
-          <h3>Road freight estimate</h3>
-          <p>Sample data and factors for one road leg.</p>
-          <div class="greeny-estimate-inputs">
-            <dl><dt>Cargo weight</dt><dd>1.5 tonnes</dd></dl>
-            <div>
-              <label for="greeny-distance">Road distance</label>
-              <select id="greeny-distance" disabled>
-                <option value="50">50 km</option>
-                <option value="100" selected>100 km</option>
-                <option value="250">250 km</option>
-              </select>
-            </div>
-          </div>
-          <div class="greeny-estimate-total">
-            <span id="greeny-total-label">Estimated emissions for this leg</span>
-            <output id="greeny-total" for="greeny-distance" aria-labelledby="greeny-total-label">18 kg CO₂e</output>
-          </div>
-          <dl class="greeny-estimate-breakdown">
-            <div><dt>Driving</dt><dd id="greeny-driving">15 kg CO₂e</dd></div>
-            <div><dt>Energy supply</dt><dd id="greeny-energy">3 kg CO₂e</dd></div>
-          </dl>
-          <details class="greeny-estimate-method">
-            <summary>See the calculation</summary>
-            <p>Cargo weight × distance gives <strong id="greeny-activity">150 tonne-km</strong>. The sample factors are 0.10 kg CO₂e per tonne-km for driving and 0.02 kg CO₂e per tonne-km for energy supply.</p>
-          </details>
-        </div>
-      </div>
-    </section>
 
     <section class="section on-light integration-examples" id="examples" aria-labelledby="examples-heading">
       <div class="page-width">
@@ -242,7 +199,7 @@
     <div class="footer-inner">
       <div class="footer-brand"><a class="footer-logo" href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26" loading="lazy"></a><p>Software for trading, shipping and field service.</p><a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a><div class="footer-social" data-social-links></div></div>
       <div class="footer-column" data-link-list-from="use-cases" data-link-list-heading="Use cases"><h2>Use cases</h2><a href="/products/tradey/">Tradey</a><a href="/products/shippy/">Shippy</a><a href="/products/roady/">Roady</a><a href="/products/producey/">Producey</a></div>
-      <div class="footer-column"><h2>Resources</h2><a href="https://guessy.mrsoftware.dk/">Guessy</a><a href="/demo/">Product walkthroughs</a><a href="/stories/">Stories</a><a href="/integrations/">Integrations</a><a href="/roadmap/">Roadmap</a><a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">How we validate</a></div>
+      <div class="footer-column"><h2>Resources</h2><a href="/demo/">Product walkthroughs</a><a href="/stories/">Stories</a><a href="/integrations/">Integrations</a><a href="/roadmap/">Roadmap</a><a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">How we validate</a></div>
       <div class="footer-column" data-link-list-from="company-footer" data-link-list-heading="Company"><h2>Company</h2><a href="/#who">About MR Software</a><a href="/contact/">Contact us</a><a href="/sikkerhed-og-dataprivatliv/">Security</a><a href="/status/">System status</a></div>
       <nav class="footer-legal" aria-label="Legal"><h2>Legal</h2><a href="/privacy-policy/">Privacy policy</a><a href="/terms-of-service/">Terms</a><a href="/data-deletion/">Data deletion</a></nav>
     </div>

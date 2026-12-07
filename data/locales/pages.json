@@ -20,11 +20,6 @@
     "da": "/da/data-deletion/"
   },
   {
-    "source": "demo/greeny/index.html",
-    "en": "/demo/greeny/",
-    "da": "/da/demo/greeny/"
-  },
-  {
     "source": "demo/index.html",
     "en": "/demo/",
     "da": "/da/demo/"
@@ -68,11 +63,6 @@
     "source": "privacy-policy/index.html",
     "en": "/privacy-policy/",
     "da": "/da/privacy-policy/"
-  },
-  {
-    "source": "products/greeny/index.html",
-    "en": "/products/greeny/",
-    "da": "/da/products/greeny/"
   },
   {
     "source": "products/producey/index.html",

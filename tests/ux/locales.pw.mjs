@@ -36,7 +36,7 @@ test('every Danish public page loads with translated navigation and no horizonta
   } finally { await app.close(); }
 });
 
-test('Danish examples keep selections, approval messages and computed values in Danish', async ({ page, context }, testInfo) => {
+test('Danish examples keep selections and approval messages in Danish', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -50,11 +50,6 @@ test('Danish examples keep selections, approval messages and computed values in 
     await page.locator('#outlook-example summary').click();
     await page.locator('#approve-sample-reply').click();
     await expect(page.locator('#sample-reply-status')).toHaveText('Eksempelsvar godkendt. Ingen mail blev sendt.');
-    await page.locator('#greeny-distance').selectOption('250');
-    await expect(page.locator('#greeny-total')).toHaveText('45 kg CO₂e');
-    await expect(page.locator('#greeny-energy')).toHaveText('7,5 kg CO₂e');
-    await expect(page.locator('#greeny-activity')).toHaveText('375 ton-km');
-    await page.locator('#greeny-example').scrollIntoViewIfNeeded();
     await testInfo.attach(`danish-example-${testInfo.project.name}`, { body: await page.screenshot(), contentType: 'image/png' });
   } finally { await app.close(); }
 });

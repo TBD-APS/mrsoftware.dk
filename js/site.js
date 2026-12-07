@@ -151,8 +151,7 @@
     });
     var menus = {
       '/#solutions': useCases,
-      '/integrations/': [['Greeny emissions example', '/integrations/#greeny-example'], ['Excel and Outlook examples', '/integrations/#examples'], ['What we can connect', '/integrations/#categories']],
-      '/roadmap/': [['Greeny', '/roadmap/#greeny-showcase'], ['Reusable Boney modules', '/roadmap/#boney-modules']],
+      '/roadmap/': [['Reusable Boney modules', '/roadmap/#boney-modules']],
       '/stories/': stories,
       '/#stories': stories,
       '/sikkerhed-og-dataprivatliv/': [['Security and data privacy', '/sikkerhed-og-dataprivatliv/'], ['How we validate', '/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/'], ['System status', '/status/']]
