@@ -10,6 +10,9 @@ const mediaBinding = 'EDITORIAL_CMS_MEDIA';
 const mediaBucket = 'mrsoftware-editorial-media';
 const translationOriginVar = 'CMS_TRANSLATION_ORIGIN';
 const translationSecret = 'CMS_TRANSLATION_TOKEN';
+const queueFlag = 'CMS_ARGOS_QUEUE_ENABLED';
+const queueClient = 'CMS_ARGOS_CLIENT_ID';
+const queueSecret = 'CMS_ARGOS_CLIENT_SECRET';
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
 function flag(env, name) {
@@ -94,7 +97,14 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
   if (publishing && !vars.CMS_PUBLISHER_SUBJECTS) throw Error('CMS publication requires CMS_PUBLISHER_SUBJECTS');
+  const queueEnabled = !isPublic && flag(env, queueFlag) === 'true';
+  if (queueEnabled && (!authoring || !uuid.test(env[queueClient] ?? '') || /^0+(?:-0+)+$/.test(env[queueClient]))) throw Error('Argos queue requires CMS authoring and the approved Entra client ID');
+  if (queueEnabled) {
+    vars[queueFlag] = 'true';
+    vars[queueClient] = env[queueClient];
+  }
   const requiredSecrets = authoring || publishing ? [secretName] : [];
+  if (queueEnabled) requiredSecrets.push(queueSecret);
   if (translation) {
     if (!authoring) throw Error('Editorial translation requires CMS authoring');
     try {
@@ -126,6 +136,12 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
       const database = await read('D1 database metadata', path);
       if (database.uuid !== id || database.name !== databaseName) throw Error(`EDITORIAL_CMS must refer to the dedicated ${databaseName} database`);
       const schema = await read('D1 schema', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_documents_v1'");
+      if (queueEnabled) {
+        const ledger = await read('Argos job ledger', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_translation_jobs_v1'");
+        if (!Array.isArray(ledger) || ledger.length !== 1 || ledger[0]?.success !== true || ledger[0].results?.[0]?.name !== 'editorial_translation_jobs_v1') {
+          throw Error('Apply the approved Argos CMS migration before enabling the queue');
+        }
+      }
       if (!Array.isArray(schema) || schema.length !== 1 || schema[0]?.success !== true || !Array.isArray(schema[0].results)
           || schema[0].results[0]?.name !== 'editorial_documents_v1') throw Error('Apply the approved CMS migration before configuring EDITORIAL_CMS');
     }
@@ -153,7 +169,7 @@ export function verifyEditorialUpload(config, version) {
   const media = config.r2_buckets?.some(bucket => bucket.binding === mediaBinding);
   const buckets = named(bindings, mediaBinding);
   if (media ? !matchingMedia(buckets) : buckets.length) throw Error('Uploaded editorial media binding does not match the release configuration');
-  for (const name of [secretName, translationSecret]) {
+  for (const name of [secretName, translationSecret, queueSecret]) {
     if (config.secrets?.required?.includes(name) && !hasSecretBinding(bindings, name)) {
       throw Error(`Uploaded Worker is missing its ${name} secret binding`);
     }
