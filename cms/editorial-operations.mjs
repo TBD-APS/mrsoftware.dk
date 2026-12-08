@@ -6,11 +6,16 @@ import { createD1EditorialStore } from './d1-store.mjs';
 import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
+import { queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
+import { translationJobs } from './translation-jobs.mjs';
 
 export const operations = new Map([
   ['read', { permission: 'read', schema: 'read', description: 'Read the editorial version and history. Use home-page or workslip-page to discover the editable text fields and bundled copy.' }],
   ['preview', { permission: 'read', schema: 'preview', description: 'Inspect the localized diff for an exact revision.' }],
   ['translate', { permission: 'edit', schema: 'translate', readOnly: true, description: 'Suggest translations for changed text fields. Use the returned locale and field texts in a draft for the same document version. Use the page catalogue field IDs, or heading, emphasis, cta-label, body and link-label for structured blocks.' }],
+  ['translation-start', { permission: 'edit', schema: 'translate', queue: true, description: 'Queue an Argos suggestion for the exact document version and client-generated job ID.' }],
+  ['translation-status', { permission: 'edit', readOnly: true, queue: true, description: 'Read your queued translation’s status without changing the draft.' }],
+  ['translation-collect', { permission: 'edit', queue: true, description: 'Advance pending queue processing and return your suggestion, without editing the draft or publishing.' }],
   ['draft', { permission: 'edit', schema: 'draft', description: 'Save localized content as an immutable draft. For a fields entry, send the complete list of text overrides per language, including any overrides that should be kept.' }],
   ['approve', { permission: 'publish', schema: 'revisionChange', description: 'Approve the exact current draft revision.' }],
   ['publish', { permission: 'publish', schema: 'revisionChange', description: 'Activate the exact approved revision.' }],
@@ -33,7 +38,10 @@ export const canTranslateEditorial = (env, permissions) =>
   env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') &&
   Boolean(env.CMS_TRANSLATION_ORIGIN && env.CMS_TRANSLATION_TOKEN);
 
-async function suggestTranslation(env, store, cms, grant, input) {
+export const canQueueEditorial = (env, permissions) =>
+  env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') && queueTranslationConfigured(env);
+
+async function translationInput(env, cms, grant, input) {
   const { entry } = input.document ?? {};
   if (!Object.hasOwn(editorialEntries, entry)) throw new CmsError('unknown_entry');
   if (!['da', 'en'].includes(input.sourceLocale)) throw new CmsError('invalid_request');
@@ -44,7 +52,11 @@ async function suggestTranslation(env, store, cms, grant, input) {
     throw new CmsError('invalid_request');
   }
   if (input.expectedVersion !== version) throw new CmsError('stale_version');
-  const locale = oppositeLocale(input.sourceLocale);
+  return { version, locale: oppositeLocale(input.sourceLocale), kind, catalogue };
+}
+
+async function suggestTranslation(env, store, cms, grant, input) {
+  const { version, locale, kind, catalogue } = await translationInput(env, cms, grant, input);
   let texts;
   try {
     texts = await translateTexts({ origin: env.CMS_TRANSLATION_ORIGIN, token: env.CMS_TRANSLATION_TOKEN }, {
@@ -93,6 +105,36 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     if (!operation) throw new CmsError('unknown_operation');
     if (!permissions.includes(operation.permission)) throw new CmsError('forbidden');
     if (!object(input)) throw new CmsError('invalid_request');
+    if (operation.queue) {
+      if (!canQueueEditorial(env, permissions)) throw new CmsError('feature_disabled');
+      const jobs = translationJobs(env, { subject,
+        async readVersion(entry) { return (await store.read({ scope: editorialScope, entry }))?.version ?? null; },
+        async validateResult(entry, expectedVersion, locale, fields) {
+          if (!Object.hasOwn(editorialEntries, entry)) return false;
+          const catalogue = Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields : {};
+          return validateEditorialTranslation({ document: { scope: editorialScope, entry }, expectedVersion, sourceLocale: locale, fields }, editorialTextLimits(editorialEntries[entry], catalogue[locale]));
+        },
+      });
+      const { confirmationToken, ...args } = input;
+      if (!validArgosJobId(args.jobId)) throw new CmsError('invalid_request');
+      if (action === 'translation-status') {
+        if (Object.keys(input).length !== 1) throw new CmsError('invalid_request');
+        return jobs.status(args.jobId);
+      }
+      if (action === 'translation-collect' && Object.keys(args).length !== 1) throw new CmsError('invalid_request');
+      const intent = { transport, action, args };
+      const { jobId, ...translationArgs } = args;
+      const prepared = action === 'translation-start' ? await translationInput(env, cms, grant, translationArgs) : null;
+      if (transport === 'mcp') {
+        if (confirmationToken === undefined) {
+          if (action === 'translation-collect') await jobs.status(args.jobId);
+          return { status: 'confirmation_required', ...await confirmation.issue(intent), preview: { operation: action, jobId: args.jobId, ...(prepared && { document: args.document, version: prepared.version, locale: prepared.locale }) } };
+        }
+        await confirmation.verify(intent, confirmationToken);
+      }
+      if (action === 'translation-collect') return jobs.collect(args.jobId);
+      return jobs.submit({ ...args, ...prepared });
+    }
     if (action === 'translate') {
       if (!canTranslateEditorial(env, permissions)) throw new CmsError('feature_disabled');
       return suggestTranslation(env, store, cms, grant, input);
