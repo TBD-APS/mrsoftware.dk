@@ -65,3 +65,38 @@ The commercial release credential reads dedicated D1 metadata and runs the schem
 The first primary D1 lookup in a fresh session supplies each public projection. CMS-backed HTML uses `no-store` and omits bundled asset validators. If storage is unavailable or the active revision cannot be verified, the Worker serves bundled copy without a CMS revision header. Keep that baseline safe to serve after withdrawal. A fresh read after recovery selects the current revision, including any rollback or withdrawal recorded during a reader's outage. The D1 adapter retains history and receipts in the same atomic document row. Review retention and storage capacity before expanding beyond this small catalogue under the D1 row size limit. [D1 sessions](https://developers.cloudflare.com/d1/worker-api/d1-database/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
 
 Run `node --test tests/editorial-runtime.test.mjs tests/editorial-home.test.mjs` for the local rehearsal. It uses synthetic signed identities, independent Miniflare Workers and local D1 with the same migration.
+
+### Argos over the production queue (optional)
+
+When `CMS_ARGOS_QUEUE_ENABLED=true` on the **private commercial Worker**,
+Live preview uses Argos queue jobs for its translation suggestion. The existing
+HTTPS suggestion is unchanged when the queue is off. The queue flow is part of
+the existing website integration; it does not add a queue dependency to Boney CMS.
+No job publishes or writes draft content. Live preview validates the returned
+field IDs, then uses the existing version-checked action to save the bilingual
+draft. MCP callers can inspect suggestions before deciding whether to save them.
+Start and collect require the ordinary signed MCP confirmation; status only reads
+an editor's own job. Queue text is never included in the confirmation preview.
+
+Production sequence:
+
+1. Finish [the Platform root](https://github.com/TBD-APS/platform/pull/13) and verify
+   the actual Functions image and queue round-trip. Give a dedicated Entra CMS
+   service principal only the request-sender and result-processor roles defined
+   there; Terraform takes its **principal object ID**. The private Worker takes
+   that application's **client ID**. Never reuse a deploy identity.
+2. Provision the dedicated application's short-expiry credential only through
+   the approved identity and secret workflow. Store it as the private commercial
+   Worker secret `CMS_ARGOS_CLIENT_SECRET`, never as a public script variable,
+   Azure Storage account key, or committed file. Configure `CMS_ARGOS_CLIENT_ID`
+   as a non-secret commercial deployment variable. The Worker exchanges the
+   credential for an Entra token scoped to Azure Storage and only sends that
+   token to the fixed Argos queue endpoint.
+3. Apply the additive D1 job migration `0002_editorial_translation_jobs.sql`
+   through the existing private release path before setting the flag. The
+   release checks the migration and secret binding before staging traffic:
+   it does not create application credentials or grant Azure access.
+4. Verify an authenticated Danish and English draft-to-suggestion round trip
+   on the serving private Worker. Check a mismatched editor, a stale draft,
+   a repeated job, and unchanged public content. If it fails, release again
+   with the queue flag off. The previously saved CMS revisions are untouched.

@@ -26,6 +26,7 @@ const canEdit = root.dataset.canEdit === 'true';
 const canUpload = root.dataset.canUpload === 'true';
 const canPublish = root.dataset.canPublish === 'true';
 const canTranslate = root.dataset.canTranslate === 'true';
+const canQueueTranslation = root.dataset.canQueueTranslation === 'true';
 
 const entryFromUrl = new URL(location.href).searchParams.get('entry');
 if (Array.from(entry.options).some(option => option.value === entryFromUrl)) entry.value = entryFromUrl;
@@ -217,6 +218,24 @@ discard.addEventListener('click', () => {
   refresh();
 });
 
+async function queueTranslation(args) {
+  const payload = JSON.stringify([selection.entry, args]);
+  if (!editor.translationJob || editor.translationPayload !== payload) {
+    editor.translationPayload = payload;
+    editor.translationJob = crypto.randomUUID();
+  }
+  const jobId = editor.translationJob;
+  let result = await call(selection.entry, 'translation-start', { ...args, jobId });
+  const deadline = Date.now() + 75_000;
+  while (result.status !== 'ready' && result.status !== 'failed' && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 3_000));
+    result = await apiJson('/api/cms/v1/translation-collect', { method: 'POST', body: { jobId }, timeoutMs: 16_000 });
+  }
+  if (result.status === 'failed') editor.translationJob = undefined;
+  if (result.status !== 'ready') throw new ApiError('', 503, result.error ?? 'translation_unavailable');
+  return result;
+}
+
 async function saveDraft(plan) {
   if (save.disabled) return;
   const { record, content, media, originalMedia } = editor;
@@ -229,7 +248,8 @@ async function saveDraft(plan) {
   try {
     if (plan) {
       const { sourceLocale, targetLocale, fields } = plan;
-      const proposed = await call(selection.entry, 'translate', { expectedVersion: record.version, sourceLocale, fields });
+      const args = { expectedVersion: record.version, sourceLocale, fields };
+      const proposed = canQueueTranslation ? await queueTranslation(args) : await call(selection.entry, 'translate', args);
       if (proposed.version !== record.version || proposed.locale !== targetLocale ||
           proposed.fields?.length !== fields.length || !proposed.fields.every(({ id }, index) => id === fields[index].id)) {
         throw new ApiError('', 503, 'translation_unavailable');
