@@ -3,7 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-const pageScripts = 'script:not([src="/js/site.js"]):not([src="https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F"])';
+const pageScripts = 'script:not([src="/js/site.js"]):not([src="https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56"])';
 
 test('Open the demo centre from the homepage in one click', async ({ page, context }, testInfo) => {
   const app = await startSite();

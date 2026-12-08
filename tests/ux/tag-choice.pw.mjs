@@ -4,7 +4,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-const loader = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+const loader = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
 
 function described(violations) {
   return violations.map(violation => `${violation.id} (${violation.impact}): ${violation.nodes.map(node => node.target.join(' ')).join('; ')}`);

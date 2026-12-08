@@ -81,6 +81,7 @@ if (form && result) {
       try {
         if (localStorage.getItem('mr-software-tag-choice') === 'allow') {
           (window.dataLayer ??= []).push({ event: 'demo_enquiry_submitted' });
+          if (typeof window.rdt === 'function') window.rdt('track', 'Lead', { conversionId: payload.reference });
         }
       } catch {
         // Storage can be blocked. The event stays off.

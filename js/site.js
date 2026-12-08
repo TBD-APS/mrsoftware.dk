@@ -2,7 +2,7 @@
   'use strict';
   // The public company site only. Tags stay off until the visitor allows them.
   var tagChoiceKey = 'mr-software-tag-choice';
-  var tagLoader = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+  var tagLoader = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
   function tagChoice() {
     try { return window.localStorage.getItem(tagChoiceKey); }
     catch (error) { return null; }
@@ -25,6 +25,22 @@
     window.dataLayer = window.dataLayer || [];
     window.gtag = function () { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
+    loadRedditPixel();
+  }
+  // Reddit Pixel waits for the same Allow choice. book-demo.js tracks Lead on a confirmed enquiry.
+  function loadRedditPixel() {
+    if (window.rdt) return;
+    var rdt = window.rdt = function () {
+      if (rdt.sendEvent) rdt.sendEvent.apply(rdt, arguments);
+      else rdt.callQueue.push(arguments);
+    };
+    rdt.callQueue = [];
+    var pixel = document.createElement('script');
+    pixel.async = true;
+    pixel.src = 'https://www.redditstatic.com/ads/pixel.js';
+    document.head.appendChild(pixel);
+    rdt('init', 'a2_k4yhrs33oafm');
+    rdt('track', 'PageVisit');
   }
   if (location.hostname === 'mrsoftware.dk' && tagChoice() === 'allow') loadTagManager();
   var root = document.documentElement;
