@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const container = 'GTM-N6K5694F';
+const container = 'GTM-NXM5QX56';
 const loader = `https://www.googletagmanager.com/gtm.js?id=${container}`;
 const denied = [
   /does not run an analytics tool/,

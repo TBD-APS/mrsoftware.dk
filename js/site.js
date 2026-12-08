@@ -2,7 +2,7 @@
   'use strict';
   // The public company site only. Tags stay off until the visitor allows them.
   var tagChoiceKey = 'mr-software-tag-choice';
-  var tagLoader = 'https://www.googletagmanager.com/gtm.js?id=GTM-N6K5694F';
+  var tagLoader = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
   function tagChoice() {
     try { return window.localStorage.getItem(tagChoiceKey); }
     catch (error) { return null; }
