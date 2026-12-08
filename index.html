@@ -61,6 +61,19 @@
     "publisher": { "@id": "https://mrsoftware.dk/#organization" }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Do we have to replace our ERP or transport system?", "acceptedAnswer": { "@type": "Answer", "text": "No. We connect to the systems you already use. First we check what your systems can share, then we agree which connections your project needs." } },
+      { "@type": "Question", "name": "Is this a big IT project?", "acceptedAnswer": { "@type": "Answer", "text": "No. We start with one task and build a small version your team tries first. Your team decides what we build next." } },
+      { "@type": "Question", "name": "Can we try it before we talk to you?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. The walkthroughs and product examples need no sign-in and use example records, not customer data." } },
+      { "@type": "Question", "name": "What does it cost?", "acceptedAnswer": { "@type": "Answer", "text": "It depends on the products and connections you need." } },
+      { "@type": "Question", "name": "How do you handle our data?", "acceptedAnswer": { "@type": "Answer", "text": "Access, approvals and how data is handled are written down in public, together with our test results and known gaps." } }
+    ]
+  }
+  </script>
   <script src="/js/site.js" defer></script>
   <script src="/js/logo-marquee.js" defer></script>
   <script src="/js/hero-media.js" defer></script>
@@ -98,7 +111,7 @@
             <p class="label" data-cms-field="hero-kicker">Software studio in Aarhus</p>
             <h1 id="hero-heading"><span>Save time across</span> <em>your supply chain.</em></h1>
             <div class="hero-row">
-              <p class="lead" data-cms-field="hero-intro">Start with one small change. Enter details once and keep documents with the order.</p>
+              <p class="lead" data-cms-field="hero-intro">Start with one small change, without replacing your systems. Enter details once and keep documents with the order.</p>
               <div class="hero-actions">
                 <a class="button button-primary" href="/contact/#book-demo">Request a walkthrough</a>
                 <div id="try-mini-demo" class="hero-demo-link" data-link-list-from="home-demo-entry" data-link-list-heading="" data-cms-links="hero-demo"><a href="/demo/#mini-demo" data-cms-field="hero-demo-mini-demo-label">Try the quick walkthrough</a></div>
@@ -306,6 +319,26 @@
         </div>
         <ul class="trust" data-reveal><li><a href="/sikkerhed-og-dataprivatliv/"><svg viewBox="0 0 56 62" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><path d="M28 2 53 16v30L28 60 3 46V16z"/><rect x="3.7" y="35" width="48.6" height="9" fill="currentColor" stroke="none" opacity=".85"/><path d="M22 24v-4a6 6 0 0 1 12 0v4M20 24h16v8H20z"/></svg><h3 data-cms-field="responsibility-security-heading">Security and data privacy</h3><p data-cms-field="responsibility-security-body">Access, approvals and how data is handled, written down in public.</p></a></li><li><a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/"><svg viewBox="0 0 56 62" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><path d="M28 2 53 16v30L28 60 3 46V16z"/><rect x="3.7" y="35" width="48.6" height="9" fill="currentColor" stroke="none" opacity=".85"/><path d="M20 22l6 6 10-10"/></svg><h3 data-cms-field="responsibility-validation-heading">How we validate our work</h3><p data-cms-field="responsibility-validation-body">Tests, checks, coverage and the gaps we know about.</p></a></li><li><a href="/status/"><svg viewBox="0 0 56 62" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><path d="M28 2 53 16v30L28 60 3 46V16z"/><rect x="3.7" y="35" width="48.6" height="9" fill="currentColor" stroke="none" opacity=".85"/><path d="M17 24h6l3-7 4 13 3-6h6"/></svg><h3 data-cms-field="responsibility-status-heading">System status</h3><p data-cms-field="responsibility-status-body">Checked from your browser at the moment you open it.</p></a></li><li><a href="/roadmap/"><svg viewBox="0 0 56 62" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true" focusable="false"><path d="M28 2 53 16v30L28 60 3 46V16z"/><rect x="3.7" y="35" width="48.6" height="9" fill="currentColor" stroke="none" opacity=".85"/><path d="M18 18l7-3 6 3 7-3v14l-7 3-6-3-7 3z"/><path d="M25 15v14M31 18v14"/></svg><h3 data-cms-field="responsibility-roadmap-heading">Roadmap</h3><p data-cms-field="responsibility-roadmap-body">What is planned, what is in progress and what is done.</p></a></li></ul>
         <div class="trust-action"><a class="button button-secondary" data-variant="outline" href="/sikkerhed-og-dataprivatliv/" data-cms-field="responsibility-link">Security</a></div>
+      </div>
+    </section>
+
+    <section class="section band-paper" id="questions" aria-labelledby="questions-heading">
+      <div class="page-width">
+        <div class="section-head" data-reveal>
+          <p class="label" data-cms-field="questions-kicker">Questions</p>
+          <div class="section-copy">
+            <h2 class="heading" id="questions-heading" data-cms-field="questions-heading">Straight answers.</h2>
+          </div>
+        </div>
+        <div class="section-body" data-reveal>
+          <div class="faq">
+            <details><summary>Do we have to replace our ERP or transport system?</summary><p>No. We connect to the systems you already use. First we check what your systems can share, then we agree which connections your project needs.</p></details>
+            <details><summary>Is this a big IT project?</summary><p>No. We start with one task and build a small version your team tries first. Your team decides what we build next.</p></details>
+            <details><summary>Can we try it before we talk to you?</summary><p>Yes. The walkthroughs and product examples need no sign-in and use example records, not customer data. <a href="/demo/#mini-demo">Try the quick walkthrough</a>.</p></details>
+            <details><summary>What does it cost?</summary><p>It depends on the products and connections you need. <a href="/pricing/">Compare packages</a>.</p></details>
+            <details><summary>How do you handle our data?</summary><p>Access, approvals and how data is handled are written down in public, together with our test results and known gaps. <a href="/sikkerhed-og-dataprivatliv/">Security and data privacy</a>.</p></details>
+          </div>
+        </div>
       </div>
     </section>
 
