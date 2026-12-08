@@ -28,10 +28,10 @@ test('missing categories and runtime failures cannot produce a passing Lighthous
 
 test('a completed audit enforces each category budget and keeps useful failure identifiers', () => {
   const input = result();
-  input.categories.performance.score = 0.89;
+  input.categories.performance.score = 0.84;
   input.audits['color-contrast'] = { score: 0, title: 'Text has insufficient contrast', details: { items: [{ snippet: 'page content' }] } };
   const report = summarize(input);
-  assert.deepEqual(violations(report), ['performance: 0.89; minimum 0.9']);
+  assert.deepEqual(violations(report), ['performance: 0.84; minimum 0.85']);
   assert.deepEqual(report.failedAudits, [{ id: 'color-contrast', title: 'Text has insufficient contrast', score: 0 }]);
   assert.deepEqual(violations(summarize(result())), []);
 });
@@ -59,7 +59,7 @@ test('failures retain selectors and query-free source identity for diagnosis', (
 
 test('a missed budget is gated on the median of three runs, never on the highest one', () => {
   const sample = performance => ({ scores: { performance, accessibility: 1, 'best-practices': 1, seo: 1 } });
-  const low = sample(0.88), middle = sample(0.92), high = sample(0.95);
+  const low = sample(0.83), middle = sample(0.9), high = sample(0.95);
   assert.equal(medianRun([low, middle, high]), middle);
   assert.equal(medianRun([high, low, middle]), middle);
   assert.equal(medianRun([low]), low);
@@ -69,5 +69,5 @@ test('a missed budget is gated on the median of three runs, never on the highest
   const incomplete = { error: 'Lighthouse could not complete.', scores: {} };
   assert.equal(medianRun([incomplete, low, high]), low);
   assert.equal(violations(medianRun([low, middle, high])).length, 0);
-  assert.deepEqual(violations(medianRun([low, incomplete, low])), ['performance: 0.88; minimum 0.9']);
+  assert.deepEqual(violations(medianRun([low, incomplete, low])), ['performance: 0.83; minimum 0.85']);
 });

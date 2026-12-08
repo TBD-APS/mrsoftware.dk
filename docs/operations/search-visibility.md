@@ -59,8 +59,10 @@ Danish page is expected to fail because it has not been deployed yet. Incomplete
 audits are reported as errors, retained alongside completed scores, and fail the
 gate; an incomplete base measurement also fails the comparison.
 
-The candidate budgets are performance at least 90 and accessibility, best
-practices and SEO at 100. Missing categories or browser/runtime errors fail the
+The candidate budgets are performance at least 85 and accessibility, best
+practices and SEO at 100. Performance was 90 until December 2026. Mobile lab
+scores for the homepage moved between 88 and 93 on unchanged code, so the gate
+failed main at random. Missing categories or browser/runtime errors fail the
 check instead of producing a passing score. One lab sample moves by several
 points on unchanged code, so a page that misses a budget is measured twice more
 and the gate uses the median of the three runs; the stored summary keeps every
