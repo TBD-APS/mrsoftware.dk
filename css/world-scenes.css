@@ -1,0 +1,204 @@
+/* Homepage shipment scene: a dark deck.gl map image, routes as SVG and every
+   word as HTML (tools/build-world-scenes.mjs). Without .is-live the scene
+   shows its final state; js/world-scenes.js adds .is-live and plays it. */
+.scene-section {
+  --scene-ink: var(--on-night);
+  --scene-muted: rgba(252, 251, 250, .7);
+  --scene-line: rgba(252, 251, 250, .14);
+  --scene-glass: rgba(41, 32, 35, .78);
+  --scene-alert: #f07a6e;
+  --scene-ok: #6fcf97;
+}
+
+.scene-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s2) var(--s4); margin-block-end: var(--s4); }
+.scene-head .copy { max-width: 46rem; }
+.scene-badge {
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--hairline-dark-strong);
+  border-radius: 999px;
+  color: var(--muted-on-light);
+  font-family: var(--mono);
+  font-size: .75rem;
+  letter-spacing: .02em;
+}
+
+.scene-stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(16rem, 21rem) 1fr minmax(18rem, 22rem);
+  grid-template-rows: 1fr auto;
+  gap: var(--s3);
+  min-height: 40rem;
+  padding: var(--s3);
+  border-radius: var(--radius);
+  color: var(--scene-ink);
+  background: var(--night);
+  overflow: hidden;
+  isolation: isolate;
+}
+.scene-stage :focus-visible { outline-color: var(--on-night); }
+
+.scene-visual { position: absolute; inset: 0; z-index: -1; }
+.scene-visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 75% at 50% 45%, transparent 55%, rgba(41, 32, 35, .65));
+  pointer-events: none;
+}
+.scene-map, .scene-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.scene-map { object-fit: cover; }
+
+/* The SVG covers the scene like the image (slice), so it shrinks with the
+   scene on small screens. Marks, labels and lines scale back by --scene-k, so
+   they keep their size on every screen. (Not vector-effect: it would break the
+   route drawing, which measures dashes along the path.) */
+.scene-visual { container-type: size; }
+.scene-svg { --scene-k: clamp(1, min(tan(atan2(1200px, 100cqw)), tan(atan2(650px, 100cqh))), 3); }
+.scene-mark { transform: scale(var(--scene-k)); }
+.scene-leg { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.scene-leg-planned { stroke: rgba(252, 251, 250, .3); stroke-width: calc(1.6px * var(--scene-k)); }
+.scene-leg-late { stroke: var(--scene-alert); stroke-width: calc(2px * var(--scene-k)); stroke-dasharray: .006 .008; opacity: 0; }
+.scene-leg-rebooked, .scene-leg-sailed { stroke: var(--scene-ink); stroke-width: calc(2.4px * var(--scene-k)); filter: drop-shadow(0 0 5px rgba(252, 251, 250, .45)); }
+.scene-stop circle { fill: var(--night); stroke: var(--scene-ink); stroke-width: 2; }
+.scene-svg text {
+  fill: var(--scene-ink);
+  font: 600 13px/1 var(--sans);
+  paint-order: stroke;
+  stroke: var(--night);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.scene-alert, .scene-resolved { opacity: 0; transition: opacity .4s ease; }
+.scene-alert .scene-alert-ring { fill: none; stroke: var(--scene-alert); stroke-width: 2; transform-box: fill-box; transform-origin: center; }
+.scene-alert .scene-alert-dot { fill: var(--scene-alert); }
+.scene-alert .scene-alert-mark { stroke: var(--night); stroke-width: 2; stroke-linecap: round; }
+.scene-alert text { fill: var(--scene-alert); }
+.scene-resolved text { fill: var(--scene-ok); }
+.scene-ship { fill: var(--scene-ink); stroke: var(--accent); stroke-width: 3; opacity: 0; }
+.scene-ship circle { fill: inherit; }
+
+/* Final state, shown without JavaScript and with reduced motion. */
+.scene-stage:not(.is-live) .scene-resolved { opacity: 1; }
+
+.scene-story, .scene-order, .scene-message {
+  border: 1px solid var(--scene-line);
+  border-radius: calc(var(--radius) * .75);
+  background: var(--scene-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.scene-story { grid-column: 1; grid-row: 1; align-self: start; padding: var(--s3); }
+.scene-story .eyebrow { color: var(--scene-muted); }
+.scene-story h3 { margin: 0 0 var(--s2); font-size: 1.5rem; line-height: 1.15; }
+.scene-story p { margin: 0 0 var(--s2); color: var(--scene-muted); }
+.scene-story p:last-child { margin: 0; }
+.scene-story .text-link { color: var(--scene-ink); }
+
+.scene-side { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.scene-order { padding: var(--s2) var(--s3); }
+.scene-order header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--s2); padding-block-end: var(--s1); border-block-end: 1px solid var(--scene-line); }
+.scene-order h4 { margin: 0; font-size: 1rem; }
+.scene-order header p { margin: 0; color: var(--scene-muted); font-family: var(--mono); font-size: .75rem; }
+.scene-order dl { display: grid; gap: 6px; margin: var(--s1) 0 0; }
+.scene-order dl div { display: flex; justify-content: space-between; gap: var(--s2); }
+.scene-order dt { color: var(--scene-muted); font-size: .875rem; }
+.scene-order dd { margin: 0; font-size: .875rem; text-align: end; }
+.scene-was { transition: color .3s ease; }
+.scene-was.is-on, .scene-stage:not(.is-live) .scene-was { color: var(--scene-muted); text-decoration: line-through; }
+.scene-change { margin-inline-start: 4px; padding: 1px 6px; border-radius: 999px; color: var(--night); background: var(--scene-alert); font-size: .75rem; font-weight: 700; }
+
+.scene-chat { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
+.scene-message { padding: 8px var(--s2); font-size: .875rem; }
+.scene-message b { display: block; margin-block-end: 2px; color: var(--scene-muted); font-size: .75rem; font-weight: 600; }
+.scene-message p { margin: 0; }
+.scene-message[data-from="shippy"] { border-color: transparent; background: var(--accent); }
+.scene-message[data-from="shippy"] b { color: rgba(255, 255, 255, .78); }
+.scene-message[data-from="person"] { margin-inline-start: var(--s4); background: rgba(252, 251, 250, .1); }
+
+.scene-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--scene-line);
+  border-radius: calc(var(--radius) * .75);
+  background: var(--scene-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.scene-phases { display: flex; flex-wrap: wrap; gap: 4px var(--s2); margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.scene-phases li { color: var(--scene-muted); }
+.scene-phases li.is-current { color: var(--scene-ink); font-weight: 600; }
+.scene-phases button {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.scene-phases button:hover { border-color: var(--scene-line); }
+.scene-phases li.is-current button { border-color: rgba(252, 251, 250, .4); }
+.scene-status { margin: 0 0 0 auto; color: var(--scene-muted); font-size: .8125rem; text-align: end; }
+.scene-status span { display: none; }
+.scene-stage:not(.is-live) .scene-status span:last-child, .scene-status span.is-current { display: inline; }
+.scene-progress { position: absolute; inset: auto var(--s3) -1px; height: 2px; overflow: hidden; border-radius: 2px; }
+.scene-progress span { display: block; width: 100%; height: 100%; background: var(--scene-ink); transform-origin: left; transform: scaleX(var(--scene-progress, 1)); }
+
+.scene-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid rgba(252, 251, 250, .4);
+  border-radius: 999px;
+  color: var(--scene-ink);
+  background: none;
+  font: inherit;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.scene-toggle-icon { width: 10px; height: 10px; border-inline: 3px solid currentColor; box-sizing: border-box; }
+.scene-toggle[data-state="paused"] .scene-toggle-icon { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+/* Playing: elements wait for their moment on the timeline. */
+.scene-stage.is-live .scene-reveal { opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .35s ease; }
+.scene-stage.is-live .scene-reveal.is-on { opacity: 1; transform: none; }
+.scene-stage.is-live .scene-leg[data-draw] { stroke-dasharray: 1 1; }
+.scene-stage.is-live .scene-leg-late { transition: opacity .4s ease; }
+.scene-stage.is-live .scene-leg-late.is-on, .scene-stage.is-live .scene-alert.is-on, .scene-stage.is-live .scene-resolved.is-on { opacity: 1; }
+.scene-stage.is-live .scene-ship.is-on { opacity: 1; }
+.scene-stage.is-live.is-playing .scene-alert.is-on .scene-alert-ring { animation: scene-ring 1.6s ease-out infinite; }
+@keyframes scene-ring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+@media (max-width: 1179px) {
+  .scene-stage { grid-template-columns: 1fr 1fr; grid-template-rows: auto; min-height: 0; gap: var(--s2) var(--s3); padding: 0 0 var(--s3); }
+  .scene-visual { position: relative; inset: auto; z-index: 0; grid-column: 1 / -1; grid-row: 1; aspect-ratio: 16 / 9; }
+  .scene-bar { grid-column: 1 / -1; grid-row: 2; margin-inline: var(--s3); }
+  .scene-story { grid-column: 1; grid-row: 3; margin-inline-start: var(--s3); }
+  .scene-side { grid-column: 2; grid-row: 3; margin-inline-end: var(--s3); }
+  .scene-story, .scene-order, .scene-message, .scene-bar { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(252, 251, 250, .05); }
+  .scene-message[data-from="shippy"] { background: var(--accent); }
+}
+@media (max-width: 639px) {
+  .scene-stage { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) 0; }
+  .scene-story { order: 1; margin-inline: var(--s2); }
+  .scene-visual { order: 2; aspect-ratio: 4 / 3; }
+  .scene-bar { order: 3; margin-inline: var(--s2); padding: var(--s2); }
+  .scene-side { order: 4; margin-inline: var(--s2); }
+  .scene-story h3 { font-size: 1.25rem; }
+  .scene-status { flex-basis: 100%; margin: 0; text-align: start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-stage *, .scene-stage *::before, .scene-stage *::after { transition: none !important; animation: none !important; }
+}

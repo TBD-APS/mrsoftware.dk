@@ -20,7 +20,8 @@
     "preview:commercial": "npm run build:commercial && env -u NO_COLOR -u FORCE_COLOR node tools/preview-commercial.mjs",
     "check:commercial": "node tools/commercial-readiness.mjs",
     "film:world-map": "node tools/record-world-map-film.mjs",
-    "film:world-map:preview": "vite --config tools/world-map-film/vite.config.mjs --open"
+    "film:world-map:preview": "vite --config tools/world-map-film/vite.config.mjs --open",
+    "film:world-scenes": "node tools/record-world-scenes.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.10.2",

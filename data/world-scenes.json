@@ -1,0 +1,219 @@
+{
+  "note": "Example shipments for the homepage scene, not customer data. tools/record-world-scenes.mjs draws each background with deck.gl (tools/world-map-film/scene.js) and writes where the stops and routes land on it to data/world-scenes.points.json; tools/build-world-scenes.mjs writes the section into index.html. Times are seconds from the start of the scene.",
+  "size": {
+    "width": 1200,
+    "height": 650
+  },
+  "section": {
+    "eyebrow": "Shippy in practice",
+    "heading": "One delay, from the carrier to your customer.",
+    "badge": "Example shipment, not customer data"
+  },
+  "scenes": [
+    {
+      "id": "delay",
+      "tab": "A container is running late",
+      "camera": {
+        "longitude": 100.5,
+        "latitude": 13,
+        "zoom": 2.72,
+        "pitch": 34,
+        "bearing": -8
+      },
+      "story": {
+        "eyebrow": "Shippy",
+        "heading": "A container is running late",
+        "lead": "The carrier moves the container to a later ship. Shippy puts the new arrival on the order, so nobody has to dig through email.",
+        "link": {
+          "label": "See how Shippy works",
+          "href": "/products/shippy/"
+        }
+      },
+      "stops": [
+        {
+          "id": "shanghai",
+          "name": "Shanghai",
+          "coordinates": [
+            121.47,
+            31.23
+          ],
+          "label": "w"
+        },
+        {
+          "id": "singapore",
+          "name": "Singapore",
+          "coordinates": [
+            103.85,
+            1.27
+          ],
+          "label": "e"
+        },
+        {
+          "id": "colombo",
+          "name": "Colombo",
+          "coordinates": [
+            79.85,
+            6.93
+          ],
+          "label": "s"
+        }
+      ],
+      "legs": {
+        "sailed": [
+          "shanghai",
+          [
+            122.6,
+            29.4
+          ],
+          [
+            120.4,
+            24.6
+          ],
+          [
+            116.6,
+            21
+          ],
+          [
+            111,
+            13.6
+          ],
+          [
+            107,
+            6.6
+          ],
+          [
+            104.7,
+            2.1
+          ],
+          "singapore"
+        ],
+        "ahead": [
+          "singapore",
+          [
+            101.3,
+            2.8
+          ],
+          [
+            99,
+            4.3
+          ],
+          [
+            97.1,
+            5.9
+          ],
+          [
+            94.5,
+            6.3
+          ],
+          [
+            88,
+            6
+          ],
+          [
+            81,
+            5.7
+          ],
+          "colombo",
+          [
+            72,
+            9.5
+          ],
+          [
+            60,
+            13
+          ],
+          [
+            51.5,
+            12.4
+          ],
+          [
+            43.4,
+            12.6
+          ]
+        ]
+      },
+      "order": {
+        "title": "Order 4471",
+        "container": "Container MRKU 482115",
+        "destination": "Aarhus, Denmark",
+        "planned": "12 Jan",
+        "estimate": "16 Jan",
+        "change": "+4 days",
+        "carrier": "Example Line"
+      },
+      "messages": [
+        {
+          "at": 4.2,
+          "from": "carrier",
+          "who": "Carrier update",
+          "text": "MRKU 482115 missed its connection in Singapore. The next ship leaves on 3 Jan."
+        },
+        {
+          "at": 7.2,
+          "from": "shippy",
+          "who": "Shippy",
+          "text": "New arrival on order 4471: 16 Jan. A message to the customer is ready to send."
+        },
+        {
+          "at": 9.6,
+          "from": "person",
+          "who": "Planner",
+          "text": "Looks right. Send it."
+        },
+        {
+          "at": 11,
+          "from": "shippy",
+          "who": "Shippy",
+          "text": "Sent. The customer sees the new date on the order."
+        }
+      ],
+      "phases": [
+        {
+          "at": 0,
+          "label": "On its way",
+          "status": "Shanghai to Aarhus, via Singapore and Rotterdam"
+        },
+        {
+          "at": 3.6,
+          "label": "Delay spotted",
+          "status": "Missed connection in Singapore"
+        },
+        {
+          "at": 6.2,
+          "label": "New date on the order",
+          "status": "Arrival moves from 12 Jan to 16 Jan"
+        },
+        {
+          "at": 9.6,
+          "label": "Customer told",
+          "status": "A person approved the message. The customer sees the date on the order."
+        }
+      ],
+      "timeline": {
+        "sailed": [
+          0,
+          3
+        ],
+        "planned": [
+          0.8,
+          3.4
+        ],
+        "alert": [
+          3.6,
+          10.2
+        ],
+        "order": 6.2,
+        "rebooked": [
+          10.2,
+          12.6
+        ],
+        "end": 16
+      },
+      "alert": {
+        "stop": "singapore",
+        "label": "Missed connection",
+        "resolved": "On the next ship"
+      }
+    }
+  ]
+}
