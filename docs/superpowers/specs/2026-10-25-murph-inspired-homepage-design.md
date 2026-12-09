@@ -164,6 +164,11 @@ Allow only short entrance or hover transitions that clarify interaction. All
 non-essential movement is disabled when reduced motion is requested. No
 carousel, autoplay video, parallax, or scroll-jacking is introduced.
 
+Amended 2026-12-09: the homepage hero plays one short, silent map loop on wide
+screens, with a pause button, and keeps the still poster for phones, reduced
+motion and Save-Data. See `2026-12-09-world-map-design.md`. Every other hero
+keeps its click-to-play film.
+
 ## ImagineArt asset direction
 
 Create four original assets after the design is approved:
