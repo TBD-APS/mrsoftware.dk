@@ -133,3 +133,23 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
   assert.equal((await send('/')).headers.get('X-Cms-Home-Revision'), null);
   assert.equal((await runtime.dispatchFetch('https://dashboard.mrsoftware.dk/')).headers.get('ETag'), '"static-version"');
 });
+
+test('an editor image stops the map film loop, and an editor film replaces it', async () => {
+  const { applyEditorialHome } = await import('../cms/editorial-home.mjs');
+  const rewrite = heroMedia => {
+    const handlers = [];
+    applyEditorialHome({ on: (selector, handler) => handlers.push([selector, handler]) }, null, null, { heroMedia });
+    const figure = new Map([['data-hero-loop', '/assets/hero/editorial/home-map.000000000000.mp4']]);
+    const element = {
+      setAttribute: (name, value) => figure.set(name, value), removeAttribute: name => figure.delete(name),
+      remove() {}, setInnerContent() {},
+    };
+    for (const [selector, handler] of handlers) if (selector === '.hero-media[data-hero-loop]') handler.element(element);
+    return figure.get('data-hero-loop');
+  };
+  const id = '0123abcd-0123-4567-89ab-0123456789ab';
+  const image = { key: `home-hero/image/${id}`, alt: { en: 'A dock' } };
+  assert.equal(rewrite({ image }), undefined);
+  assert.equal(rewrite({ image, video: { key: `home-hero/video/${id}` } }), `/cms-media/home-hero/video/${id}`);
+  assert.equal(rewrite({}), '/assets/hero/editorial/home-map.000000000000.mp4');
+});

@@ -63,6 +63,30 @@ export function landRings(topology, objectName = 'land') {
   return rings;
 }
 
+// Land as polygons ([outer ring, ...holes]) in longitude/latitude, each ring
+// unwrapped across the antimeridian. The deck.gl film draws these.
+export function landPolygons(topology, objectName = 'land') {
+  const { scale: [sx, sy], translate: [tx, ty] } = topology.transform;
+  const arcs = topology.arcs.map(arc => {
+    let x = 0;
+    let y = 0;
+    return arc.map(([dx, dy]) => [(x += dx) * sx + tx, (y += dy) * sy + ty]);
+  });
+  const arcPoints = index => (index < 0 ? arcs[~index].slice().reverse() : arcs[index]);
+  const ring = indexes => unwrap(indexes.flatMap((index, position) => {
+    const points = arcPoints(index);
+    return position ? points.slice(1) : points;
+  }));
+  const polygons = [];
+  const visit = geometry => {
+    if (geometry.type === 'GeometryCollection') geometry.geometries.forEach(visit);
+    else if (geometry.type === 'Polygon') polygons.push(geometry.arcs.map(ring));
+    else if (geometry.type === 'MultiPolygon') for (const polygon of geometry.arcs) polygons.push(polygon.map(ring));
+  };
+  visit(topology.objects[objectName]);
+  return polygons;
+}
+
 const round = value => Number(value.toFixed(1));
 const pair = ([x, y]) => `${round(x)} ${round(y)}`;
 

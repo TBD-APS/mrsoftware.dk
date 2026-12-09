@@ -401,17 +401,31 @@ test('Workslip opens with its step-by-step: six steps on site, the office review
   }
 });
 
-test('The homepage hero starts with only its responsive poster in each language', async ({ page, context }) => {
+test('The homepage hero starts with only its responsive poster in each language', async ({ page, context }, testInfo) => {
   const app = await startSite();
+  const filmEntry = /\/assets\/hero\/editorial\/home-map\.[a-f0-9]{12}\.mp4$/;
   try {
     await prepareContext(context, app.base);
     for (const locale of ['', 'da/']) {
       await page.goto(publicBase(app.base) + locale);
       await expect(page.locator('.hero .hero-media picture')).toHaveCount(1);
       await expect(page.locator('.hero .hero-media img')).toBeVisible();
-      await expect(page.locator('.hero video')).toBeHidden();
-      await expect(page.locator('.hero video')).not.toHaveAttribute('src', /./);
       await expect(page.locator('#hero-heading')).toBeVisible();
+      if (testInfo.project.name === 'phone') {
+        await expect(page.locator('.hero video')).toBeHidden();
+        await expect(page.locator('.hero video')).not.toHaveAttribute('src', /./);
+        continue;
+      }
+      // Wide screens fetch the map loop only after the page has loaded, so the
+      // poster stays the first paint (tests/ux/hero-loop.pw.mjs covers playback).
+      await expect.poll(() => page.evaluate(pattern => performance.getEntriesByType('resource')
+        .some(entry => new RegExp(pattern).test(new URL(entry.name).pathname)), filmEntry.source)).toBe(true);
+      const { load, film } = await page.evaluate(pattern => ({
+        load: performance.getEntriesByType('navigation')[0].loadEventStart,
+        film: Math.min(...performance.getEntriesByType('resource')
+          .filter(entry => new RegExp(pattern).test(new URL(entry.name).pathname)).map(entry => entry.startTime)),
+      }), filmEntry.source);
+      expect(film).toBeGreaterThanOrEqual(load);
     }
   } finally {
     await app.close();

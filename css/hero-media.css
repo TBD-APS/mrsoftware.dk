@@ -48,6 +48,18 @@
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .hero-media [hidden] { display: none; }
+.hero-loop .hero-media-frame video { object-fit: cover; background: transparent; }
+.hero-loop-icon {
+  box-sizing: border-box;
+  width: .625rem;
+  height: .75rem;
+  border-inline: .1875rem solid currentColor;
+}
+.hero-loop-toggle[data-state="paused"] .hero-loop-icon {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
 .hero-media-caption, .hero-media-error {
   color: var(--muted-on-light);
   font-size: .875rem;
