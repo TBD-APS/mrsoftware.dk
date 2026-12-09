@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { checkWorldMap } from '../tools/build-world-map.mjs';
+import { frame, project, routePath, unwrap } from '../tools/world-map.mjs';
+import { cardIdFromHash, formatters, placeTooltip } from '../js/world-map.js';
+
+const data = JSON.parse(await readFile(new URL('../data/world-map.json', import.meta.url), 'utf8'));
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+
+test('the map section and land image match data/world-map.json', async () => {
+  assert.deepEqual(await checkWorldMap(), []);
+});
+
+test('the Natural Earth projection matches its reference values', () => {
+  const [x0, y0] = project([0, 0]);
+  assert.equal(x0, 0);
+  assert.equal(Math.abs(y0), 0);
+  // On the equator x is longitude in radians times 0.8707.
+  assert.equal(project([180, 0])[0].toFixed(6), (Math.PI * 0.8707).toFixed(6));
+  // North is up: a higher latitude has a smaller y.
+  assert.ok(project([0, 60])[1] < project([0, 30])[1]);
+});
+
+test('a ring across the antimeridian stays continuous and inside ±180', () => {
+  const ring = unwrap([[170, 65], [179, 66], [-178, 67], [-175, 66], [178, 64], [170, 65]]);
+  for (let index = 1; index < ring.length; index += 1) assert.ok(Math.abs(ring[index][0] - ring[index - 1][0]) < 180);
+  const middle = ring.map(point => point[0]).sort((a, b) => a - b)[Math.floor(ring.length / 2)];
+  assert.ok(middle >= -180 && middle <= 180);
+});
+
+test('every port sits inside the view and no route leaves its top', () => {
+  const view = frame(data.view);
+  const nodes = new Map(data.nodes.map(node => [node.id, node]));
+  for (const node of data.nodes) {
+    const [x, y] = view.toView(node.coordinates);
+    assert.ok(x > 0 && x < view.width && y > 0 && y < view.height, `${node.name} is outside the view`);
+  }
+  for (const route of data.routes) {
+    const path = routePath(nodes.get(route.source).coordinates, nodes.get(route.target).coordinates, view);
+    const [, , , controlY, , endY] = path.match(/-?[\d.]+/g).map(Number);
+    const [, startY] = path.match(/-?[\d.]+/g).map(Number);
+    // The curve's highest point lies halfway between the chord and the control point.
+    assert.ok((startY + endY) / 4 + controlY / 2 >= 15, `${route.source} to ${route.target} leaves the top`);
+  }
+});
+
+test('every port has a map mark, a list link and a card with its address', () => {
+  for (const node of data.nodes) {
+    assert.match(html, new RegExp(`<a class="world-map-node" href="#map-${node.id}"`));
+    assert.match(html, new RegExp(`<li><a href="#map-${node.id}" data-node="${node.id}">`));
+    assert.match(html, new RegExp(`<article class="world-map-card" id="map-${node.id}"`));
+  }
+  assert.match(html, /<p class="world-map-badge">Example data, not customer figures<\/p>/);
+  assert.match(html, /<script type="module" src="\/js\/world-map.js"><\/script>/);
+});
+
+test('the map writes numbers in the page language', () => {
+  const en = formatters('en');
+  const da = formatters('da');
+  assert.equal(en.number(1034), '1,034');
+  assert.equal(da.number(1034), '1.034');
+  assert.equal(en.percent(98.2), '98.2%');
+  assert.equal(da.percent(98.2), '98,2 %');
+  assert.equal(en.trend(12), '+12%');
+  assert.equal(en.trend(-3), '-3%');
+});
+
+test('card addresses and the tooltip position', () => {
+  assert.equal(cardIdFromHash('#map-new-york'), 'new-york');
+  assert.equal(cardIdFromHash('#world-map'), null);
+  assert.equal(cardIdFromHash('#map-<b>'), null);
+  const area = { width: 800, height: 300 };
+  const box = { width: 200, height: 100 };
+  assert.deepEqual(placeTooltip({ x: 100, y: 200 }, box, area), { left: 120, top: 80 });
+  // Near the right edge the tooltip flips to the pointer's left; near the top it drops below.
+  assert.deepEqual(placeTooltip({ x: 750, y: 40 }, box, area), { left: 530, top: 60 });
+});
