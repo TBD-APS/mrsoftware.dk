@@ -46,6 +46,39 @@
   [data-story-carousel][data-carousel-ready] [data-story-track] { grid-auto-columns: 87%; }
 }
 
+/* The homepage gallery loads its script and posters only as the visitor nears it. Until then the page holds
+   the gallery's final size, so a jump from the top to a section further down still lands on that section.
+   These values mirror home-story-carousel.css. A gallery that cannot load sets data-carousel-static and gets
+   its plain links back. Without scripting nothing is held. */
+@media (scripting: enabled) {
+  .product-stories[data-story-carousel]:not([data-carousel-static]) {
+    container-type: inline-size;
+    --home-story-poster: calc((100cqi - 10px) * 7 / 16);
+    --home-story-caption: calc(2 * var(--s1) + 1.2 * clamp(1.3rem, 3vw, 2rem));
+  }
+  .product-stories[data-story-carousel]:not([data-carousel-ready], [data-carousel-static]) .home-story-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--s1) var(--s3);
+  }
+  .product-stories[data-story-carousel]:not([data-carousel-ready], [data-carousel-static]) .home-story-heading h2 { margin-block-end: 0; }
+  .product-stories[data-story-carousel]:not([data-carousel-ready], [data-carousel-static]) .story-carousel-controls[hidden] {
+    display: flex;
+    margin-inline-start: auto;
+    visibility: hidden;
+  }
+  .product-stories[data-story-carousel]:not([data-carousel-ready], [data-carousel-static]) [data-story-track] {
+    align-content: flex-start;
+    min-block-size: calc(3px + var(--home-story-poster) + var(--home-story-caption) + 2px + var(--s2));
+    margin-block-start: var(--s2);
+  }
+}
+@media (scripting: enabled) and (max-width: 760px) {
+  .product-stories[data-story-carousel]:not([data-carousel-static]) { --home-story-poster: calc((100cqi - 10px) * 3 / 4); }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* Keep content visible even before the existing observer reports a section. */
   .js [data-reveal],
