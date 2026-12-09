@@ -104,16 +104,27 @@ async function encodeVideo(frames, work) {
   throw new Error(`The film does not fit in ${BUDGET.mp4} bytes.`);
 }
 
-async function replaceAssets(files) {
-  for (const name of await readdir(editorial)) {
-    if (new RegExp(`^${NAME}(?:-wide|-compact)?\\.[a-f0-9]{12}\\.(?:mp4|webp)$`).test(name)) await unlink(join(editorial, name));
-  }
+// Writes the new files and points the homepage at them before it removes the
+// old ones, so a run that fails part way never leaves index.html naming a file
+// that is gone. If the homepage cannot be updated, the new files are removed
+// and the old ones stay.
+export async function replaceAssets(files, { directory = editorial, indexPath = join(repo, 'index.html') } = {}) {
+  const pattern = new RegExp(`^${NAME}(?:-wide|-compact)?\\.[a-f0-9]{12}\\.(?:mp4|webp)$`);
+  const old = (await readdir(directory)).filter(name => pattern.test(name));
   const written = {};
-  for (const [key, { base, extension, bytes }] of Object.entries(files)) {
-    const name = `${base}.${fingerprint(bytes)}.${extension}`;
-    await writeFile(join(editorial, name), bytes);
-    written[key] = name;
+  try {
+    for (const [key, { base, extension, bytes }] of Object.entries(files)) {
+      const name = `${base}.${fingerprint(bytes)}.${extension}`;
+      await writeFile(join(directory, name), bytes);
+      written[key] = name;
+    }
+    await writeFile(indexPath, await pointHomepageAt(await readFile(indexPath, 'utf8'), written));
+  } catch (error) {
+    for (const name of Object.values(written)) if (!old.includes(name)) await rm(join(directory, name), { force: true });
+    throw error;
   }
+  const kept = new Set(Object.values(written));
+  for (const name of old) if (!kept.has(name)) await unlink(join(directory, name));
   return written;
 }
 
@@ -165,8 +176,6 @@ async function main() {
       wide: { base: `${NAME}-wide`, extension: 'webp', bytes: wide },
       compact: { base: `${NAME}-compact`, extension: 'webp', bytes: compact },
     });
-    const indexPath = join(repo, 'index.html');
-    await writeFile(indexPath, await pointHomepageAt(await readFile(indexPath, 'utf8'), written));
     console.log(`Recorded ${total} frames at ${FPS} fps (crf ${crf}).`);
     for (const [key, name] of Object.entries(written)) {
       const { length } = await readFile(join(editorial, name));
