@@ -1,0 +1,30 @@
+{
+  "note": "Example data for the homepage shipment map. These are not customer figures; replace them with measured Shippy data before the map makes any claim (KR-03).",
+  "view": { "west": -88, "east": 128, "south": -6, "north": 63 },
+  "nodes": [
+    { "id": "aarhus", "name": "Aarhus", "country": "Denmark", "coordinates": [10.21, 56.15], "label": "n", "shipments": 412, "onTime": 97.8, "status": "optimal", "lastEvent": "Container EXMU 120044 was loaded at 14:32", "trend": 8 },
+    { "id": "rotterdam", "name": "Rotterdam", "country": "Netherlands", "coordinates": [4.48, 51.92], "label": "w", "shipments": 847, "onTime": 98.2, "status": "optimal", "lastEvent": "Container EXMU 120187 arrived at 13:05", "trend": 12 },
+    { "id": "gdansk", "name": "Gdańsk", "country": "Poland", "coordinates": [18.65, 54.35], "label": "e", "shipments": 164, "onTime": 96.1, "status": "optimal", "lastEvent": "Truck booking confirmed for Monday at 07:00", "trend": 4 },
+    { "id": "genoa", "name": "Genoa", "country": "Italy", "coordinates": [8.93, 44.41], "label": "s", "shipments": 128, "onTime": 88.5, "status": "warning", "lastEvent": "Vessel waiting for a berth, new arrival 18:40", "trend": -3 },
+    { "id": "dubai", "name": "Dubai", "country": "United Arab Emirates", "coordinates": [55.03, 25.01], "label": "n", "shipments": 236, "onTime": 95.4, "status": "optimal", "lastEvent": "Container EXMU 120302 cleared customs at 11:20", "trend": 6 },
+    { "id": "mumbai", "name": "Mumbai", "country": "India", "coordinates": [72.95, 18.95], "label": "s", "shipments": 198, "onTime": 93.0, "status": "optimal", "lastEvent": "Packing list added to the order at 09:48", "trend": 2 },
+    { "id": "singapore", "name": "Singapore", "country": "Singapore", "coordinates": [103.82, 1.35], "label": "s", "shipments": 921, "onTime": 97.1, "status": "optimal", "lastEvent": "Container EXMU 120415 was transferred at 15:10", "trend": 9 },
+    { "id": "shanghai", "name": "Shanghai", "country": "China", "coordinates": [121.47, 31.23], "label": "n", "shipments": 1034, "onTime": 94.6, "status": "optimal", "lastEvent": "Booking EXB 77412 confirmed at 16:02", "trend": 5 },
+    { "id": "new-york", "name": "New York", "country": "United States", "coordinates": [-74.01, 40.71], "label": "n", "shipments": 377, "onTime": 96.7, "status": "optimal", "lastEvent": "Delivery note signed at 10:15", "trend": 3 },
+    { "id": "savannah", "name": "Savannah", "country": "United States", "coordinates": [-81.09, 32.08], "label": "s", "shipments": 142, "onTime": 81.3, "status": "critical", "lastEvent": "Container EXMU 120533 is held at customs", "trend": -11 }
+  ],
+  "routes": [
+    { "source": "aarhus", "target": "rotterdam", "volume": 120 },
+    { "source": "aarhus", "target": "gdansk", "volume": 60 },
+    { "source": "aarhus", "target": "shanghai", "volume": 140 },
+    { "source": "rotterdam", "target": "new-york", "volume": 180 },
+    { "source": "rotterdam", "target": "savannah", "volume": 90 },
+    { "source": "rotterdam", "target": "singapore", "volume": 220 },
+    { "source": "gdansk", "target": "shanghai", "volume": 50 },
+    { "source": "genoa", "target": "dubai", "volume": 80 },
+    { "source": "new-york", "target": "genoa", "volume": 60 },
+    { "source": "dubai", "target": "mumbai", "volume": 70 },
+    { "source": "mumbai", "target": "singapore", "volume": 110 },
+    { "source": "singapore", "target": "shanghai", "volume": 260 }
+  ]
+}
