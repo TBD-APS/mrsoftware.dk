@@ -37,10 +37,11 @@ async function enhanceStoryCarousel(carousel) {
   const next = carousel.querySelector('[data-story-next]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const cards = [...track.children];
-  if (cards.length < 2) return;
-
   const posters = carousel.querySelector('[data-story-posters]');
-  if (posters && (!(await loadHomeStoryStyles()) || !addStoryPosters(cards, posters))) return;
+  // The homepage holds the gallery's size while this loads. Give it back if the plain links stay.
+  const keepLinks = () => { carousel.dataset.carouselStatic = ''; };
+  if (cards.length < 2) return keepLinks();
+  if (posters && (!(await loadHomeStoryStyles()) || !addStoryPosters(cards, posters))) return keepLinks();
   const status = carousel.querySelector('[data-story-status]');
   let current = cards[0];
   if (status) current.dataset.storyCurrent = '';

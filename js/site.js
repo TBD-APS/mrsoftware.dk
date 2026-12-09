@@ -292,8 +292,12 @@
     // Load the homepage gallery as the visitor approaches the story links.
     var storyPosters = document.querySelector('[data-story-posters]');
     if (storyPosters) {
+      var storyCarousel = storyPosters.closest('[data-story-carousel]');
       var loadStoryCarousel = function () {
-        import('/js/story-carousel.js').catch(function () { /* Keep the static story links. */ });
+        import('/js/story-carousel.js').catch(function () {
+          // Keep the static story links and give back the space held for the gallery.
+          storyCarousel.dataset.carouselStatic = '';
+        });
       };
       if (observable) {
         var storyObserver = new IntersectionObserver(function (entries) {
@@ -301,7 +305,7 @@
           storyObserver.disconnect();
           loadStoryCarousel();
         }, { rootMargin: '320px 0px' });
-        storyObserver.observe(storyPosters.closest('[data-story-carousel]'));
+        storyObserver.observe(storyCarousel);
       } else {
         loadStoryCarousel();
       }
