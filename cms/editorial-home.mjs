@@ -57,10 +57,18 @@ export function applyEditorialHome(rewriter, hero, story, {
       element.setAttribute('alt', heroMedia.image.alt?.[locale] ?? '');
       element.removeAttribute('srcset');
     } });
+    // The homepage map film loops over its own first frame. An editor's own
+    // image without a film of its own stays still instead of being covered.
+    if (mediaKeyParts(heroMedia?.video?.key)?.kind !== 'video') {
+      rewriter.on('.hero-media[data-hero-loop]', { element(element) { element.removeAttribute('data-hero-loop'); } });
+    }
   }
   if (mediaKeyParts(heroMedia?.video?.key)?.kind === 'video') {
     rewriter.on('.hero-media[data-hero-video]', { element(element) {
       element.setAttribute('data-hero-video', mediaUrl(heroMedia.video.key));
+    } });
+    rewriter.on('.hero-media[data-hero-loop]', { element(element) {
+      element.setAttribute('data-hero-loop', mediaUrl(heroMedia.video.key));
     } });
     rewriter.on('.hero-media video', { element(element) {
       element.removeAttribute('aria-describedby');

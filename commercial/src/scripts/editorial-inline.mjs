@@ -135,7 +135,8 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
     const figure = target.closest('.hero-media');
     const video = figure.querySelector('video');
     const uploaded = /^home-hero\/video\/[a-f0-9-]{36}$/.exec(editor.media.video?.key ?? '');
-    const bundled = /^\/assets\/hero\/editorial\/[a-z0-9.-]+\.mp4$/.exec(figure.dataset.heroVideo);
+    // The homepage keeps its bundled film in data-hero-loop; product heroes in data-hero-video.
+    const bundled = /^\/assets\/hero\/editorial\/[a-z0-9.-]+\.mp4$/.exec(figure.dataset.heroVideo ?? figure.dataset.heroLoop ?? '');
     const source = uploaded ? new URL(previewMediaPath + uploaded[0], doc.location.origin).href
       : bundled ? 'https://mrsoftware.dk' + bundled[0] : null;
     if (!source) return;

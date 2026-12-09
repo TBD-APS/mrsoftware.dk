@@ -7,7 +7,8 @@ const posterRoutes = [
   'integrations/', 'demo/', 'stories/', 'stories/the-job/', 'stories/the-shipment/', 'stories/the-offer/',
   'stories/the-choices/', 'research/', 'roadmap/', 'cases/dansk-auto-logik/',
 ];
-const filmRoutes = ['', 'products/workslip/', 'products/shippy/', 'products/roady/', 'integrations/'];
+// The homepage plays its map film as a loop instead: tests/ux/hero-loop.pw.mjs.
+const filmRoutes = ['products/workslip/', 'products/shippy/', 'products/roady/', 'integrations/'];
 
 const publicBase = app => app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 

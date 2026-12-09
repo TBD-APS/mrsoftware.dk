@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { checkWorldMap } from '../tools/build-world-map.mjs';
-import { frame, project, routePath, unwrap } from '../tools/world-map.mjs';
+import { frame, landPolygons, project, routePath, unwrap } from '../tools/world-map.mjs';
+import { pointHomepageAt, replaceAssets } from '../tools/record-world-map-film.mjs';
 import { cardIdFromHash, formatters, placeTooltip } from '../js/world-map.js';
 
 const data = JSON.parse(await readFile(new URL('../data/world-map.json', import.meta.url), 'utf8'));
@@ -75,4 +78,78 @@ test('card addresses and the tooltip position', () => {
   assert.deepEqual(placeTooltip({ x: 100, y: 200 }, box, area), { left: 120, top: 80 });
   // Near the right edge the tooltip flips to the pointer's left; near the top it drops below.
   assert.deepEqual(placeTooltip({ x: 750, y: 40 }, box, area), { left: 530, top: 60 });
+});
+
+test('the film land keeps every outline closed and inside one world width', async () => {
+  const topology = JSON.parse(await readFile(new URL('../node_modules/world-atlas/land-110m.json', import.meta.url), 'utf8'));
+  // Antarctica circles the pole, so it cannot close in one world width; the
+  // film leaves it out, as it does here.
+  const polygons = landPolygons(topology).filter(([outer]) => Math.max(...outer.map(([, latitude]) => latitude)) > -60);
+  assert.ok(polygons.length > 100);
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      assert.deepEqual(ring.at(-1), ring[0]);
+      const longitudes = ring.map(([longitude]) => longitude);
+      assert.ok(Math.max(...longitudes) - Math.min(...longitudes) <= 360);
+    }
+  }
+});
+
+test('the recorder points both homepage posters and the film at the new files', async () => {
+  const before = [
+    'data-hero-loop="/assets/hero/editorial/home-map.000000000000.mp4"',
+    'srcset="/assets/hero/editorial/home-map-compact.111111111111.webp"',
+    'src="/assets/hero/editorial/home-map-wide.222222222222.webp"',
+  ].join('\n');
+  const after = await pointHomepageAt(before, {
+    video: 'home-map.aaaaaaaaaaaa.mp4', wide: 'home-map-wide.bbbbbbbbbbbb.webp', compact: 'home-map-compact.cccccccccccc.webp',
+  });
+  assert.match(after, /home-map\.aaaaaaaaaaaa\.mp4/);
+  assert.match(after, /home-map-wide\.bbbbbbbbbbbb\.webp/);
+  assert.match(after, /home-map-compact\.cccccccccccc\.webp/);
+  await assert.rejects(pointHomepageAt('<p>no film</p>', {}), /does not reference home-map/);
+});
+
+test('the recorder points the homepage at the new files before it removes the old ones', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'hero-film-'));
+  try {
+    const indexPath = join(directory, 'index.html');
+    const old = ['home-map.000000000000.mp4', 'home-map-compact.111111111111.webp', 'home-map-wide.222222222222.webp'];
+    const page = old.map(name => `/assets/hero/editorial/${name}`).join('\n');
+    for (const name of old) await writeFile(join(directory, name), 'old');
+    const files = {
+      video: { base: 'home-map', extension: 'mp4', bytes: Buffer.from('video') },
+      wide: { base: 'home-map-wide', extension: 'webp', bytes: Buffer.from('wide') },
+      compact: { base: 'home-map-compact', extension: 'webp', bytes: Buffer.from('compact') },
+    };
+    const media = async () => (await readdir(directory)).filter(name => name !== 'index.html').sort();
+
+    // A homepage the recorder cannot update keeps its old files, and no new file is left behind.
+    await writeFile(indexPath, '<p>no film</p>');
+    await assert.rejects(replaceAssets(files, { directory, indexPath }), /does not reference home-map/);
+    assert.deepEqual(await media(), [...old].sort());
+    assert.equal(await readFile(indexPath, 'utf8'), '<p>no film</p>');
+
+    // A good run points the homepage at the new files, then removes the old ones.
+    await writeFile(indexPath, page);
+    const written = await replaceAssets(files, { directory, indexPath });
+    const after = await readFile(indexPath, 'utf8');
+    for (const name of Object.values(written)) assert.ok(after.includes(`/assets/hero/editorial/${name}`), name);
+    assert.deepEqual(await media(), Object.values(written).sort());
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('the homepage plays the recorded film and never loads the drawing tool', async () => {
+  const files = await readdir(new URL('../assets/hero/editorial/', import.meta.url));
+  for (const language of ['', 'da/']) {
+    const page = await readFile(new URL(`../${language}index.html`, import.meta.url), 'utf8');
+    const used = [...page.matchAll(/\/assets\/hero\/editorial\/(home-map[a-z-]*\.[a-f0-9]{12}\.(?:mp4|webp))/g)].map(match => match[1]);
+    assert.equal(new Set(used).size, 3, language || 'en');
+    for (const name of used) assert.ok(files.includes(name), name);
+    assert.doesNotMatch(page, /deck\.gl|@deck\.gl|world-map-film|react-dom/);
+  }
+  const ignored = await readFile(new URL('../.assetsignore', import.meta.url), 'utf8');
+  assert.match(ignored, /^tools\/\*\*$/m);
 });

@@ -226,7 +226,7 @@ test('a visual draft saves its media with the text and only the published revisi
   const live = await (await website.fetch(company + '/da/')).text();
   assert.ok(live.includes('Forsidens nye kladde'));
   assert.ok(live.includes(`src="${publicPath}${imageKey}"`));
-  assert.ok(live.includes(`data-hero-video="${publicPath}${videoKey}"`));
+  assert.ok(live.includes(`data-hero-loop="${publicPath}${videoKey}"`));
   assert.match(live, /alt="En trailer på rampen"/);
   const range = await website.fetch(company + publicPath + videoKey, { headers: { Range: 'bytes=0-31' } });
   assert.equal(range.status, 206);
