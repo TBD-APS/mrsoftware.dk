@@ -63,3 +63,31 @@ test('rejects private or stale image responses and stops after three misses', as
   }, options), /after 3 GETs/);
   assert.equal(requests, 3);
 });
+
+test('asks again while a new image is not live at the edge yet, then stops', async t => {
+  const directory = await fixture(t);
+  const answers = [404, 404, 503, 'MISS', 'HIT'];
+  const waits = [];
+  const result = await warmPublicHeroCache(async () => {
+    const answer = answers.shift();
+    return typeof answer === 'number' ? new Response('not here', { status: answer }) : cachedResponse(answer);
+  }, { directory, pause: ms => waits.push(ms) });
+  assert.deepEqual(result, [{ url: assetUrl, bytes: image.length, cacheStatus: 'HIT', colo: 'CPH', attempts: 5 }]);
+  assert.deepEqual(waits, [1000, 2000, 4000, 300]);
+
+  // A file that stays missing stops the release after five GETs.
+  let requests = 0;
+  await assert.rejects(warmPublicHeroCache(async () => {
+    requests++;
+    return new Response('not here', { status: 404 });
+  }, { directory, pause: async () => {} }), /HTTP 404 after 5 GETs/);
+  assert.equal(requests, 5);
+
+  // Any other refusal is not a file that is still on its way: it stops at once.
+  requests = 0;
+  await assert.rejects(warmPublicHeroCache(async () => {
+    requests++;
+    return new Response('forbidden', { status: 403 });
+  }, { directory, pause: async () => {} }), /HTTP 403 after 1 GETs/);
+  assert.equal(requests, 1);
+});
