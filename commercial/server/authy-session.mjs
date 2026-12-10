@@ -96,7 +96,10 @@ async function readGrant(response, settings, adapter) {
 // One signed-in site: `name` is how its pages refer to it, `home` the default return
 // page, `returnPattern` the paths a sign-in may return to, `settings(env)` its Authy
 // client ({ clientId }) or null, and `cookies` its cookie names.
-export function createAuthySite({ name, home, returnPattern, settings: readSettings, cookies }) {
+export function createAuthySite({ name, home, returnPattern, settings: readSettings, cookies, pathPrefix = '/auth' }) {
+  const signInPath = pathPrefix + '/sign-in', callbackPath = pathPrefix + '/callback', refreshPath = pathPrefix + '/refresh';
+  const signOutPath = pathPrefix + '/sign-out', signedOutPath = pathPrefix + '/signed-out';
+  const callbackUrl = url => new URL(callbackPath, url.origin).href;
   // Only a matching path on this host is a valid place to return to.
   function safeReturn(value) {
     if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/') || value.startsWith('//') || /[\\\s\u0000-\u001f]/.test(value)) return home;

@@ -85,7 +85,7 @@ test('production routing protects actual private HTML on every host and opens on
   const compiled = route => /^\/(?:_astro|assets)\//.test(route);
   for (const route of new Set(['/backoffice/', '/backoffice/index.html', '/backoffice/feature-flags/', '/api/backoffice/feature-flags', ...scripts, ...policy.protectedAssets])) {
     for (const host of ['demos.mrsoftware.dk', 'unknown.example.test']) assert.equal((await app.request(route, { host, jwt })).status, 404, `${host}${route}`);
-    if (['/backoffice/cms/index.html', '/backoffice/cms/live/index.html'].includes(route)) continue;
+    if (['/backoffice/cms/index.html', '/backoffice/cms/live/index.html', '/backoffice/cms/platform/index.html'].includes(route)) continue;
     if (compiled(route)) {
       // Page code and fonts hold no records: the sign-in and no-access pages need them
       // before a session exists. They stay private to this host and uncached.
@@ -118,6 +118,13 @@ test('production routing protects actual private HTML on every host and opens on
     const disabled = await app.request(route, { host: backoffice, jwt });
     assert.equal(disabled.status, 404);
     assert.equal(disabled.headers.get('cache-control'), 'private, no-store');
+  }
+  for (const route of ['/backoffice/cms/platform/', '/backoffice/cms/platform', '/backoffice/cms/platform/index.html', '/api/cms/platform/open', '/auth/platform-cms/sign-in']) {
+    for (const session of [undefined, jwt]) {
+      const disabled = await app.request(route, { host: backoffice, jwt: session });
+      assert.equal(disabled.status, 404, route);
+      assert.equal(disabled.headers.get('cache-control'), 'private, no-store');
+    }
   }
   // A return address never leaves backoffice.
   for (const [route, back] of [['/backoffice/youtube/?draft=1', '/backoffice/youtube/?draft=1'], ['//wrong.example.test/backoffice/', '/backoffice/'], ['/backoffice/%2F%2Fwrong.example.test', '/backoffice/%2F%2Fwrong.example.test']]) {
