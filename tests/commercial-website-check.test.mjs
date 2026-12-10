@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createCommercialHarness } from './helpers/commercial.mjs';
+import { createCommercialHarness, owner } from './helpers/commercial.mjs';
 import { fixtureCvrClient } from './helpers/cvr-fixture.mjs';
 import { firecrawlPages, fixtureFirecrawlClient } from './helpers/firecrawl-fixture.mjs';
 import { createStore } from '../commercial/server/store.mjs';
 
-const owner = { sub: 'synthetic-owner', email: 'william@example.test' };
 const path = cvr => `/api/backoffice/leads/${cvr}/website`;
 const home = 'https://www.lund-toemrer.dk/';
 const fixedClock = (iso = '2026-11-24T10:00:00.000Z') => {
@@ -203,9 +202,9 @@ test('the website check is off until the key and the cap are set', async t => {
   assert.equal(harness.firecrawl.fetch.calls.length, 0);
 });
 
-test('checking a website needs Access and a same-origin JSON request', async t => {
+test('checking a website needs a sign-in and a same-origin JSON request', async t => {
   const harness = await setup(t);
-  assert.equal((await harness.call('POST', path('12345678'), {}, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await harness.call('POST', path('12345678'), {}, { omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await harness.call('POST', path('12345678'), {}, { omitHeaders: ['X-Requested-With'] })).status, 403);
   assert.equal((await harness.call('POST', path('12345678'), { url: 'https://evil.example/' })).status, 400);
   assert.equal((await harness.call('PUT', path('12345678'), {})).status, 405);

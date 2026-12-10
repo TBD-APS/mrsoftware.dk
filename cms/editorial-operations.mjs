@@ -24,7 +24,7 @@ export const operations = new Map([
 ]);
 
 export function editorialPermissions(env, subject) {
-  const isMapped = value => typeof value === 'string' && value.split(',').some(member => member.trim() === subject);
+  const isMapped = value => typeof value === 'string' && typeof subject === 'string' && value.split(',').some(member => member.trim().toLowerCase() === subject.toLowerCase());
   const permissions = [];
   if (isMapped(env.CMS_EDITOR_SUBJECTS)) permissions.push('edit');
   if (isMapped(env.CMS_PUBLISHER_SUBJECTS)) permissions.push('publish');

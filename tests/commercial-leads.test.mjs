@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCommercialHarness } from './helpers/commercial.mjs';
+import { createCommercialHarness, owner } from './helpers/commercial.mjs';
 import { createStore } from '../commercial/server/store.mjs';
 import { cvrClientFromEnv } from '../commercial/server/cvr.mjs';
 import { HttpError } from '../commercial/server/validation.mjs';
 
-const owner = { sub: 'synthetic-owner', email: 'william@example.test' };
 const searchPath = '/api/backoffice/leads?product=workslip&regions=1082';
 
 async function events(harness, recordType) {
@@ -38,9 +37,9 @@ test('search writes one event with parameters and count, never results', async t
   assert.doesNotMatch(JSON.stringify(event), /Lund|Holm|12345678/);
 });
 
-test('search needs Access and validates its parameters', async t => {
+test('search needs a sign-in and validates its parameters', async t => {
   const harness = await createCommercialHarness(t);
-  assert.equal((await harness.call('GET', searchPath, undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await harness.call('GET', searchPath, undefined, { omitHeaders: ['Authorization'] })).status, 401);
   for (const [query, message] of [
     ['product=other&regions=1082', 'Product is invalid.'],
     ['product=workslip', 'Choose at least one region or municipality.'],
@@ -90,7 +89,7 @@ test('detail returns one scored lead, and 404 for unknown, protected or excluded
     assert.equal(response.body.error, 'Company was not found in the register.', cvr);
   }
   assert.equal((await harness.call('GET', '/api/backoffice/leads/12345678')).status, 400, 'product is required');
-  assert.equal((await harness.call('GET', '/api/backoffice/leads/12345678?product=workslip', undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await harness.call('GET', '/api/backoffice/leads/12345678?product=workslip', undefined, { omitHeaders: ['Authorization'] })).status, 401);
 });
 
 test('lead searches do not crowd the workspace activity or mark it truncated', async t => {

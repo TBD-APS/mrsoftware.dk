@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
-import { verifyTestAccess, testToken } from '../tests/ux/access-fixture.mjs';
+import { dashboardEnv, sessionCookie, testToken, verifyTestAccess } from '../tests/ux/sign-in-fixture.mjs';
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
@@ -15,7 +15,6 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
   const files = Object.fromEntries(await Promise.all(['index.html', 'app.js', 'code-graph.js', 'styles.css'].map(async name => [name, await readFile(path.join(root, 'dashboard', name), 'utf8')])));
   files['data.js'] = 'window.MR_SOFTWARE_DATA = ' + JSON.stringify(data) + ';';
   files['graphs.js'] = 'window.MR_SOFTWARE_GRAPHS = ' + JSON.stringify(graphs) + ';';
-  const token = await testToken();
   const handle = createDashboardHandler({ files, verifyAccess: verifyTestAccess });
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.avif': 'image/avif', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.csv': 'text/csv; charset=utf-8', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
   const server = createServer(async (request, response) => {
@@ -32,8 +31,8 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
       }
       if (url.pathname.startsWith('/_development')) {
         const headers = new Headers();
-        if (request.headers['x-test-access'] !== 'deny') headers.set('Cf-Access-Jwt-Assertion', token);
-        const result = await handle(new Request('https://' + (request.headers['x-test-host'] || 'dashboard.mrsoftware.dk') + url.pathname + url.search, { headers }), {});
+        if (request.headers['x-test-access'] !== 'deny') headers.set('Cookie', sessionCookie(await testToken()));
+        const result = await handle(new Request('https://' + (request.headers['x-test-host'] || 'dashboard.mrsoftware.dk') + url.pathname + url.search, { headers }), dashboardEnv);
         response.writeHead(result.status, Object.fromEntries(result.headers));
         response.end(Buffer.from(await result.arrayBuffer()));
         return;

@@ -15,6 +15,24 @@ export const baselineHero = {
 };
 export const withHeroHeading = heading => ({ ...baselineHero, da: { ...baselineHero.da, heading } });
 
+// Backoffice trusts Authy. The CMS roles name Entra object IDs (Authy `sub`); these
+// synthetic ones exist only in tests. The editors are deliberately not on
+// BACKOFFICE_PEOPLE (the sales list): the CMS admits them by subject alone, while the
+// one person on the sales list has no CMS role.
+const authy = 'https://authy.mrsoftware.dk';
+export const editorialClientId = '11111111-2222-4333-8444-555555555555';
+export const subjects = {
+  'site-editor': '00000000-0000-4000-8000-0000000000e1',
+  'site-publisher': '00000000-0000-4000-8000-0000000000e2',
+  'other-publisher': '00000000-0000-4000-8000-0000000000e3',
+  'sales-only': '00000000-0000-4000-8000-0000000000e4',
+};
+// A browser sends the session cookie; an MCP client sends the token as a Bearer header.
+export const signedIn = (jwt, transport = 'cookie') => {
+  if (!jwt) return {};
+  return transport === 'bearer' ? { Authorization: `Bearer ${jwt}` } : { Cookie: `__Host-mr-backoffice=${jwt}` };
+};
+
 async function bundle(source) {
   const { outputFiles } = await build({
     stdin: { contents: source, resolveDir: root }, bundle: true, format: 'esm', platform: 'browser', write: false,
@@ -81,7 +99,7 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
             'draft-off': { CMS_AUTHORING_ENABLED: undefined },
             'translation-off': { CMS_TRANSLATION_TOKEN: undefined },
             'publish-off': { CMS_PUBLISH_ENABLED: undefined },
-            'role-removed': { CMS_PUBLISHER_SUBJECTS: 'other-publisher' },
+            'role-removed': { CMS_PUBLISHER_SUBJECTS: '${subjects['other-publisher']}' },
             offline: { EDITORIAL_CMS: undefined },
           };
           const assets = { fetch(source) {
@@ -103,11 +121,15 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
     generateKeyPair('RS256'),
   ]);
   const jwk = { ...await exportJWK(publicKey), alg: 'RS256', kid: 'cms-fixture' };
+  // Synthetic Authy: published keys, and an introspection that is active for tokens it
+  // issued and has not revoked. `offline` makes it answer 503 Service Unavailable.
+  const issued = new Set();
+  const authyState = { offline: false, revoked: new Set(), introspections: [] };
   const settings = {
     BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', DEMO_HOST: 'demos.mrsoftware.dk',
-    ACCESS_ISSUER: 'https://cms-fixture.cloudflareaccess.com', ACCESS_AUDIENCE: 'cms-backoffice-fixture',
-    ALLOWED_EMAILS: 'sales-only@example.test', CMS_EDITOR_SUBJECTS: 'site-editor',
-    CMS_PUBLISHER_SUBJECTS: 'site-publisher,other-publisher', CMS_CONFIRMATION_KEY: '01'.repeat(32),
+    AUTHY_CLIENT_ID: editorialClientId, BACKOFFICE_PEOPLE: `${subjects['sales-only']}=sales-only@example.test`,
+    CMS_EDITOR_SUBJECTS: subjects['site-editor'],
+    CMS_PUBLISHER_SUBJECTS: `${subjects['site-publisher']},${subjects['other-publisher'].toUpperCase()}`, CMS_CONFIRMATION_KEY: '01'.repeat(32),
     CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
   };
   const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' },
@@ -127,8 +149,16 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
           assert.equal(request.headers.get('Authorization'), `Bearer ${translationToken}`);
           return translator(request);
         }
-        assert.equal(request.url, `${settings.ACCESS_ISSUER}/cdn-cgi/access/certs`);
-        return Response.json({ keys: [jwk] });
+        if (authyState.offline) return new Response('Authy is unavailable', { status: 503 });
+        if (request.url === `${authy}/.well-known/jwks.json`) return Response.json({ keys: [jwk] });
+        assert.equal(request.url, `${authy}/introspect`);
+        assert.equal(request.method, 'POST');
+        return request.text().then(body => {
+          const form = new URLSearchParams(body);
+          const token = form.get('token');
+          authyState.introspections.push(token);
+          return Response.json({ active: form.get('client_id') === editorialClientId && issued.has(token) && !authyState.revoked.has(token) });
+        });
       },
     })),
     ...publicNames.map(name => ({
@@ -142,9 +172,12 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
   const ledger = await readFile(new URL('../../cms/migrations/0002_editorial_translation_jobs.sql', import.meta.url), 'utf8');
   for (const statement of ledger.split(';').map(text => text.trim()).filter(Boolean)) await db.prepare(statement).run();
   const workers = new Map(await Promise.all([...privateNames, ...publicNames].map(async name => [name, await runtime.getWorker(name)])));
-  const issueJwt = (subject, claims = {}) => new SignJWT({
-    email: `${subject}@example.test`, ...claims,
-  }).setProtectedHeader({ alg: 'RS256', kid: jwk.kid }).setSubject(subject).setIssuer(settings.ACCESS_ISSUER)
-    .setAudience(claims.audience ?? settings.ACCESS_AUDIENCE).setIssuedAt().setExpirationTime('15m').sign(privateKey);
-  return { workers, issueJwt };
+  // `name` is a role from `subjects`. `audience` signs for another Authy client.
+  const issueJwt = async (name, { audience = editorialClientId, ...claims } = {}) => {
+    const token = await new SignJWT({ authy_access_version: 1, ...claims }).setProtectedHeader({ alg: 'RS256', kid: jwk.kid })
+      .setSubject(subjects[name] ?? name).setIssuer(authy).setAudience(audience).setIssuedAt().setExpirationTime('15m').sign(privateKey);
+    issued.add(token);
+    return token;
+  };
+  return { workers, issueJwt, authy: authyState };
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCommercialHarness } from './helpers/commercial.mjs';
+import { createCommercialHarness, ownerSubject } from './helpers/commercial.mjs';
 import { inspectYouTubeVideo, youtubeVideoId } from '../commercial/server/youtube.mjs';
 
 const endpoint = '/api/backoffice/youtube';
@@ -40,7 +40,7 @@ test('signed-in staff can save, edit, reload and check a YouTube draft through D
   let providerCalls = 0;
   const app = await createCommercialHarness(t, { inspectYouTube: async id => { providerCalls++; assert.equal(id, videoId); return allowed; }, clock: () => new Date('2030-11-27T10:00:00Z') });
   assert.equal((await app.call('GET', endpoint, undefined, { host: app.env.DEMO_HOST })).status, 404);
-  assert.equal((await app.call('GET', endpoint, undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await app.call('GET', endpoint, undefined, { omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await app.call('POST', endpoint, draft, { headers: { Origin: 'https://other.example' } })).status, 403);
   assert.equal((await app.call('POST', endpoint, { ...draft, verification: allowed })).status, 400);
   const created = await app.call('POST', endpoint, draft);
@@ -67,7 +67,7 @@ test('signed-in staff can save, edit, reload and check a YouTube draft through D
   assert.deepEqual((await app.call('GET', path)).body.item, checked.body.item);
   assert.equal((await app.call('DELETE', path)).status, 405);
   const row = await app.db.prepare('SELECT updated_by FROM sales_youtube_drafts WHERE id = ?').bind(id).first();
-  assert.equal(row.updated_by, 'synthetic-owner');
+  assert.equal(row.updated_by, ownerSubject);
   assert.equal(checked.body.item.updated_by, undefined);
 });
 

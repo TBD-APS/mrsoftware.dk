@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFollowUpAction } from '../commercial/src/scripts/sales/assistant-follow-up.mjs';
-import { createCommercialHarness, customerInput, opportunityInput } from './helpers/commercial.mjs';
+import { createCommercialHarness, customerInput, opportunityInput, owner } from './helpers/commercial.mjs';
 
 const enabled = { SALES_ASSISTANT_ACTIONS_ENABLED: 'true' };
 
@@ -46,7 +46,7 @@ test('an assistant proposal is inert until the exact selection is confirmed; dup
   assert.equal(await h.count('sales_events'), before + 1);
   const event = await h.db.prepare("SELECT document FROM sales_events WHERE json_extract(document, '$.details.source') = 'assistant'").first();
   const audit = JSON.parse(event.document);
-  assert.deepEqual(audit.actor, { sub: 'synthetic-owner', email: 'william@example.test' });
+  assert.deepEqual(audit.actor, owner);
   assert.equal(audit.details.action, 'set_follow_up');
   const queue = await h.call('GET', '/api/backoffice/today?date=2030-12-05');
   assert.match(JSON.stringify(queue.body.followUps), new RegExp(op.id));
@@ -61,7 +61,7 @@ test('assistant follow-up refuses public, unsigned, cross-origin, unrelated, clo
   assert.equal((await h.call('POST', path, payload)).status, 404);
   for (const [options, expected] of [
     [{ host: h.env.DEMO_HOST }, 404],
-    [{ omitHeaders: ['Cf-Access-Jwt-Assertion'] }, 401],
+    [{ omitHeaders: ['Authorization'] }, 401],
     [{ headers: { Origin: 'https://another.example' } }, 403],
   ]) assert.equal((await h.call('POST', path, payload, { ...options, env: enabled })).status, expected);
   assert.equal((await h.call('GET', path, undefined, { env: enabled })).status, 405);
@@ -106,7 +106,7 @@ test('private sessions are default-off and require a selected open opportunity a
   assert.deepEqual((await h.call('GET', '/api/backoffice/session')).body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
   assert.equal((await h.call('POST', path, body)).status, 503);
   assert.equal((await h.call('POST', path, body, { env, host: h.env.DEMO_HOST })).status, 404);
-  assert.equal((await h.call('POST', path, body, { env, omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await h.call('POST', path, body, { env, omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await h.call('POST', path, body, { env: { ...env, SALES_VOICE_AGENT_VERSION: 'other' } })).status, 503);
   assert.equal((await h.call('POST', path, { ...body, agentId: 'other' }, { env })).status, 400);
   assert.equal(calls, 0);

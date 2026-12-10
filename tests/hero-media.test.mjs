@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
-import { verifyTestAccess } from './ux/access-fixture.mjs';
+import { verifyTestAccess } from './ux/sign-in-fixture.mjs';
 
 const directory = new URL('../assets/hero/editorial/', import.meta.url);
 

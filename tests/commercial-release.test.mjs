@@ -4,22 +4,45 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deployProduction } from '../tools/deploy-production.mjs';
+import { identitySettings, peopleSettings } from '../commercial/server/identity.mjs';
 
 const databaseId = '33333333-3333-4333-8333-333333333333';
-const applicationId = '44444444-4444-4444-8444-444444444444';
+// Synthetic Authy client and Entra object IDs; they exist only in tests.
+const clientId = '44444444-4444-4444-8444-444444444444';
+const ownerSubject = '55555555-5555-4555-8555-555555555555';
+const salesSubject = '66666666-6666-4666-8666-666666666666';
 const next = '22222222-2222-4222-8222-222222222222';
 const previous = '11111111-1111-4111-8111-111111111111';
-const releaseEnv = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 'b'.repeat(40), CLOUDFLARE_ACCOUNT_ID: '9dd0c66615faab3122f01b14ebe3bbdd', CLOUDFLARE_API_TOKEN: 'synthetic-token', COMMERCIAL_D1_DATABASE_ID: databaseId, COMMERCIAL_ACCESS_APP_ID: applicationId, COMMERCIAL_ACCESS_ISSUER: 'https://release-fixture.cloudflareaccess.com', COMMERCIAL_ACCESS_AUDIENCE: 'a'.repeat(64), COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk', COMMERCIAL_RELEASE_MODE: 'initial' };
+const releaseEnv = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 'b'.repeat(40), CLOUDFLARE_ACCOUNT_ID: '9dd0c66615faab3122f01b14ebe3bbdd', CLOUDFLARE_API_TOKEN: 'synthetic-token', COMMERCIAL_D1_DATABASE_ID: databaseId, COMMERCIAL_AUTHY_CLIENT_ID: clientId, COMMERCIAL_BACKOFFICE_PEOPLE: `${ownerSubject}=owner@synthetic-company.dk`, COMMERCIAL_RELEASE_MODE: 'initial' };
 const firstMigration = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes'];
 const tables = [...firstMigration, 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
+const authy = 'https://authy.mrsoftware.dk';
+const discoveryUrl = `${authy}/.well-known/openid-configuration`;
+const authyDiscovery = {
+  issuer: authy, authorization_endpoint: `${authy}/authorize`, token_endpoint: `${authy}/token`, jwks_uri: `${authy}/.well-known/jwks.json`,
+  response_types_supported: ['code'], code_challenge_methods_supported: ['S256'],
+};
 async function implementation(name, file = 'deploy-commercial.mjs') {
   const module = await import('../tools/' + file).catch(() => ({}));
   assert.equal(typeof module[name], 'function', `${name} must guard the commercial release`);
   return module[name];
 }
 
+// Answers the release's provider reads: Cloudflare's API and Authy's public discovery.
+// The Cloudflare token must never travel to Authy, and Access is never read.
 function cloudflareRead(env, patch = {}) {
   return async (url, options) => {
+    if (url === discoveryUrl) {
+      assert.equal(options.method, 'GET');
+      assert.equal(options.redirect, 'error');
+      assert.equal(new Headers(options.headers).get('Authorization'), null);
+      if (patch.discovery instanceof Response || patch.discovery instanceof Error) {
+        if (patch.discovery instanceof Error) throw patch.discovery;
+        return patch.discovery;
+      }
+      return Response.json(patch.discovery ?? authyDiscovery);
+    }
+    assert.equal(new URL(url).origin, 'https://api.cloudflare.com');
     const endpoint = new URL(url).pathname;
     let result;
     if (endpoint.endsWith(`/d1/database/${databaseId}`)) result = { uuid: databaseId, name: 'mrsoftware-sales' };
@@ -28,31 +51,33 @@ function cloudflareRead(env, patch = {}) {
       assert.match(JSON.parse(options.body).sql, /^SELECT /);
       result = [{ success: true, results: tables.map(name => ({ name })) }];
     } else if (endpoint.endsWith('/r2/buckets/mrsoftware-youtube-media')) result = { name: 'mrsoftware-youtube-media' };
-    else if (endpoint.endsWith(`/access/apps/${applicationId}`)) result = { id: applicationId, type: 'self_hosted', domain: 'backoffice.mrsoftware.dk', aud: env.COMMERCIAL_ACCESS_AUDIENCE };
-    else if (endpoint.endsWith('/policies')) result = [{ decision: 'allow', include: env.COMMERCIAL_ALLOWED_EMAILS.split(',').map(email => ({ email: { email: email.trim().toLowerCase() } })), exclude: [], require: [] }];
     else if (endpoint.endsWith('/settings')) return Response.json({ success: false, errors: [{ code: 10007 }] }, { status: 404 });
     else assert.fail(`Unexpected preflight endpoint ${endpoint}`);
     return Response.json({ success: true, result: patch[endpoint.split('/').at(-1)] ?? result });
   };
 }
 
-test('commercial preflight requires deployment-owned real settings and verified dedicated D1/Access resources', async () => {
+test('commercial preflight requires deployment-owned real settings, the dedicated D1 and the fixed Authy issuer', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  for (const key of ['CLOUDFLARE_ACCOUNT_ID', 'COMMERCIAL_D1_DATABASE_ID', 'COMMERCIAL_ACCESS_APP_ID', 'COMMERCIAL_ACCESS_ISSUER', 'COMMERCIAL_ACCESS_AUDIENCE', 'COMMERCIAL_ALLOWED_EMAILS']) {
+  for (const [key, value] of [
+    ['CLOUDFLARE_ACCOUNT_ID', ''], ['COMMERCIAL_D1_DATABASE_ID', ''], ['COMMERCIAL_AUTHY_CLIENT_ID', ''], ['COMMERCIAL_BACKOFFICE_PEOPLE', ''],
+    ['COMMERCIAL_AUTHY_CLIENT_ID', 'synthetic-client'], ['COMMERCIAL_AUTHY_CLIENT_ID', '00000000-0000-0000-0000-000000000000'],
+    ['COMMERCIAL_AUTHY_CLIENT_ID', `${clientId}0`], ['COMMERCIAL_AUTHY_CLIENT_ID', authy], ['COMMERCIAL_BACKOFFICE_PEOPLE', 'owner@synthetic-company.dk'],
+  ]) {
     let requests = 0;
-    await assert.rejects(preflight({ ...releaseEnv, [key]: '' }, { request: async () => { requests++; assert.fail('No provider request with missing settings'); } }));
+    await assert.rejects(preflight({ ...releaseEnv, [key]: value }, { request: async () => { requests++; assert.fail('No provider request with missing settings'); } }), `${key}=${value}`);
     assert.equal(requests, 0);
   }
   const prepared = await preflight(releaseEnv, { request: cloudflareRead(releaseEnv) });
   assert.equal(prepared.config.name, 'mrsoftware-commercial');
   assert.equal(prepared.config.d1_databases[0].database_id, databaseId);
-  assert.equal(prepared.config.vars.ACCESS_AUDIENCE, 'a'.repeat(64));
+  assert.equal(prepared.config.vars.AUTHY_CLIENT_ID, clientId);
+  assert.equal(prepared.config.vars.BACKOFFICE_PEOPLE, `${ownerSubject}=owner@synthetic-company.dk`);
+  assert.deepEqual(Object.keys(prepared.config.vars).filter(name => /^ACCESS_|ALLOWED_EMAILS/.test(name)), []);
+  assert.ok(identitySettings(prepared.config.vars), 'the released vars must sign people in');
   assert.equal(prepared.initial, true);
   assert.equal(prepared.previous, null);
   for (const patch of [
-    { [applicationId]: { id: applicationId, type: 'self_hosted', domain: 'dashboard.mrsoftware.dk', aud: releaseEnv.COMMERCIAL_ACCESS_AUDIENCE } },
-    { policies: [{ decision: 'bypass', include: [{ everyone: {} }] }] },
-    { policies: [{ decision: 'allow', include: [{ email: { email: 'unknown@example.test' } }] }] },
     { query: [{ success: true, results: [] }] },
     { [databaseId]: { uuid: databaseId, name: 'another-product' } },
   ]) await assert.rejects(preflight(releaseEnv, { request: cloudflareRead(releaseEnv, patch) }));
@@ -72,58 +97,82 @@ test('commercial preflight refuses incomplete channel migrations', async () => {
   }
 });
 
-test('commercial preflight releases every confirmed sales user and accepts policy order differences', async () => {
+test('commercial preflight releases every confirmed backoffice person and normalizes the client ID', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  const env = { ...releaseEnv, COMMERCIAL_ALLOWED_EMAILS: ' Owner@Synthetic-Company.dk, SALES@synthetic-company.dk ' };
-  const policies = [{ decision: 'allow', include: [{ email: { email: 'sales@synthetic-company.dk' } }, { email: { email: 'owner@synthetic-company.dk' } }], exclude: [], require: [] }];
-  const prepared = await preflight(env, { request: cloudflareRead(env, { policies }) });
-  assert.equal(prepared.config.vars.ALLOWED_EMAILS, 'owner@synthetic-company.dk,sales@synthetic-company.dk');
+  const env = { ...releaseEnv, COMMERCIAL_AUTHY_CLIENT_ID: ` ${clientId.toUpperCase()} `, COMMERCIAL_BACKOFFICE_PEOPLE: ` ${ownerSubject.toUpperCase()}=Owner@Synthetic-Company.dk, ${salesSubject}=SALES@synthetic-company.dk ` };
+  const prepared = await preflight(env, { request: cloudflareRead(env) });
+  assert.equal(prepared.config.vars.AUTHY_CLIENT_ID, clientId);
+  const released = identitySettings(prepared.config.vars);
+  assert.equal(released.clientId, clientId);
+  assert.deepEqual([...released.people], [[ownerSubject, 'owner@synthetic-company.dk'], [salesSubject, 'sales@synthetic-company.dk']]);
 });
 
-test('duplicate Access selectors cannot hide a missing confirmed sales user', async () => {
+test('the release depends on the fixed Authy issuer offering PKCE sign-in and never reads Cloudflare Access', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  const env = { ...releaseEnv, COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk,sales@synthetic-company.dk' };
-  for (const duplicate of ['owner@synthetic-company.dk', 'OWNER@synthetic-company.dk']) {
-    const policies = [{ decision: 'allow', include: [{ email: { email: 'owner@synthetic-company.dk' } }, { email: { email: duplicate } }], exclude: [], require: [] }];
-    await assert.rejects(preflight(env, { request: cloudflareRead(env, { policies }) }), /exactly the confirmed sales logins/);
-  }
+  const urls = [];
+  const recorded = patch => async (url, options) => { urls.push(url); return cloudflareRead(releaseEnv, patch)(url, options); };
+  await preflight(releaseEnv, { request: recorded() });
+  assert.equal(urls.filter(url => url === discoveryUrl).length, 1);
+  assert.deepEqual(urls.filter(url => /\/access\/|cloudflareaccess/.test(url)), []);
+  for (const discovery of [
+    new Response(null, { status: 503 }),
+    new Response('<html>Maintenance</html>', { headers: { 'Content-Type': 'text/html' } }),
+    new TypeError('fetch failed'),
+    { ...authyDiscovery, issuer: 'https://authy.example.test' },
+    { ...authyDiscovery, issuer: `${authy}/` },
+    { ...authyDiscovery, authorization_endpoint: 'https://login.example.test/authorize' },
+    { ...authyDiscovery, token_endpoint: 'http://authy.mrsoftware.dk/token' },
+    { ...authyDiscovery, jwks_uri: 'https://keys.example.test/.well-known/jwks.json' },
+    { ...authyDiscovery, code_challenge_methods_supported: ['plain'] },
+    { ...authyDiscovery, code_challenge_methods_supported: undefined },
+  ]) await assert.rejects(preflight(releaseEnv, { request: cloudflareRead(releaseEnv, { discovery }) }), /Authy sign-in is unavailable or does not match/);
 });
 
-test('multi-user release refuses incomplete, broader and malformed Access policies', async () => {
+test('multi-person release refuses malformed people entries before provider reads', async () => {
   const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  const env = { ...releaseEnv, COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk,sales@synthetic-company.dk' };
-  const owner = { email: { email: 'owner@synthetic-company.dk' } }, sales = { email: { email: 'sales@synthetic-company.dk' } };
-  for (const change of [
-    { include: [owner] },
-    { include: [owner, sales, { email: { email: 'unknown@synthetic-company.dk' } }] },
-    { include: [owner, { email_domain: { domain: 'synthetic-company.dk' } }] },
-    { include: [owner, { everyone: {} }] },
-    { include: [owner, { email: { email: 'sales@synthetic-company.dk', extra: true } }] },
-    { include: [owner, null] },
-    { exclude: {} },
-    { require: [{ everyone: {} }] },
-  ]) {
-    const policies = [{ decision: 'allow', include: [owner, sales], exclude: [], require: [], ...change }];
-    await assert.rejects(preflight(env, { request: cloudflareRead(env, { policies }) }));
-  }
-});
-
-test('release user configuration rejects duplicate, empty, oversized and synthetic login lists before provider reads', async () => {
-  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
-  for (const emails of [
-    'owner@synthetic-company.dk,OWNER@synthetic-company.dk',
-    'owner@synthetic-company.dk,',
-    ',owner@synthetic-company.dk',
-    'owner@synthetic-company.dk,,sales@synthetic-company.dk',
-    'owner@synthetic-company.dk,invalid',
-    'owner@synthetic-company.dk,unknown@example.test',
-    'x'.repeat(245) + '@synthetic-company.dk',
-    Array.from({ length: 51 }, (_, index) => `user${index}@synthetic-company.dk`).join(','),
+  const sales = `${salesSubject}=sales@synthetic-company.dk`;
+  for (const owner of [
+    ownerSubject,
+    'owner@synthetic-company.dk',
+    `=owner@synthetic-company.dk`,
+    `${ownerSubject}=`,
+    `${ownerSubject}=owner@synthetic-company.dk=extra`,
+    `synthetic-owner=owner@synthetic-company.dk`,
+    `*=owner@synthetic-company.dk`,
+    `${ownerSubject}=*@synthetic-company.dk;${sales}`,
+    `${ownerSubject}=@synthetic-company.dk`,
+    `${ownerSubject}=synthetic-company.dk`,
+    `{${ownerSubject}}=owner@synthetic-company.dk`,
   ]) {
     let reads = 0;
-    await assert.rejects(preflight({ ...releaseEnv, COMMERCIAL_ALLOWED_EMAILS: emails }, { request: async () => { reads++; throw Error('No provider request with invalid users'); } }));
+    await assert.rejects(preflight({ ...releaseEnv, COMMERCIAL_BACKOFFICE_PEOPLE: `${owner},${sales}` }, { request: async () => { reads++; throw Error('No provider request with invalid people'); } }), /backoffice people/, owner);
     assert.equal(reads, 0);
   }
+});
+
+test('release people configuration rejects duplicate, empty, oversized and synthetic lists before provider reads', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const owner = `${ownerSubject}=owner@synthetic-company.dk`;
+  for (const people of [
+    `${owner},${ownerSubject.toUpperCase()}=sales@synthetic-company.dk`,
+    `${owner},${salesSubject}=OWNER@synthetic-company.dk`,
+    `${owner},`,
+    `,${owner}`,
+    `${owner},,${salesSubject}=sales@synthetic-company.dk`,
+    `${owner},${salesSubject}=invalid`,
+    `${owner},${salesSubject}=unknown@example.test`,
+    `${owner},${salesSubject}=unknown@example.com`,
+    `${owner},${salesSubject}=unknown@synthetic-company.invalid`,
+    `${ownerSubject}=${'x'.repeat(245)}@synthetic-company.dk`,
+    Array.from({ length: 51 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}=user${index}@synthetic-company.dk`).join(','),
+  ]) {
+    let reads = 0;
+    await assert.rejects(preflight({ ...releaseEnv, COMMERCIAL_BACKOFFICE_PEOPLE: people }, { request: async () => { reads++; throw Error('No provider request with invalid people'); } }), /backoffice people/, people.slice(0, 120));
+    assert.equal(reads, 0);
+  }
+  const fifty = Array.from({ length: 50 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}=user${index}@synthetic-company.dk`).join(',');
+  const env = { ...releaseEnv, COMMERCIAL_BACKOFFICE_PEOPLE: fifty };
+  assert.equal(peopleSettings((await preflight(env, { request: cloudflareRead(env) })).config.vars).people.size, 50);
 });
 
 async function commercialFixture(t, changes = {}) {
@@ -297,7 +346,7 @@ test('website release checks commercial readiness before any website upload', as
   const dir = await mkdtemp(join(tmpdir(), 'website-readiness-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   let writes = 0;
-  const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0' };
+  const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', DASHBOARD_AUTHY_CLIENT_ID: '99999999-8888-4777-8666-555555555555', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0' };
   await assert.rejects(deployProduction(env, {
     authorize: async () => ({ pullRequest: 12 }),
     readiness: async () => { throw Error('Commercial app is not ready'); },
@@ -320,7 +369,7 @@ test('media activation verifies scoped read-only API access before configuring i
       reads.push(target.pathname);
       return Response.json({}, { status: code });
     }
-    assert.equal(options.headers['xi-api-key'], undefined);
+    assert.equal(options.headers?.['xi-api-key'], undefined);
     return cloudflareRead(media, {
       'mrsoftware-youtube-media': { name: 'mrsoftware-youtube-media' },
       query: [{ success: true, results: [...tables, 'sales_youtube_media'].map(name => ({ name })) }],
@@ -391,7 +440,7 @@ test('default commercial releases protect sales voice on every serving version w
   const versions = [{ version_id: previous, percentage: 90 }, { version_id: next, percentage: 10 }];
   const readVersions = [];
   const attempt = (active, input = {}) => preflight({ ...env, ...input }, { request: async (url, options) => {
-    assert.equal(new URL(url).hostname, 'api.cloudflare.com');
+    assert.ok(['api.cloudflare.com', 'authy.mrsoftware.dk'].includes(new URL(url).hostname), url);
     if (url.endsWith('/mrsoftware-commercial/settings')) return Response.json({ success: true, result: { bindings: baseBindings } });
     if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions }] } });
     if (url.includes('/versions/')) {

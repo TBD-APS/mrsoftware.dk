@@ -1,4 +1,5 @@
-import { accessVerifier, identitySettings } from '../commercial/server/identity.mjs';
+import { AuthyUnavailable, authyAdapter, authyIssuer, identitySettings, signedInPerson } from '../commercial/server/identity.mjs';
+import { noAccessPage, signInRedirect, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { canQueueEditorial, canTranslateEditorial, editorialOperations, editorialPermissions } from './editorial-operations.mjs';
@@ -11,7 +12,8 @@ const mcpPath = '/mcp/cms';
 const uiPath = '/backoffice/cms/';
 const backofficeOrigin = 'https://backoffice.mrsoftware.dk';
 const bodyLimit = 16_384;
-const verifyAccess = accessVerifier();
+const productionAuthy = authyAdapter();
+const verifyAuthy = (request, env) => productionAuthy.verify(request, identitySettings(env));
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' };
 const statuses = new Map([
   ['forbidden', 403], ['feature_disabled', 403], ['confirmation_invalid', 403], ['confirmation_expired', 403],
@@ -91,12 +93,12 @@ async function serveEditorialUi(request, env, actor, permissions, path, pagePath
     },
   }).on('[data-backoffice-link]', {
     element(element) {
-      if (identitySettings(env).allowedEmails.has(actor.email)) element.removeAttribute('hidden');
+      if (actor.email) element.removeAttribute('hidden');
     },
   }).transform(asset);
 }
 
-export function withEditorialBackoffice(next, { editorialAssets = new Set(), siteOrigin = backofficeOrigin, authenticate = verifyAccess } = {}) {
+export function withEditorialBackoffice(next, { editorialAssets = new Set(), siteOrigin = backofficeOrigin, authenticate = verifyAuthy } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const isMcp = url.pathname === mcpPath;
@@ -113,12 +115,18 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
     if (!enabled) return refuse('unknown_operation', 404);
     const origin = request.headers.get('Origin');
     if (origin !== null && origin !== siteOrigin) return refuse('forbidden', 403);
-    const actor = await authenticate(request, env);
+    let person;
+    try { person = await signedInPerson(request, env, authenticate); } catch (error) {
+      if (error instanceof AuthyUnavailable) return refuse('sign_in_unavailable', 503);
+      throw error;
+    }
+    const actor = person;
     const permissions = actor ? editorialPermissions(env, actor.sub) : [];
     // Shared layout assets still use the standard backoffice access check.
     if (isAsset && !permissions.length) return next(request, env, context);
-    if (!actor) return refuse('sign_in_required', 401);
-    if (!permissions.length) return refuse('forbidden', 403);
+    const page = pagePath && wantsSignInPage(request, path);
+    if (!actor) return page ? signInRedirect(url) : refuse('sign_in_required', 401);
+    if (!permissions.length) return page ? noAccessPage() : refuse('forbidden', 403);
     if (pagePath || isAsset) return serveEditorialUi(request, env, actor, permissions, path, pagePath);
 
     try {
@@ -140,8 +148,8 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
       if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);
       const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
-      const { issuer, audience } = identitySettings(env);
-      const call = editorialOperations(env, { origin: siteOrigin, issuer, audience, subject: actor.sub, permissions });
+      const { clientId } = identitySettings(env);
+      const call = editorialOperations(env, { origin: siteOrigin, issuer: authyIssuer, audience: clientId, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond,
         { canTranslate: canTranslateEditorial(env, permissions), canQueue: canQueueEditorial(env, permissions) });
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));

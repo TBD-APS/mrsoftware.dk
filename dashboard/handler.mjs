@@ -110,8 +110,11 @@ const privateHeaders = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'none'",
 };
 
+// `verifyAccess(request, env)` confirms the Authy sign-in (see sign-in.mjs). The host
+// gate checks it first; the private views check it again, so they never depend on the
+// order of the Worker's wrappers.
 export function createDashboardHandler({ files, verifyAccess }) {
-  if (typeof verifyAccess !== 'function') throw new Error('An Access verifier is required');
+  if (typeof verifyAccess !== 'function') throw new Error('A sign-in verifier is required');
   return async (request, env) => {
     const url = new URL(request.url);
     if (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt') {
@@ -129,7 +132,11 @@ export function createDashboardHandler({ files, verifyAccess }) {
     }
     if (url.pathname !== '/_development' && !url.pathname.startsWith(prefix)) return publicAsset(request, env, url);
     if (url.hostname !== 'dashboard.mrsoftware.dk') return new Response('Not found', { status: 404, headers: privateHeaders });
-    if (!await verifyAccess(request)) return new Response('Dashboard sign-in required. Reload the dashboard to sign in.', { status: 401, headers: privateHeaders });
+    let signedIn = false;
+    try { signedIn = await verifyAccess(request, env); } catch {
+      return new Response('Sign-in could not be checked right now. Try again shortly.', { status: 503, headers: privateHeaders });
+    }
+    if (!signedIn) return new Response('Dashboard sign-in required. Reload the dashboard to sign in.', { status: 401, headers: privateHeaders });
     if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { ...privateHeaders, Allow: 'GET, HEAD' } });
     if (url.pathname === '/_development') {
       url.pathname += '/';

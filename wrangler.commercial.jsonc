@@ -26,8 +26,7 @@
   "vars": {
     "DEMO_HOST": "demos.mrsoftware.dk",
     "BACKOFFICE_HOST": "backoffice.mrsoftware.dk",
-    "ACCESS_ISSUER": "",
-    "ACCESS_AUDIENCE": "",
-    "ALLOWED_EMAILS": ""
+    "AUTHY_CLIENT_ID": "",
+    "BACKOFFICE_PEOPLE": ""
   }
 }

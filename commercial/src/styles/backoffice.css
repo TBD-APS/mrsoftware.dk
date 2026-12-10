@@ -22,6 +22,7 @@ img { max-width: 100%; }
 .workspace-brand span { font: var(--fs-small)/1.5 var(--mono); }
 .workspace-header-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s1) var(--s2); }
 .private-label { color: var(--muted); font-size: var(--fs-small); text-align: right; }
+.sign-out { margin: 0; }
 #session-email { display: block; }
 .workspace-nav { display: flex; align-items: center; gap: var(--s4); width: var(--page); max-width: 1280px; margin: auto; border-bottom: 1px solid var(--line); }
 .workspace-nav a { display: inline-flex; gap: var(--s1); align-items: center; min-height: 56px; font-size: .875rem; color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent; }

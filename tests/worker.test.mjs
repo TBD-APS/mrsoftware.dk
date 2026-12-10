@@ -4,29 +4,45 @@ import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
-import { verifyTestAccess, testToken } from './ux/access-fixture.mjs';
+import { dashboardCookies, dashboardSite, withDashboardSignIn } from '../dashboard/sign-in.mjs';
+import { dashboardClientId, dashboardEnv, introspections, revokeToken, sessionCookie, setAuthyAvailable, testToken, verifyTestAccess } from './ux/sign-in-fixture.mjs';
 
 const files = { 'index.html': '<h1>Private overview</h1>', 'graphs.js': 'private graph', 'data.js': 'private data' };
 const handle = createDashboardHandler({ files, verifyAccess: verifyTestAccess });
-const assets = { ASSETS: { fetch: () => new Response('Public homepage') } };
-const request = async (host, path, token, method = 'GET') => handle(new Request('https://' + host + path, { method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }), assets);
+const assets = { ...dashboardEnv, ASSETS: { fetch: () => new Response('Public homepage') } };
+const signedIn = token => token ? { Cookie: sessionCookie(token) } : {};
+const request = async (host, path, token, method = 'GET', headers = signedIn(token)) => handle(new Request('https://' + host + path, { method, headers }), assets);
+const site = withDashboardSignIn((request, env) => handle(request, env), verifyTestAccess);
+const visit = (path, headers = {}, init = {}) => site(new Request('https://dashboard.mrsoftware.dk' + path, { headers, ...init }), assets);
+const page = { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' };
 
-test('Private content requires both the dashboard host and a valid Access token', async () => {
+test('Private content requires both the dashboard host and a valid Authy sign-in', async () => {
   const valid = await testToken();
   for (const host of ['mrsoftware.dk', 'mrsoftware.rasmusvm6.workers.dev', 'preview-mrsoftware.rasmusvm6.workers.dev']) {
     for (const path of ['/_development/', '/_development/data.js', '/_development/graphs.js']) assert.equal((await request(host, path, valid)).status, 404);
   }
   const parts = valid.split('.');
   parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);
-  for (const token of [null, 'forged', parts.join('.'), await testToken({ aud: 'different-app' }), await testToken({ iss: 'https://example.invalid' }), await testToken({ exp: 1 }), await testToken({ nbf: Math.floor(Date.now()/1000) + 3600 })]) {
+  const revoked = await testToken();
+  revokeToken(revoked);
+  const now = Math.floor(Date.now() / 1000);
+  for (const token of [null, 'forged', parts.join('.'), revoked,
+    await testToken({ aud: '11111111-2222-4333-8444-555555555555' }), await testToken({ iss: 'https://example.invalid' }),
+    await testToken({ iss: 'https://mr-saasy.cloudflareaccess.com' }), await testToken({ exp: 1 }), await testToken({ iat: now + 3600 }),
+    await testToken({ sub: 'synthetic-user' }), await testToken({ sub: undefined })]) {
     assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', token)).status, 401);
   }
+  // A Cloudflare Access assertion and the backoffice cookie are no longer a dashboard sign-in.
+  assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', null, 'GET', { 'Cf-Access-Jwt-Assertion': valid })).status, 401);
+  assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', null, 'GET', { Cookie: `__Host-mr-backoffice=${valid}` })).status, 401);
   const response = await request('dashboard.mrsoftware.dk', '/_development/graphs.js', valid);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), files['graphs.js']);
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
   assert.equal(response.headers.get('X-Frame-Options'), 'SAMEORIGIN');
   assert.equal(response.headers.get('Cross-Origin-Resource-Policy'), 'same-origin');
+  // Without its Authy client the dashboard signs nobody in.
+  assert.equal((await handle(new Request('https://dashboard.mrsoftware.dk/_development/graphs.js', { headers: signedIn(valid) }), {})).status, 401);
 });
 
 test('Private routes do not list files, accept writes or expose unknown objects', async () => {
@@ -41,6 +57,69 @@ test('Private routes do not list files, accept writes or expose unknown objects'
 
 test('Company pages use the existing public asset binding', async () => {
   assert.equal(await (await request('mrsoftware.dk', '/privacy-policy/')).text(), 'Public homepage');
+});
+
+test('Every page on the dashboard host needs an Authy sign-in; other hosts are untouched', async () => {
+  const before = introspections.length;
+  assert.equal(await (await site(new Request('https://mrsoftware.dk/'), assets)).text(), 'Public homepage');
+  assert.equal(introspections.length, before, 'The public site never asks Authy');
+
+  // A page load goes to sign-in and comes back to the same address.
+  for (const headers of [page, { Accept: 'text/html,application/xhtml+xml' }]) {
+    const response = await visit('/?development=tradey', headers);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get('Location'), '/auth/sign-in?return=%2F%3Fdevelopment%3Dtradey');
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  }
+  // Frames, scripts and other requests get 401, so a redirect never lands inside a frame.
+  for (const [path, headers] of [['/_development/', { 'Sec-Fetch-Dest': 'iframe', Accept: 'text/html' }], ['/css/site.css', { 'Sec-Fetch-Dest': 'style' }], ['/robots.txt', {}]]) {
+    const response = await visit(path, headers);
+    assert.equal(response.status, 401, path);
+    assert.equal(await response.text(), 'Dashboard sign-in required. Reload the dashboard to sign in.');
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  }
+  const valid = await testToken();
+  assert.equal(await (await visit('/', { ...page, Cookie: sessionCookie(valid) })).text(), 'Public homepage');
+  // The host gate and the private view share one introspection per request.
+  const counted = introspections.length;
+  const frame = await visit('/_development/graphs.js', { Cookie: sessionCookie(valid) });
+  assert.equal(await frame.text(), files['graphs.js']);
+  assert.equal(introspections.length, counted + 1);
+
+  const other = await testToken({ aud: '11111111-2222-4333-8444-555555555555' });
+  assert.equal((await visit('/', { ...page, Cookie: sessionCookie(other) })).status, 303, 'A backoffice sign-in does not open the dashboard');
+  assert.equal((await site(new Request('https://dashboard.mrsoftware.dk/', { headers: page }), {})).status, 503, 'No client ID, no dashboard');
+  setAuthyAvailable(false);
+  try { assert.equal((await visit('/', { ...page, Cookie: sessionCookie(await testToken()) })).status, 503); }
+  finally { setAuthyAvailable(true); }
+});
+
+test('Dashboard sign-in runs PKCE with its own Authy client and cookies', async () => {
+  const response = await visit('/auth/sign-in?return=%2F%3Fdevelopment%3Dtradey', page);
+  assert.equal(response.status, 303);
+  const target = new URL(response.headers.get('Location'));
+  assert.equal(target.origin + target.pathname, 'https://authy.example.test/authorize');
+  assert.equal(target.searchParams.get('client_id'), dashboardClientId);
+  assert.equal(target.searchParams.get('redirect_uri'), 'https://dashboard.mrsoftware.dk/auth/callback');
+  assert.equal(target.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(response.headers.get('Set-Cookie'), new RegExp(`^${dashboardCookies.login}=[^;]+; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600$`));
+
+  for (const [value, expected] of [['/?development=tradey', '/?development=tradey'], ['/auth/sign-out', '/'], ['//evil.example/', '/'], ['https://evil.example/', '/'], ['/_development/', '/_development/']]) {
+    assert.equal(dashboardSite.safeReturn(value), expected, value);
+  }
+
+  const signOut = await visit('/auth/sign-out', { Origin: 'https://dashboard.mrsoftware.dk' }, { method: 'POST' });
+  assert.equal(signOut.status, 303);
+  const logout = new URL(signOut.headers.get('Location'));
+  assert.equal(logout.origin + logout.pathname, 'https://authy.example.test/logout');
+  assert.equal(logout.searchParams.get('client_id'), dashboardClientId);
+  assert.equal(logout.searchParams.get('post_logout_redirect_uri'), 'https://dashboard.mrsoftware.dk/auth/callback');
+  const cleared = signOut.headers.getSetCookie().map(value => value.split('=')[0]).sort();
+  assert.deepEqual(cleared, Object.values(dashboardCookies).sort());
+  assert.equal((await visit('/auth/sign-out', { Origin: 'https://attacker.example' }, { method: 'POST' })).status, 403);
+  const signedOut = await visit('/auth/signed-out', page);
+  assert.equal(signedOut.status, 200);
+  assert.match(await signedOut.text(), /You have left the dashboard and Authy\./);
 });
 
 test('Cacheable hero filenames identify the exact encoded bytes', async () => {

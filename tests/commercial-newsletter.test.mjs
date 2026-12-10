@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createApplication } from '../commercial/server/application.mjs';
 import { sendViaResend } from '../commercial/server/newsletter.mjs';
-import { createCommercialHarness } from './helpers/commercial.mjs';
+import { createCommercialHarness, ownerSubject } from './helpers/commercial.mjs';
 
 import { authyCustomerFixture } from './helpers/authy-customer.mjs';
 
@@ -14,7 +14,7 @@ const optIn = (email = 'reader@example.test') => ({ email, consentAt: '2020-11-0
 test('newsletter drafts, approval and export stay private and send fails closed', async t => {
   const app = await createCommercialHarness(t);
   assert.equal((await app.call('GET', base, undefined, { host: app.env.DEMO_HOST })).status, 404);
-  assert.equal((await app.call('GET', base, undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await app.call('GET', base, undefined, { omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await app.call('POST', base + '/campaigns', draft, { headers: { Origin: 'https://untrusted.example' } })).status, 403);
   assert.equal((await app.call('POST', base + '/subscribers', { ...optIn(), confirmed: false })).status, 400);
   assert.equal((await app.call('POST', base + '/subscribers', { ...optIn(), consentAt: '2020-02-31' })).status, 400);
@@ -50,7 +50,7 @@ test('approved send pins exact consented audience, prevents replay, and honours 
   const env = { ...app.env, ...envEnabled, ...features.settings };
   const requests = [];
   const service = createApplication({ customerFeatureReader: features.reader,
-    verifyIdentity: async () => ({ sub: 'fixture', email: 'william@example.test' }),
+    verifyIdentity: async () => ({ sub: ownerSubject }),
     newsletterSender: async (messages, options) => {
       requests.push({ messages, options });
       return messages.map((_, index) => 'fixture-' + index);
@@ -101,7 +101,7 @@ test('provider timeout becomes uncertain without exposing recipient or allowing 
   const features = authyCustomerFixture();
   const env = { ...app.env, ...envEnabled, ...features.settings };
   let attempts = 0;
-  const service = createApplication({ customerFeatureReader: features.reader, verifyIdentity: async () => ({ sub: 'fixture', email: 'william@example.test' }), newsletterSender: async () => { attempts++; throw Error('PRIVATE reader@example.test token potentially accepted'); } });
+  const service = createApplication({ customerFeatureReader: features.reader, verifyIdentity: async () => ({ sub: ownerSubject }), newsletterSender: async () => { attempts++; throw Error('PRIVATE reader@example.test token potentially accepted'); } });
   const post = async (route, body) => service.fetch(new Request('https://' + env.BACKOFFICE_HOST + route, { method: 'POST', headers: { Origin: 'https://' + env.BACKOFFICE_HOST, 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' }, body: JSON.stringify(body) }), env);
   await post(base + '/subscribers', optIn());
   const created = (await (await post(base + '/campaigns', draft)).json()).item;

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { audience as dashboardAudience } from '../dashboard/access.mjs';
+import { authyIssuer, peopleSettings } from '../commercial/server/identity.mjs';
 import { SALES_VOICE_PILOT_MAX_MS } from '../commercial/server/sales-voice-contract.mjs';
 import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
 import { customerReaderFields, customerReaderSettings } from '../commercial/server/customer-modules.mjs';
@@ -21,14 +21,15 @@ export function commercialSettings(env) {
   const customerReader = customerReaderSettings(env);
   const value = name => (env[name] ?? '').trim();
   const databaseId = value('COMMERCIAL_D1_DATABASE_ID');
-  const applicationId = value('COMMERCIAL_ACCESS_APP_ID');
-  const audience = value('COMMERCIAL_ACCESS_AUDIENCE');
-  const issuer = value('COMMERCIAL_ACCESS_ISSUER');
-  const emails = value('COMMERCIAL_ALLOWED_EMAILS').toLowerCase().split(',').map(email => email.trim());
+  // Authy signs people in to backoffice: its registered client ID and the approved
+  // people (`<Entra object ID>=<work email>`), which replace the Cloudflare Access settings.
+  const clientId = value('COMMERCIAL_AUTHY_CLIENT_ID').toLowerCase();
+  const people = peopleSettings({ BACKOFFICE_PEOPLE: value('COMMERCIAL_BACKOFFICE_PEOPLE') });
+  const emails = people ? [...people.allowedEmails] : [];
   if (env.CLOUDFLARE_ACCOUNT_ID !== commercialAccount || !env.CLOUDFLARE_API_TOKEN?.trim()) throw Error('The approved Cloudflare account and release credentials are required');
-  if (!UUID.test(databaseId) || /^0+-0+-0+-0+-0+$/.test(databaseId) || !UUID.test(applicationId) || /^0+-0+-0+-0+-0+$/.test(applicationId)) throw Error('Approved dedicated D1 and Access application ids are required');
-  if (!/^[a-f0-9]{64}$/.test(audience) || audience === dashboardAudience || !/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer)) throw Error('A dedicated commercial Access audience and issuer are required');
-  if (!emails.length || emails.length > 50 || new Set(emails).size !== emails.length || emails.some(email => email.length > 254 || !/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(email) || /\.(?:test|invalid|example)$|@example\.(?:com|net|org)$/.test(email))) throw Error('Configure 1–50 unique confirmed sales logins in deployment settings');
+  if (!UUID.test(databaseId) || /^0+-0+-0+-0+-0+$/.test(databaseId)) throw Error('The approved dedicated D1 database id is required');
+  if (!UUID.test(clientId) || /^0+-0+-0+-0+-0+$/.test(clientId)) throw Error('The registered backoffice Authy client ID is required');
+  if (!emails.length || emails.some(email => !/^[^\s@,]+@[^\s@,]+\.[a-z]{2,}$/.test(email) || /\.(?:test|invalid|example)$|@example\.(?:com|net|org)$/.test(email))) throw Error('Configure 1–50 unique confirmed backoffice people as <Entra object ID>=<work email> in deployment settings');
   if (!['initial', 'update'].includes(env.COMMERCIAL_RELEASE_MODE)) throw Error('Choose an explicit initial or update commercial release');
   const mediaMode = value('COMMERCIAL_MEDIA_MODE') || 'configured';
   if (!['configured', 'base-only'].includes(mediaMode)) throw Error('Choose a supported commercial media release mode');
@@ -59,7 +60,7 @@ export function commercialSettings(env) {
       SALES_VOICE_PILOT_EMAIL: pilotEmail, SALES_VOICE_PILOT_OPPORTUNITY: pilotOpportunity,
     };
   }
-  return { databaseId, applicationId, audience, issuer, emails, mediaBucket, mediaMode, voiceMode, voiceVars, customerReader };
+  return { databaseId, clientId, people: value('COMMERCIAL_BACKOFFICE_PEOPLE'), emails, mediaBucket, mediaMode, voiceMode, voiceVars, customerReader };
 }
 
 export async function cloudflareRead(env, endpoint, { request = fetch, query, missingWorker = false } = {}) {
@@ -72,6 +73,20 @@ export async function cloudflareRead(env, endpoint, { request = fetch, query, mi
   if (missingWorker && response.status === 404 && body.success === false && body.errors?.length === 1 && body.errors[0].code === 10007) return null;
   if (!response.ok || body.success !== true || body.result == null) throw Error(`Commercial provider evidence is unavailable (HTTP ${response.status})`);
   return body.result;
+}
+
+// Backoffice trusts exactly one issuer. Its published discovery must name it and offer
+// the authorization-code flow with PKCE before a release depends on it.
+export async function verifyAuthyIssuer(request = fetch) {
+  let discovery;
+  try {
+    const response = await request(`${authyIssuer}/.well-known/openid-configuration`, { method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    discovery = response.ok ? await response.json() : null;
+  } catch { discovery = null; }
+  if (discovery?.issuer !== authyIssuer || discovery.authorization_endpoint !== `${authyIssuer}/authorize` || discovery.token_endpoint !== `${authyIssuer}/token` ||
+      discovery.jwks_uri !== `${authyIssuer}/.well-known/jwks.json` || !discovery.code_challenge_methods_supported?.includes('S256')) {
+    throw Error('Authy sign-in is unavailable or does not match the backoffice contract');
+  }
 }
 
 export async function readCommercialDeployments(env, request = fetch) {
@@ -105,15 +120,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   }
   const schema = await read(`${base}/d1/database/${settings.databaseId}/query`, { query: `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN (${requiredTables.map(name => `'${name}'`).join(', ')})` });
   if (!Array.isArray(schema) || schema.length !== 1 || schema[0].success !== true || !Array.isArray(schema[0].results) || requiredTables.some(name => !schema[0].results.some(row => row.name === name))) throw Error('Apply the approved sales migrations (commercial/migrations) before releasing');
-  const application = await read(`${base}/access/apps/${settings.applicationId}`);
-  if (application.id !== settings.applicationId || application.type !== 'self_hosted' || application.domain !== 'backoffice.mrsoftware.dk' || application.aud !== settings.audience) throw Error('The dedicated backoffice Access application does not match release settings');
-  const policies = await read(`${base}/access/apps/${settings.applicationId}/policies`);
-  const policy = Array.isArray(policies) && policies.length === 1 ? policies[0] : null;
-  const policyEmails = Array.isArray(policy?.include) ? policy.include.map(rule => {
-    if (!rule || Object.keys(rule).length !== 1 || !rule.email || Object.keys(rule.email).length !== 1 || typeof rule.email.email !== 'string') return null;
-    return rule.email.email.toLowerCase();
-  }) : [];
-  if (policy?.decision !== 'allow' || policyEmails.length !== settings.emails.length || new Set(policyEmails).size !== settings.emails.length || policyEmails.some(email => !settings.emails.includes(email)) || [policy?.exclude ?? [], policy?.require ?? []].some(rules => !Array.isArray(rules) || rules.length)) throw Error('Access must allow exactly the confirmed sales logins without bypass policies');
+  await verifyAuthyIssuer(request);
   const existing = await read(`${base}/workers/scripts/${commercialWorker}/settings`, { missingWorker: true });
   const initial = env.COMMERCIAL_RELEASE_MODE === 'initial';
   if (initial && existing) throw Error('The commercial Worker already exists; inspect the collision before changing release mode');
@@ -147,7 +154,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   }
   config.account_id = commercialAccount;
   config.d1_databases[0].database_id = settings.databaseId;
-  config.vars = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', ACCESS_ISSUER: settings.issuer, ACCESS_AUDIENCE: settings.audience, ALLOWED_EMAILS: settings.emails.join(',') };
+  config.vars = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', AUTHY_CLIENT_ID: settings.clientId, BACKOFFICE_PEOPLE: settings.people };
   if (settings.customerReader) for (const name of customerReaderFields.filter(name => name !== 'AUTHY_FEATURE_PRIVATE_JWK')) config.vars[name] = env[name];
   if (settings.voiceVars) {
     const ledger = await read(`${base}/workers/scripts/${salesVoiceLedgerWorker}/settings`);

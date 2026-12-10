@@ -74,8 +74,14 @@ async function probe(request) {
     if (!/no-store/i.test(response.headers.get('Cache-Control') ?? '')) throw Error('Private denial must not be cached');
     if ([302, 303].includes(response.status)) {
       const login = new URL(response.headers.get('Location'), backofficeOrigin);
-      if (login.protocol !== 'https:' || !/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(login.hostname) || !login.pathname.startsWith('/cdn-cgi/access/login/backoffice.mrsoftware.dk') || login.username || login.password) throw Error('Private sign-in redirect is not Cloudflare Access');
-      if (login.searchParams.has('redirect_url') && new URL(login.searchParams.get('redirect_url'), backofficeOrigin).origin !== backofficeOrigin) throw Error('Private sign-in has a wrong-host return address');
+      if (login.username || login.password) throw Error('Private sign-in redirect carries credentials');
+      // Backoffice sends a page load to its own Authy sign-in. Until the old Cloudflare
+      // Access application is deleted, Access may still answer first.
+      const authySignIn = login.origin === backofficeOrigin && login.pathname === '/auth/sign-in';
+      const legacyAccess = login.protocol === 'https:' && /^[a-z0-9-]+\.cloudflareaccess\.com$/.test(login.hostname) && login.pathname.startsWith('/cdn-cgi/access/login/backoffice.mrsoftware.dk');
+      if (!authySignIn && !legacyAccess) throw Error('Private sign-in redirect is not the backoffice Authy sign-in');
+      const back = login.searchParams.get(authySignIn ? 'return' : 'redirect_url');
+      if (back !== null && new URL(back, backofficeOrigin).origin !== backofficeOrigin) throw Error('Private sign-in has a wrong-host return address');
     }
   }
   return receipt;

@@ -28,7 +28,7 @@ test('media is saved privately, bound to a draft revision and never submitted tw
   const endpoint = root + '/' + created.id + '/media';
   const payload = { requestId: crypto.randomUUID(), kind: 'image', prompt: 'Clean thumbnail', revision: created.revision };
   assert.equal((await app.call('POST', endpoint, payload, { host: app.env.DEMO_HOST })).status, 404);
-  assert.equal((await app.call('POST', endpoint, payload, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await app.call('POST', endpoint, payload, { omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await app.call('POST', endpoint, payload, { headers: { Origin: 'https://other.example' } })).status, 403);
   assert.equal((await app.call('POST', endpoint, { ...payload, revision: 99 })).status, 409);
   assert.equal(sent.length, 0);
