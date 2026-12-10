@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: read
+  # Reads the PR test run that already tested a main tree (README, "Reusing the PR test run").
+  actions: read
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' && format('ci-ux-gate-pr-{0}', github.event.pull_request.number) || format('ci-ux-gate-run-{0}', github.run_id) }}
@@ -22,17 +24,40 @@ jobs:
         with:
           node-version: '22.23.5'
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
+      - name: Reuse the green PR test run that tested this exact tree
+        id: reuse
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/pr-test-reuse.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.reuse.outputs.reuse != 'true'
+        run: npm ci --no-audit --no-fund
+      - if: steps.reuse.outputs.reuse != 'true'
+        run: npm test
+      - name: Record the tested tree
+        id: tree
+        if: github.event_name == 'pull_request'
+        run: |
+          mkdir -p "$RUNNER_TEMP/tested-tree"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tested-tree/tree"
+          echo "tree=$(cat "$RUNNER_TEMP/tested-tree/tree")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: github.event_name == 'pull_request'
+        with:
+          name: mrsoftware-tested-tree-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/tested-tree/tree
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.reuse.outputs.reuse != 'true'
         with:
           name: dashboard-ux-report
           path: .ux-gate/
           include-hidden-files: true
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && steps.reuse.outputs.reuse != 'true'
         with:
           name: commercial-ux-report
           path: .ux-gate/commercial/
