@@ -84,7 +84,7 @@ test('Today validates dates, bounded cursor tuples and query fields before readi
 
 test('Today requires the private host and an approved identity and accepts only GET', async t => {
   const app = await createCommercialHarness(t);
-  assert.equal((await app.request('GET', path(), undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await app.request('GET', path(), undefined, { omitHeaders: ['Authorization'] })).status, 401);
   assert.equal((await app.request('GET', path(), undefined, { host: app.env.DEMO_HOST })).status, 404);
   assert.equal((await app.request('POST', path(), {})).status, 405);
 });

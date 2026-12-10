@@ -5,7 +5,7 @@ import { customerReaderSettings, customerWorkspace, readCustomerFeatures, requir
 import { createApplication } from '../commercial/server/application.mjs';
 import { checkedCustomerModules } from '../commercial/src/scripts/sales/customer-modules.mjs';
 import { authyCustomerFixture, customerWorkspace as workspace, moduleMetadata } from './helpers/authy-customer.mjs';
-import { commercialSettings, createCommercialHarness } from './helpers/commercial.mjs';
+import { commercialSettings, createCommercialHarness, ownerSubject, testSubject } from './helpers/commercial.mjs';
 import { productionCommercial } from './helpers/production-commercial.mjs';
 
 const base = '/api/backoffice/newsletter';
@@ -46,22 +46,23 @@ test('missing/partial/malformed readers never become local or human metadata ide
   for (const env of [{ AUTHY_FEATURE_CLIENT_ID: workspace.registeredClient }, { ...fixture.settings, AUTHY_FEATURE_MACHINE_CLIENT_ID: 'mc_' + 'a'.repeat(62) }, { ...fixture.settings, AUTHY_FEATURE_PRIVATE_JWK: '{}' }]) assert.throws(() => customerReaderSettings(env), CustomerModuleError);
 });
 
-test('native Access and exact private host precede metadata; session remains independent of Authy outage', async () => {
+test('Authy sign-in and exact private host precede metadata; session remains independent of a feature reader outage', async () => {
   const fixture = authyCustomerFixture(); let identity;
   const app = createApplication({ verifyIdentity: async () => identity, customerFeatureReader: fixture.reader });
   const env = { ...commercialSettings, ...fixture.settings };
   const request = (host, path) => app.fetch(new Request('https://' + host + path), env);
   assert.equal((await request(env.DEMO_HOST, '/api/v1/features')).status, 404);
   assert.equal((await request(env.BACKOFFICE_HOST, '/api/v1/features')).status, 401); assert.equal(fixture.state.exchanges, 0);
-  identity = { sub: 'native-other-person', email: 'outside@example.test' };
+  // A valid sign-in that is not on BACKOFFICE_PEOPLE, even one claiming an approved email.
+  identity = { sub: testSubject(2), email: 'william@example.test' };
   assert.equal((await request(env.BACKOFFICE_HOST, '/api/v1/features')).status, 403); assert.equal(fixture.state.exchanges, 0);
-  identity = { sub: 'native-person', email: 'william@example.test' };
+  identity = { sub: ownerSubject };
   assert.equal((await request(env.BACKOFFICE_HOST, '/api/v1/features?organization=foreign')).status, 400);
   const current = await request(env.BACKOFFICE_HOST, '/api/v1/features'); assert.equal(current.status, 200);
   assert.equal(current.headers.get('cache-control'), 'private, no-store'); assert.deepEqual((await current.json()).workspace, workspace);
   fixture.state.unavailable = true;
   assert.equal((await request(env.BACKOFFICE_HOST, '/api/v1/features')).status, 503);
-  assert.deepEqual(await (await request(env.BACKOFFICE_HOST, '/api/backoffice/session')).json(), { email: identity.email, customerWorkspace: workspace });
+  assert.deepEqual(await (await request(env.BACKOFFICE_HOST, '/api/backoffice/session')).json(), { email: 'william@example.test', customerWorkspace: workspace });
 });
 
 test('actual delivery refuses off/outage before a claim and preserves drafts, approval, consent and public unsubscribe', async t => {
@@ -114,7 +115,7 @@ for (const uncertain of [false, true]) test('a pause during the provider call pr
   assert.equal((await app.call('POST', sendPath(item), confirm(result.body.item), options)).status, 409); assert.equal(sends, 1);
 });
 
-test('actual bundled Worker uses native signed Access and the original machine SDK, never public metadata', async t => {
+test('actual bundled Worker uses a signed Authy sign-in and the original machine SDK, never public metadata', async t => {
   const features = authyCustomerFixture(); features.state.enabled = false;
   const app = await productionCommercial(t, { bindings: features.settings, outbound: features.transport });
   assert.equal((await app.request('/api/v1/features')).status, 404);
@@ -127,7 +128,7 @@ test('actual bundled Worker uses native signed Access and the original machine S
   assert.equal((await app.request('/api/v1/features', { host: 'backoffice.mrsoftware.dk', jwt })).status, 503);
 });
 
-test('partial metadata configuration never blocks native core session or draft access', async t => {
+test('partial metadata configuration never blocks the core session or draft access', async t => {
   const app = await createCommercialHarness(t);
   for (const env of [{ AUTHY_FEATURE_CLIENT_ID: workspace.registeredClient }, { ...authyCustomerFixture().settings, AUTHY_FEATURE_PRIVATE_JWK: '{}' }]) {
     const options = { env, host: app.env.BACKOFFICE_HOST };

@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createCommercialHarness } from './helpers/commercial.mjs';
+import { createCommercialHarness, owner } from './helpers/commercial.mjs';
 import { createStore } from '../commercial/server/store.mjs';
 
-const owner = { sub: 'synthetic-owner', email: 'william@example.test' };
 const check = (overrides = {}) => ({
   cvr: '12345678',
   description: 'Tømrer i Aarhus siden 2014.',

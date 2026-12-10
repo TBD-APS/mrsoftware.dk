@@ -22,12 +22,14 @@ function flag(env, name) {
   throw Error(`${name} must be true or false`);
 }
 
+// CMS editors and publishers are Authy subjects: Microsoft Entra object IDs (GUIDs).
+// The runtime compares them without case, so duplicates are checked the same way.
 function subjects(env, name) {
   const value = (env[name] ?? '').trim();
   if (!value) return '';
-  const entries = value.split(',').map(entry => entry.trim());
-  if (entries.some(entry => !/^[A-Za-z0-9_.:-]{1,255}$/.test(entry)) || new Set(entries).size !== entries.length) {
-    throw Error(`${name} must list distinct Access subjects`);
+  const entries = value.split(',').map(entry => entry.trim().toLowerCase());
+  if (entries.some(entry => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(entry)) || new Set(entries).size !== entries.length) {
+    throw Error(`${name} must list distinct Authy subjects (Microsoft Entra object IDs)`);
   }
   return entries.join(',');
 }

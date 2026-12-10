@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import { productionCommercial } from '../helpers/production-commercial.mjs';
+import { productionCommercial, productionOwner } from '../helpers/production-commercial.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
 const browserOrigin = workerOrigin;
@@ -12,6 +12,10 @@ const original = {
   en: { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } },
 };
 const withHeading = heading => ({ ...original, da: { ...original.da, heading } });
+// Authy subjects (Entra object IDs). The editor is not on BACKOFFICE_PEOPLE; the CMS
+// admits it by subject alone. The sales-only person is on the list without a CMS role.
+const editorSubject = '00000000-0000-4000-8000-0000000000d1';
+const salesOnlySubject = '00000000-0000-4000-8000-0000000000d2';
 
 const test = base.extend({
   translation: [false, { option: true }],
@@ -20,9 +24,9 @@ const test = base.extend({
     let translationUnavailable = false;
     try {
       const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
-        editorial: true, bindings: {
+        editorial: true, people: `${productionOwner}=owner@example.test,${salesOnlySubject}=sales-only@example.test`, bindings: {
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
-          CMS_EDITOR_SUBJECTS: 'cms-editor', CMS_PUBLISHER_SUBJECTS: 'synthetic-owner', CMS_CONFIRMATION_KEY: '01'.repeat(32),
+          CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: productionOwner, CMS_CONFIRMATION_KEY: '01'.repeat(32),
           ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
         },
         ...(translation && { outbound: async request => {
@@ -36,10 +40,10 @@ const test = base.extend({
           return Response.json({ translations: ['An overview of today’s tasks'] });
         } }),
       });
-      const editor = await app.token({ sub: 'cms-editor', email: 'editor-only@example.test' });
+      const editor = await app.token({ sub: editorSubject });
       const publisher = await app.token();
       const dispatch = (path, jwt, { method = 'GET', body, headers = {} } = {}) => app.mf.dispatchFetch(workerOrigin + path, {
-        method, redirect: 'manual', headers: { ...(jwt && { 'Cf-Access-Jwt-Assertion': jwt }), ...headers }, body,
+        method, redirect: 'manual', headers: { ...(jwt && { Cookie: `__Host-mr-backoffice=${jwt}` }), ...headers }, body,
       });
       const post = (path, jwt, body) => dispatch(path, jwt, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin },
@@ -290,7 +294,7 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
 test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {
   const copy = withHeading('Overblik for montører');
   const draft = await cms.draft(copy);
-  const salesOnly = await cms.token({ sub: 'sales-only' });
+  const salesOnly = await cms.token({ sub: salesOnlySubject });
   expect((await cms.dispatch(path, null)).status).toBe(401);
   expect((await cms.dispatch(path, salesOnly)).status).toBe(403);
   expect((await cms.dispatch('/api/backoffice/session', cms.editor)).status).toBe(403);

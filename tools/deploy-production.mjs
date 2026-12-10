@@ -7,6 +7,7 @@ import { verifyRelease, REPOSITORY } from './release-eligibility.mjs';
 import { commercialReadiness } from './commercial-readiness.mjs';
 import { waitForWorkerVersion, confirmWorkerDeployment } from './cloudflare-visibility.mjs';
 import { configureEditorialRelease, verifyEditorialUpload } from './editorial-release-config.mjs';
+import { dashboardSettings } from '../dashboard/sign-in.mjs';
 import { warmPublicHeroCache } from './warm-public-hero-cache.mjs';
 
 const WORKER = 'mrsoftware';
@@ -85,10 +86,17 @@ function versionNotVisible(error) {
   return VERSION_NOT_VISIBLE.test(`${error?.detail ?? ''}\n${error?.message ?? ''}`);
 }
 
+const dashboardClientRequired = 'DASHBOARD_AUTHY_CLIENT_ID must be the dashboard\'s Authy client ID (a GUID)';
+
 export async function websiteReleaseConfig(env, options) {
   const config = JSON.parse(await readFile(resolve(root, 'wrangler.jsonc'), 'utf8'));
   if (config.name !== WORKER) throw Error('The website release needs its own Worker configuration');
   await configureEditorialRelease(config, env, options);
+  // dashboard.mrsoftware.dk signs in through its own Authy client. Without it the
+  // dashboard host cannot sign anybody in, so the release stops here.
+  const dashboard = dashboardSettings(env);
+  if (!dashboard) throw Error(dashboardClientRequired);
+  config.vars = { ...config.vars, DASHBOARD_AUTHY_CLIENT_ID: dashboard.clientId };
   config.account_id = env.CLOUDFLARE_ACCOUNT_ID;
   config.main = resolve(root, config.main);
   config.assets.directory = resolve(root, config.assets.directory);
@@ -109,6 +117,7 @@ export async function deployProduction(env = process.env, {
     throw Error('Production requires the release Action, environment credentials and an approved private snapshot');
   }
   if (!/^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/.test(env.APP_VERSION ?? '') || !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) throw Error('Production requires an x.y.z app version and full release SHA');
+  if (!dashboardSettings(env)) throw Error(dashboardClientRequired);
   const eligibility = await authorize();
   await readiness();
   const config = await preflight(env);

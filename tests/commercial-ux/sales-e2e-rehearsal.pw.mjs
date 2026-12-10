@@ -17,7 +17,7 @@ test('the public company enquiry still persists one replay-safe receipt',async (
    if(body) sent=body;
    const response=await app.request(method,'/api/enquiries',body,{
     headers:{Origin:'https://mrsoftware.dk', ...(headers['x-requested-with'] ? {'X-Requested-With':headers['x-requested-with']} : {}), ...(headers['access-control-request-method'] ? {'Access-Control-Request-Method':headers['access-control-request-method']} : {})},
-    omitHeaders:method==='POST'?[]:['Cf-Access-Jwt-Assertion']
+    omitHeaders:method==='POST'?[]:['Authorization']
    });
    if(method==="POST") expect(response.status).toBe(201);
    const copy=Object.fromEntries(response.headers);

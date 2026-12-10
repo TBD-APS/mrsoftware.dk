@@ -32,6 +32,7 @@ const activePage = view => current === view ? 'page' : undefined;
       <div class="workspace-header-actions">
         <a class="button secondary" href="/backoffice/cms/" lang="da" data-website-editorial hidden>Webstedets indhold</a>
         <span class="private-label">Private <span id="session-email"></span></span>
+        <form class="sign-out" method="post" action="/auth/sign-out"><button type="submit" class="button secondary">Sign out</button></form>
       </div>
     </header>
     <nav class="workspace-nav" aria-label="Backoffice">

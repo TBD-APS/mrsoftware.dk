@@ -7,7 +7,13 @@ import { unstable_getMiniflareWorkerOptions } from 'wrangler';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 
 const root = path.resolve(new URL('../..', import.meta.url).pathname);
-export async function productionCommercial(t, { allowedEmails = 'owner@example.test', bindings = {}, outbound, editorial = false, serviceBindings } = {}) {
+export const productionOwner = '00000000-0000-4000-8000-0000000000a1';
+export const productionClientId = '11111111-2222-4333-8444-555555555555';
+const authy = 'https://authy.mrsoftware.dk';
+
+// The bundled Worker talks to a synthetic Authy: its published keys and an introspection
+// answer the test controls (`active`). Every other outbound request is refused.
+export async function productionCommercial(t, { people = `${productionOwner}=owner@example.test`, bindings = {}, outbound, editorial = false, serviceBindings, active = () => true } = {}) {
   const directory = await mkdtemp(path.join(tmpdir(), 'commercial-worker-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const configPath = path.join(root, 'wrangler.commercial.jsonc');
@@ -18,12 +24,18 @@ export async function productionCommercial(t, { allowedEmails = 'owner@example.t
   const { workerOptions } = unstable_getMiniflareWorkerOptions(configPath);
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const jwk = { ...await exportJWK(publicKey), alg: 'RS256', kid: 'production-test' };
+  const introspections = [];
   const outboundService = async request => {
-    if (request.url !== 'https://commercial-test.cloudflareaccess.com/cdn-cgi/access/certs' && outbound) return outbound(request);
-    assertOutbound(request.url);
-    return Response.json({ keys: [jwk] });
+    if (request.url === `${authy}/.well-known/jwks.json`) return Response.json({ keys: [jwk] });
+    if (request.url === `${authy}/introspect` && request.method === 'POST') {
+      const form = new URLSearchParams(await request.text());
+      introspections.push(form.get('token'));
+      return Response.json({ active: form.get('client_id') === productionClientId && await active(form.get('token')) });
+    }
+    if (outbound) return outbound(request);
+    throw Error('Unexpected production-test network request');
   };
-  const settings = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', ACCESS_ISSUER: 'https://commercial-test.cloudflareaccess.com', ACCESS_AUDIENCE: 'synthetic-commercial-audience', ALLOWED_EMAILS: allowedEmails, ...bindings };
+  const settings = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', AUTHY_CLIENT_ID: productionClientId, BACKOFFICE_PEOPLE: people, ...bindings };
   const d1Databases = editorial ? ['DB', 'EDITORIAL_CMS'] : ['DB'];
   const mf = new Miniflare(convertV4MiniflareOptions({ rootPath: path.join(directory, 'bundle'), compatibilityDate: workerOptions.compatibilityDate, assets: workerOptions.assets, scriptPath: path.join(directory, 'bundle', script), modules: true, bindings: settings, outboundService, d1Databases,
     ...(editorial && { r2Buckets: ['EDITORIAL_CMS_MEDIA'] }), serviceBindings }));
@@ -40,10 +52,12 @@ export async function productionCommercial(t, { allowedEmails = 'owner@example.t
   }
   const token = (claims = {}) => {
     const now = Math.floor(Date.now() / 1000);
-    return new SignJWT({ iss: settings.ACCESS_ISSUER, aud: settings.ACCESS_AUDIENCE, sub: 'synthetic-owner', email: 'owner@example.test', iat: now, exp: now + 3600, ...claims }).setProtectedHeader({ alg: 'RS256', kid: jwk.kid }).sign(privateKey);
+    return new SignJWT({ iss: authy, aud: productionClientId, sub: productionOwner, iat: now, exp: now + 900, authy_access_version: 1, ...claims }).setProtectedHeader({ alg: 'RS256', kid: jwk.kid }).sign(privateKey);
   };
-  return { mf, db, token, request: (route, { host = settings.DEMO_HOST, jwt, method = 'GET' } = {}) => mf.dispatchFetch(`https://${host}${route}`, { method, redirect: 'manual', headers: jwt ? { 'Cf-Access-Jwt-Assertion': jwt } : {} }) };
-}
-function assertOutbound(url) {
-  if (url !== 'https://commercial-test.cloudflareaccess.com/cdn-cgi/access/certs') throw Error('Unexpected production-test network request');
+  // A browser sends the session cookie; `bearer: true` sends the token like an API client.
+  const request = (route, { host = settings.DEMO_HOST, jwt, bearer = false, method = 'GET', headers = {} } = {}) => mf.dispatchFetch(`https://${host}${route}`, {
+    method, redirect: 'manual',
+    headers: { ...(jwt && (bearer ? { Authorization: `Bearer ${jwt}` } : { Cookie: `__Host-mr-backoffice=${jwt}` })), ...headers },
+  });
+  return { mf, db, token, introspections, request };
 }

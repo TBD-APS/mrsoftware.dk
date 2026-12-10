@@ -85,6 +85,7 @@ jobs:
           EDITORIAL_CMS_D1_DATABASE_ID: ${{ vars.EDITORIAL_CMS_D1_DATABASE_ID }}
           EDITORIAL_CMS_MEDIA_BUCKET: ${{ vars.EDITORIAL_CMS_MEDIA_BUCKET }}
           CMS_PUBLIC_ENABLED: ${{ vars.CMS_PUBLIC_ENABLED }}
+          DASHBOARD_AUTHY_CLIENT_ID: ${{ vars.DASHBOARD_AUTHY_CLIENT_ID }}
           WRANGLER_SEND_METRICS: 'false'
           APP_VERSION: ${{ steps.release-version.outputs.version }}
       - name: Retain only the safe release receipt

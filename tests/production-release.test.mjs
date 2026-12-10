@@ -7,7 +7,7 @@ import { DEPLOY_VISIBILITY_ATTEMPTS, DEPLOY_VISIBILITY_WAIT_MS, deployProduction
 
 const previous = '11111111-1111-4111-8111-111111111111';
 const next = '22222222-2222-4222-8222-222222222222';
-const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' };
+const env = { GITHUB_ACTIONS: 'true', CLOUDFLARE_API_TOKEN: 'synthetic-token', CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), DASHBOARD_SNAPSHOT_DIR: '/synthetic/private', DASHBOARD_AUTHY_CLIENT_ID: '99999999-8888-4777-8666-555555555555', GITHUB_SHA: 'b'.repeat(40), APP_VERSION: '1.0.0', GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' };
 
 async function fixture(change = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'release-test-'));
@@ -57,9 +57,15 @@ test('a cache warmup without a verified hit leaves deployed but unverified evide
   } finally { await f.cleanup(); }
 });
 test('missing credentials or private input prevents any upload', async () => {
-  for (const key of ['GITHUB_ACTIONS', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'DASHBOARD_SNAPSHOT_DIR', 'APP_VERSION', 'GITHUB_SHA']) {
+  for (const key of ['GITHUB_ACTIONS', 'CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'DASHBOARD_SNAPSHOT_DIR', 'DASHBOARD_AUTHY_CLIENT_ID', 'APP_VERSION', 'GITHUB_SHA']) {
     const f = await fixture();
     try { await assert.rejects(deployProduction({ ...env, [key]: '' }, f.deps)); assert.deepEqual(f.calls, []); }
+    finally { await f.cleanup(); }
+  }
+  // The dashboard's Authy client ID is a GUID; anything else stops the release.
+  for (const value of ['not-a-guid', '00000000-0000-0000-0000-000000000000', 'd89bb4bde2a99f21b1e4925cdc1921dcbf840c0a0f6d87acf7b3e97125b902d2']) {
+    const f = await fixture();
+    try { await assert.rejects(deployProduction({ ...env, DASHBOARD_AUTHY_CLIENT_ID: value }, f.deps), /DASHBOARD_AUTHY_CLIENT_ID/); assert.deepEqual(f.calls, []); }
     finally { await f.cleanup(); }
   }
 });

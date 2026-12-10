@@ -2,7 +2,8 @@ import { SALES_VOICE_PROVIDER_PATH } from './sales-voice-contract.mjs';
 import { forwardSalesVoiceCompletion, openSalesVoice, salesVoiceAvailable } from './sales-voice.mjs';
 import { elevenCreative, youtubeMediaRoute } from './youtube-media.mjs';
 import { inspectYouTubeVideo, youtubeRoute } from './youtube.mjs';
-import { accessVerifier, identitySettings, validIdentity } from './identity.mjs';
+import { AuthyUnavailable, authyAdapter, identitySettings, signedInPerson } from './identity.mjs';
+import { authPrefix, handleAuthRoute, noAccessPage, signInRedirect, wantsSignInPage } from './authy-session.mjs';
 import { createStore } from './store.mjs';
 import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateTodayQuery } from './validation.mjs';
 import { cvrClientFromEnv } from './cvr.mjs';
@@ -16,7 +17,7 @@ import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
 import { editorialPermissions } from '../../cms/editorial-operations.mjs';
 
-const productionIdentity = accessVerifier();
+const productionAuthy = authyAdapter();
 const companyOrigin = 'https://mrsoftware.dk';
 const notFound = () => { throw new HttpError(404, 'Page or record was not found.'); };
 const methodNotAllowed = () => { throw new HttpError(405, 'This request method is not supported.'); };
@@ -83,7 +84,7 @@ function monthlyCredits(env) {
   return cap;
 }
 
-export function createApplication({ verifyIdentity = productionIdentity, cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender, customerFeatureReader = readCustomerFeatures, legacySales = false } = {}) {
+export function createApplication({ authy = productionAuthy, verifyIdentity = (request, env) => authy.verify(request, identitySettings(env)), cvrClient = cvrClientFromEnv, firecrawlClient = firecrawlClientFromEnv, inspectYouTube = inspectYouTubeVideo, mediaProvider = elevenCreative, clock = () => new Date(), newsletterSender, customerFeatureReader = readCustomerFeatures, legacySales = false } = {}) {
   return {
     async fetch(request, env = {}) {
       try {
@@ -102,16 +103,27 @@ export function createApplication({ verifyIdentity = productionIdentity, cvrClie
           return forwardSalesVoiceCompletion(request, env);
         }
 
+        // Authy signs people in to the private host. Sign-in pages and the compiled
+        // page code load without a session; they hold no records.
+        if (onPrivateHost && path.startsWith(authPrefix)) return await handleAuthRoute(request, url, path, env, authy);
+        const openOnPrivateHost = /^\/(?:_astro|assets)\//.test(path) || path === '/favicon.ico';
+
         let actor;
-        if (onPrivateHost) {
-          const settings = identitySettings(env);
-          if (!settings) throw new HttpError(401, 'Sign in with an authorized account.');
-          let identity;
-          try { identity = await verifyIdentity(request, env); } catch { identity = null; }
-          if (!validIdentity(identity)) throw new HttpError(401, 'Sign in with an authorized account.');
-          const email = identity.email.toLowerCase();
-          if (!settings.allowedEmails.has(email)) throw new HttpError(403, 'This account cannot access backoffice.');
-          actor = { sub: identity.sub, email };
+        if (onPrivateHost && !openOnPrivateHost) {
+          let person;
+          try { person = await signedInPerson(request, env, verifyIdentity); } catch (error) {
+            if (error instanceof AuthyUnavailable) throw new HttpError(503, 'Sign-in could not be checked right now. Try again shortly.');
+            throw error;
+          }
+          if (!person) {
+            if (wantsSignInPage(request, path)) return signInRedirect(url);
+            throw new HttpError(401, 'Sign in with an authorized account.');
+          }
+          if (!person.email) {
+            if (wantsSignInPage(request, path)) return noAccessPage();
+            throw new HttpError(403, 'This account cannot access backoffice.');
+          }
+          actor = person;
         }
 
         if (path === '/api/v1/features') {

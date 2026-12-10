@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCommercialHarness } from './commercial.mjs';
+import { createCommercialHarness, ownerSubject } from './commercial.mjs';
 import { withEditorialBackoffice } from '../../cms/editorial-backoffice.mjs';
 
 const defaultRoot = fileURLToPath(new URL('../../.commercial-dist/', import.meta.url));
@@ -10,9 +10,9 @@ const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascr
 
 // Real application + real ephemeral D1. Identity substitution is confined to this
 // test helper; the production application has no test flag or header bypass.
-export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: 'synthetic-owner', email: 'william@example.test' }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, editorial = false, bindings = {}, assetOverrides = new Map() } = {}) {
+export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: ownerSubject }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, editorial = false, bindings = {}, assetOverrides = new Map(), authy } = {}) {
   const cleanup = [];
-  const harness = await createCommercialHarness({ after: callback => cleanup.push(callback) }, { verifyIdentity, customerFeatureReader, newsletterSender, editorial, legacySales: false, ...(cvrClient ? { cvrClient } : {}), ...(firecrawlClient ? { firecrawlClient } : {}), ...(inspectYouTube ? { inspectYouTube } : {}), ...(mediaProvider ? { mediaProvider } : {}), ...(clock ? { clock } : {}) });
+  const harness = await createCommercialHarness({ after: callback => cleanup.push(callback) }, { verifyIdentity, customerFeatureReader, newsletterSender, editorial, legacySales: false, authy, ...(cvrClient ? { cvrClient } : {}), ...(firecrawlClient ? { firecrawlClient } : {}), ...(inspectYouTube ? { inspectYouTube } : {}), ...(mediaProvider ? { mediaProvider } : {}), ...(clock ? { clock } : {}) });
   const { app, env } = harness;
   Object.assign(env, bindings);
   const assets = async request => {

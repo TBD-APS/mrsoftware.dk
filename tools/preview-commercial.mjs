@@ -6,6 +6,8 @@ import { wrapCommercialApplication } from '../commercial/server/assets.mjs';
 
 // Local executable only: no environment setting can select this identity in the
 // production entrypoint. The reused fixture binds exclusively to IPv4 loopback.
+const previewSubject = '00000000-0000-4000-8000-00000000000a';
+
 export async function startCommercialPreview() {
   const root = fileURLToPath(new URL('../.commercial-dist/', import.meta.url));
   const assetOverrides = new Map();
@@ -18,10 +20,10 @@ export async function startCommercialPreview() {
   }
   const site = await startCommercialSite({
     root, assetOverrides, editorial: true,
-    verifyIdentity: async () => ({ sub: 'synthetic-preview-owner', email: 'preview-owner@example.test' }),
+    verifyIdentity: async () => ({ sub: previewSubject }),
     bindings: {
-      ALLOWED_EMAILS: 'preview-owner@example.test',
-      CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_EDITOR_SUBJECTS: 'synthetic-preview-owner',
+      BACKOFFICE_PEOPLE: `${previewSubject}=preview-owner@example.test`,
+      CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_EDITOR_SUBJECTS: previewSubject,
     },
   });
   const original = { fetch: site.app.fetch.bind(site.app) };

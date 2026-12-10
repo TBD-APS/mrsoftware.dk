@@ -4,12 +4,16 @@ import { createApplication } from '../../commercial/server/application.mjs';
 import { fixtureCvrClient } from './cvr-fixture.mjs';
 import { fixtureFirecrawlClient } from './firecrawl-fixture.mjs';
 
+// Authy subjects are Entra object IDs. These synthetic ones exist only in tests.
+export const ownerSubject = '00000000-0000-4000-8000-000000000001';
+export const owner = { sub: ownerSubject, email: 'william@example.test' };
+export const testSubject = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
+
 export const commercialSettings = {
   DEMO_HOST: 'demo.mrsoftware.dk',
   BACKOFFICE_HOST: 'backoffice.mrsoftware.dk',
-  ACCESS_ISSUER: 'https://synthetic.cloudflareaccess.com',
-  ACCESS_AUDIENCE: 'synthetic-commercial-audience',
-  ALLOWED_EMAILS: 'william@example.test',
+  AUTHY_CLIENT_ID: '11111111-2222-4333-8444-555555555555',
+  BACKOFFICE_PEOPLE: `${ownerSubject}=william@example.test`,
   FIRECRAWL_API_KEY: 'synthetic-firecrawl-key',
   FIRECRAWL_MONTHLY_CREDITS: '100',
 };
@@ -20,7 +24,7 @@ export const opportunityInput = (customerId, overrides = {}) => ({ customerId, t
 export const quoteInput = (customerId, overrides = {}) => ({ requestId: crypto.randomUUID(), customerId, packageId: 'shippy-track', setupMinor: 0, validUntil: '2030-12-31', notes: '', ...overrides });
 
 // Identity substitution exists only in the harness. Production has no env switch.
-export async function createCommercialHarness(t, { verifyIdentity = async request => request.headers.get('Cf-Access-Jwt-Assertion') === 'synthetic-owner' ? { sub: 'synthetic-owner', email: 'william@example.test' } : null, cvrClient = fixtureCvrClient(), firecrawlClient = fixtureFirecrawlClient(), inspectYouTube, mediaProvider, customerFeatureReader, newsletterSender, clock = () => new Date(), legacySales = true, editorial = false } = {}) {
+export async function createCommercialHarness(t, { verifyIdentity = async request => request.headers.get('Authorization') === 'Bearer synthetic-owner' ? { sub: ownerSubject } : null, cvrClient = fixtureCvrClient(), firecrawlClient = fixtureFirecrawlClient(), inspectYouTube, mediaProvider, customerFeatureReader, newsletterSender, clock = () => new Date(), legacySales = true, editorial = false, authy } = {}) {
   const mf = new Miniflare(convertV4MiniflareOptions({
     modules: true,
     script: 'export default { fetch() { return new Response("Local D1 test harness"); } };',
@@ -35,7 +39,7 @@ export async function createCommercialHarness(t, { verifyIdentity = async reques
     const statements = sql.split(';').map(part => part.trim()).filter(Boolean);
     if (statements.length) await db.batch(statements.map(statement => db.prepare(statement)));
   }
-  const app = createApplication({ verifyIdentity, cvrClient, firecrawlClient, inspectYouTube, mediaProvider, clock, customerFeatureReader, newsletterSender, legacySales });
+  const app = createApplication({ verifyIdentity, cvrClient, firecrawlClient, inspectYouTube, mediaProvider, clock, customerFeatureReader, newsletterSender, legacySales, ...(authy ? { authy } : {}) });
   const env = { ...commercialSettings, DB: db, ASSETS: { fetch: async request => new Response(`Static ${new URL(request.url).pathname}`, { headers: { 'Cache-Control': 'public, max-age=3600' } }) } };
   if (editorial) {
     const database = await mf.getD1Database('EDITORIAL_CMS');
@@ -45,7 +49,7 @@ export async function createCommercialHarness(t, { verifyIdentity = async reques
   }
   const request = (method, path, body, options = {}) => {
     const host = options.host ?? (path.startsWith('/api/backoffice') || path.startsWith('/backoffice') ? env.BACKOFFICE_HOST : env.DEMO_HOST);
-    const headers = new Headers({ 'Cf-Access-Jwt-Assertion': 'synthetic-owner', 'CF-Connecting-IP': '203.0.113.8', ...options.headers });
+    const headers = new Headers({ Authorization: 'Bearer synthetic-owner', 'CF-Connecting-IP': '203.0.113.8', ...options.headers });
     if (body !== undefined) {
       if (!headers.has('Origin')) headers.set('Origin', `https://${host}`);
       if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json');

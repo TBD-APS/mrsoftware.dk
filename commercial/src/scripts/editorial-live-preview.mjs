@@ -1,4 +1,4 @@
-import { apiJson, ApiError } from './api.mjs';
+import { apiJson, ApiError, sessionFetch } from './api.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
 import { mountInlineEditor, readInlineContent, uploadInlineMedia } from './editorial-inline.mjs';
 import { applyEditorialTranslations, editorialTranslationPlan } from '../../../vendor/boney/cms-v1/translation.js';
@@ -186,7 +186,7 @@ edit.addEventListener('click', async () => {
     const content = structuredClone(record.draft?.content ?? {});
     content[target.locale] ??= readInlineContent(frame.contentDocument, target.entry, record.page);
     if (!content[other]) {
-      const response = await fetch(frameUrl({ entry: target.entry, locale: other }, version), {
+      const response = await sessionFetch(frameUrl({ entry: target.entry, locale: other }, version), {
         credentials: 'same-origin', signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) throw new ApiError('', response.status);

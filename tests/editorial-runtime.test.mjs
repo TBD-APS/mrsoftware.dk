@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading } from './helpers/editorial-runtime.mjs';
+import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading, signedIn, subjects } from './helpers/editorial-runtime.mjs';
 
 async function startWorkers(t, options) { return startEditorialRuntime(t, options); }
 
@@ -13,17 +13,17 @@ test('a visual draft saves its media with the text and only the published revisi
   const privatePath = '/api/cms/v1/media/';
   const upload = (kind, body, type, jwt) => authoring.fetch(backoffice + privatePath + 'home-hero/' + kind, {
     method: 'POST', body, headers: { 'Content-Type': type, 'X-Requested-With': 'MRSoftware', 'X-Upload-Length': String(body.length),
-      ...(jwt && { 'Cf-Access-Jwt-Assertion': jwt }) },
+      ...signedIn(jwt) },
   });
   const request = (action, args, jwt = editor) => authoring.fetch(backoffice + '/api/cms/v1/' + action, {
     method: 'POST', body: JSON.stringify({ document, ...args }), headers: {
-      'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', 'Cf-Access-Jwt-Assertion': jwt,
+      'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt),
     },
   });
   const editThroughMcp = async args => {
     const send = async input => {
       const response = await authoring.fetch(backoffice + '/mcp/cms', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Cf-Access-Jwt-Assertion': editor },
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...signedIn(editor, 'bearer') },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cms_v1_draft', arguments: { document, ...input } } }),
       });
       assert.equal(response.status, 200);
@@ -44,7 +44,7 @@ test('a visual draft saves its media with the text and only the published revisi
 
   const image = await readFile(new URL('../assets/hero/editorial/home-wide.f1c7605de7cc.webp', import.meta.url));
   const video = await readFile(new URL('../assets/hero/editorial/home.dd5793f1f454.mp4', import.meta.url));
-  // Access and role checks can respond before the client finishes sending a
+  // Sign-in and role checks can respond before the client finishes sending a
   // file. Keep those requests bodyless and exercise actual transfer below.
   const noMedia = new Uint8Array();
   assert.equal((await upload('image', noMedia, 'image/webp')).status, 401);
@@ -56,7 +56,7 @@ test('a visual draft saves its media with the text and only the published revisi
   const publicPath = '/cms-media/';
   assert.equal((await website.fetch(company + publicPath + imageKey)).status, 404);
   assert.equal((await authoring.fetch(backoffice + privatePath + imageKey)).status, 401);
-  const preview = await authoring.fetch(backoffice + privatePath + imageKey, { headers: { 'Cf-Access-Jwt-Assertion': editor } });
+  const preview = await authoring.fetch(backoffice + privatePath + imageKey, { headers: signedIn(editor) });
   assert.equal(preview.status, 200);
   assert.equal(preview.headers.get('Cache-Control'), 'private, no-store');
   assert.deepEqual(Buffer.from(await preview.arrayBuffer()), image);
@@ -96,16 +96,19 @@ test('a visual draft saves its media with the text and only the published revisi
 });
 
 test('signed website CMS roles confirm exact revisions across the Worker API, MCP and public D1 readers', { timeout: 30000 }, async t => {
-  const { workers, issueJwt } = await startWorkers(t);
-  const [editor, publisher, otherPublisher, salesOnly, dashboard] = await Promise.all([
+  const { workers, issueJwt, authy } = await startWorkers(t);
+  const [editor, publisher, otherPublisher, salesOnly, otherClient, revokedEditor] = await Promise.all([
     issueJwt('site-editor'), issueJwt('site-publisher'), issueJwt('other-publisher'), issueJwt('sales-only'),
-    issueJwt('site-editor', { audience: 'dashboard-fixture' }),
+    // A valid Authy token for another relying party.
+    issueJwt('site-editor', { audience: '99999999-2222-4333-8444-555555555555' }),
+    // A second sign-in by the editor; RS256 is deterministic, so it needs its own claim.
+    issueJwt('site-editor', { sid: 'second-session' }),
   ]);
   const post = (path, body, jwt, { host = backoffice, worker = 'authoring', mode, headers = {} } = {}) => workers.get(worker).fetch(host + path, {
     method: 'POST', redirect: 'manual', body: typeof body === 'string' ? body : JSON.stringify(body),
     headers: {
       'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware',
-      ...(jwt && { 'Cf-Access-Jwt-Assertion': jwt }), ...(mode && { 'X-Fixture-Mode': mode }), ...headers,
+      ...signedIn(jwt, path === '/mcp/cms' ? 'bearer' : 'cookie'), ...(mode && { 'X-Fixture-Mode': mode }), ...headers,
     },
   });
   const rawApi = (action, args, actor, options) => post('/api/cms/v1/' + action, { document, ...args }, actor, options);
@@ -153,8 +156,32 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   };
 
   await expectCode(api('read', {}, null, {}, 401), 'sign_in_required');
-  await expectCode(api('read', {}, dashboard, {}, 401), 'sign_in_required');
+  await expectCode(api('read', {}, otherClient, {}, 401), 'sign_in_required');
   await expectCode(api('read', {}, salesOnly, {}, 403), 'forbidden');
+  // Editors are not on the sales list: the CMS admits them by subject, and only the
+  // API and MCP clients it admits are introspected at Authy on every request.
+  assert.equal((await api('read', {}, editor)).version, null);
+  assert.equal((await rpc('tools/list', {}, editor)).status, 200);
+  assert.deepEqual(authy.introspections.slice(-2), [editor, editor]);
+  await api('read', {}, revokedEditor);
+  authy.revoked.add(revokedEditor);
+  await expectCode(api('read', {}, revokedEditor, {}, 401), 'sign_in_required');
+  assert.equal((await rpc('tools/list', {}, revokedEditor)).status, 401);
+  authy.offline = true;
+  await expectCode(api('read', {}, editor, {}, 503), 'sign_in_unavailable');
+  authy.offline = false;
+  // A page load without a session goes to sign-in; a signed-in person without a CMS
+  // role sees the no-access page instead of the editor.
+  const cmsPage = (jwt, headers = { Accept: 'text/html', 'Sec-Fetch-Dest': 'document' }) => workers.get('authoring').fetch(backoffice + '/backoffice/cms/', {
+    redirect: 'manual', headers: { ...headers, ...signedIn(jwt) },
+  });
+  const signIn = await cmsPage(null);
+  assert.equal(signIn.status, 303);
+  assert.equal(signIn.headers.get('Location'), '/auth/sign-in?return=%2Fbackoffice%2Fcms%2F');
+  assert.equal((await cmsPage(null, { 'Sec-Fetch-Dest': 'iframe' })).status, 401);
+  const noAccess = await cmsPage(salesOnly);
+  assert.equal(noAccess.status, 403);
+  assert.match(await noAccess.text(), /No access to backoffice/);
   await expectCode(api('read', {}, editor, { host: 'https://demos.mrsoftware.dk' }, 404), 'unknown_operation');
   await expectCode(api('read', {}, editor, { mode: 'disabled' }, 404), 'unknown_operation');
   await expectCode(api('read', {}, editor, { mode: 'offline' }, 503), 'store_unavailable');
@@ -260,7 +287,7 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   assert.equal(state.draft.content.da.heading, 'Kun kladde');
   assert.equal(state.draft.info.parent, second.revision);
   assert.deepEqual(state.audit.slice(-2).map(({ action, actor }) => ({ action, actor })), [
-    { action: 'rollback', actor: 'site-publisher' }, { action: 'withdraw', actor: 'site-publisher' },
+    { action: 'rollback', actor: subjects['site-publisher'] }, { action: 'withdraw', actor: subjects['site-publisher'] },
   ]);
 
   const concurrent = await Promise.all([
@@ -303,7 +330,9 @@ test('translation suggestions share API and MCP permissions and rollback reads t
   const requests = [];
   let available = true;
   const { workers, issueJwt } = await startWorkers(t, { translator: async request => {
-    assert.equal(request.headers.get('Cf-Access-Jwt-Assertion'), null);
+    // The editor's session never travels to the translation service.
+    assert.equal(request.headers.get('Cookie'), null);
+    assert.doesNotMatch(request.headers.get('Authorization') ?? '', /\./);
     requests.push(await request.json());
     return available ? Response.json({ translations: ['A saved translation'] }) : new Response(null, { status: 503 });
   } });
@@ -313,7 +342,7 @@ test('translation suggestions share API and MCP permissions and rollback reads t
     method: 'POST', body: JSON.stringify(body),
     headers: {
       'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware',
-      'Cf-Access-Jwt-Assertion': actor, ...(mode && { 'X-Fixture-Mode': mode }),
+      ...signedIn(actor, path === '/mcp/cms' ? 'bearer' : 'cookie'), ...(mode && { 'X-Fixture-Mode': mode }),
     },
   });
   const api = async (action, args = {}, actor = editor, { status = 200, mode } = {}) => {
@@ -402,7 +431,7 @@ test('Choices uses the Boney template on both existing routes through the same A
     const body = { document: page, ...args };
     const isMcp = transport === 'mcp';
     const response = await authoring.fetch(backoffice + (isMcp ? '/mcp/cms' : `/api/cms/v1/${operation}`), {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', 'Cf-Access-Jwt-Assertion': actor },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(actor, isMcp ? 'bearer' : 'cookie') },
       body: JSON.stringify(isMcp ? { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: `cms_v1_${operation}`, arguments: body } } : body),
     });
     const result = await response.json();
@@ -494,12 +523,12 @@ test('the private queue tool requires confirmation and previews only the origina
   const worker = workers.get('authoring');
   const editor = await issueJwt('site-editor');
   const publisher = await issueJwt('site-publisher');
-  const headers = token => ({ 'Cf-Access-Jwt-Assertion': token, 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' });
+  const headers = (token, transport) => ({ ...signedIn(token, transport), 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' });
   const api = (action, input, actor = editor) => worker.fetch(backoffice + '/api/cms/v1/' + action, {
     method: 'POST', headers: headers(actor), body: JSON.stringify(input),
   });
   const mcp = async (action, args) => {
-    const response = await worker.fetch(backoffice + '/mcp/cms', { method: 'POST', headers: headers(editor), body: JSON.stringify({
+    const response = await worker.fetch(backoffice + '/mcp/cms', { method: 'POST', headers: headers(editor, 'bearer'), body: JSON.stringify({
       jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cms_v1_' + action, arguments: args },
     }) });
     return JSON.parse((await response.json()).result.content[0].text);

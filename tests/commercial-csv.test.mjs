@@ -55,9 +55,9 @@ test('leads.csv validates like the search and never turns a failing register int
   assert.equal(response.body.error, 'The company register did not answer. Try again in a moment.');
 });
 
-test('customers.csv needs Access and lists CVR, contacts and record links', async t => {
+test('customers.csv needs a sign-in and lists CVR, contacts and record links', async t => {
   const harness = await createCommercialHarness(t);
-  assert.equal((await harness.call('GET', '/api/backoffice/customers.csv', undefined, { omitHeaders: ['Cf-Access-Jwt-Assertion'] })).status, 401);
+  assert.equal((await harness.call('GET', '/api/backoffice/customers.csv', undefined, { omitHeaders: ['Authorization'] })).status, 401);
   const { customer } = (await harness.call('POST', '/api/backoffice/leads', { cvr: '23456789', product: 'workslip', nextFollowUp: '2030-11-20' })).body;
   await harness.call('POST', '/api/backoffice/customers', { name: '=Formula Ltd', contacts: [{ name: 'Ana', email: 'ana@example.test', phone: '' }, { name: 'Bo', email: '', phone: '+45 1' }], notes: 'Line one\nline two' });
   const { response, text } = await download(harness, '/api/backoffice/customers.csv');

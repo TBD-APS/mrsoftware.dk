@@ -1,4 +1,4 @@
-// Isolated contexts use real dashboard code and synthetic Access credentials on
+// Isolated contexts use real dashboard code and synthetic Authy sign-ins on
 // loopback. Production credentials and ChatGPT sessions are never used.
 export async function prepareContext(context, base, { signedIn = true, tagChoice = 'necessary' } = {}) {
   const port = new URL(base).port;

@@ -1,4 +1,4 @@
-import { ApiError } from './api.mjs';
+import { ApiError, sessionFetch } from './api.mjs';
 
 const textFields = {
   'home-hero': [
@@ -44,7 +44,7 @@ export async function uploadInlineMedia(entry, kind, file) {
   if (file.size > limit[kind] * 1024 ** 2) throw new ApiError('', 413, 'media_too_large');
   let response;
   try {
-    response = await fetch(previewMediaPath + entry + '/' + kind, {
+    response = await sessionFetch(previewMediaPath + entry + '/' + kind, {
       method: 'POST', credentials: 'same-origin', body: file, signal: AbortSignal.timeout(120_000),
       headers: { 'Content-Type': file.type, 'X-Requested-With': 'MRSoftware', 'X-Upload-Length': String(file.size) },
     });

@@ -94,7 +94,7 @@ test('readiness still rejects other injected dependencies and an unavailable Web
   await assert.rejects(readiness((url, options) => withEdgeScript(app, url, options, '<script type="module" src="/.webmcp/bridge.js"></script>', 404)));
 });
 
-test('readiness accepts Cloudflare Access relative return paths while rejecting off-host returns', async t => {
+test('during cutover readiness accepts the legacy Cloudflare Access login with relative return paths while rejecting off-host returns', async t => {
   const app = await productionCommercial(t);
   const request = returnTo => (url, options) => {
     if (!url.startsWith('https://backoffice.mrsoftware.dk/')) return app.mf.dispatchFetch(url, options);
@@ -108,4 +108,39 @@ test('readiness accepts Cloudflare Access relative return paths while rejecting 
   assert.ok(protectedPaths.includes('/api/backoffice/feature-flags'));
   assert.ok(protectedPaths.includes('/api/backoffice/session'));
   for (const returnTo of ['https://wrong.example.test/', '//wrong.example.test/', 'javascript:alert(1)']) await assert.rejects(readiness(request(returnTo)), /wrong-host return address/);
+});
+
+test('readiness accepts the backoffice Authy sign-in redirect from the real Worker and rejects foreign or off-host sign-ins', async t => {
+  const app = await productionCommercial(t);
+  // A browser page load: the bundled Worker answers with its own same-origin sign-in.
+  const pageLoads = [];
+  const receipt = await readiness(async (url, options) => {
+    if (!url.startsWith('https://backoffice.mrsoftware.dk/')) return app.mf.dispatchFetch(url, options);
+    const response = await app.mf.dispatchFetch(url, { ...options, headers: { ...options.headers, Accept: 'text/html', 'Sec-Fetch-Dest': 'document' } });
+    if (response.status === 303) pageLoads.push([new URL(url).pathname, response.headers.get('Location')]);
+    return response;
+  });
+  assert.deepEqual(pageLoads.find(([path]) => path === '/backoffice/'), ['/backoffice/', '/auth/sign-in?return=%2Fbackoffice%2F']);
+  assert.ok(pageLoads.some(([path]) => path === '/backoffice/feature-flags/'));
+  assert.ok(pageLoads.every(([, location]) => location.startsWith('/auth/sign-in?return=%2Fbackoffice')));
+  assert.ok(receipt.some(item => item.url === 'https://backoffice.mrsoftware.dk/api/backoffice/session' && item.status === 401));
+  const redirect = location => (url, options) => {
+    if (!url.startsWith('https://backoffice.mrsoftware.dk/')) return app.mf.dispatchFetch(url, options);
+    return new Response(null, { status: 303, headers: { Location: location, 'Cache-Control': 'private, no-store' } });
+  };
+  await readiness(redirect('https://backoffice.mrsoftware.dk/auth/sign-in?return=%2Fbackoffice%2Fyoutube%2F'));
+  for (const [location, message] of [
+    ['/auth/sign-in?return=https%3A%2F%2Fwrong.example.test%2F', /wrong-host return address/],
+    ['/auth/sign-in?return=%2F%2Fwrong.example.test%2F', /wrong-host return address/],
+    ['https://wrong.example.test/auth/sign-in?return=%2Fbackoffice%2F', /not the backoffice Authy sign-in/],
+    ['//wrong.example.test/auth/sign-in', /not the backoffice Authy sign-in/],
+    ['http://backoffice.mrsoftware.dk/auth/sign-in', /not the backoffice Authy sign-in/],
+    ['https://authy.mrsoftware.dk/authorize?client_id=synthetic', /not the backoffice Authy sign-in/],
+    ['/auth/signed-out', /not the backoffice Authy sign-in/],
+    ['https://user:secret@backoffice.mrsoftware.dk/auth/sign-in', /carries credentials/],
+  ]) await assert.rejects(readiness(redirect(location)), message, location);
+  const cached = (url, options) => url.startsWith('https://backoffice.mrsoftware.dk/')
+    ? new Response(null, { status: 303, headers: { Location: '/auth/sign-in?return=%2Fbackoffice%2F', 'Cache-Control': 'public, max-age=60' } })
+    : app.mf.dispatchFetch(url, options);
+  await assert.rejects(readiness(cached), /must not be cached/);
 });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApplication } from '../commercial/server/application.mjs';
-import { createCommercialHarness, customerInput, enquiryInput, opportunityInput, quoteInput } from './helpers/commercial.mjs';
+import { createCommercialHarness, customerInput, enquiryInput, opportunityInput, owner, ownerSubject, quoteInput, testSubject } from './helpers/commercial.mjs';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const addCustomer = async h => {
@@ -34,13 +34,38 @@ test('Public catalogue supplies initial DKK quote guidance through real D1', asy
   assert.deepEqual(catalog.demos.map(demo => demo.id), ['workslip', 'tradey', 'shippy']);
 });
 
-test('Private API and HTML require the private host, configured identity and allowed email', async t => {
+test('Private API and HTML require the private host, configured identity and an approved person', async t => {
   const h = await createCommercialHarness(t);
-  for (const path of ['/api/backoffice/session', '/api/backoffice/state', '/backoffice/', '/backoffice/index.html', '/_astro/private.js']) {
-    const denied = await h.request('GET', path, undefined, { host: h.env.BACKOFFICE_HOST, omitHeaders: ['Cf-Access-Jwt-Assertion'] });
+  for (const path of ['/api/backoffice/session', '/api/backoffice/state', '/backoffice/', '/backoffice/index.html']) {
+    const denied = await h.request('GET', path, undefined, { host: h.env.BACKOFFICE_HOST, omitHeaders: ['Authorization'] });
     assert.equal(denied.status, 401, path);
     noStore(denied);
+    for (const headers of [{ Authorization: 'Bearer forged' }, { Authorization: 'Basic synthetic-owner' }]) {
+      const forged = await h.request('GET', path, undefined, { host: h.env.BACKOFFICE_HOST, headers });
+      assert.equal(forged.status, 401, `${path} ${JSON.stringify(headers)}`);
+      noStore(forged);
+    }
   }
+  // A top-level page load goes to the backoffice's own Authy sign-in and comes back to
+  // the same page; scripts, frames and API clients keep the plain 401.
+  const pageLoad = { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' };
+  for (const [path, back] of [['/backoffice/', '/backoffice/'], ['/backoffice/index.html?view=today', '/backoffice/index.html?view=today']]) {
+    const redirected = await h.request('GET', path, undefined, { host: h.env.BACKOFFICE_HOST, omitHeaders: ['Authorization'], headers: pageLoad });
+    assert.equal(redirected.status, 303, path);
+    noStore(redirected);
+    const location = new URL(redirected.headers.get('Location'), `https://${h.env.BACKOFFICE_HOST}`);
+    assert.equal(location.origin, `https://${h.env.BACKOFFICE_HOST}`);
+    assert.equal(location.pathname, '/auth/sign-in');
+    assert.equal(location.searchParams.get('return'), back);
+  }
+  for (const [path, headers] of [['/api/backoffice/session', pageLoad], ['/backoffice/', { 'Sec-Fetch-Dest': 'iframe', Accept: 'text/html' }], ['/backoffice/', { 'Sec-Fetch-Dest': 'empty' }]]) {
+    assert.equal((await h.request('GET', path, undefined, { host: h.env.BACKOFFICE_HOST, omitHeaders: ['Authorization'], headers })).status, 401, path);
+  }
+  // Compiled page code and sign-in hold no records, so they load before sign-in on the
+  // private host only.
+  const code = await h.request('GET', '/_astro/private.js', undefined, { host: h.env.BACKOFFICE_HOST, omitHeaders: ['Authorization'] });
+  assert.equal(code.status, 200);
+  assert.equal(await code.text(), 'Static /_astro/private.js');
   for (const path of ['/api/backoffice/state', '/backoffice/', '/backoffice.html', '/%62ackoffice/', '/backoffice%2findex.html']) {
     const denied = await h.request('GET', path, undefined, { host: h.env.DEMO_HOST });
     assert.equal(denied.status, 404, path);
@@ -50,14 +75,30 @@ test('Private API and HTML require the private host, configured identity and all
   const session = await h.call('GET', '/api/backoffice/session');
   assert.deepEqual(session.body, { email: 'william@example.test', customerWorkspace: { applicationId: 'mrsoftware-website', organization: null, registeredClient: null } });
   noStore(session);
-  for (const setting of ['ACCESS_ISSUER', 'ACCESS_AUDIENCE', 'ALLOWED_EMAILS', 'BACKOFFICE_HOST']) {
-    const denied = await h.request('GET', '/api/backoffice/session', undefined, { env: { [setting]: '' } });
-    assert.ok([401, 404].includes(denied.status), setting);
+  for (const [setting, value] of [['AUTHY_CLIENT_ID', ''], ['AUTHY_CLIENT_ID', 'synthetic-client'], ['BACKOFFICE_PEOPLE', ''], ['BACKOFFICE_PEOPLE', 'william@example.test'], ['BACKOFFICE_HOST', '']]) {
+    const denied = await h.request('GET', '/api/backoffice/session', undefined, { env: { [setting]: value } });
+    assert.ok([401, 404].includes(denied.status), `${setting}=${value}`);
     noStore(denied);
   }
-  const disallowed = await createCommercialHarness(t, { verifyIdentity: async () => ({ sub: 'other', email: 'other@example.test' }) });
-  assert.equal((await disallowed.request('GET', '/api/backoffice/session')).status, 403);
-  assert.equal((await disallowed.request('GET', '/backoffice/')).status, 403);
+  // The email comes only from BACKOFFICE_PEOPLE: a valid sign-in for an unlisted subject
+  // is refused even when its claims name an approved email.
+  for (const identity of [{ sub: testSubject(2) }, { sub: testSubject(2), email: 'william@example.test' }]) {
+    const disallowed = await createCommercialHarness(t, { verifyIdentity: async () => identity });
+    const api = await disallowed.request('GET', '/api/backoffice/session');
+    assert.equal(api.status, 403);
+    noStore(api);
+    assert.equal((await disallowed.request('GET', '/backoffice/')).status, 403);
+    const page = await disallowed.request('GET', '/backoffice/', undefined, { headers: pageLoad });
+    assert.equal(page.status, 403);
+    assert.match(page.headers.get('Content-Type'), /^text\/html/);
+    assert.match(await page.text(), /No access to backoffice/);
+  }
+  for (const identity of [{ sub: 'synthetic-owner', email: 'william@example.test' }, { email: 'william@example.test' }, { sub: `${ownerSubject}x` }]) {
+    const malformed = await createCommercialHarness(t, { verifyIdentity: async () => identity });
+    assert.equal((await malformed.request('GET', '/api/backoffice/session')).status, 401, JSON.stringify(identity));
+  }
+  const upperCase = await createCommercialHarness(t, { verifyIdentity: async () => ({ sub: ownerSubject.toUpperCase() }) });
+  assert.equal((await upperCase.call('GET', '/api/backoffice/session')).body.email, 'william@example.test');
   const production = createApplication();
   const denied = await production.fetch(new Request('https://backoffice.mrsoftware.dk/api/backoffice/session'), { ...h.env, TEST_AUTH: true, AUTH_BYPASS: true });
   assert.equal(denied.status, 401);
@@ -165,7 +206,7 @@ test('Customers and opportunities persist with server ids, revisions and protect
   assert.equal(state.body.opportunities.length, 1);
   assert.equal(state.body.truncated, false);
   assert.equal(state.body.events.length, 3);
-  assert.deepEqual(state.body.events[0].actor, { sub: 'synthetic-owner', email: 'william@example.test' });
+  assert.deepEqual(state.body.events[0].actor, owner);
   assert.ok(state.body.events.every(event => event.recordId && event.recordType && event.operation));
   assert.equal((await h.call('GET', `/api/backoffice/customers/${crypto.randomUUID()}`)).status, 404);
   assert.equal((await h.call('POST', '/api/backoffice/opportunities', opportunityInput(crypto.randomUUID()))).status, 404);
@@ -435,7 +476,9 @@ test('Linked quotes require a classified product matching the package; standalon
 });
 
 test('Quote save retries are atomic, return the original quote and refuse changed terms', async t => {
-  const h = await createCommercialHarness(t, { verifyIdentity: async req => ({ sub: req.headers.get('Cf-Access-Jwt-Assertion'), email: 'william@example.test' }) });
+  const subjects = { 'Bearer synthetic-owner': ownerSubject, 'Bearer second-test-actor': testSubject(2) };
+  const h = await createCommercialHarness(t, { verifyIdentity: async req => subjects[req.headers.get('Authorization')] ? { sub: subjects[req.headers.get('Authorization')] } : null });
+  h.env.BACKOFFICE_PEOPLE = `${ownerSubject}=william@example.test,${testSubject(2)}=second@example.test`;
   const customer = await addCustomer(h);
   const input = quoteInput(customer.id);
   const post = (body, options) => h.call('POST', '/api/backoffice/quotes', body, options);
@@ -460,7 +503,7 @@ test('Quote save retries are atomic, return the original quote and refuse change
   assert.equal(next.status, 201);
   assert.notEqual(next.body.item.id, original.id);
   assert.equal(next.body.item.monthlyMinor, 77700);
-  const separateActor = await post(input, { headers: { 'Cf-Access-Jwt-Assertion': 'second-test-actor' } });
+  const separateActor = await post(input, { headers: { Authorization: 'Bearer second-test-actor' } });
   assert.equal(separateActor.status, 201);
   assert.notEqual(separateActor.body.item.id, original.id);
 });

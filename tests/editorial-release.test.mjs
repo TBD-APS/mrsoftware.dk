@@ -13,7 +13,11 @@ import { configureEditorialRelease, verifyEditorialUpload } from '../tools/edito
 const root = fileURLToPath(new URL('../', import.meta.url));
 const editorialId = '33333333-3333-4333-8333-333333333333';
 const salesId = '44444444-4444-4444-8444-444444444444';
-const accessId = '55555555-5555-4555-8555-555555555555';
+// Synthetic Authy client and Entra object IDs; they exist only in tests.
+const clientId = '55555555-5555-4555-8555-555555555555';
+const editorSubject = '66666666-6666-4666-8666-666666666661';
+const publisherSubject = '66666666-6666-4666-8666-666666666662';
+const authy = 'https://authy.mrsoftware.dk';
 const previous = '11111111-1111-4111-8111-111111111111';
 const next = '22222222-2222-4222-8222-222222222222';
 const editorial = { name: 'EDITORIAL_CMS', type: 'd1', id: editorialId };
@@ -21,21 +25,27 @@ const secret = { name: 'CMS_CONFIRMATION_KEY', type: 'secret_text' };
 const translationOrigin = 'https://translation.example.test';
 const translationSecret = { name: 'CMS_TRANSLATION_TOKEN', type: 'secret_text' };
 const env = {
-  GITHUB_ACTIONS: 'true', GITHUB_SHA: 'a'.repeat(40), APP_VERSION: '1.2.3', DASHBOARD_SNAPSHOT_DIR: '/synthetic/only',
+  GITHUB_ACTIONS: 'true', GITHUB_SHA: 'a'.repeat(40), APP_VERSION: '1.2.3', DASHBOARD_SNAPSHOT_DIR: '/synthetic/only', DASHBOARD_AUTHY_CLIENT_ID: '99999999-8888-4777-8666-555555555555',
   CLOUDFLARE_ACCOUNT_ID: commercialAccount, CLOUDFLARE_API_TOKEN: 'synthetic-token',
-  COMMERCIAL_D1_DATABASE_ID: salesId, COMMERCIAL_ACCESS_APP_ID: accessId, COMMERCIAL_RELEASE_MODE: 'update',
-  COMMERCIAL_ACCESS_AUDIENCE: 'b'.repeat(64), COMMERCIAL_ACCESS_ISSUER: 'https://cms-fixture.cloudflareaccess.com',
-  COMMERCIAL_ALLOWED_EMAILS: 'owner@synthetic-company.dk',
+  COMMERCIAL_D1_DATABASE_ID: salesId, COMMERCIAL_RELEASE_MODE: 'update',
+  COMMERCIAL_AUTHY_CLIENT_ID: clientId, COMMERCIAL_BACKOFFICE_PEOPLE: `${editorSubject}=owner@synthetic-company.dk`,
 };
 const optIn = {
   ...env, EDITORIAL_CMS_D1_DATABASE_ID: editorialId, CMS_PUBLIC_ENABLED: 'true', CMS_BACKOFFICE_ENABLED: 'true',
-  CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true', CMS_EDITOR_SUBJECTS: 'site-editor', CMS_PUBLISHER_SUBJECTS: 'site-publisher',
+  CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true', CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: publisherSubject,
 };
 const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
 const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 
 function provider({ peer = [editorial], signingSecret = secret, translation = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
   return async (url, options) => {
+    // Authy's public discovery; the Cloudflare token never travels there.
+    if (url === `${authy}/.well-known/openid-configuration`) {
+      assert.equal(options.method, 'GET');
+      assert.equal(new Headers(options.headers).get('Authorization'), null);
+      return Response.json({ issuer: authy, authorization_endpoint: `${authy}/authorize`, token_endpoint: `${authy}/token`,
+        jwks_uri: `${authy}/.well-known/jwks.json`, code_challenge_methods_supported: ['S256'] });
+    }
     const target = new URL(url);
     assert.equal(target.origin, 'https://api.cloudflare.com');
     const endpoint = target.pathname.replace(`/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/`, '');
@@ -44,8 +54,6 @@ function provider({ peer = [editorial], signingSecret = secret, translation = fa
       [`d1/database/${editorialId}/query`]: [{ success: true, results: migrated ? [{ name: 'editorial_documents_v1' }] : [] }],
       [`d1/database/${salesId}`]: { uuid: salesId, name: 'mrsoftware-sales' },
       [`d1/database/${salesId}/query`]: [{ success: true, results: salesTables.map(name => ({ name })) }],
-      [`access/apps/${accessId}`]: { id: accessId, type: 'self_hosted', domain: 'backoffice.mrsoftware.dk', aud: env.COMMERCIAL_ACCESS_AUDIENCE },
-      [`access/apps/${accessId}/policies`]: [{ decision: 'allow', include: [{ email: { email: env.COMMERCIAL_ALLOWED_EMAILS } }] }],
       'workers/scripts/mrsoftware-commercial/settings': { bindings: [
         { name: 'DB', type: 'd1', id: salesId }, { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
         { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' }, ...(signingSecret ? [signingSecret] : []),
@@ -212,8 +220,8 @@ test('backoffice requires separately named subjects and references an existing s
     get() { assert.fail('The release must never read the secret value'); },
   });
   const config = await configure.private(settings, provider({ peer: [] }));
-  assert.equal(config.vars.CMS_EDITOR_SUBJECTS, 'site-editor');
-  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, 'site-publisher');
+  assert.equal(config.vars.CMS_EDITOR_SUBJECTS, editorSubject);
+  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, publisherSubject);
   assert.deepEqual(config.secrets, { required: ['CMS_CONFIRMATION_KEY'] });
   assert.equal(config.vars.CMS_CONFIRMATION_KEY, undefined);
   assert.equal((await configure.public(optIn, provider())).secrets, undefined);
@@ -367,7 +375,7 @@ test('CMS and Authy coexist without copying either private key into Worker vars'
   const config = await configure.private(settings, provider());
   assert.deepEqual(config.d1_databases.map(binding => binding.binding), ['DB', 'EDITORIAL_CMS']);
   assert.equal(config.vars.CMS_AUTHORING_ENABLED, 'true');
-  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, 'site-publisher');
+  assert.equal(config.vars.CMS_PUBLISHER_SUBJECTS, publisherSubject);
   assert.equal(config.vars.AUTHY_FEATURE_CLIENT_ID, fixture.settings.AUTHY_FEATURE_CLIENT_ID);
   assert.equal(config.vars.AUTHY_FEATURE_CONNECTION_ID, fixture.settings.AUTHY_FEATURE_CONNECTION_ID);
   assert.equal(config.vars.AUTHY_FEATURE_PRIVATE_JWK, undefined);
