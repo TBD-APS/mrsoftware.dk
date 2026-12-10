@@ -616,15 +616,18 @@ test('Visitors can meet the team from a product page in either language', async 
     await prepareContext(context, app.base);
     const visitor = await context.newPage();
     for (const [language, label, action] of [
-      ['', 'About MR Software', 'Talk to Rasmus and William'],
-      ['/da', 'Om MR Software', 'Tal med Rasmus og William'],
+      ['', 'About MR Software', 'Talk to the team'],
+      ['/da', 'Om MR Software', 'Tal med holdet'],
     ]) {
       const base = publicBase(app.base);
       await visitor.goto(new URL(language + '/products/workslip/', base).href);
       await visitor.getByRole('link', { name: label, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
       const team = visitor.locator('#who');
-      await expect(team.getByRole('heading', { level: 3 })).toHaveText(['Rasmus', 'William']);
+      await expect(team.getByRole('heading', { level: 3 })).toHaveText(['Rasmus', 'Mahad', 'William']);
+      await expect(team.locator('[data-cms-field=team-mahad-role]')).toHaveText(language ? 'Medstifter · Systemarkitektur' : 'Co-founder · Systems architecture');
+      await expect(team.locator('[data-cms-field=team-william-role]')).toHaveText(language ? 'Design og indhold' : 'Design and content');
+      expect(await visitor.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       await team.getByRole('link', { name: action, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/contact/', base).href);
     }

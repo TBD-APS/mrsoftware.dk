@@ -4,8 +4,8 @@ import { prepareContext } from './fixtures.mjs';
 
 const publicBase = app => app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 const pages = [
-  { path: '', team: 'Meet Rasmus and William' },
-  { path: 'da/', team: 'Mød Rasmus og William' },
+  { path: '', team: 'Meet the team' },
+  { path: 'da/', team: 'Mød holdet' },
 ];
 
 // The story gallery loads its script as the visitor nears it. The page must already hold the gallery's
