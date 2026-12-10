@@ -1,7 +1,7 @@
 # Newsletter workspace
 
-The private workspace at `/backoffice/newsletter/` uses the same exact-host
-Cloudflare Access and Worker allowlist as Sales. Drafts, text previews, approval,
+The private workspace at `/backoffice/newsletter/` uses the same Authy sign-in
+and Worker list of people as the rest of backoffice. Drafts, text previews, approval,
 downloads and subscriber records are independent of delivery. Apply the reviewed
 `commercial/migrations/0004_newsletter.sql` to the existing commercial D1 binding
 along the approved release path, before rolling the Worker that needs the tables.

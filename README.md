@@ -5,13 +5,15 @@ Search metadata, Lighthouse budgets and Google account setup are described in th
 
 The public demo/pricing app and private website backoffice have a
 [local preview and guarded release guide](docs/operations/commercial-release.md).
+People sign in to backoffice.mrsoftware.dk through Authy; see
+[Signing in to backoffice with Authy](docs/operations/backoffice-authy-sign-in.md).
 Run `npm run preview:commercial` for loopback demo, pricing, CMS and feature flag URLs.
 Production release remains a separate approved action. The company sitemap
 and robots file are described in
 [docs/operations/sitemap.md](docs/operations/sitemap.md).
 
 Company site for MR Software. Public pages are static HTML. A Cloudflare Worker
-serves the sitemap, robots file and the Access-protected development views.
+serves the sitemap, robots file and the signed-in development views.
 The public demos and the sales workspace are a separate Worker.
 
 ## Pages
@@ -35,13 +37,13 @@ The public demos and the sales workspace are a separate Worker.
 
 The [locale route catalogue](data/locales/pages.json) maps each English page to
 its Danish counterpart. Build-generated report downloads are listed on the
-report page itself. The Access-protected dashboard is not part of the public
+report page itself. The signed-in dashboard is not part of the public
 page catalogue.
 
 ## Folders
 
 - `backoffice/` — local link editor. It is not part of the public upload.
-- `dashboard/` — development views on dashboard.mrsoftware.dk, behind Cloudflare Access.
+- `dashboard/` — development views on dashboard.mrsoftware.dk, signed in through Authy.
 - `commercial/` — public demos and the sales workspace. Releasing them is a separate action.
 - `tools/` — build, test and release scripts.
 - `tests/` — Node and Playwright checks.
@@ -189,15 +191,17 @@ resuming it.
 
 ## Development overview on dashboard.mrsoftware.dk
 
-The existing dashboard hostname serves this site's homepage behind Cloudflare
-Access. On that hostname only, the homepage places a first-party development
+The existing dashboard hostname serves this site's homepage behind an Authy
+sign-in ([how it works](docs/operations/backoffice-authy-sign-in.md#the-development-dashboard)).
+On that hostname only, the homepage places a first-party development
 overview in an iframe above the company information. The three view
 addresses are `?development=tasks`, `?development=mr-saasy` and
 `?development=tradey`. Browser Back and reload preserve the selected view.
 
 The frame and its scripts use `/_development/` on the dashboard hostname. The
-Worker verifies the existing Access application's JWT signature, issuer,
-audience and expiry. No ChatGPT sign-in is required. Other hostnames, including
+Worker checks every request on that hostname: the Authy token's signature,
+issuer, audience (the dashboard's own Authy client) and expiry, and asks Authy
+whether the sign-in is still active. No ChatGPT sign-in is required. Other hostnames, including
 Workers preview URLs, cannot serve these views. Private responses use no-store.
 
 Task data and graph snapshots must stay outside this public repository. Before
@@ -209,10 +213,11 @@ uploaded as a static asset. Upload fails if the source is absent or incomplete.
 
 Run `npm ci` and `npm test` before pushing. The gate covers desktop and
 phone navigation, deep links, tap sizes, layout, the public homepage and the
-sign-in behavior. Tests render the real child application with synthetic Access
-credentials on loopback. CI uses synthetic task/graph data; setting
+sign-in behavior. Tests render the real child application with synthetic Authy
+sign-ins on loopback. CI uses synthetic task/graph data; setting
 `DASHBOARD_SNAPSHOT_DIR` runs browser tests against the reviewed private snapshot.
-Worker tests reject forged, expired and incorrectly scoped JWTs and public hosts.
+Worker tests reject forged, expired, revoked and incorrectly scoped tokens,
+Cloudflare Access assertions and public hosts.
 The report is `.ux-gate/report/index.html` and is also retained in CI.
 
 ## Public product roadmap
@@ -266,6 +271,6 @@ The seven archived rows reconciled during the repository rename are recorded
 with immutable source references in [the sync review](docs/qa/roadmap-sync-2026-12-03.md).
 
 The [Authy customer-module contract](docs/customer-modules.md) controls optional
-Backoffice newsletter delivery through the published Boney SDK. Native Access,
+Backoffice newsletter delivery through the published Boney SDK. Backoffice sign-in,
 drafts, consent records and public unsubscribe remain available independently.
 Source adoption does not activate a production customer connection.

@@ -8,7 +8,7 @@ connection `elevenlabs-main`. Payload/query fields cannot change that scope.
 
 Only this exact route on `mrsoftware.dk` accepts POST JSON. Dashboard, preview
 and other hosts return 404 on it. GET returns 405, never a list of recordings.
-Company pages and Cloudflare Access verification retain their existing handlers.
+Company pages and backoffice sign-in retain their existing handlers.
 
 ## Activation
 
