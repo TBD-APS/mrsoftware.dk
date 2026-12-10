@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readHeroDom } from './helpers/editorial-hero-dom.mjs';
 import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading, signedIn, subjects } from './helpers/editorial-runtime.mjs';
 
 async function startWorkers(t, options) { return startEditorialRuntime(t, options); }
@@ -140,10 +141,9 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
       assert.equal(result.status, 200);
       assert.equal(result.headers.get('Cache-Control'), 'no-store');
       assert.equal(result.headers.get('X-Cms-Home-Revision'), revision);
-      const html = await result.text();
       const expected = locale === 'da' ? heading : baseline.en.heading;
-      assert.ok(html.includes(`<h1 id="hero-heading"><span>${expected}</span> <em>${baseline[locale].emphasis}</em></h1>`));
-      assert.ok(html.includes(`href="${baseline[locale].cta.path}">${baseline[locale].cta.label}</a>`));
+      const { emphasis, cta } = baseline[locale];
+      assert.deepEqual(readHeroDom(await result.text()), { heading: expected, emphasis, cta });
     }
   };
   const draftArgs = (version, key, content) => ({ expectedVersion: version, idempotencyKey: key, content });
