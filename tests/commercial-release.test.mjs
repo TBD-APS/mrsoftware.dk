@@ -551,3 +551,19 @@ test('normal commercial version uploads put Authy private material only in an ep
   await assert.rejects(deployCommercial(env, f.deps), /No automatic retry/);
   await assert.rejects(readFile(f.deps.configPath + '.media-secrets.json'), /ENOENT/);
 });
+
+test('the protected release keeps Platform CMS off unless the exact update settings are supplied', async () => {
+  const { commercialSettings } = await import('../tools/commercial-release-config.mjs');
+  const { settings } = await import('./helpers/platform-cms-fixture.mjs');
+  assert.equal(commercialSettings(releaseEnv).platformVars, null);
+  const review = { ...releaseEnv, ...settings, COMMERCIAL_RELEASE_MODE: 'update' };
+  assert.deepEqual(commercialSettings(review).platformVars, settings);
+  for (const change of [
+    { PLATFORM_CMS_AUTHY_CLIENT_ID: clientId },
+    { PLATFORM_CMS_INSTALLATION_ID: '' },
+    { PLATFORM_CMS_ORGANIZATION_ID: '' },
+    { PLATFORM_CMS_CATALOGUE_VERSION: 'a' },
+    { COMMERCIAL_RELEASE_MODE: 'initial' },
+  ]) assert.throws(() => commercialSettings({ ...review, ...change }), /Platform CMS/);
+  assert.equal(commercialSettings({ ...review, PLATFORM_CMS_ENABLED: 'false' }).platformVars, null);
+});

@@ -18,7 +18,10 @@ const error = (code, status) => json({ error: { code } }, status);
 const defaultAuthy = authyAdapter();
 const pilotDocument = 'home-page';
 
-function settings(env) {
+export const platformCmsBindings = Object.freeze(['PLATFORM_CMS_ENABLED', 'PLATFORM_CMS_AUTHY_CLIENT_ID',
+  'PLATFORM_CMS_ORGANIZATION_ID', 'PLATFORM_CMS_INSTALLATION_ID', 'PLATFORM_CMS_CATALOGUE_VERSION']);
+
+export function platformCmsSettings(env) {
   const { PLATFORM_CMS_AUTHY_CLIENT_ID: clientId, PLATFORM_CMS_ORGANIZATION_ID: organizationId,
     PLATFORM_CMS_INSTALLATION_ID: installationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogueVersion } = env;
   if (env.PLATFORM_CMS_ENABLED !== 'true' || !uuid(clientId) || !uuid(organizationId) || !uuid(installationId) ||
@@ -29,7 +32,7 @@ function settings(env) {
 
 const scopedSignIn = createAuthySite({
   name: 'Platform CMS', home: pilotPage, returnPattern: /^\/backoffice\/cms\/platform\/$/,
-  settings, cookies, pathPrefix: authPrefix,
+  settings: platformCmsSettings, cookies, pathPrefix: authPrefix,
 });
 
 class CmsProblem extends Error {
@@ -71,7 +74,7 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
     if (!page && !api && !signIn) return next(request, env, context);
     if (url.origin !== origin || env?.BACKOFFICE_HOST !== url.host) return error('unknown_operation', 404);
     if (env.PLATFORM_CMS_ENABLED !== 'true') return error('unknown_operation', 404);
-    const config = settings(env);
+    const config = platformCmsSettings(env);
     if (!config) return error('platform_cms_unavailable', 503);
     if (signIn) return scopedSignIn.handleAuthRoute(request, url, url.pathname, env, authy);
     if ((page && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST'))
