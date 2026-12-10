@@ -1,0 +1,141 @@
+import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '../commercial/server/identity.mjs';
+import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
+import { HttpError, readJson } from '../commercial/server/validation.mjs';
+
+export const pilotPage = '/backoffice/cms/platform/';
+const privateOrigin = 'https://backoffice.mrsoftware.dk';
+const platformOrigin = 'https://api.mrsoftware.dk';
+const apiPrefix = '/api/cms/platform/';
+const authPrefix = '/auth/platform-cms';
+const cookies = { session: '__Host-mr-platform-cms', refresh: '__Host-mr-platform-cms-refresh', login: '__Host-mr-platform-cms-login' };
+const hex = /^[a-f0-9]{64}$/;
+const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000';
+const exact = (a, b) => a && a.organizationId === b.organizationId && a.applicationId === b.applicationId && a.installationId === b.installationId;
+const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Robots-Tag': 'noindex, nofollow' };
+const json = (body, status = 200) => Response.json(body, { status, headers });
+const error = (code, status) => json({ error: { code } }, status);
+const defaultAuthy = authyAdapter();
+const pilotDocument = 'home-page';
+
+export const platformCmsBindings = Object.freeze(['PLATFORM_CMS_ENABLED', 'PLATFORM_CMS_AUTHY_CLIENT_ID',
+  'PLATFORM_CMS_ORGANIZATION_ID', 'PLATFORM_CMS_INSTALLATION_ID', 'PLATFORM_CMS_CATALOGUE_VERSION']);
+
+export function platformCmsSettings(env) {
+  const { PLATFORM_CMS_AUTHY_CLIENT_ID: clientId, PLATFORM_CMS_ORGANIZATION_ID: organizationId,
+    PLATFORM_CMS_INSTALLATION_ID: installationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogueVersion } = env;
+  if (env.PLATFORM_CMS_ENABLED !== 'true' || !uuid(clientId) || !uuid(organizationId) || !uuid(installationId) ||
+      !hex.test(catalogueVersion ?? '') || clientId === identitySettings(env)?.clientId || clientId === env.AUTHY_CLIENT_ID)
+    return null;
+  return { clientId, target: { organizationId, applicationId: 'website', installationId }, catalogueVersion };
+}
+
+const scopedSignIn = createAuthySite({
+  name: 'Platform CMS', home: pilotPage, returnPattern: /^\/backoffice\/cms\/platform\/$/,
+  settings: platformCmsSettings, cookies, pathPrefix: authPrefix,
+});
+
+class CmsProblem extends Error {
+  constructor(code, status) { super(code); this.code = code; this.status = status; }
+}
+
+const admittedCodes = new Map([
+  ['forbidden', 403], ['feature_disabled', 403], ['stale_catalogue', 409], ['catalogue_unavailable', 409],
+  ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
+  ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404],
+]);
+async function sendOperation(fetcher, operation, input, token, signal) {
+  const response = await fetcher(new URL('/api/cms/v2/' + operation, platformOrigin), {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (response.status === 401) throw new CmsProblem('sign_in_required', 401);
+  if (response.status === 403) throw new CmsProblem('forbidden', 403);
+  const type = response.headers.get('Content-Type');
+  if (response.redirected || !type?.startsWith('application/json')) throw new CmsProblem('platform_unavailable', 503);
+  let payload;
+  try { payload = await readJson(response, { limit: 1_048_576 }); }
+  catch { throw new CmsProblem('platform_unavailable', 503); }
+  if (!response.ok) {
+    const code = payload?.error?.code;
+    if (response.status === 413 && code === 'invalid_request') throw new CmsProblem('request_too_large', 413);
+    if (admittedCodes.get(code) === response.status) throw new CmsProblem(code, response.status);
+    throw new CmsProblem('platform_unavailable', 503);
+  }
+  return payload;
+}
+
+export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args), origin = privateOrigin } = {}) {
+  return async (request, env, context) => {
+    const url = new URL(request.url);
+    const page = [pilotPage, pilotPage.slice(0, -1), pilotPage + 'index.html'].includes(url.pathname);
+    const api = url.pathname.startsWith(apiPrefix);
+    const signIn = url.pathname.startsWith(authPrefix + '/');
+    if (!page && !api && !signIn) return next(request, env, context);
+    if (url.origin !== origin || env?.BACKOFFICE_HOST !== url.host) return error('unknown_operation', 404);
+    if (env.PLATFORM_CMS_ENABLED !== 'true') return error('unknown_operation', 404);
+    const config = platformCmsSettings(env);
+    if (!config) return error('platform_cms_unavailable', 503);
+    if (signIn) return scopedSignIn.handleAuthRoute(request, url, url.pathname, env, authy);
+    if ((page && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST'))
+      return error('method_not_allowed', 405);
+    if (api && (url.search || request.headers.get('Origin') !== origin ||
+      request.headers.get('X-Requested-With') !== 'MRSoftware' ||
+      request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'))
+      return error('forbidden', 403);
+
+    const token = readCookie(request, cookies.session);
+    try {
+      if (!token || !await authy.validate(token, config) || !await authy.active(token, config))
+        return page && wantsSignInPage(request, url.pathname) ? scopedSignIn.signInRedirect(url) : error('sign_in_required', 401);
+      if (page) {
+        const asset = await env.ASSETS?.fetch(new Request(new URL(pilotPage, origin), { method: request.method }));
+        if (!asset?.ok) return error('platform_cms_unavailable', 503);
+        const privateHeaders = new Headers(headers);
+        privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
+        privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
+      }
+
+      const operation = url.pathname.slice(apiPrefix.length);
+      if (!['open', 'draft', 'preview'].includes(operation)) return error('unknown_operation', 404);
+      const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
+      // Never rebind a page posted from an earlier org, installation, or release catalogue.
+      // Resolve an explicit mismatch before even calling the Platform API.
+      if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
+        return error('stale_installation', 409);
+      const call = (op, input) => sendOperation(fetcher, op, input, token, request.signal);
+      const directory = await call('sites', {});
+      if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
+      const matching = directory.sites.filter(site => exact(site?.target, config.target) && site?.domains?.includes('mrsoftware.dk'));
+      if (matching.length !== 1 || !matching[0].permissions?.includes('read')) return error('forbidden', 403);
+      const site = matching[0];
+      if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
+      const bound = { target: config.target, document: pilotDocument };
+      if (operation === 'open') {
+        const record = await call('read', bound);
+        if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
+        return json({
+          context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: 'mrsoftware.dk',
+          canEdit: site.permissions.includes('edit'), record,
+        });
+      }
+      if (operation === 'draft') {
+        if (!site.permissions.includes('edit')) return error('forbidden', 403);
+        if ((body.expectedVersion !== null && !uuid(body.expectedVersion)) || typeof body.idempotencyKey !== 'string' ||
+          !/^[-_a-zA-Z0-9]{8,100}$/.test(body.idempotencyKey) || body.content?.catalogueVersion !== config.catalogueVersion)
+          return error('invalid_request', 400);
+        return json(await call('draft', { ...bound, catalogueVersion: config.catalogueVersion,
+          expectedVersion: body.expectedVersion, idempotencyKey: body.idempotencyKey, content: body.content }));
+      }
+      if (!uuid(body.revision)) return error('invalid_request', 400);
+      return json(await call('preview', { ...bound, revision: body.revision }));
+    } catch (failure) {
+      if (failure instanceof CmsProblem) return error(failure.code, failure.status);
+      if (failure instanceof AuthyUnavailable) return error('authy_unavailable', 503);
+      if (failure instanceof HttpError) return error(failure.status === 413 ? 'request_too_large' : 'invalid_request', failure.status);
+      return error('platform_unavailable', 503);
+    }
+  };
+}

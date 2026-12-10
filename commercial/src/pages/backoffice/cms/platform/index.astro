@@ -1,0 +1,39 @@
+---
+import '../../../../styles/backoffice.css';
+import '../../../../styles/editorial.css';
+import platformScript from '../../../../scripts/platform-cms.mjs?url&no-inline';
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Webstedets kladde | Platform CMS</title>
+  </head>
+  <body class="editorial-page">
+    <a class="skip-link" href="#main">Spring til indhold</a>
+    <header class="workspace-header">
+      <a class="workspace-brand" href="/backoffice/cms/">Websted</a>
+      <span class="private-label">Privat kladde</span>
+      <a class="button secondary" href="/auth/platform-cms/sign-out">Log ud</a>
+    </header>
+    <main id="main" class="editorial-workspace" tabindex="-1">
+      <h1>Redigér forsiden</h1>
+      <p>Tekstkladder gemmes i Platform. Den offentlige side ændres ikke.</p>
+      <p id="cms-site" hidden></p>
+      <p id="cms-status" role="status">Slå JavaScript til for at åbne kladden.</p>
+      <p id="cms-error" role="alert" hidden></p>
+      <a id="cms-signin" href="/auth/platform-cms/sign-in" hidden>Log ind i Platform CMS igen</a>
+      <form id="cms-draft" class="editorial-card" hidden>
+        <div id="cms-fields"></div>
+        <button id="cms-save" type="submit" class="button primary">Gem og se kladde</button>
+      </form>
+      <section id="cms-preview" class="editorial-card" aria-labelledby="cms-preview-title" hidden>
+        <h2 id="cms-preview-title">Forhåndsvisning</h2>
+        <div id="cms-preview-value"></div>
+      </section>
+    </main>
+    <script is:inline type="module" src={platformScript}></script>
+  </body>
+</html>

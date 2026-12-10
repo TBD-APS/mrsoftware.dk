@@ -4,13 +4,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCommercialHarness, ownerSubject } from './commercial.mjs';
 import { withEditorialBackoffice } from '../../cms/editorial-backoffice.mjs';
+import { withPlatformCms } from '../../cms/platform-cms.mjs';
 
 const defaultRoot = fileURLToPath(new URL('../../.commercial-dist/', import.meta.url));
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 // Real application + real ephemeral D1. Identity substitution is confined to this
 // test helper; the production application has no test flag or header bypass.
-export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: ownerSubject }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, editorial = false, bindings = {}, assetOverrides = new Map(), authy } = {}) {
+export async function startCommercialSite({ root = defaultRoot, verifyIdentity = async () => ({ sub: ownerSubject }), cvrClient, firecrawlClient, inspectYouTube, mediaProvider, mediaStorage, clock, customerFeatureReader, newsletterSender, editorial = false, bindings = {}, assetOverrides = new Map(), authy, platformCms } = {}) {
   const cleanup = [];
   const harness = await createCommercialHarness({ after: callback => cleanup.push(callback) }, { verifyIdentity, customerFeatureReader, newsletterSender, editorial, legacySales: false, authy, ...(cvrClient ? { cvrClient } : {}), ...(firecrawlClient ? { firecrawlClient } : {}), ...(inspectYouTube ? { inspectYouTube } : {}), ...(mediaProvider ? { mediaProvider } : {}), ...(clock ? { clock } : {}) });
   const { app, env } = harness;
@@ -53,6 +54,7 @@ export async function startCommercialSite({ root = defaultRoot, verifyIdentity =
   env.DEMO_HOST = `127.0.0.1:${port}`;
   env.BACKOFFICE_HOST = `localhost:${port}`;
   if (editorial) dispatch = withEditorialBackoffice(dispatch, { siteOrigin: `http://${env.BACKOFFICE_HOST}`, authenticate: verifyIdentity });
+  if (platformCms) dispatch = withPlatformCms(dispatch, { ...platformCms, origin: `http://${env.BACKOFFICE_HOST}` });
   return {
     ...harness, assetOverrides, assets, port, address: server.address().address,
     base: `http://${env.DEMO_HOST}/`,

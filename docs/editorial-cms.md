@@ -100,3 +100,31 @@ Production sequence:
    on the serving private Worker. Check a mismatched editor, a stale draft,
    a repeated job, and unchanged public content. If it fails, release again
    with the queue flag off. The previously saved CMS revisions are untouched.
+
+## Platform CMS text pilot (SAS-735)
+
+This is a distinct, disabled-by-default draft path at
+`/backoffice/cms/platform/`. Existing v1 editor routes, public HTML, media,
+R2/D1 and release controls are unchanged. The website Worker acts as a
+same-origin client to the Platform CMS v2 API at `https://api.mrsoftware.dk`;
+it verifies a dedicated Authy session and never forwards the legacy access
+token, same-origin cookies, or caller-selected destination. Platform is the
+authority for live site permissions and `home-page` draft/preview operations.
+
+Enable only after Platform's private Cosmos deployment, live host and exact
+Authy/site/catalogue registration have been verified:
+
+- `PLATFORM_CMS_ENABLED=true`
+- `PLATFORM_CMS_AUTHY_CLIENT_ID`: dedicated Authy audience, using
+  `https://backoffice.mrsoftware.dk/auth/platform-cms/callback`.
+- `PLATFORM_CMS_ORGANIZATION_ID`, `PLATFORM_CMS_INSTALLATION_ID`: the
+  configured website deployment's verified Authy identifiers.
+- `PLATFORM_CMS_CATALOGUE_VERSION`: the approved 64-character catalogue hash
+  that belongs to this deployment. This is not a code revision, content
+  revision, or credential.
+
+The editor shows the exact site's installation and field catalogue. A stale
+tab cannot rebind unsaved text to a new organization, sibling site, or field
+catalogue. The pilot stores Danish and English text drafts and previews the
+saved revision. It cannot publish; leave the active v1 content and hero media
+intact until migration and rollback are proved per installation.
