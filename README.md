@@ -134,6 +134,34 @@ is not retried and is not rolled back. Inspect the provider before trying
 again. A rollback to the recorded prior version requires Rasmus's separate
 approval.
 
+### Reusing the PR test run
+
+A merged PR has already run `npm test` in `ux-gate.yml`. When the code on `main`
+is exactly the code that PR run tested, `main` does not run the same tests again.
+The release then goes from merge to live in about two minutes instead of about
+thirteen, and uses far fewer GitHub Actions minutes.
+
+1. After `npm test` passes on a PR, `ux-gate.yml` uploads a small artifact named
+   `mrsoftware-tested-tree-<tree>`. `<tree>` is the Git tree hash of the code the
+   run tested. A failed or cancelled test run uploads nothing.
+2. On `main`, `tools/release/pr-test-reuse.mjs` looks for that artifact under
+   `main`'s own tree. It reuses the run only when all of these hold:
+   - the run is a `pull_request` run of `ux-gate.yml` from this repository;
+   - the run finished, and every job in its latest attempt passed;
+   - the PR head commit has exactly `main`'s tree, so the code and workflow that
+     ran are the ones that landed;
+   - it is the newest `ux-gate.yml` run for that PR head.
+3. When the run is reused, the `validate` job in the deploy workflow skips
+   `npm ci` and `npm test`. It still checks first that Rasmus merged the exact
+   current `main`. The `ux-gate` run on `main` also skips its tests and passes,
+   so the shared commercial release still sees green `main` CI.
+
+Anything not proven runs the full tests as before. This includes a PR branch that
+was behind `main` when it merged, an expired artifact (kept 14 days) and any
+GitHub API error. The deploy job still builds the
+reports and translations for every release. The step summary of each `main` run
+says whether the tests ran or which PR run was reused.
+
 ### App release versions
 
 The website's production workflow computes an app version from Boney's pinned

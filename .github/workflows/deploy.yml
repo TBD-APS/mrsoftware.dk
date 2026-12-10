@@ -18,6 +18,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      # Reads the PR test run that already tested this tree (README, "Reusing the PR test run").
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,8 +35,15 @@ jobs:
         run: node tools/release-eligibility.mjs
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: npm ci --no-audit --no-fund
+      - name: Reuse the green PR test run that tested this exact tree
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/release/pr-test-reuse.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.reuse.outputs.reuse != 'true'
+        run: npm ci --no-audit --no-fund
       - name: Verify the release guards, Access boundary and synthetic browser journeys
+        if: steps.reuse.outputs.reuse != 'true'
         run: npm test
 
   deploy:
