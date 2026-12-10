@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { readHeroDom } from './helpers/editorial-hero-dom.mjs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
@@ -45,9 +46,8 @@ test('Worker previews and serves exact localized revisions, rolls back and falls
     const response = await send(route, { headers: { 'If-None-Match': '"static-version"' } });
     assert.equal(response.headers.get('X-Cms-Home-Revision'), first.revision);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
-    const html = await response.text();
-    assert.ok(html.includes(fixtures.hero[locale].heading));
-    assert.ok(html.includes(`href="${fixtures.hero[locale].cta.path}">${fixtures.hero[locale].cta.label}</a>`));
+    const { heading, emphasis, cta } = fixtures.hero[locale];
+    assert.deepEqual(readHeroDom(await response.text()), { heading, emphasis, cta });
   }
   const changed = {
     da: { ...fixtures.hero.da, heading: 'En nyere godkendt overskrift' },
