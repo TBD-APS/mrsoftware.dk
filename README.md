@@ -49,6 +49,33 @@ page catalogue.
 - `tests/` — Node and Playwright checks.
 - `docs/` — internal notes. `.assetsignore` keeps them off the public site.
 
+## Homepage company and supply-chain story
+
+The English source homepage introduces MR Software through three visual narratives.
+`#supply-chain-story` follows an illustrative request, offer, order, transport and
+field approval. `#foundation` shows how existing systems, Authy and the configured
+MR Software suite fit together, while `#who` introduces Rasmus, Mahad, William and
+the customer's decision-making role. The examples are not measured customer results;
+product availability and integrations still follow the agreed setup.
+
+- `index.html` owns the English copy, inline SVG scenes and all five story panels.
+  Keep the existing `#foundation`, `#who` and `#who-heading` anchors intact.
+- `css/supply-chain-story.css` contains the responsive diagrams, route controls,
+  company map and team illustrations. It uses the existing fonts and whitelabel
+  buttons and adds no external media requests.
+- `js/supply-chain-story.js` progressively turns the route labels into buttons.
+  It manages `aria-pressed`, visible panels and arrow, Home and End keys. Without
+  JavaScript, all five panels remain visible and no inactive buttons are rendered.
+- `data/locales/da-latest.json` supplies the Danish text. Generate `da/index.html`
+  with `npm run build:locales`; do not edit the generated page manually.
+- `tests/ux/supply-chain-story.pw.mjs` checks both languages, every step, keyboard
+  operation, the no-JavaScript fallback, browser errors, missing resources and
+  horizontal overflow at 375, 768, 1024 and 1440 pixels.
+
+Run `npm test` or the focused gate with
+`npx playwright test tests/ux/supply-chain-story.pw.mjs` before opening a website
+release pull request.
+
 ## Local development
 
 Use Node.js 22 (CI pins 22.23.5) and an installed Google Chrome for the
