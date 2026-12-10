@@ -11,7 +11,7 @@ for (const language of ['en', 'da']) {
       await prepareContext(context, app.base);
       await page.goto(base);
       await expect(page.locator('.company-jump-links a[href="#foundation"]')).toHaveText(language === 'da' ? 'Hvorfor vælge os?' : 'Why work with us?');
-      await expect(page.locator('.company-jump-links a[href="#who"]')).toHaveText(language === 'da' ? 'Mød Rasmus og William' : 'Meet Rasmus and William');
+      await expect(page.locator('.company-jump-links a[href="#who"]')).toHaveText(language === 'da' ? 'Mød holdet' : 'Meet the team');
       await expect(page.locator('#foundation h2')).toBeVisible();
       await expect(page.locator('#who h2')).toBeVisible();
       await expect(page.locator('.site-footer [data-link-list-from="use-cases"] a').filter({ hasText: /^Roady$/ })).toHaveAttribute('href', '/' + prefix + 'products/roady/');
