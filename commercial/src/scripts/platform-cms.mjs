@@ -29,6 +29,7 @@ function notify(error) {
     stale_catalogue: 'Webstedets felter har ændret sig. Genindlæs siden, før du gemmer.',
     forbidden: 'Din konto kan ikke redigere denne installation.',
     sign_in_required: 'Din session til Platform CMS er udløbet.',
+    request_too_large: 'Kladden fylder for meget. Forkort teksten, før du gemmer igen.',
   })[code] ?? 'Kunne ikke hente eller gemme kladden. Prøv igen om lidt.';
   failure.hidden = false;
   status.textContent = '';
@@ -81,13 +82,13 @@ form.addEventListener('submit', async event => {
   button.disabled = true;
   failure.hidden = true;
   status.textContent = 'Gemmer kladden…';
-  const content = { schemaVersion: 'v2', catalogueVersion: active.catalogueVersion };
-  for (const locale of Object.keys(languages)) content[locale] = { fields: { ...localeFields(currentRecord, locale) } };
-  for (const { locale, id, input } of activeInputs) content[locale].fields[id] = { kind: 'plain', text: input.value };
-  // Retry a lost receipt with the exact key and content. A changed input is a distinct draft.
-  const signature = JSON.stringify(content);
-  if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
   try {
+    const content = { schemaVersion: 'v2', catalogueVersion: active.catalogueVersion };
+    for (const locale of Object.keys(languages)) content[locale] = { fields: { ...localeFields(currentRecord, locale) } };
+    for (const { locale, id, input } of activeInputs) content[locale].fields[id] = { kind: 'plain', text: input.value };
+    // Retry a lost receipt with the exact key and content. A changed input is a distinct draft.
+    const signature = JSON.stringify(content);
+    if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
     pending.result ??= await request('draft', {
       context: active, content, expectedVersion: currentRecord.version, idempotencyKey: pending.id,
     });
@@ -114,4 +115,5 @@ form.addEventListener('submit', async event => {
   finally { if (active) button.disabled = false; }
 });
 
+status.textContent = 'Henter webstedets felter…';
 request('open', {}).then(showForm).catch(notify);

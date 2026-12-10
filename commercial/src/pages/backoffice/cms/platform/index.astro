@@ -22,7 +22,7 @@ import platformScript from '../../../../scripts/platform-cms.mjs?url&no-inline';
       <h1>Redigér forsiden</h1>
       <p>Tekstkladder gemmes i Platform. Den offentlige side ændres ikke.</p>
       <p id="cms-site" hidden></p>
-      <p id="cms-status" role="status">Henter webstedets felter…</p>
+      <p id="cms-status" role="status">Slå JavaScript til for at åbne kladden.</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/platform-cms/sign-in" hidden>Log ind i Platform CMS igen</a>
       <form id="cms-draft" class="editorial-card" hidden>
@@ -33,7 +33,6 @@ import platformScript from '../../../../scripts/platform-cms.mjs?url&no-inline';
         <h2 id="cms-preview-title">Forhåndsvisning</h2>
         <div id="cms-preview-value"></div>
       </section>
-      <noscript><p>Slå JavaScript til for at åbne kladden.</p></noscript>
     </main>
     <script is:inline type="module" src={platformScript}></script>
   </body>

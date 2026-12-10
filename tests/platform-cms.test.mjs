@@ -75,3 +75,39 @@ test('keeps the existing CMS and its cookie separate and fails closed before for
   assert.match(started.headers.get('Set-Cookie'), /^__Host-mr-platform-cms-login=/);
   assert.equal(await (await request(new Request(origin + '/backoffice/cms/'), env)).text(), 'legacy');
 });
+
+test('reports excessive local or upstream request bodies without relabelling them as ordinary validation', async () => {
+  const { request, peer } = setup();
+  const response = await request(post('draft', { ...draft, padding: 'x'.repeat(65_536) }), env);
+  assert.equal(response.status, 413);
+  assert.deepEqual(await response.json(), { error: { code: 'request_too_large' } });
+  assert.equal(peer.calls.length, 0);
+  const wrapped = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy,
+    fetcher: async () => Response.json({ error: { code: 'invalid_request' } }, { status: 413 }) });
+  const denied = await wrapped(post('draft', draft), env);
+  assert.equal(denied.status, 413);
+  assert.deepEqual(await denied.json(), { error: { code: 'request_too_large' } });
+});
+
+test('the namespaced Authy browser flow exchanges its code and logs out at its own callback', async () => {
+  const calls = [];
+  const authy = { ...fakeAuthy, redeem: async grant => {
+    calls.push(grant);
+    return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token', refresh_token: 'r'.repeat(43), expires_in: 300 });
+  } };
+  const path = '/auth/platform-cms';
+  const callback = `${origin}${path}/callback`;
+  const worker = withPlatformCms(() => new Response('legacy'), { authy });
+  const start = await worker(new Request(origin + path + '/sign-in'), env);
+  const authorization = new URL(start.headers.get('Location'));
+  assert.equal(authorization.searchParams.get('redirect_uri'), callback);
+  const [cookie] = start.headers.get('Set-Cookie').split(';');
+  const finish = await worker(new Request(callback + '?' + new URLSearchParams({
+    code: 'c'.repeat(43), state: authorization.searchParams.get('state')
+  }), { headers: { Cookie: cookie } }), env);
+  assert.equal(finish.status, 303);
+  assert.equal(calls[0].redirect_uri, callback);
+  assert.match(finish.headers.get('Set-Cookie'), /__Host-mr-platform-cms=cms-fixture-token/);
+  const logout = await worker(new Request(origin + path + '/sign-out', { method: 'POST', headers: { Origin: origin } }), env);
+  assert.equal(new URL(logout.headers.get('Location')).searchParams.get('post_logout_redirect_uri'), callback);
+});

@@ -59,6 +59,7 @@ async function sendOperation(fetcher, operation, input, token, signal) {
   catch { throw new CmsProblem('platform_unavailable', 503); }
   if (!response.ok) {
     const code = payload?.error?.code;
+    if (response.status === 413 && code === 'invalid_request') throw new CmsProblem('request_too_large', 413);
     if (admittedCodes.get(code) === response.status) throw new CmsProblem(code, response.status);
     throw new CmsProblem('platform_unavailable', 503);
   }
@@ -133,7 +134,7 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
     } catch (failure) {
       if (failure instanceof CmsProblem) return error(failure.code, failure.status);
       if (failure instanceof AuthyUnavailable) return error('authy_unavailable', 503);
-      if (failure instanceof HttpError) return error('invalid_request', failure.status);
+      if (failure instanceof HttpError) return error(failure.status === 413 ? 'request_too_large' : 'invalid_request', failure.status);
       return error('platform_unavailable', 503);
     }
   };

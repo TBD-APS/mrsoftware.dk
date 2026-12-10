@@ -65,7 +65,7 @@ export function commercialSettings(env) {
   if (platformMode && !['true', 'false'].includes(platformMode)) throw Error('Use an explicit Platform CMS pilot flag');
   let platformVars = null;
   if (platformMode === 'true') {
-    platformVars = Object.fromEntries(platformCmsBindings.map(name => [name, value(name)]));
+    platformVars = Object.fromEntries(platformCmsBindings.map(name => [name, name.endsWith('_ID') ? value(name).toLowerCase() : value(name)]));
     if (env.COMMERCIAL_RELEASE_MODE !== 'update' || !platformCmsSettings({ ...platformVars, AUTHY_CLIENT_ID: clientId }))
       throw Error('Platform CMS needs the exact installation, catalogue, and a distinct Authy client on a reviewed update');
   }
@@ -145,20 +145,25 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     if (!previous?.id || !previous.versions?.length || !previous.versions.every(v => UUID.test(v.version_id) && Number.isFinite(v.percentage) && v.percentage >= 0 && v.percentage <= 100) || previous.versions.reduce((sum, v) => sum + v.percentage, 0) !== 100) throw Error('A concrete commercial rollback version is required for an update');
     const checkMedia = settings.mediaMode === 'base-only';
     const preserveVoice = settings.voiceMode === 'preserve';
-    if (checkMedia || preserveVoice) {
+    const preservePlatform = !settings.platformMode;
+    if (checkMedia || preserveVoice || preservePlatform) {
       const active = previous.versions.filter(version => version.percentage > 0);
       const servingBindings = (await Promise.all(active.map(async ({ version_id: versionId }) => {
         const version = await read(`${base}/workers/scripts/${commercialWorker}/versions/${versionId}`);
         if (version.id !== versionId || !Array.isArray(version.resources?.bindings) ||
             !version.resources.bindings.every(binding => typeof binding?.name === 'string' && binding.name.length > 0)) {
-          throw Error(`Cannot verify ${checkMedia ? 'media' : 'sales voice'} bindings for the serving commercial version`);
+          const scope = checkMedia ? 'media' : preserveVoice ? 'sales voice' : 'Platform CMS';
+          throw Error(`Cannot verify ${scope} bindings for the serving commercial version`);
         }
-        return version.resources.bindings.map(({ name }) => name);
+        return version.resources.bindings;
       }))).flat();
-      if (checkMedia && servingBindings.some(isMediaBinding)) {
+      if (preservePlatform && servingBindings.some(binding => binding.name === 'PLATFORM_CMS_ENABLED' && binding.text !== 'false')) {
+        throw Error('The update would remove Platform CMS from a serving commercial version; disable the pilot explicitly or preserve its exact configuration');
+      }
+      if (checkMedia && servingBindings.some(({ name }) => isMediaBinding(name))) {
         throw Error('The update would remove existing YouTube media bindings; use a configured media release');
       }
-      if (preserveVoice && servingBindings.some(isVoiceBinding)) {
+      if (preserveVoice && servingBindings.some(({ name }) => isVoiceBinding(name))) {
         throw Error('The update would remove sales voice bindings from a serving commercial version. Choose voice_mode=configured to verify the pilot again or voice_mode=disable to remove it explicitly.');
       }
     }

@@ -501,6 +501,7 @@ test('configured voice requires the reviewed USD 50 policy and the private ledge
     if (url.endsWith('/mrsoftware-commercial/settings')) return Response.json({ success: true, result: { bindings } });
     if (url.endsWith('/mrsoftware-sales-voice-ledger/settings')) return Response.json({ success: true, result: { bindings: readback } });
     if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [{ version_id: previous, percentage: 100 }] }] } });
+    if (url.endsWith('/versions/' + previous)) return Response.json({ success: true, result: { id: previous, resources: { bindings } } });
     return cloudflareRead(env)(url, options);
   } });
   await assert.rejects(attempt(ledger.filter(b => b.name !== 'SALES_VOICE_API_KEY')), /exact reviewed settings/);
@@ -558,6 +559,15 @@ test('the protected release keeps Platform CMS off unless the exact update setti
   assert.equal(commercialSettings(releaseEnv).platformVars, null);
   const review = { ...releaseEnv, ...settings, COMMERCIAL_RELEASE_MODE: 'update' };
   assert.deepEqual(commercialSettings(review).platformVars, settings);
+  const copied = Object.fromEntries(Object.entries({ ...settings,
+    PLATFORM_CMS_AUTHY_CLIENT_ID: 'a1111111-1111-4111-8111-111111111101',
+    PLATFORM_CMS_ORGANIZATION_ID: 'a2222222-2222-4222-8222-222222222201',
+    PLATFORM_CMS_INSTALLATION_ID: 'a3333333-3333-4333-8333-333333333301',
+  }).map(([key, value]) => [key, key.endsWith('_ID') ? value.toUpperCase() : value]));
+  for (const [key, value] of Object.entries(commercialSettings({ ...review, ...copied }).platformVars)) {
+    assert.equal(value, copied[key].toLowerCase());
+  }
+
   for (const change of [
     { PLATFORM_CMS_AUTHY_CLIENT_ID: clientId },
     { PLATFORM_CMS_INSTALLATION_ID: '' },
@@ -566,4 +576,28 @@ test('the protected release keeps Platform CMS off unless the exact update setti
     { COMMERCIAL_RELEASE_MODE: 'initial' },
   ]) assert.throws(() => commercialSettings({ ...review, ...change }), /Platform CMS/);
   assert.equal(commercialSettings({ ...review, PLATFORM_CMS_ENABLED: 'false' }).platformVars, null);
+});
+
+test('an implicit Platform CMS update protects the active split even when latest settings show it off', async () => {
+  const preflight = await implementation('commercialPreflight', 'commercial-release-config.mjs');
+  const env = { ...releaseEnv, COMMERCIAL_RELEASE_MODE: 'update', COMMERCIAL_VOICE_MODE: 'disable' };
+  const bindings = [
+    { name: 'DB', type: 'd1', id: databaseId },
+    { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
+    { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' },
+  ];
+  const cms = { name: 'PLATFORM_CMS_ENABLED', type: 'plain_text', text: 'true' };
+  const read = (serving, oldShare) => async (url, options) => {
+    if (url.endsWith('/settings')) return Response.json({ success: true, result: { bindings } });
+    if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old',
+      versions: [{ version_id: next, percentage: 100 - oldShare }, { version_id: previous, percentage: oldShare }] }] } });
+    if (url.endsWith('/versions/' + next)) return Response.json({ success: true, result: { id: next, resources: { bindings } } });
+    if (url.endsWith('/versions/' + previous)) return Response.json({ success: true, result: { id: previous, resources: { bindings: serving } } });
+    return cloudflareRead(env)(url, options);
+  };
+  await assert.rejects(preflight(env, { request: read([...bindings, cms], 1) }), /would remove Platform CMS/);
+  await assert.rejects(preflight(env, { request: read(null, 1) }), /Cannot verify Platform CMS/);
+  assert.equal((await preflight(env, { request: read([...bindings, cms], 0) })).config.vars.PLATFORM_CMS_ENABLED, undefined);
+  assert.equal((await preflight({ ...env, PLATFORM_CMS_ENABLED: 'false' }, { request: read([...bindings, cms], 1) }))
+    .config.vars.PLATFORM_CMS_ENABLED, undefined);
 });
