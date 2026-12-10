@@ -1,6 +1,6 @@
 # YouTube in the MR Software backoffice
 
-The YouTube workspace is at `/backoffice/youtube/` on the Cloudflare Access-protected backoffice host. It shares the sales workspace's access allowlist and is not available on the public demo host.
+The YouTube workspace is at `/backoffice/youtube/` on the Authy-protected backoffice host. It shares backoffice's list of people and is not available on the public demo host.
 
 1. Create a draft with the video title, description, tags, and product.
 2. Save it and download the saved metadata. Upload the approved video file and apply the metadata in the right channel in YouTube Studio. This application neither receives video files nor authenticates to Studio.

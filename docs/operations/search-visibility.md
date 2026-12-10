@@ -139,7 +139,7 @@ References:
 ## SEO desk in the private company backoffice (SAS-723)
 
 The existing commercial app builds `/backoffice/seo/` behind its existing
-private host and Access admission. The website remains the canonical publishing
+private host and Authy sign-in. The website remains the canonical publishing
 source and the SEO workflow stays unchanged. Ship through the protected
 commercial release, preserving live media/voice settings; do not activate or
 remove optional integrations for this route. Verify the signed-in route opens,

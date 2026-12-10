@@ -16,9 +16,9 @@ the sole customer-choice authority; only the explicitly configured module owner
 may change that choice. This app has a read-only machine connection, not a
 feature write endpoint or a grant to ordinary customer administrators.
 
-Cloudflare Access still verifies the private host, issuer, audience, signed
-identity and allowed emails. Native origin checks and all record/revision rules
-still apply. Neither an Access subject/email nor a request field selects the
+Authy sign-in still verifies the private host, issuer, audience, signed
+identity, current access and the listed people. Native origin checks and all
+record/revision rules still apply. Neither a sign-in subject/email nor a request field selects the
 Authy customer. The fixed deployment-owned mapping is separate from the human
 session. `/api/v1/features` is a private, no-store, GET-only metadata endpoint
 with no query or tenant override. Missing or malformed reader settings leave the
@@ -88,7 +88,7 @@ feature activation, email or deployment is created by source adoption.
 production Worker/D1, public/private browser and standard UX checks. Dedicated
 regressions exercise the original SDK with signed synthetic transports, exact
 customer scope, malformed publication bytes, off/outage, both claim boundaries,
-known receipt/unknown outcome, explicit retry revision, native Access and public
+known receipt/unknown outcome, explicit retry revision, native sign-in and public
 unsubscribe. Browser journeys cover desktop and phone navigation, metadata-only
 recovery, retained drafts and delivery locks. Tests do not send real mail.
 

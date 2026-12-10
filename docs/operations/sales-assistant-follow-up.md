@@ -18,8 +18,8 @@ its revision are captured by the browser and cannot be supplied by the model.
 The browser card shows the current opportunity and proposed date. Ask the
 operator to press **Bekræft dato**. A spoken “yes” cannot save in this version.
 Rejection, leaving the opportunity or ending the session cancels an unsaved
-proposal. No other tool or external communication is available. The existing
-Access session authenticates the save; the endpoint changes only the date,
+proposal. No other tool or external communication is available. The backoffice
+Authy session authenticates the save; the endpoint changes only the date,
 blocks stale revisions and closed opportunities, and atomically audits
 the actor and assistant source. Reload after conflicts or uncertain saves.
 

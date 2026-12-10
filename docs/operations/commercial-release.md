@@ -52,7 +52,7 @@ redirects never run on the development dashboard host.
 | --- | --- | --- |
 | Company and private development dashboard | Existing `mrsoftware` / existing hosts | Existing root public files and approved private dashboard snapshot |
 | Public demos and prices | `mrsoftware-commercial` / `demos.mrsoftware.dk` | Only compiled `.commercial-dist`; visitor-local synthetic progress |
-| Website backoffice | Same Worker / `backoffice.mrsoftware.dk` | Dedicated Access audience, editorial D1, newsletter, YouTube and SEO |
+| Website backoffice | Same Worker / `backoffice.mrsoftware.dk` | Authy sign-in, editorial D1, newsletter, YouTube and SEO |
 
 Preserve the existing singular **demo.mrsoftware.dk**, which points to
 `custom-domains.chatgpt.site`. All new canonical/QR/PWA links, routes and smoke
@@ -110,22 +110,20 @@ does not authorize them.
    additive 0006_quote_receipts.sql once to the existing dedicated sales D1.
    Existing quotes and events are unchanged. A Worker rollback can leave the table in place.
    Reload any old open quote forms after rollout so they include the new request ID.
-   Create a dedicated self-hosted Access app on the entire private hostname with
-   exactly one reusable email allow policy listing every privately confirmed sales
-   login. The public `wp@mrsoftware.dk` contact is not William's login. Add no other identities or
-   bypass policy. Configure Access denial responses with `Cache-Control: no-store`.
-   Inspect account-wide Worker Access as well. If it protects new Workers, create
-   a separate hostname-only public application for `demos.mrsoftware.dk`, attaching
-   a reusable bypass/everyone policy there. The private hostname must keep its
-   dedicated explicit-user policy. Do not bypass the entire shared Worker or change
-   the account-wide protection for other applications.
+   Register backoffice in Authy with the callback
+   `https://backoffice.mrsoftware.dk/auth/callback` and grant the approved people
+   access there. See [Signing in to backoffice with Authy](backoffice-authy-sign-in.md).
+   The public `wp@mrsoftware.dk` contact is not William's login. Inspect
+   account-wide Worker Access as well. If it protects new Workers, create a
+   separate hostname-only public application for `demos.mrsoftware.dk`, attaching
+   a reusable bypass/everyone policy there. Do not bypass the entire shared Worker
+   or change the account-wide protection for other applications.
 2. Configure main-only GitHub environment `mrsoftware-commercial-production`,
    reviewed by Rasmus. Environment secrets: `CLOUDFLARE_API_TOKEN` and
-   `COMMERCIAL_ALLOWED_EMAILS` (1–50 unique, comma-separated confirmed logins). Variables:
-   `CLOUDFLARE_ACCOUNT_ID`, `COMMERCIAL_D1_DATABASE_ID`, `COMMERCIAL_ACCESS_APP_ID`,
-   `COMMERCIAL_ACCESS_ISSUER`, `COMMERCIAL_ACCESS_AUDIENCE`. Use the approved
-   Worker/domain release permissions plus D1/Access read permissions for
-   preflight. Remove inherited production secrets rather than silently falling
+   `COMMERCIAL_BACKOFFICE_PEOPLE` (1–50 unique, comma-separated
+   `<Entra object ID>=<work email>`). Variables: `CLOUDFLARE_ACCOUNT_ID`,
+   `COMMERCIAL_D1_DATABASE_ID`, `COMMERCIAL_AUTHY_CLIENT_ID`. Use the approved
+   Worker/domain release permissions plus D1 read permissions for preflight. Remove inherited production secrets rather than silently falling
    back to them. Keep login lists out of static assets and committed examples.
 3. Rasmus merges the reviewed stack and starts a fresh **Release owner-merged
    commercial app** dispatch on exact current `main`, choosing `update` for an
@@ -133,7 +131,7 @@ does not authorize them.
    original attempt. After an uncertain outcome, reconcile the receipt before
    starting another dispatch. The existing `verifyRelease()` checks the exact
    PR/main SHA and Rasmus's immutable merger id. Preflight only reads dedicated
-   D1/schema, Access app/audience/exact policy and fresh Worker collision evidence. An
+   D1/schema, Authy's published discovery and fresh Worker collision evidence. An
    existing Worker stops initial mode; inspect it before selecting `update`.
 4. Verify the commercial receipt: exact uploaded version at 100% traffic and
    successful GET-only smoke of public catalogue, compiled pages/dependencies,
@@ -152,14 +150,13 @@ The initial automatic website run can fail readiness after the merge; this
 leaves its live version untouched. Use these reviewed Actions as release
 entrypoints, not a direct local deploy command.
 
-For an approved user change, synchronize the reusable Access policy and protected
-`COMMERCIAL_ALLOWED_EMAILS` setting, then run the guarded commercial `update`
-release. Preflight requires exactly the same unique email set in both places and
-rejects missing users, extra identities, duplicate selectors and broader rules.
-The deployed Worker also checks its own explicit allowlist on every private
-request; changing Access alone does not complete the user change. Keep existing
-users during an addition and verify both signed identities, including their
-separate audit attribution, before release.
+For an approved user change, grant or remove the person's backoffice access in
+Authy and update the protected `COMMERCIAL_BACKOFFICE_PEOPLE` setting, then run the
+guarded commercial `update` release. Removing access in Authy stops the person's
+sign-in at once; the Worker also checks its own explicit list on every private
+request, so a person must be in both places. Keep existing people during an
+addition and verify both signed identities, including their separate audit
+attribution, after release.
 
 ## Lead finder and website check secrets
 
@@ -217,9 +214,9 @@ browser subprocesses. See the [visual QA report](../qa/commercial-sales-2026-11-
 for selected highlighted desktop/phone views and database-checked amounts/counts.
 The production readiness gate also fetches the exact same-origin
 `/.webmcp/bridge.js` module that Cloudflare's enabled WebMCP feature injects at
-the edge. Other unexpected dependencies remain rejected. Access login return
-paths may be relative; both relative and absolute returns must resolve to the
-private origin. See [Cloudflare's WebMCP delivery documentation](https://blog.cloudflare.com/webmcp/)
+the edge. Other unexpected dependencies remain rejected. A private redirect must
+go to backoffice's own `/auth/sign-in` (or, until it is deleted, the old Access
+login); relative and absolute returns must resolve to the private origin. See [Cloudflare's WebMCP delivery documentation](https://blog.cloudflare.com/webmcp/)
 and [Worker Access precedence](https://developers.cloudflare.com/workers/configuration/cloudflare-access/#understand-access-hierarchy).
 Physical iPhone/Android installation, Safari, native print destinations and a
 physical camera remain unverified.
