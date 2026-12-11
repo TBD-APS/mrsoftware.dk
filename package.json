@@ -53,5 +53,8 @@
     "jsqr": "1.4.0",
     "qrcode": "1.5.4",
     "@mr-software/feature-flags": "file:vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }
