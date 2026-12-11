@@ -162,16 +162,27 @@
       if (focusDestination(main) && location.hash === '#main') main.scrollIntoView();
     });
 
-    // Re-apply the address fragment once fonts settle: on slow devices the
-    // browser can restore the scroll before the layout has its final height,
-    // leaving a deep link stranded at the top of the page.
-    if (location.hash && document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () {
-        var anchor = location.hash && document.getElementById(location.hash.slice(1));
-        if (!anchor) return;
-        var box = anchor.getBoundingClientRect();
-        if (box.top < -1 || box.top > 1) anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
-      });
+    // Re-apply the address fragment while the page settles: on slow devices
+    // the browser can restore the scroll before the layout has its final
+    // height, and a restored position can still be lost when late resources
+    // shift the layout — leaving a deep link stranded at the top of the page.
+    // Only step in while the page sits at the very top: any real scroll
+    // position, restored or chosen, is left alone. Back/forward restoration
+    // is precise, so never second-guess it.
+    var fragmentTarget = location.hash && document.getElementById(location.hash.slice(1));
+    if (fragmentTarget) {
+      var navEntries = performance.getEntriesByType && performance.getEntriesByType('navigation');
+      var navType = navEntries && navEntries.length ? navEntries[0].type : 'navigate';
+      if (navType !== 'back_forward') {
+        var reapplyFragment = function () {
+          if (window.scrollY > 1 || !fragmentTarget.isConnected) return;
+          fragmentTarget.scrollIntoView({ block: 'start', behavior: 'instant' });
+        };
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(reapplyFragment);
+        window.addEventListener('load', reapplyFragment);
+        setTimeout(reapplyFragment, 600);
+        setTimeout(reapplyFragment, 1800);
+      }
     }
 
     var languageSwitch = document.querySelector('.language-switch');
