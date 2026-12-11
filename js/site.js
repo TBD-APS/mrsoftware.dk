@@ -162,6 +162,18 @@
       if (focusDestination(main) && location.hash === '#main') main.scrollIntoView();
     });
 
+    // Re-apply the address fragment once fonts settle: on slow devices the
+    // browser can restore the scroll before the layout has its final height,
+    // leaving a deep link stranded at the top of the page.
+    if (location.hash && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        var anchor = location.hash && document.getElementById(location.hash.slice(1));
+        if (!anchor) return;
+        var box = anchor.getBoundingClientRect();
+        if (box.top < -1 || box.top > 1) anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+    }
+
     var languageSwitch = document.querySelector('.language-switch');
     if (languageSwitch) {
       var languageAddress = languageSwitch.getAttribute('href');
