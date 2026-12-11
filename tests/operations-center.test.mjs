@@ -36,7 +36,7 @@ test('markup escapes node copy and rejects unknown cities', async () => {
   const view = frame(base.view);
   const hostile = structuredClone(base);
   hostile.nodes[0].name = 'Aarhus <script>';
-  assert.doesNotMatch(sectionMarkup(hostile, view, '/x.svg'), /<script>/);
+  assert.doesNotMatch(sectionMarkup(hostile, view, '/x.svg'), /<script>/i);
   const broken = structuredClone(base);
   broken.routes[0].target = 'nowhere';
   assert.throws(() => sectionMarkup(broken, view, '/x.svg'), /Unknown city/);
