@@ -16,6 +16,7 @@ const pages = [
   'demo/roady/',
   'cases/dansk-auto-logik/',
   'demo/shippy/',
+  'demo/operations/',
   'demo/tradey/',
   'demo/workslip/',
   'research/',

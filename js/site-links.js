@@ -88,6 +88,24 @@ export const graph = {
       "href": "/demo/shippy/"
     },
     {
+      "id": "operations-model",
+      "title": "Global operations command center, a model",
+      "href": "/demo/operations/",
+      "summary": "Gateways, routes and exceptions on one dark map, with fictional shipments."
+    },
+    {
+      "id": "home-world-map",
+      "title": "The shipment map on the homepage",
+      "href": "/#world-map",
+      "summary": "The same build-time map with ten example ports and their routes."
+    },
+    {
+      "id": "operations-contact",
+      "title": "An operations command center for your network",
+      "href": "/contact/",
+      "summary": "Tell us which gateways, routes and exceptions matter to you."
+    },
+    {
       "id": "demo-shippy-card",
       "title": "Shippy",
       "href": "/demo/#demo-shippy-card"
@@ -708,6 +726,20 @@ export const graph = {
         "toId": "contact-shippy",
         "label": "Request a walkthrough"
       }
+    ],
+    "operations-model": [
+      {
+        "id": "to:home-world-map",
+        "toId": "home-world-map"
+      }
+    ],
+    "operations-contact": [
+      {
+        "id": "to:contact",
+        "toId": "contact",
+        "label": "Contact MR Software"
+      }
     ]
   }
-};
+}
+;

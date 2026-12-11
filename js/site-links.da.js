@@ -89,6 +89,24 @@ export const graph = {
       "href": "/da/demo/shippy/"
     },
     {
+      "id": "operations-model",
+      "title": "Globalt kommandocenter for drift, en model",
+      "href": "/da/demo/operations/",
+      "summary": "Gateways, ruter og undtagelser på ét mørkt kort med fiktive forsendelser."
+    },
+    {
+      "id": "home-world-map",
+      "title": "Forsendelseskortet på forsiden",
+      "href": "/da/#world-map",
+      "summary": "Det samme kort bygget på byggetidspunktet med ti eksempelhavne og deres ruter."
+    },
+    {
+      "id": "operations-contact",
+      "title": "Et kommandocenter for drift på dit netværk",
+      "href": "/da/contact/",
+      "summary": "Fortæl os, hvilke gateways, ruter og undtagelser der betyder noget for dig."
+    },
+    {
       "id": "demo-shippy-card",
       "title": "Shippy",
       "href": "/da/demo/#demo-shippy-card"
@@ -708,6 +726,19 @@ export const graph = {
         "id": "to:contact-shippy",
         "toId": "contact-shippy",
         "label": "Bed om en gennemgang"
+      }
+    ],
+    "operations-model": [
+      {
+        "id": "to:home-world-map",
+        "toId": "home-world-map"
+      }
+    ],
+    "operations-contact": [
+      {
+        "id": "to:contact",
+        "toId": "contact",
+        "label": "Kontakt MR Software"
       }
     ]
   }

@@ -25,6 +25,11 @@
     "da": "/da/demo/"
   },
   {
+    "source": "demo/operations/index.html",
+    "en": "/demo/operations/",
+    "da": "/da/demo/operations/"
+  },
+  {
     "source": "demo/roady/index.html",
     "en": "/demo/roady/",
     "da": "/da/demo/roady/"

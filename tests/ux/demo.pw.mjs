@@ -13,7 +13,7 @@ test('Open the demo centre from the homepage in one click', async ({ page, conte
     await page.locator('.site-footer').getByRole('link', { name: 'Product walkthroughs' }).click();
     await expect(page).toHaveURL(/\/demo\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Try a workflow with sample data.');
-    await expect(page.locator('.demo-grid h2')).toHaveText(['Roady', 'Shippy', 'Tradey', 'Workslip']);
+    await expect(page.locator('.demo-grid h2')).toHaveText(['Roady', 'Shippy', 'Tradey', 'Workslip', 'Operations']);
     await testInfo.attach(`demo-centre-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   } finally {
     await app.close();
@@ -37,6 +37,7 @@ test('Demo centre needs no code and states its boundary', async ({ page, context
     await expect(card('Shippy').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/shippy/');
     await expect(card('Tradey').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/tradey/');
     await expect(card('Workslip').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/workslip/');
+    await expect(card('Operations').getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/demo/operations/');
     for (const link of await cards.locator('a[target="_blank"]').all()) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     // Demos are open to everyone: no access code may be published or required on the page.
     await expect(page.locator('main')).not.toContainText(/demo ?code|demokode|\b\d{4,}\b/i);

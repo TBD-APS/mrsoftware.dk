@@ -83,6 +83,7 @@
       contact: 'Kontakt',
       stories: 'Historier',
       demo: 'Demo',
+      operations: 'Drift',
       integrations: 'Integrationer',
       products: 'Produkter',
       roadmap: 'Planer',
