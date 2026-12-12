@@ -1,14 +1,12 @@
 import { createCms } from '../vendor/boney/cms-v1/worker.js';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMedia } from './editorial-media.mjs';
-import { applyEditorialFields, editorialPages, editorialRoute, homePageEntry } from './editorial-pages.mjs';
+import { applyEditorialFields, editorialRoute, homePageEntry } from './editorial-pages.mjs';
 import { choicesEntry, choicesPaths, choicesMedia, withEditorialChoices } from './editorial-choices.mjs';
+import { editorialEntries } from './editorial-config.mjs';
 
+export { editorialEntries };
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
-export const editorialEntries = Object.freeze({
-  'home-hero': 'hero', 'workslip-case': 'story',
-  ...Object.fromEntries(Object.keys(editorialPages).map(entry => [entry, 'fields'])),
-});
 const policy = {
   blockKind({ scope, entry }) {
     if (!Object.keys(editorialScope).every(key => editorialScope[key] === scope[key])) return null;
