@@ -40,7 +40,14 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
       }
       const siteRequest = new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method });
       if (url.pathname.startsWith('/api/mobility/')) {
-        const result = await mobilityApi(siteRequest);
+        let result;
+        try { result = await mobilityApi(siteRequest); }
+        catch {
+          // A mobility failure is a server error, not a missing page.
+          response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ error: 'mobility_unavailable' }));
+          return;
+        }
         if (result) {
           response.writeHead(result.status, Object.fromEntries(result.headers));
           response.end(Buffer.from(await result.arrayBuffer()));

@@ -32,8 +32,10 @@ async function fetchPoints(url, fetcher) {
 
 function plainText(value) {
   if (typeof value !== 'string') return '';
-  return value.replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&')
+  // Decode escaped angle brackets before stripping tags, so escaped markup such
+  // as &lt;b&gt; cannot survive as literal HTML in a label or detail.
+  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/\s+/gu, ' ').trim();
 }
 
@@ -48,10 +50,13 @@ function comparablePeriod(value) {
 }
 
 export async function fetchRoads(fetcher = fetch) {
-  const collections = await Promise.all(Object.entries(roadLayers).map(async ([layer, roadType]) => {
+  // One failing feed must not hide the layers that did load; only fail when none did.
+  const settled = await Promise.allSettled(Object.entries(roadLayers).map(async ([layer, roadType]) => {
     const points = await fetchPoints(`${trafficBase}${layer}.json`, fetcher);
     return points.map(({ geometry, properties }) => ({ geometry, properties, roadType }));
   }));
+  const collections = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (!collections.length) throw settled[0].reason;
   const now = localClock.format(Date.now());
   const roads = new Map();
   for (const { properties, geometry, roadType } of collections.flat()) {

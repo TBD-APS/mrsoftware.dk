@@ -31,7 +31,7 @@ test('ship layer joins the last fresh received AIS fix to its civil vessel and s
       point(now - 3_000), point(now - 8_000, { sog: 3 }), point(now - 999_000),
       point(now - 2_000, { mmsi: other, sog: 102.3, cog: 360 }),
       point(now - 1_000, { mmsi: unknown }), point(now - 1_000, { mmsi: other + 10 }),
-      point(now, { timestamp: 61 }), point(now, { timestamp: 62 }), point(now, { timestamp: 63 }),
+      point(now, { timestamp: 60 }), point(now, { timestamp: 61 }), point(now, { timestamp: 62 }), point(now, { timestamp: 63 }),
       point(now, {}, [181, 91]), point(now, {}, [0, 0]), point(now, {}, [null, 60]),
       point(now + 61_000), point(Math.trunc(now / 1_000)),
     ]);

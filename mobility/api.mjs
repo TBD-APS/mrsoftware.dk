@@ -65,7 +65,7 @@ export function createMobilityApi({ fetcher = fetch, now = Date.now } = {}) {
         result = { status: 200, body: { ...data, checkedAt: new Date(now()).toISOString() } };
       } catch (error) {
         const limited = error?.status === 429;
-        lifetime = limited ? retrySeconds(error.retryAfter, now()) : (key === 'air' ? ttl : 20);
+        lifetime = limited ? retrySeconds(error.retryAfter, now()) : (source === 'air' ? ttl : 20);
         if (limited) retryAt.set(source, Math.max(retryAt.get(source) ?? 0, now() + lifetime * second));
         result = {
           status: limited ? 429 : 503,

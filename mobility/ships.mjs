@@ -59,8 +59,9 @@ function positions(collection, vessels, earliest, now) {
     if (feature.geometry?.type !== 'Point' || !Array.isArray(feature.geometry.coordinates)) continue;
     const [lon, lat] = feature.geometry.coordinates;
     if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lon) || Math.abs(lon) > 180 || (lon === 0 && lat === 0)) continue;
-    // AIS seconds 61–63 designate manual input, dead reckoning or an inoperative fix.
-    if (!Number.isInteger(p.timestamp) || p.timestamp < 0 || p.timestamp > 60) continue;
+    // AIS second 60 means no time stamp is available; 61–63 designate manual input,
+    // dead reckoning or an inoperative fix.
+    if (!Number.isInteger(p.timestamp) || p.timestamp < 0 || p.timestamp > 59) continue;
     const time = p.timestampExternal;
     if (!Number.isSafeInteger(time) || time < earliest || time > now + 5_000) continue;
     const observedAt = new Date(time).toISOString();

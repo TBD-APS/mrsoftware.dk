@@ -87,6 +87,19 @@ test('historical counts preserve the year, counting hours, zero counts and per-f
 
 test('empty feeds succeed, while upstream outages and unrecognised data fail explicitly', async () => {
   assert.deepEqual(await fetchRoads(async () => collection([])), []);
-  await assert.rejects(fetchRoads(async url => url.includes('roadblocks') ? new Response(null, { status: 503 }) : collection([])), /503/);
+  await assert.rejects(fetchRoads(async () => new Response(null, { status: 503 })), /503/);
+  // One failing feed keeps the layers that did load.
+  const partial = await fetchRoads(async url => url.includes('roadblocks')
+    ? new Response(null, { status: 503 })
+    : collection(url.includes('current-queue') ? [point({ featureId: 'q1', header: 'Kø' })] : []));
+  assert.deepEqual(partial.map(road => [road.id, road.roadType]), [['VD-q1', 'queue']]);
   await assert.rejects(fetchCounts(async () => Response.json({ message: 'unavailable' })), /GeoJSON/);
+});
+
+test('escaped markup in feed text is stripped rather than revived as HTML', async () => {
+  const roads = await fetchRoads(async url => collection(url.includes('roadblocks') ? [point({
+    featureId: 'esc', header: '&lt;b&gt;Vigtigt&lt;/b&gt; &amp; spærret', description: '<p>a &lt;i&gt;b&lt;/i&gt;</p>',
+  })] : []));
+  assert.equal(roads[0].label, 'Vigtigt & spærret');
+  assert.equal(roads[0].detail, 'a b');
 });

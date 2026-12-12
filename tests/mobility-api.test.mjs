@@ -76,3 +76,25 @@ test('caps distinct lookup misses while retaining budget for the regular snapsho
   assert.equal((await api(request('air'))).status, 200);
   assert.equal(calls, 201);
 });
+
+test('aircraft failures keep the aircraft error lifetime for snapshots and lookups alike', async () => {
+  let time = Date.now();
+  let calls = 0;
+  const api = createMobilityApi({ now: () => time, fetcher: async url => {
+    calls++;
+    return url.includes('adsb.lol') ? new Response(null, { status: 503 }) : Promise.reject(new Error('down'));
+  } });
+  const air = await api(request('air'));
+  assert.equal(air.status, 503);
+  assert.equal(air.headers.get('Retry-After'), '300');
+  const lookup = await api(request('flight/SAS51B'));
+  assert.equal(lookup.status, 503);
+  assert.equal(lookup.headers.get('Retry-After'), '300');
+  const rail = await api(request('rail'));
+  assert.equal(rail.status, 503);
+  assert.equal(rail.headers.get('Retry-After'), '20');
+  time += 21_000;
+  await api(request('air'));
+  await api(request('flight/SAS51B'));
+  assert.equal(calls, 3);
+});
