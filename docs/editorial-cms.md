@@ -53,7 +53,7 @@ When the Argos service is configured, edit the text in one language and choose *
 
 Call `POST /api/cms/v1/translate` or `cms_v1_translate` with the document, `expectedVersion` from `read`, `sourceLocale`, and the edited fields as `{ id, text }` objects. For the homepage hero, use `heading`, `emphasis` and `cta-label`. For the Workslip case, use `heading`, `body` and `link-label`. Use the IDs from the page catalogue for the other text fields. Apply the returned fields to the target locale of the draft, keep the remaining fields, and use the normal draft preview and confirmation. Translation requires the editor role and the current authoring version.
 
-Set `CMS_TRANSLATION_ORIGIN` to the verified HTTPS origin in the protected Backoffice release environment and install the app's `CMS_TRANSLATION_TOKEN` as a secret on the commercial Worker. The release verifies the origin and secret binding on the uploaded version. Refresh the connected MCP app's tools to discover `cms_v1_translate`. [Argos Translation service](https://github.com/TBD-APS/platform/tree/main/services/argos-translation)
+Set `CMS_TRANSLATION_ORIGIN` to the verified HTTPS origin in the protected Backoffice release environment and install the app's `CMS_TRANSLATION_TOKEN` as a secret on the commercial Worker. The release verifies the origin and secret binding on the uploaded version. Refresh the connected MCP app's tools to discover `cms_v1_translate`. [Argos Translation service](https://github.com/TBD-APS/platformy/tree/main/services/argos-translation)
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
@@ -99,7 +99,7 @@ an editor's own job. Queue text is never included in the confirmation preview.
 
 Production sequence:
 
-1. Finish [the Platform root](https://github.com/TBD-APS/platform/pull/13) and verify
+1. Finish [the Platform root](https://github.com/TBD-APS/platformy/pull/13) and verify
    the actual Functions image and queue round-trip. Give a dedicated Entra CMS
    service principal only the request-sender and result-processor roles defined
    there; Terraform takes its **principal object ID**. The private Worker takes
