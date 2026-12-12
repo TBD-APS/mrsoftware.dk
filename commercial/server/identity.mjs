@@ -96,8 +96,9 @@ export function authyAdapter({ server = authyIssuer, keys, fetch: send = (...arg
       if (!settings || typeof token !== 'string' || token.length > 16384 || !tokenPattern.test(token)) return null;
       try {
         const { payload } = await jwtVerify(token, keySet(), {
-          issuer: authyIssuer, audience: settings.clientId, algorithms: ['RS256'], requiredClaims: ['exp', 'iat', 'sub'],
+          issuer: authyIssuer, audience: settings.resource ?? settings.clientId, algorithms: ['RS256'], requiredClaims: ['exp', 'iat', 'sub'],
         });
+        if (settings.resource && (payload.aud !== settings.resource || payload.client_id !== settings.clientId || Object.hasOwn(payload, 'authy_kind'))) return null;
         const sub = typeof payload.sub === 'string' ? payload.sub.toLowerCase() : '';
         if (!guidPattern.test(sub) || payload.iat > Math.floor(Date.now() / 1000) + 5) return null;
         return { ...payload, sub };
@@ -114,6 +115,7 @@ export function authyAdapter({ server = authyIssuer, keys, fetch: send = (...arg
       return body?.active === true;
     },
     async verify(request, settings) {
+      if (settings?.resource && !request.headers.get('Authorization')) return null;
       const token = requestToken(request, settings?.sessionCookie);
       if (!settings || !token) return null;
       const payload = await adapter.validate(token, settings);

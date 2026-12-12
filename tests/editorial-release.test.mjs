@@ -37,14 +37,15 @@ const optIn = {
 const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
 const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 
-function provider({ peer = [editorial], signingSecret = secret, translation = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
+function provider({ peer = [editorial], signingSecret = secret, translation = false, oauth = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
   return async (url, options) => {
     // Authy's public discovery; the Cloudflare token never travels there.
-    if (url === `${authy}/.well-known/openid-configuration`) {
+    if ([`${authy}/.well-known/openid-configuration`, `${authy}/.well-known/oauth-authorization-server`].includes(url)) {
       assert.equal(options.method, 'GET');
       assert.equal(new Headers(options.headers).get('Authorization'), null);
+      if (url.endsWith('oauth-authorization-server') && !oauth) return new Response(null, { status: 404 });
       return Response.json({ issuer: authy, authorization_endpoint: `${authy}/authorize`, token_endpoint: `${authy}/token`,
-        jwks_uri: `${authy}/.well-known/jwks.json`, code_challenge_methods_supported: ['S256'] });
+        jwks_uri: `${authy}/.well-known/jwks.json`, code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'] });
     }
     const target = new URL(url);
     assert.equal(target.origin, 'https://api.cloudflare.com');
@@ -91,7 +92,7 @@ test('unconfigured releases explicitly turn CMS off while keeping the existing d
 });
 
 test('the owner workflows carry the shared D1 input and only their own CMS settings', async () => {
-  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_ARGOS_QUEUE_ENABLED', 'CMS_ARGOS_CLIENT_ID', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
+  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_MCP_AUTHY_CLIENT_ID', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_ARGOS_QUEUE_ENABLED', 'CMS_ARGOS_CLIENT_ID', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
   for (const [file, variables] of [
     ['deploy.yml', ['CMS_PUBLIC_ENABLED']],
     ['deploy-commercial.yml', privateVariables],
@@ -105,6 +106,20 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
     assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN|CMS_ARGOS_CLIENT_SECRET/);
   }
+});
+
+test('only the Backoffice update can stage a dedicated MCP client with live OAuth metadata', async () => {
+  const mcpClient = '55555555-5555-4555-8555-555555555556';
+  const settings = { ...optIn, CMS_MCP_AUTHY_CLIENT_ID: mcpClient };
+  const site = await configure.public(settings, provider());
+  assert.equal(site.vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  await assert.rejects(configure.private(settings, provider()), /Authy MCP OAuth metadata is unavailable/);
+  await assert.rejects(configure.private({ ...settings, CMS_MCP_AUTHY_CLIENT_ID: clientId }, provider({ oauth: true })), /distinct registered Authy client/);
+  const backoffice = await configure.private(settings, provider({ oauth: true }));
+  assert.equal(backoffice.vars.CMS_MCP_AUTHY_CLIENT_ID, mcpClient);
+  const bindings = [...Object.entries(environmentVars(backoffice)).map(([name, text]) => ({ name, type: 'plain_text', text })), editorial, secret];
+  assert.doesNotThrow(() => verifyEditorialUpload(backoffice, { resources: { bindings } }));
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings: bindings.filter(binding => binding.name !== 'CMS_MCP_AUTHY_CLIENT_ID') } }), /Uploaded CMS flags/);
 });
 
 test('only Backoffice receives the Argos origin and verifies the uploaded credential binding', async () => {

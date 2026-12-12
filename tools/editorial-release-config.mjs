@@ -1,4 +1,5 @@
 import { translationEndpoint } from '../vendor/argos-translation/v1/translation.mjs';
+import { editorialMcpClientId, editorialMcpClientSetting } from '../cms/editorial-mcp.mjs';
 
 const bindingName = 'EDITORIAL_CMS';
 const databaseName = 'mrsoftware-editorial';
@@ -99,6 +100,13 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
   if (publishing && !vars.CMS_PUBLISHER_SUBJECTS) throw Error('CMS publication requires CMS_PUBLISHER_SUBJECTS');
+  if (!isPublic && env[editorialMcpClientSetting]) {
+    const clientId = editorialMcpClientId({ ...env, AUTHY_CLIENT_ID: config.vars?.AUTHY_CLIENT_ID });
+    if (!clientId || vars.CMS_BACKOFFICE_ENABLED !== 'true' || env.COMMERCIAL_RELEASE_MODE !== 'update') {
+      throw Error('CMS MCP OAuth requires a distinct registered Authy client on a reviewed Backoffice update');
+    }
+    vars[editorialMcpClientSetting] = clientId;
+  }
   const queueEnabled = !isPublic && flag(env, queueFlag) === 'true';
   if (queueEnabled && (!authoring || !uuid.test(env[queueClient] ?? '') || /^0+(?:-0+)+$/.test(env[queueClient]))) throw Error('Argos queue requires CMS authoring and the approved Entra client ID');
   if (queueEnabled) {

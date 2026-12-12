@@ -86,16 +86,18 @@ export async function cloudflareRead(env, endpoint, { request = fetch, query, mi
 
 // Backoffice trusts exactly one issuer. Its published discovery must name it and offer
 // the authorization-code flow with PKCE before a release depends on it.
-export async function verifyAuthyIssuer(request = fetch) {
+export async function verifyAuthyIssuer(request = fetch, { oauth = false } = {}) {
   let discovery;
   try {
-    const response = await request(`${authyIssuer}/.well-known/openid-configuration`, { method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+    const metadata = oauth ? 'oauth-authorization-server' : 'openid-configuration';
+    const response = await request(`${authyIssuer}/.well-known/${metadata}`, { method: 'GET', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
     discovery = response.ok ? await response.json() : null;
   } catch { discovery = null; }
   if (discovery?.issuer !== authyIssuer || discovery.authorization_endpoint !== `${authyIssuer}/authorize` || discovery.token_endpoint !== `${authyIssuer}/token` ||
       discovery.jwks_uri !== `${authyIssuer}/.well-known/jwks.json` || !discovery.code_challenge_methods_supported?.includes('S256')) {
-    throw Error('Authy sign-in is unavailable or does not match the backoffice contract');
+    throw Error(oauth ? 'Authy MCP OAuth metadata is unavailable or does not match the Backoffice contract' : 'Authy sign-in is unavailable or does not match the backoffice contract');
   }
+  if (oauth && !discovery.token_endpoint_auth_methods_supported?.includes('none')) throw Error('Authy must accept a public MCP OAuth client');
 }
 
 export async function readCommercialDeployments(env, request = fetch) {
@@ -129,7 +131,10 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   }
   const schema = await read(`${base}/d1/database/${settings.databaseId}/query`, { query: `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN (${requiredTables.map(name => `'${name}'`).join(', ')})` });
   if (!Array.isArray(schema) || schema.length !== 1 || schema[0].success !== true || !Array.isArray(schema[0].results) || requiredTables.some(name => !schema[0].results.some(row => row.name === name))) throw Error('Apply the approved sales migrations (commercial/migrations) before releasing');
-  await verifyAuthyIssuer(request);
+  await Promise.all([
+    verifyAuthyIssuer(request),
+    ...(env.CMS_MCP_AUTHY_CLIENT_ID ? [verifyAuthyIssuer(request, { oauth: true })] : []),
+  ]);
   const existing = await read(`${base}/workers/scripts/${commercialWorker}/settings`, { missingWorker: true });
   const initial = env.COMMERCIAL_RELEASE_MODE === 'initial';
   if (initial && existing) throw Error('The commercial Worker already exists; inspect the collision before changing release mode');
