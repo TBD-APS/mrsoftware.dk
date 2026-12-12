@@ -5,6 +5,9 @@ const demoRoutes = {
   '/demos/workslip': '/workslip/jobs/ws-1042/',
   '/demos/tradey': '/tradey/offers/offer-1048/',
   '/demos/shippy': '/shippy/shipments/shp-2048/',
+  '/demos/workslip/install': '/workslip/install/',
+  '/demos/tradey/install': '/tradey/install/',
+  '/demos/shippy/install': '/shippy/install/',
 };
 const products = new Set(['workslip', 'tradey', 'shippy']);
 

@@ -247,6 +247,24 @@ export const graph = {
       "summary": "Åbn et interaktivt eksempel med sikre eksempelposter."
     },
     {
+      "id": "workslip-install",
+      "title": "Installer Workslip på din telefon (engelsk)",
+      "href": "/demos/workslip/install/",
+      "summary": "Føj eksemplet til din hjemmeskærm. Den gemte version virker også offline."
+    },
+    {
+      "id": "tradey-install",
+      "title": "Installer Tradey på din telefon (engelsk)",
+      "href": "/demos/tradey/install/",
+      "summary": "Føj eksemplet til din hjemmeskærm. Den gemte version virker også offline."
+    },
+    {
+      "id": "shippy-install",
+      "title": "Installer Shippy på din telefon (engelsk)",
+      "href": "/demos/shippy/install/",
+      "summary": "Føj eksemplet til din hjemmeskærm. Den gemte version virker også offline."
+    },
+    {
       "id": "shippy-prices",
       "title": "Shippy-pakker (engelsk)",
       "href": "/pricing/shippy/",
@@ -609,6 +627,11 @@ export const graph = {
         "id": "to:workslip-demo",
         "toId": "workslip-demo",
         "label": "Prøv opgavens tjekliste (engelsk)"
+      },
+      {
+        "id": "to:workslip-install",
+        "toId": "workslip-install",
+        "label": "Installer til brug offline (engelsk)"
       }
     ],
     "feature-tradey": [
@@ -616,6 +639,11 @@ export const graph = {
         "id": "to:tradey-demo",
         "toId": "tradey-demo",
         "label": "Prøv tilbudsgodkendelse (engelsk)"
+      },
+      {
+        "id": "to:tradey-install",
+        "toId": "tradey-install",
+        "label": "Installer til brug offline (engelsk)"
       }
     ],
     "feature-shippy": [
@@ -623,6 +651,11 @@ export const graph = {
         "id": "to:shippy-demo",
         "toId": "shippy-demo",
         "label": "Prøv leveringskvittering (engelsk)"
+      },
+      {
+        "id": "to:shippy-install",
+        "toId": "shippy-install",
+        "label": "Installer til brug offline (engelsk)"
       }
     ],
     "dansk-auto-logik": [
@@ -773,5 +806,8 @@ export const commercialAddresses = {
   "/demos/tradey/": "https://demos.mrsoftware.dk/tradey/offers/offer-1048/",
   "/pricing/tradey/": "https://demos.mrsoftware.dk/pricing/?product=tradey",
   "/demos/shippy/": "https://demos.mrsoftware.dk/shippy/shipments/shp-2048/",
+  "/demos/workslip/install/": "https://demos.mrsoftware.dk/workslip/install/",
+  "/demos/tradey/install/": "https://demos.mrsoftware.dk/tradey/install/",
+  "/demos/shippy/install/": "https://demos.mrsoftware.dk/shippy/install/",
   "/pricing/shippy/": "https://demos.mrsoftware.dk/pricing/?product=shippy"
 };

@@ -245,8 +245,10 @@ function renderMarks(section) {
     badge.addEventListener('click', () => {
       const target = fields.querySelector(`[data-item="${indexes[0]}"]`);
       target.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      // The value comes first; a field's info button sits before it in the DOM.
-      (target.querySelector('input:not([type="file"]), textarea') ?? target.querySelector('button'))?.focus({ preventScroll: true });
+      // Focus the first visible control in reading order: a text's value, or a picture's
+      // choose button. Skip the auxiliary tools beside the label and hidden fields.
+      const controls = target.querySelectorAll('input:not([type="file"]), textarea, button:not(.inline-info, .cms-rich-trigger)');
+      [...controls].find(node => node.checkVisibility?.() ?? node.offsetParent !== null)?.focus({ preventScroll: true });
     });
     if (canHover) {
       badge.addEventListener('mouseenter', () => { hovered = indexes[0]; setActive(); });

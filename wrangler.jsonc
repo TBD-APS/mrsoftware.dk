@@ -15,7 +15,11 @@
     "database_id": "11edf7b3-e711-4cbc-9376-ee507605e3bd",
     "migrations_dir": "migrations/elevenlabs"
   }],
-  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",

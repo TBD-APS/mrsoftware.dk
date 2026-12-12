@@ -246,6 +246,24 @@
       "summary": "Open an interactive example with safe sample records."
     },
     {
+      "id": "workslip-install",
+      "title": "Install Workslip on your phone",
+      "href": "/demos/workslip/install/",
+      "summary": "Add the example to your home screen. The saved version also works offline."
+    },
+    {
+      "id": "tradey-install",
+      "title": "Install Tradey on your phone",
+      "href": "/demos/tradey/install/",
+      "summary": "Add the example to your home screen. The saved version also works offline."
+    },
+    {
+      "id": "shippy-install",
+      "title": "Install Shippy on your phone",
+      "href": "/demos/shippy/install/",
+      "summary": "Add the example to your home screen. The saved version also works offline."
+    },
+    {
       "id": "shippy-prices",
       "title": "Shippy packages",
       "href": "/pricing/shippy/",
@@ -608,6 +626,11 @@
         "id": "to:workslip-demo",
         "toId": "workslip-demo",
         "label": "Try the job checklist"
+      },
+      {
+        "id": "to:workslip-install",
+        "toId": "workslip-install",
+        "label": "Install it for offline use"
       }
     ],
     "feature-tradey": [
@@ -615,6 +638,11 @@
         "id": "to:tradey-demo",
         "toId": "tradey-demo",
         "label": "Try offer approval"
+      },
+      {
+        "id": "to:tradey-install",
+        "toId": "tradey-install",
+        "label": "Install it for offline use"
       }
     ],
     "feature-shippy": [
@@ -622,6 +650,11 @@
         "id": "to:shippy-demo",
         "toId": "shippy-demo",
         "label": "Try proof of delivery"
+      },
+      {
+        "id": "to:shippy-install",
+        "toId": "shippy-install",
+        "label": "Install it for offline use"
       }
     ],
     "dansk-auto-logik": [

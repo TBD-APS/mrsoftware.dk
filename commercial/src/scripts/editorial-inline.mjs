@@ -249,7 +249,7 @@ export function mountInlineEditor(doc, entry, locale, editor, options) {
     /* Click a text to edit it in place. No box: a dotted underline marks what can change, hovering tints it, and editing underlines it. */
     [data-inline-field] { cursor: text; border-radius: 4px; text-decoration: underline dotted 1px color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .12s ease; }
     [data-inline-field]:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); }
-    [data-inline-field]:focus { outline: none; text-decoration: underline solid 2px currentColor; }
+    [data-inline-field]:focus { outline: none; background-color: rgb(156 61 77 / 8%); text-decoration: underline solid 2px #9c3d4d; }
     [data-inline-rich] { cursor: pointer; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
