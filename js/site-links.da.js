@@ -79,6 +79,12 @@ export const graph = {
       "href": "/da/products/shippy/#ship-heading"
     },
     {
+      "id": "shippy-supply-chain-offer",
+      "title": "Pilot og priser for forsyningskæden",
+      "href": "/da/products/shippy/#supply-chain-offer",
+      "summary": "Se den vejledende pris for ét Shippy til Roady-flow og mulighederne for drift."
+    },
+    {
       "id": "shippy-demo-entry",
       "title": "Link til Shippy-demoen",
       "href": "/da/products/shippy/#product-heading"
@@ -501,6 +507,10 @@ export const graph = {
       }
     ],
     "roady-product": [
+      {
+        "id": "to:shippy-supply-chain-offer",
+        "toId": "shippy-supply-chain-offer"
+      },
       {
         "id": "to:roady",
         "toId": "roady",

@@ -77,7 +77,7 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-#use-cases, #product-features { scroll-margin-top: var(--s5); }
+#use-cases, #product-features, #supply-chain-offer { scroll-margin-top: var(--s5); }
 .product-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -109,6 +109,7 @@
   font-size: var(--fs-body);
   line-height: 1.65;
 }
+.product-card-grid .supply-chain-price { color: var(--ink); }
 .product-card-status {
   align-self: flex-start;
   color: var(--muted-on-light);

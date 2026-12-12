@@ -64,7 +64,10 @@ for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
         const price = page.locator(`[data-related-from="${source}"] a`).filter({ hasText: language === 'da' ? 'Aftales' : 'To be agreed' });
         await expect(price).toHaveCount(1);
         expect(new URL(await price.getAttribute('href'), base).pathname.startsWith(pricing)).toBe(true);
-        await expect(page.locator('main')).not.toContainText(/(?:DKK|EUR|USD|kr\.|€|\$)\s?\d|\d\s?(?:DKK|EUR|USD|kr\.|€)/);
+        const productSections = page.locator('main > section:not(#supply-chain-offer)');
+        for (const section of await productSections.all()) {
+          await expect(section).not.toContainText(/(?:DKK|EUR|USD|kr\.|€|\$)\s?\d|\d\s?(?:DKK|EUR|USD|kr\.|€)/);
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
         for (const link of await page.locator('.product-section-links a').all()) {
           const box = await link.boundingBox();
@@ -91,6 +94,48 @@ test('product content and pricing remain available without JavaScript', async ({
     }
   } finally { await context.close(); await app.close(); }
 });
+
+for (const locale of [
+  { prefix: '', language: 'en', entry: 'Supply chain pilot and prices', pilot: 'DKK 95,000 excl. VAT', saas: 'From DKK 18,000/month excl. VAT', azure: 'Price on request', cta: 'Book a demo' },
+  { prefix: 'da/', language: 'da', entry: 'Pilot og priser for forsyningskæden', pilot: '95.000 kr. ekskl. moms', saas: 'Fra 18.000 kr./md. ekskl. moms', azure: 'Efter tilbud', cta: 'Book en demo' },
+]) {
+  test(`${locale.language}: find the supply chain pilot from Shippy or Roady and book a demo`, async ({ page, context }, testInfo) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale.prefix;
+      const offerUrl = base + 'products/shippy/#supply-chain-offer';
+      await page.goto(base);
+      const story = page.locator('#supply-chain-story');
+      await story.locator('button[data-story-step="order"]').click();
+      await story.locator('#story-order').getByRole('link', { name: 'Shippy' }).click();
+      await page.locator('.product-section-links').getByRole('link', { name: locale.entry, exact: true }).click();
+      await expect(page).toHaveURL(offerUrl);
+
+      await page.goto(base);
+      await story.locator('button[data-story-step="transport"]').click();
+      await story.locator('#story-transport').getByRole('link', { name: 'Roady' }).click();
+      await page.locator('[data-related-from="roady-product"]').getByRole('link', { name: locale.entry }).click();
+      await expect(page).toHaveURL(offerUrl);
+      const offer = page.locator('#supply-chain-offer');
+      await expect(offer.getByRole('heading', { level: 2 })).toBeInViewport();
+      await expect(offer.locator('.supply-chain-price')).toHaveText([locale.pilot, locale.saas, locale.azure]);
+      await expect(offer.getByRole('link')).toHaveCount(1);
+      await expect(offer.locator('form')).toHaveCount(0);
+      await expect(offer).not.toContainText('Workslip');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
+      const screenshot = testInfo.outputPath(`supply-chain-${locale.language}-${testInfo.project.name}.png`);
+      await offer.screenshot({ path: screenshot, style: '.site-header { visibility: hidden; }' });
+      await testInfo.attach('Supply chain offer', { path: screenshot, contentType: 'image/png' });
+      await offer.getByRole('link', { name: locale.cta, exact: true }).click();
+      await expect(page).toHaveURL(base + 'contact/#book-demo-shippy');
+      await expect(page.locator('#book-demo-form')).toBeVisible();
+      await expect(page.locator('#book-product')).toHaveValue('shippy');
+    } finally { await app.close(); }
+  });
+}
 
 for (const language of ['en', 'da']) {
   test(`${language}: read each product workflow and reach the team without JavaScript`, async ({ browser, page }) => {
