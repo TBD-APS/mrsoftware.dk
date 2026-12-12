@@ -62,7 +62,7 @@ import '../../../../styles/backoffice.css';
     <iframe id="preview-frame" title="Forhåndsvisning af mrsoftware.dk" sandbox="allow-same-origin" hidden></iframe>
     <dialog id="preview-dialog" aria-labelledby="preview-dialog-title">
       <h2 id="preview-dialog-title">Udgiv kladden?</h2>
-      <div id="preview-confirmation"></div>
+      <div id="preview-confirmation" role="region" aria-label="Ændringer i kladden" tabindex="0"></div>
       <p id="preview-publish-error" class="preview-error" role="alert" hidden></p>
       <div class="confirmation-actions">
         <button id="preview-cancel" class="button secondary" type="button" autofocus>Annullér</button>
@@ -98,9 +98,15 @@ import '../../../../styles/backoffice.css';
   iframe { flex: 1; width: 100%; min-height: 65dvh; border: 0; }
   .preview-error { padding: 10px clamp(12px, 3vw, 30px); color: var(--accent); }
   dialog { width: min(440px, calc(100% - 24px)); max-height: 85dvh; border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: var(--ink); background: var(--paper); }
+  dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: rgb(24 21 19 / 45%); }
-  #preview-confirmation p + p { margin-top: 6px; }
-  #preview-confirmation ul { padding-inline-start: 1.25rem; }
-  #preview-confirmation li + li { margin-top: .5rem; }
+  #preview-confirmation { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+  #preview-confirmation :global(p + p) { margin-top: 6px; }
+  #preview-confirmation :global(ul) { margin: 0; padding-inline-start: 1.25rem; }
+  #preview-confirmation :global(li + li) { margin-top: .75rem; }
   .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  @media (max-width: 600px) {
+    dialog { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: 12px 12px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .confirmation-actions .button { padding-inline: 10px; }
+  }
 </style>
