@@ -49,7 +49,7 @@ async function bundle(source) {
   return outputFiles[0].text;
 }
 
-export async function startEditorialRuntime(t, { translator, queueTransport } = {}) {
+export async function startEditorialRuntime(t, { translator, queueTransport, homeCatalogue } = {}) {
   const [publicScript, privateScript, { privateKey, publicKey }] = await Promise.all([
     bundle(`
       import app from './worker.mjs';
@@ -106,7 +106,11 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
             offline: { EDITORIAL_CMS: undefined },
           };
           const assets = { fetch(source) {
-            if (new URL(source.url).pathname !== '/backoffice/cms/live/templates/workslip-page/fields.json') {
+            const path = new URL(source.url).pathname;
+            if (path === '/backoffice/cms/live/templates/home-page/fields.json' && env.CMS_FIXTURE_HOME_CATALOGUE) {
+              return new Response(env.CMS_FIXTURE_HOME_CATALOGUE, { headers: { 'Content-Type': 'application/json' } });
+            }
+            if (path !== '/backoffice/cms/live/templates/workslip-page/fields.json') {
               return new Response(null, { status: 404 });
             }
             return Response.json({
@@ -134,6 +138,7 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
     CMS_EDITOR_SUBJECTS: subjects['site-editor'],
     CMS_PUBLISHER_SUBJECTS: `${subjects['site-publisher']},${subjects['other-publisher'].toUpperCase()}`, CMS_CONFIRMATION_KEY: '01'.repeat(32),
     CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
+    ...(homeCatalogue && { CMS_FIXTURE_HOME_CATALOGUE: JSON.stringify(homeCatalogue) }),
   };
   const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' },
     r2Buckets: { EDITORIAL_CMS_MEDIA: 'synthetic-editorial-media' } };
