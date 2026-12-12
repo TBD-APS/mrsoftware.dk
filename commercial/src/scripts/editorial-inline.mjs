@@ -110,6 +110,7 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
   altField.className = 'cms-inline-alt';
   alt.before(altField);
   alt.maxLength = 180;
+  alt.placeholder = '-';
   altField.appendChild(alt);
   field.hidden = !image;
   target.after(field);
@@ -198,15 +199,19 @@ function mountPageFields(doc, locale, editor, changed) {
 export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload, save }) {
   const css = doc.createElement('style');
   css.textContent = `
-    [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
-    [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
-    #hero-heading [data-inline-field]:not(:focus) { outline: none; background: rgb(156 61 77 / 8%); border-radius: 4px; box-decoration-break: clone; }
+    /* Click a text to edit it in place. No box: a dotted underline marks what can change, hovering tints it, and editing underlines it. */
+    [data-inline-field] { cursor: text; border-radius: 4px; text-decoration: underline dotted 1px color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .12s ease; }
+    [data-inline-field]:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); }
+    [data-inline-field]:focus { outline: none; text-decoration: underline solid 2px currentColor; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
     .cms-inline-alt { display: flex; align-items: center; gap: 8px; padding: 8px 0; font: .85rem/1.4 system-ui; }
     .cms-inline-alt[hidden] { display: none; }
-    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #d5ccc8; border-radius: 6px; background: #fffaf5; color: #281e1c; font: inherit; }
+    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 0; border: 0; border-radius: 4px; background: transparent; color: #281e1c; font: inherit; cursor: text; }
+    .cms-inline-alt input::placeholder { color: #6b6560; opacity: 1; }
+    .cms-inline-alt input:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); box-shadow: 0 0 0 6px rgb(156 61 77 / 8%); }
+    .cms-inline-alt input:focus { outline: none; box-shadow: inset 0 -2px 0 #9c3d4d; }
   `;
   doc.head.appendChild(css);
   if (editor.record.page) {

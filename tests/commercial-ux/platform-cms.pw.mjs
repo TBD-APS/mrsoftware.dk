@@ -38,8 +38,8 @@ test('each field edits in place: Escape reverts, the field Save commits the draf
     await overskrift.fill('En midlertidig tekst');
     await overskrift.press('Escape');
     await expect(overskrift).toHaveValue(original);
-    // The field's own compact Save commits the whole draft.
-    const field = dansk.locator('.compact-field').first();
+    // The field's own Save, shown once its text changes, commits the whole draft.
+    const field = dansk.locator('.inline-field').first();
     await overskrift.fill('Forside gemt fra feltet');
     await field.getByRole('button', { name: 'Gem', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Kladden er gemt. Intet er udgivet.');
