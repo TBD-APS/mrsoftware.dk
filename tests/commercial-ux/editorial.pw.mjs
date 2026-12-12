@@ -390,7 +390,19 @@ test('every homepage field can be edited bilingually and published from the live
   for (const locale of ['da', 'en']) {
     await expect(dialog.locator('li[lang="' + locale + '"]')).toHaveCount(expectedIds.length);
   }
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.locator('li').first()).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Bekræft udgivelse' })).toBeInViewport();
   await testInfo.attach('Bilingual homepage review', { body: await page.screenshot(), contentType: 'image/png' });
+  await dialog.locator('li').last().scrollIntoViewIfNeeded();
+  await expect(dialog.locator('li').last()).toBeInViewport();
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  await expect(dialog.locator('li').first()).toBeInViewport();
   await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
   await expect(dialog).toBeHidden();
   expect((await cms.read(home)).publishedRevision).toBe(draft.info.id);

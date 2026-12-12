@@ -414,6 +414,7 @@ publish.addEventListener('click', async () => {
     };
     showError(publicationError);
     dialog.showModal();
+    confirmation.scrollTop = 0;
   } catch (failure) {
     reviewed = undefined;
     loadingFrame = undefined;
