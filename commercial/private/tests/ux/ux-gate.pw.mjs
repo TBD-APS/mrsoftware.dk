@@ -106,6 +106,9 @@ async function expectState(page, expected, base) {
   for (const [selector, pattern] of expected.text ?? []) {
     await expect(page.locator(selector).filter({ visible: true }).first(), `${selector} shows ${pattern}`).toHaveText(pattern, { useInnerText: true });
   }
+  for (const [selector, value] of expected.value ?? []) {
+    await expect(page.locator(selector).filter({ visible: true }).first()).toHaveValue(value);
+  }
   for (const [selector, pattern] of expected.selected ?? []) {
     await expect.poll(
       () => page.locator(selector).first().evaluate(select => select.selectedOptions[0]?.textContent ?? '', null, { timeout: 1000 }).catch(() => null),
@@ -159,7 +162,7 @@ for (const journey of journeys) {
     await test.step('a reload keeps the result', async () => {
       await page.reload();
       await settle(page);
-      await expectState(page, { route: journey.done.route, text: journey.done.text, selected: journey.done.selected }, app.base);
+      await expectState(page, { ...journey.done, inView: undefined }, app.base);
     });
     expect(browserErrors, 'browser errors').toEqual([]);
   });

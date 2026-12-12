@@ -11,6 +11,6 @@ export default {
     return { ...app, base: app.privateBase + 'backoffice/' };
   },
   ready: page => page.waitForSelector('main[data-ready="true"] h1'),
-  routes: () => ['', 'feature-flags/', 'newsletter/', 'youtube/', 'seo/'],
+  routes: () => ['', '?page=workslip', '?page=home&section=hero', '?page=workslip&section=flow-field', 'feature-flags/', 'newsletter/', 'youtube/', 'seo/'],
   roots: ['main'], nav: '.workspace-nav a', heading: 'main h1', output: '.ux-gate/private',
 };

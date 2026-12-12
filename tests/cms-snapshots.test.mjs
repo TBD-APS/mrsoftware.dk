@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, stat } from 'node:fs/promises';
+import { cmsSnapshotPages, fieldLabel, sectionItems, sectionTitles, structuredFields } from '../cms/editorial-config.mjs';
+import { editorialBaseline } from '../cms/editorial-baseline.mjs';
+import { collectEditorialFields } from '../tools/editorial-fields.mjs';
+
+const manifest = JSON.parse(await readFile(new URL('../commercial/src/data/cms-snapshots.json', import.meta.url), 'utf8'));
+const pageFile = path => new URL('..' + path + 'index.html', import.meta.url);
+const refresh = 'Run npm run build:cms-snapshots and commit the pictures.';
+
+test('the CMS pictures show every editable text of each page', async () => {
+  for (const config of cmsSnapshotPages) {
+    const page = manifest.pages.find(item => item.id === config.id);
+    assert.ok(page, `${config.id} has no pictures. ${refresh}`);
+    const items = page.sections.flatMap(section => section.items);
+    const pageFields = collectEditorialFields(await readFile(pageFile(config.paths.en), 'utf8')).map(field => field.id).sort();
+    assert.deepEqual(items.filter(item => item.entry === config.entry).map(item => item.field).sort(), pageFields, `${config.id}: ${refresh}`);
+    const structured = structuredFields.filter(field => config.entries.includes(field.entry)).map(field => field.entry + ':' + field.field).sort();
+    assert.deepEqual(items.filter(item => item.entry !== config.entry).map(item => item.entry + ':' + item.field).sort(), structured, `${config.id}: ${refresh}`);
+    assert.equal(new Set(items.map(item => item.entry + ':' + item.field)).size, items.length);
+  }
+});
+
+test('each CMS picture exists, has a plain name, and keeps its marks inside it', async () => {
+  for (const page of manifest.pages) {
+    for (const section of page.sections) {
+      assert.ok(sectionTitles[page.id]?.[section.id], `${page.id}/${section.id} needs a plain name in sectionTitles`);
+      assert.ok(section.image, `${page.id}/${section.id} has no picture`);
+      assert.ok((await stat(new URL('../commercial/src/assets/cms-snapshots/' + section.image, import.meta.url))).size > 1000);
+      for (const { box } of section.items) {
+        if (!box) continue;
+        const [x, y, w, h] = box;
+        assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= section.width && y + h <= section.height, `${page.id}/${section.id} has a mark outside its picture`);
+      }
+      // Most texts must be visible: only moving bands and sliders may hide a few.
+      assert.ok(section.items.filter(item => item.box).length >= section.items.length / 2, `${page.id}/${section.id} hides most of its texts`);
+    }
+  }
+});
+
+test('CMS fields read as plain names', () => {
+  assert.equal(fieldLabel('team-rasmus-bio', 'team'), 'Rasmus: about');
+  assert.equal(fieldLabel('hero-kicker'), 'Small label above the heading');
+  assert.equal(fieldLabel('commercial-link-demos-summary', 'commercial'), 'Demos: short description');
+  assert.equal(fieldLabel('ticker-erp', 'ticker'), 'Erp');
+  const hero = manifest.pages[0].sections.find(section => section.id === 'hero');
+  const items = sectionItems(hero);
+  assert.deepEqual(items.find(item => item.entry === 'home-hero' && item.field === 'cta.path'), {
+    entry: 'home-hero', field: 'cta.path', box: hero.items.find(item => item.field === 'cta.path').box, label: 'Button goes to', limit: 200, kind: 'path',
+  });
+  assert.ok(items.every(item => item.label && !('selector' in item)));
+});
+
+test('the CMS page starts from the hero and customer story of both homepages', async () => {
+  const english = editorialBaseline(await readFile(pageFile('/'), 'utf8'));
+  const danish = editorialBaseline(await readFile(pageFile('/da/'), 'utf8'));
+  assert.deepEqual(english['home-hero'], { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } });
+  assert.equal(danish['home-hero'].cta.path, '/da/contact/#book-demo');
+  assert.match(english['workslip-case'].body, /^Before\. The plumbing business .* After\. Technicians /u);
+  assert.deepEqual(danish['workslip-case'].link, { label: 'Læs kundehistorien om VVS og KLS', path: '/da/stories/the-job/' });
+  assert.throws(() => editorialBaseline('<main></main>'), /hero or customer story is missing/);
+});
+
+test('the CMS start text keeps words apart and refuses a hero or story without its heading', async () => {
+  const source = (await readFile(pageFile('/'), 'utf8'))
+    .replace('<strong>Before.</strong> The plumbing', '<strong>Before.</strong>The<br>plumbing');
+  assert.match(editorialBaseline(source)['workslip-case'].body, /^Before\.The plumbing business /u);
+  const page = await readFile(pageFile('/'), 'utf8');
+  assert.throws(() => editorialBaseline(page.replace(/<em [^>]*>your supply chain\.<\/em>/u, '')), /hero or customer story is missing/);
+  assert.throws(() => editorialBaseline(page.replace(' id="results-heading"', '')), /hero or customer story is missing/);
+  const blank = page.replace(/(<p class="lead[^"]*"[^>]*>)[\s\S]*?(<\/p>)/gu, '$1 $2');
+  assert.notEqual(blank, page);
+  assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/);
+});

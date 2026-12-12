@@ -58,7 +58,10 @@ export function compactField({ id, name, label, value = '', maxLength, multiline
 
   const sync = () => { field.dataset.dirty = String(input.value !== input.dataset.savedValue); };
   input.addEventListener('input', sync);
-  input.addEventListener('compact:saved', () => { input.dataset.savedValue = input.value; sync(); });
+  input.addEventListener('compact:saved', event => {
+    input.dataset.savedValue = event.detail ?? input.value;
+    sync();
+  });
   cancel.addEventListener('click', () => {
     input.value = input.dataset.savedValue;
     input.dispatchEvent(new Event('input', { bubbles: true }));
