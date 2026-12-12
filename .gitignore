@@ -13,3 +13,4 @@ test-results/
 .astro/
 /roadmap/report/
 /da/roadmap/report/
+/data/public-incidents.json

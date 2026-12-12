@@ -221,6 +221,30 @@ deploy; the operation is idempotent and refuses a tag on a different commit.
 The pinned Boney source, its SHA-256 inventory and its upstream regressions live
 under `tools/release-version/boney/`; upgrades replace that complete snapshot.
 
+### Public incident updates
+
+`/status/#known-issues` and `/da/status/#known-issues` show customer-facing
+incident updates. Keep drafts in the private incident workflow. After separate
+approval to publish, place the reviewed entry in
+`tools/.status-incidents/approved.json` with `audience` set to `public` and
+`approval` set to `approved`. Use an allowlisted `product` from
+`js/status-incidents-data.js`, a confirmed `status` (`investigating`, `fixing` or
+`resolved`), an `updatedAt` UTC timestamp (`YYYY-MM-DDTHH:mm:ssZ`), and a short
+`impact` object with `da` and `en` text. An optional `workaround` requires
+`verified: true` and a `text` object with both translations.
+
+Review both translations for accurate customer impact, the confirmed status and
+any verified workaround. Keep URLs, customer names, personal data, internal
+hosts, code and issue references, raw logs, stack traces and security details
+out of the reviewed copy. When a fix is confirmed, keep the entry, set its
+status to `resolved`, update the timestamp and describe the restored behavior.
+Remove any workaround that is no longer applicable.
+
+`npm run build:locales` validates the list and creates the static public
+projection at `data/public-incidents.json`. Review both pages locally and use
+the normal owner-merged website release for each publication. The browser
+loads the generated static list. Test examples stay under `tests/`.
+
 ### Daily release overview
 
 `/status/#versions` and `/da/status/#versions` show the most recently published
