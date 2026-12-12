@@ -1,8 +1,8 @@
 import catalogue from '../vendor/argos-translation/v1/model_catalogue.json' with { type: 'json' };
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
-import { applyEditorialTranslations, editorialTexts } from '../vendor/boney/cms-v1/translation.js';
+import { applyEditorialTranslations, editorialTextLimits, editorialTexts, validateEditorialTranslation } from '../vendor/boney/cms-v1/translation.js';
 import { encodeArgosJob } from './argos-queue.mjs';
-import { cmsSnapshotPages } from './editorial-config.mjs';
+import { cmsSnapshotPages, editorialEntries } from './editorial-config.mjs';
 
 const table = 'editorial_locale_drafts_v1';
 const localesTable = 'editorial_translation_languages_v1';
@@ -36,16 +36,17 @@ export async function pageLanguageSelection(env, entry) {
 function splitFields(source) {
   const batches = [];
   let batch = [];
-  let bytes = 0;
+  let bytes = 2;
   for (const [id, text] of source) {
     if (!text.trim()) continue;
-    const size = encoder.encode(JSON.stringify(text)).length + 1;
+    const field = { id, text };
+    const size = encoder.encode(JSON.stringify(field)).length + 1;
     if (batch.length === 128 || (batch.length && bytes + size > 6000)) {
       batches.push(JSON.stringify(batch));
       batch = [];
-      bytes = 0;
+      bytes = 2;
     }
-    batch.push({ id, text });
+    batch.push(field);
     bytes += size;
   }
   if (batch.length) batches.push(JSON.stringify(batch));
@@ -121,12 +122,17 @@ const current = `EXISTS (
 
 export async function acceptLocaleDraftReply(env, reply) {
   const cx = db(env);
-  const row = await cx.prepare(`SELECT fields,state FROM ${table} WHERE job_id=?`).bind(reply.jobId).first();
+  const row = await cx.prepare(`SELECT entry,fields,state FROM ${table} WHERE job_id=?`).bind(reply.jobId).first();
   if (!row) return false;
   if (row.state !== 'queued') return true;
   const fields = JSON.parse(row.fields);
-  const valid = reply.translations?.length === fields.length;
-  const translated = valid ? fields.map(({ id }, index) => ({ id, text: reply.translations[index].replace(/\s+/gu, ' ').trim() })) : null;
+  const translated = Array.isArray(reply.translations) && reply.translations.length === fields.length
+    ? fields.map(({ id }, index) => {
+      const text = reply.translations[index];
+      return { id, text: typeof text === 'string' ? text.replace(/\s+/gu, ' ').trim() : text };
+    }) : null;
+  const valid = validateEditorialTranslation({ document: { entry: row.entry }, expectedVersion: null, sourceLocale: 'da', fields: translated },
+    editorialTextLimits(editorialEntries[row.entry], fields));
   await cx.prepare(
     `UPDATE ${table} AS j SET state=CASE WHEN NOT ${current} THEN 'obsolete' ELSE ? END,
        result=CASE WHEN ${current} THEN ? ELSE NULL END WHERE job_id=? AND state='queued'`,

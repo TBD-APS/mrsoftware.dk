@@ -65,6 +65,7 @@ function updateControls() {
   editActions.hidden = editNote.hidden = !editor;
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
+  languageDraftOptions.disabled = Boolean(editor);
   frame.inert = !reviewed || Boolean(editor?.busy);
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
   const selectedTargets = Boolean(editor?.targets.length);

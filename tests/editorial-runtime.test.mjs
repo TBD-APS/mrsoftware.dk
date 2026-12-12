@@ -657,4 +657,13 @@ test('one Danish draft creates private locale drafts and stale or duplicate repl
   assert.equal((await readLocaleDraft(env, document.entry, ready.draft, 'pt-BR')).heading, 'Novo texto dinamarquês');
   await assert.rejects(readLocaleDraft(env, document.entry, pending.draft, 'de'), { code: 'translation_job_not_found' });
   await api('draft', stage('Ugyldigt målsprog', second.version, { translationLocales: ['kl'] }), 400);
+
+  await api('draft', stage('Kontrollér felternes grænser', second.version));
+  await dispatchLocaleDrafts(env, queue);
+  assert.equal(sent.length, 6);
+  await acceptLocaleDraftReply(env, reply(sent[4], 'x'.repeat(121)));
+  await acceptLocaleDraftReply(env, reply(sent[5], null));
+  const failed = await api('read');
+  assert.ok(failed.translationDrafts.drafts.every(row => row.status === 'failed'));
+  await assert.rejects(readLocaleDraft(env, document.entry, failed.draft, 'de'), { code: 'translation_job_not_found' });
 });

@@ -173,19 +173,30 @@ test.describe('page translation drafts', () => {
     await hero.fill('Nyt dansk overblik');
     await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
     await expect.poll(async () => (await cms.read()).translationDrafts.selected).toEqual(['de']);
+    await cms.draft({
+      da: { kind: 'story', heading: 'Kundehistorien', body: 'Sådan bruger vi Workslip.' },
+      en: { kind: 'story', heading: 'Customer story', body: 'This is how we use Workslip.' },
+    }, null, { ...documentKey, entry: 'workslip-case' });
     const env = { EDITORIAL_CMS: await cms.mf.getD1Database('EDITORIAL_CMS') };
     const messages = [];
     await dispatchLocaleDrafts(env, { async submit(encoded) {
       messages.push(JSON.parse(Buffer.from(encoded, 'base64')));
     } });
-    expect(messages).toHaveLength(1);
-    const [job] = messages;
+    expect(messages).toHaveLength(2);
+    const job = messages.find(message => message.request.texts[0] === 'Nyt dansk overblik');
+    const story = messages.find(message => message.request.texts[0] === 'Kundehistorien');
     expect(job.request.to).toBe('de');
-    expect(job.request.texts[0]).toBe('Nyt dansk overblik');
+    expect(story.request.to).toBe('de');
     await acceptLocaleDraftReply(env, { jobId: job.jobId, translations: ['Neue Übersicht', 'Lieferkette', 'Demo anfragen'] });
+    await acceptLocaleDraftReply(env, { jobId: story.jobId, translations: ['Kundengeschichte', 'So verwenden wir Workslip.'] });
     await expect(page.locator('#preview-language-drafts option')).toHaveText('tysk');
+    await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+    await expect(page.locator('#preview-language-drafts')).toHaveAttribute('disabled', '');
+    await page.getByRole('button', { name: 'Annullér', exact: true }).click();
+    await expect(page.locator('#preview-language-drafts')).not.toHaveAttribute('disabled', '');
     await page.getByLabel('Sprog', { exact: true }).selectOption('draft:de');
     await expect(hero).toHaveText('Neue Übersicht');
+    await expect(page.frameLocator('#preview-frame').locator('#results-heading')).toHaveText('Kundengeschichte');
     await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
     expect((await cms.read()).publishedRevision).toBeNull();
   });

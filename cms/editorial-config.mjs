@@ -1,5 +1,10 @@
 import { editorialPages, homePageEntry } from './editorial-pages.mjs';
 
+export const editorialEntries = Object.freeze({
+  'home-hero': 'hero', 'workslip-case': 'story',
+  ...Object.fromEntries(Object.keys(editorialPages).map(entry => [entry, 'fields'])),
+});
+
 // The pages the backoffice CMS page shows, each with the CMS entries it edits.
 export const cmsSnapshotPages = Object.freeze([
   { id: 'home', title: 'Homepage', entry: homePageEntry, paths: editorialPages[homePageEntry].paths, entries: [homePageEntry, 'home-hero', 'workslip-case'] },
