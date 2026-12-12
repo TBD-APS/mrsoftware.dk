@@ -316,7 +316,7 @@ function mediaField(record, item) {
 
 function renderSection(page, section) {
   sectionTitle.textContent = section.title;
-  back.href = '/backoffice/?page=' + page.id;
+  back.href = '/backoffice/?page=' + encodeURIComponent(page.id);
   back.textContent = '← All parts of the ' + page.title.toLowerCase();
   live.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(section.items[0].entry);
   const card = document.querySelector(`[data-section-card="${page.id}/${section.id}"] img`);
