@@ -1,5 +1,17 @@
 .status-field-label { display: none; }
-#versions { margin-top: 0; scroll-margin-top: var(--s6); }
+#versions, #known-issues, #resolved-incidents { scroll-margin-top: var(--s6); }
+#known-issues .incident-message { color: var(--muted-on-light); }
+#known-issues .incident-list { padding: 0; margin-block: var(--s3); list-style: none; }
+#known-issues .incident-list > li {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--hairline-light);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  overflow-wrap: anywhere;
+}
+.incident-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s2); }
+.incident-list p { margin: var(--s1) 0 0; }
+.incident-list .incident-updated { color: var(--muted-on-light); font-size: var(--fs-small); }
 #version-update { color: var(--muted-on-light); }
 .release-navigation { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-block: var(--s2); }
 #live-website-version strong {

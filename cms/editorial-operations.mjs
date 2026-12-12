@@ -5,6 +5,7 @@ import { createHomeEditorialCms, editorialEntries, editorialScope } from './edit
 import { createD1EditorialStore } from './d1-store.mjs';
 import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
+import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
 import { queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
@@ -142,9 +143,12 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const call = (engine, args) => transport === 'api'
       ? engine.callApi(action, args, grant)
       : engine.callMcp(`cms_v1_${action}`, args, grant, true);
-    const engine = (storage, key, media) => action === 'draft'
-      ? createHomeEditorialCms(withDraftFields(withDraftMedia(storage, subject, key, media), env.ASSETS), isEnabled)
-      : createHomeEditorialCms(storage, isEnabled);
+    const engine = (storage, key, media) => {
+      const selected = action === 'draft'
+        ? withDraftFields(withDraftMedia(storage, subject, key, media), env.ASSETS)
+        : storage;
+      return createHomeEditorialCms(action === 'publish' ? withLatestDraftPublication(selected) : selected, isEnabled);
+    };
     if (operation.permission === 'read') {
       const result = await call(cms, input);
       if (action === 'read' && Object.hasOwn(editorialPages, input.document.entry)) {

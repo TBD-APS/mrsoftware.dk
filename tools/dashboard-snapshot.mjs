@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { normalizeErrorSnapshot } from '../dashboard/error-snapshot.mjs';
 
 const CHUNK_SIZE = 45000;
 const MAX_ARCHIVE = CHUNK_SIZE * 4;
@@ -12,6 +13,18 @@ const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 // Only these fixed configuration errors may be printed by the CLI.
 export class SnapshotConfigurationError extends Error {}
+
+export async function readErrorSnapshot(directory) {
+  let snapshot;
+  try { snapshot = JSON.parse(await readFile(join(directory, 'errors.json'), 'utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return null;
+    // An unreadable file (EACCES, EPERM, ...) is a local problem, not a denied source: fail the
+    // pack instead of publishing a snapshot that claims the providers refused access.
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  return normalizeErrorSnapshot(snapshot) ?? { version: 1, kind: 'reviewed', linear: { state: 'incomplete' }, azure: { state: 'incomplete' } };
+}
 
 export function snapshotInput(env = process.env) {
   const parts = [1, 2, 3, 4].map(n => env[`MR_SOFTWARE_DASHBOARD_SNAPSHOT_${n}`] || '');
@@ -33,6 +46,7 @@ export function snapshotInput(env = process.env) {
 
 export async function unpackSnapshot({ archive, digest, parent = tmpdir() } = {}) {
   let snapshot;
+  let errors;
   try {
     if (typeof archive !== 'string' || !archive.length || archive.length > MAX_ARCHIVE || !/^[a-f0-9]{64}$/.test(digest ?? '')) throw Error();
     const bytes = Buffer.from(archive, 'base64');
@@ -41,12 +55,14 @@ export async function unpackSnapshot({ archive, digest, parent = tmpdir() } = {}
     if (sha256(json) !== digest) throw Error();
     snapshot = JSON.parse(json);
     if (!snapshot.data?.snapshotAt || !Array.isArray(snapshot.data.projects) || !snapshot.data.projects.length || !Array.isArray(snapshot.graphs?.repositories) || !snapshot.graphs.repositories.length) throw Error();
+    errors = normalizeErrorSnapshot(snapshot.errors);
   } catch { throw Error('Private dashboard snapshot is absent, invalid, oversized or does not match its approved SHA-256'); }
   await mkdir(parent, { recursive: true });
   const directory = await mkdtemp(join(parent, 'mrsoftware-dashboard-'));
   try {
     await writeFile(join(directory, 'data.json'), JSON.stringify(snapshot.data), { mode: 0o600, flag: 'wx' });
     await writeFile(join(directory, 'graphs.json'), JSON.stringify(snapshot.graphs), { mode: 0o600, flag: 'wx' });
+    if (errors) await writeFile(join(directory, 'errors.json'), JSON.stringify(errors), { mode: 0o600, flag: 'wx' });
     return directory;
   } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
 }
@@ -57,6 +73,8 @@ async function main() {
     const target = relative(resolve(dirname(fileURLToPath(import.meta.url)), '..'), resolve(output));
     if (!target || (!target.startsWith('..' + '/') && !isAbsolute(target))) throw Error('Archive output must be outside the public repository');
     const snapshot = { data: JSON.parse(await readFile(join(source, 'data.json'), 'utf8')), graphs: JSON.parse(await readFile(join(source, 'graphs.json'), 'utf8')) };
+    const errors = await readErrorSnapshot(source);
+    if (errors) snapshot.errors = errors;
     const json = JSON.stringify(snapshot);
     const archive = gzipSync(json).toString('base64');
     const digest = sha256(json);

@@ -22,8 +22,8 @@ export async function buildWorldMap() {
   const land = landPath(landRings(topology), view);
   const graticule = graticulePath(view, data.view);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${view.width} ${view.height}">`
-    + `<path d="${graticule}" fill="none" stroke="#211d1e" stroke-opacity=".07" stroke-width=".6"/>`
-    + `<path d="${land}" fill="#ebe6e3" fill-rule="evenodd" stroke="#d6cdc9" stroke-width=".5" stroke-linejoin="round"/>`
+    + `<path d="${graticule}" fill="none" stroke="#c7d0dc" stroke-opacity=".10" stroke-width=".6"/>`
+    + `<path d="${land}" fill="#35404d" fill-rule="evenodd" stroke="#647386" stroke-width=".5" stroke-linejoin="round"/>`
     + '</svg>\n';
   const hash = createHash('sha256').update(svg).digest('hex').slice(0, 12);
   const landFile = `${LAND_DIRECTORY}/land.${hash}.svg`;

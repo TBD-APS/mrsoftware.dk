@@ -301,15 +301,20 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   assert.equal((await api('read', {}, editor)).draft.info.id, first.revision);
   const second = await mcp('draft', confirm(secondArgs, secondPreview), editor);
   const secondApproval = await commit(mcp, 'approve', changeArgs(second.version, second.revision, 'second-approval'));
-  const latest = await api('draft', draftArgs(secondApproval.version, 'latest-draft', withHeading('Kun kladde')), editor);
-  const secondPublished = await commit(api, 'publish', changeArgs(latest.version, second.revision, 'second-publish'));
-  for (const reader of ['reader-a', 'reader-b']) await expectPage(reader, second.revision, secondCopy.da.heading);
+  const latestCopy = withHeading('Kun kladde');
+  const latest = await api('draft', draftArgs(secondApproval.version, 'latest-draft', latestCopy), editor);
+  // An older approval must not bypass a newer correction that is still waiting for review.
+  await expectCode(api('publish', changeArgs(latest.version, second.revision, 'stale-second-publish'), publisher, {}, 409), 'stale_revision');
+  for (const reader of ['reader-a', 'reader-b']) await expectPage(reader, first.revision, firstCopy.da.heading);
+  const latestApproval = await commit(api, 'approve', changeArgs(latest.version, latest.revision, 'latest-approval'));
+  const latestPublished = await commit(api, 'publish', changeArgs(latestApproval.version, latest.revision, 'latest-publish'));
+  for (const reader of ['reader-a', 'reader-b']) await expectPage(reader, latest.revision, latestCopy.da.heading);
 
   const rollback = await commit(api, 'rollback', {
-    ...changeArgs(secondPublished.version, first.revision, 'rollback-1'), expectedPublishedRevision: second.revision, reason: 'Restore the first heading',
+    ...changeArgs(latestPublished.version, first.revision, 'rollback-1'), expectedPublishedRevision: latest.revision, reason: 'Restore the first heading',
   });
   assert.equal(rollback.publishedRevision, first.revision);
-  // Reader B last saw v2, and the cold reader had never looked up a publication.
+  // Reader B last saw the latest publication, and the cold reader had never looked one up.
   await expectPage('reader-a', first.revision, firstCopy.da.heading);
   for (const reader of ['reader-a', 'reader-b', 'reader-cold']) {
     await expectPage(reader, null, baseline.da.heading, { mode: 'offline' });

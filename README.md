@@ -87,6 +87,16 @@ Run `npm test` or the focused gate with
 `npx playwright test tests/ux/supply-chain-story.pw.mjs` before opening a website
 release pull request.
 
+## Homepage map media
+
+The hero film and the interactive shipment map share the Control Tower palette.
+After changing `tools/world-map-film/main.js`, run `npm run film:world-map` to
+render the looping film and its wide and compact posters. The command updates
+the hashed media references; run `npm run build:locales` afterwards for Danish.
+After changing the interactive map data, projection or generated land styling,
+run `node tools/build-world-map.mjs && npm run build:locales`. Do not edit the
+generated land SVG, homepage map section or Danish homepage manually.
+
 ## Local development
 
 Use Node.js 22 (CI pins 22.23.5) and an installed Google Chrome for the
@@ -222,6 +232,30 @@ deploy; the operation is idempotent and refuses a tag on a different commit.
 The pinned Boney source, its SHA-256 inventory and its upstream regressions live
 under `tools/release-version/boney/`; upgrades replace that complete snapshot.
 
+### Public incident updates
+
+`/status/#known-issues` and `/da/status/#known-issues` show customer-facing
+incident updates. Keep drafts in the private incident workflow. After separate
+approval to publish, place the reviewed entry in
+`tools/.status-incidents/approved.json` with `audience` set to `public` and
+`approval` set to `approved`. Use an allowlisted `product` from
+`js/status-incidents-data.js`, a confirmed `status` (`investigating`, `fixing` or
+`resolved`), an `updatedAt` UTC timestamp (`YYYY-MM-DDTHH:mm:ssZ`), and a short
+`impact` object with `da` and `en` text. An optional `workaround` requires
+`verified: true` and a `text` object with both translations.
+
+Review both translations for accurate customer impact, the confirmed status and
+any verified workaround. Keep URLs, customer names, personal data, internal
+hosts, code and issue references, raw logs, stack traces and security details
+out of the reviewed copy. When a fix is confirmed, keep the entry, set its
+status to `resolved`, update the timestamp and describe the restored behavior.
+Remove any workaround that is no longer applicable.
+
+`npm run build:locales` validates the list and creates the static public
+projection at `data/public-incidents.json`. Review both pages locally and use
+the normal owner-merged website release for each publication. The browser
+loads the generated static list. Test examples stay under `tests/`.
+
 ### Daily release overview
 
 `/status/#versions` and `/da/status/#versions` show the most recently published
@@ -260,9 +294,9 @@ resuming it.
 The existing dashboard hostname serves this site's homepage behind an Authy
 sign-in ([how it works](docs/operations/backoffice-authy-sign-in.md#the-development-dashboard)).
 On that hostname only, the homepage places a first-party development
-overview in an iframe above the company information. The three view
-addresses are `?development=tasks`, `?development=mr-saasy` and
-`?development=tradey`. Browser Back and reload preserve the selected view.
+overview in an iframe above the company information. The view addresses are
+`?development=tasks`, `?development=mr-saasy`, `?development=tradey` and
+`?development=errors`. Browser Back and reload preserve the selected view.
 
 The frame and its scripts use `/_development/` on the dashboard hostname. The
 Worker checks every request on that hostname: the Authy token's signature,
@@ -285,6 +319,49 @@ sign-ins on loopback. CI uses synthetic task/graph data; setting
 Worker tests reject forged, expired, revoked and incorrectly scoped tokens,
 Cloudflare Access assertions and public hosts.
 The report is `.ux-gate/report/index.html` and is also retained in CI.
+
+### Error overview snapshot
+
+The dashboard reads optional `errors.json` from the same reviewed private
+directory and digest-checked release archive. Keep it outside the repository.
+Without it both cards show **Ikke verificeret**. The Worker serves the validated
+counts and dimensions to the dashboard's existing Authy readers. Production
+preparation rejects `kind: "synthetic"`. The dashboard reads from the private
+archive and works independently of Linear, Azure and SaaSy availability.
+
+The input has `version: 1`, `kind: "reviewed"` and optional independent `linear`
+and `azure` objects. Each object has `state: "verified"`, `"denied"`, `"missing"`
+or `"incomplete"`, with `capturedAt` in UTC ISO 8601. A verified empty array is
+meaningful only with the verified scope described below.
+
+- **Linear** uses `scope: "workslip-workspace"` and `issues`, an array of
+  `{id, state, confirmed}`. Issue `state` is `open`, `closed` or `duplicate` and
+  `confirmed` is the review result. The producer must verify the complete
+  scope and classification. The dashboard counts each confirmed open issue ID
+  once, excludes closed and duplicate IDs and makes a Linear link from the ID
+  alone. The count expires after 24 hours.
+- **Azure** uses `policy: "platformy-37+boney-313"`, the verified `apps`
+  from `the-room` and `workslip`, `coveredFrom` in UTC ISO 8601, and `signals`,
+  an array of `{fingerprint, app, severity, firstSeenAt}`. Severity is `warning`,
+  `error` or `critical`. The producer must verify continuous production coverage
+  from `coveredFrom` to `capturedAt` for every listed app and severity, including
+  enough history to determine when each fingerprint first appeared in the covered
+  apps. Use an opaque SHA-256 fingerprint derived from a stable normalized pattern
+  code, shared across apps and severity levels. Each row is a curated pattern
+  dimension with UTC `firstSeenAt`. The dashboard groups repeated fingerprints,
+  uses the earliest first-seen time and measures each window to the snapshot
+  timestamp. A window or app selection outside coverage stays unverified.
+  The count expires after six hours.
+
+Use [Platformy's central KQL view](https://github.com/TBD-APS/platformy/pull/37)
+for pilot scope and severity filtering and
+[Boney's production logging profile](https://github.com/TBD-APS/boney/pull/313)
+for routine framework noise. The Platform view reports volume by app, revision
+and level. A reviewed Azure export also needs correlated outcomes to exclude
+successful retries, plus normalized fingerprints and first-seen times. Linear
+label counts alone cannot establish reviewed classification. Keep issue titles,
+names, logs, stack traces, request data, tokens and repository snapshots out of
+this contract.
 
 ## Public product roadmap
 

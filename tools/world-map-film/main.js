@@ -26,23 +26,25 @@ const params = new URLSearchParams(location.search);
 const variant = params.get('variant') === 'compact' ? 'compact' : 'wide';
 const capture = params.has('capture');
 
-// Brand colours (css/brand-tokens.css) as RGB.
-const PAPER = [252, 251, 250];
-const LAND = [236, 231, 228];
-const LAND_EDGE = [216, 207, 203];
-const INK = [33, 29, 30];
-const ACCENT = [138, 28, 44];
+// Control Tower palette as RGB, tuned for the dark hero canvas.
+const NIGHT = [18, 24, 33];
+const PAPER = [242, 240, 236];
+const LAND = [53, 64, 77];
+const LAND_EDGE = [83, 98, 116];
+const GRID = [199, 208, 220, 16];
+const ROUTE = [215, 224, 233, 70];
+const ACCENT = [218, 75, 98];
 const STATUS = {
-  optimal: { fill: [47, 158, 99], edge: [27, 116, 72] },
-  warning: { fill: [227, 167, 47], edge: [133, 85, 9] },
-  critical: { fill: [210, 72, 63], edge: [179, 38, 30] },
+  optimal: { fill: [79, 214, 155], edge: [158, 239, 202] },
+  warning: { fill: [255, 193, 84], edge: [255, 222, 157] },
+  critical: { fill: [255, 107, 100], edge: [255, 174, 165] },
 };
 
 // Tuned for the recording sizes in tools/record-world-map-film.mjs: wide is
 // drawn at 640 x 400 CSS pixels, compact at 384 x 288.
 const CAMERA = {
-  wide: { longitude: 20, latitude: 30, zoom: 0.88, pitch: 42, bearing: -4, sway: 4, drift: 3, label: 13, dot: 1 },
-  compact: { longitude: 21, latitude: 29, zoom: 0.12, pitch: 30, bearing: -3, sway: 0, drift: 0, label: 10.5, dot: 0.75 },
+  wide: { longitude: 20, latitude: 30, zoom: 0.88, pitch: 46, bearing: -4, sway: 4, drift: 3, label: 13, dot: 1 },
+  compact: { longitude: 21, latitude: 29, zoom: 0.12, pitch: 34, bearing: -3, sway: 0, drift: 0, label: 10.5, dot: 0.75 },
 }[variant];
 
 const land = landPolygons(topology).filter(polygon => {
@@ -52,6 +54,22 @@ const land = landPolygons(topology).filter(polygon => {
 });
 
 const nodes = new Map(data.nodes.map(node => [node.id, node]));
+
+function graticule(step = 15) {
+  const lines = [];
+  for (let longitude = -180; longitude <= 180; longitude += step) {
+    lines.push(Array.from({ length: 81 }, (_, index) => [longitude, -80 + index * 2]));
+  }
+  for (let latitude = -75; latitude <= 75; latitude += step) {
+    lines.push(Array.from({ length: 181 }, (_, index) => [-180 + index * 2, latitude]));
+  }
+  return lines;
+}
+
+// The grid and land outlines never change with time, so they are built once
+// instead of being handed to deck.gl as fresh arrays on every animation frame.
+const GRATICULE = graticule();
+const LAND_OUTLINES = land.flat();
 
 // Each route is a raised curve: straight in longitude and latitude, lifted by a
 // sine so short hops stay low and long ones arc high.
@@ -117,6 +135,15 @@ function layers(time) {
   };
   const rings = data.nodes.map((node, index) => ({ node, phase: ringPhase(node, index) }));
   return [
+    new PathLayer({
+      id: 'graticule',
+      parameters: FLAT,
+      data: GRATICULE,
+      getPath: line => line,
+      getColor: GRID,
+      getWidth: 1,
+      widthUnits: 'pixels',
+    }),
     new SolidPolygonLayer({
       id: 'land',
       parameters: FLAT,
@@ -128,7 +155,7 @@ function layers(time) {
     new PathLayer({
       id: 'coast',
       parameters: FLAT,
-      data: land.flat(),
+      data: LAND_OUTLINES,
       getPath: ring => ring,
       getColor: LAND_EDGE,
       getWidth: 1,
@@ -139,11 +166,25 @@ function layers(time) {
       parameters: FLAT,
       data: routes,
       getPath: route => route.points,
-      getColor: [...INK, 70],
+      getColor: ROUTE,
       getWidth: route => 1 + Math.sqrt(route.volume) / 9,
       widthUnits: 'pixels',
       capRounded: true,
       jointRounded: true,
+    }),
+    new TripsLayer({
+      id: 'route-glow',
+      parameters: FLAT,
+      data: trips,
+      getPath: trip => trip.path,
+      getTimestamps: trip => trip.timestamps,
+      getColor: [...ACCENT, 48],
+      getWidth: trip => 10.5 + Math.sqrt(trip.width) / 7,
+      widthUnits: 'pixels',
+      capRounded: true,
+      jointRounded: true,
+      trailLength: 1.1,
+      currentTime: time,
     }),
     new TripsLayer({
       id: 'pulses',
@@ -158,6 +199,20 @@ function layers(time) {
       jointRounded: true,
       trailLength: 1.1,
       currentTime: time,
+    }),
+    new ScatterplotLayer({
+      id: 'home-hub',
+      parameters: FLAT,
+      data: data.nodes.filter(node => node.id === 'aarhus'),
+      getPosition: node => node.coordinates,
+      getRadius: node => radius(node) + 8,
+      getLineColor: [...PAPER, 165],
+      getLineWidth: 1.25,
+      radiusUnits: 'pixels',
+      lineWidthUnits: 'pixels',
+      stroked: true,
+      filled: false,
+      billboard: true,
     }),
     new ScatterplotLayer({
       id: 'rings',
@@ -194,8 +249,8 @@ function layers(time) {
       data: data.nodes,
       getPosition: node => node.coordinates,
       getText: node => node.name,
-      getSize: CAMERA.label,
-      getColor: INK,
+      getSize: node => node.id === 'aarhus' ? CAMERA.label + 1 : CAMERA.label,
+      getColor: PAPER,
       getPixelOffset: labelOffset,
       getTextAnchor: labelAnchor,
       getAlignmentBaseline: labelBaseline,
@@ -204,7 +259,7 @@ function layers(time) {
       characterSet: 'auto',
       fontSettings: { sdf: true, fontSize: 64, buffer: 6 },
       outlineWidth: 4,
-      outlineColor: [...PAPER, 255],
+      outlineColor: [...NIGHT, 255],
     }),
   ];
 }
@@ -245,7 +300,7 @@ function Film() {
     viewState: camera(time),
     controller: false,
     layers: layers(time),
-    style: { background: `rgb(${PAPER.join(',')})` },
+    style: { background: `rgb(${NIGHT.join(',')})` },
     onAfterRender: () => {
       const request = pending.current;
       if (request && Math.abs(shown.current - request.time) < 1e-9) {

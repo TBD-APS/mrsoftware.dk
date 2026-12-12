@@ -1,5 +1,6 @@
 import { escapeHtml, isPageAddress } from '../js/linking.js';
 import { publicCommercialEntry } from '../website-entry.mjs';
+import { errorOverview, normalizeErrorSnapshot } from './error-snapshot.mjs';
 
 export const prefix = '/_development/';
 const publicOrigin = 'https://mrsoftware.dk';
@@ -113,8 +114,9 @@ const privateHeaders = {
 // `verifyAccess(request, env)` confirms the Authy sign-in (see sign-in.mjs). The host
 // gate checks it first; the private views check it again, so they never depend on the
 // order of the Worker's wrappers.
-export function createDashboardHandler({ files, verifyAccess }) {
+export function createDashboardHandler({ files, verifyAccess, errors, allowSyntheticErrors = false }) {
   if (typeof verifyAccess !== 'function') throw new Error('A sign-in verifier is required');
+  const errorSnapshot = normalizeErrorSnapshot(errors, { allowSynthetic: allowSyntheticErrors });
   return async (request, env) => {
     const url = new URL(request.url);
     if (url.pathname === '/sitemap.xml' || url.pathname === '/robots.txt') {
@@ -143,6 +145,10 @@ export function createDashboardHandler({ files, verifyAccess }) {
       return new Response(null, { status: 308, headers: { ...privateHeaders, Location: url.href } });
     }
     const name = url.pathname.slice(prefix.length) || 'index.html';
+    if (name === 'errors.json') {
+      const body = request.method === 'HEAD' ? null : JSON.stringify(errorOverview(errorSnapshot));
+      return new Response(body, { headers: { ...privateHeaders, 'Content-Type': 'application/json; charset=utf-8' } });
+    }
     if (!Object.hasOwn(files, name)) return new Response('Not found', { status: 404, headers: privateHeaders });
     const type = contentTypes[name.slice(name.lastIndexOf('.'))];
     return new Response(request.method === 'HEAD' ? null : files[name], { headers: { ...privateHeaders, 'Content-Type': type } });

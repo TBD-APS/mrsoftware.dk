@@ -12,7 +12,7 @@ decision.
 
 POST the Boney v1 arguments to `/api/cms/v1/{operation}` or call `cms_v1_{operation}` over stateless Streamable HTTP at `/mcp/cms`. Browser API calls use the Authy session cookie and `X-Requested-With: MRSoftware` from the same origin. By default an MCP client can send an Authy access token for the Backoffice client as `Authorization: Bearer`. The Worker verifies the issuer, audience, signature and current access on each request and maps that person's `sub` (their Entra object ID) to explicit CMS roles. The Worker returns private responses with `no-store`. [Backoffice sign-in](operations/backoffice-authy-sign-in.md) · [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
-Editors can save a draft and use `preview` to inspect the exact revision and its localized diff. Publishers can approve and activate an exact revision, roll back to a previous publication, or withdraw the current one. Both roles can read and preview. Each write requires its own idempotency key and expected document version.
+Editors can save a draft and use `preview` to inspect the exact revision and its localized diff. Publishers can approve and activate an exact revision, roll back to a previous publication, or withdraw the current one. Publication requires the selected revision to remain the latest draft: saving a newer correction makes an older approval preview-only until the latest draft has been reviewed. Earlier publications remain available through the separately guarded rollback operation. Both roles can read and preview. Each write requires its own idempotency key and expected document version.
 
 Every MCP write and every publisher API operation takes two requests. Submit the operation arguments to obtain `status: "confirmation_required"`, a localized `preview`, `confirmationToken` and `expiresAt`. The client shows the preview and asks the signed-in person to confirm. Submit the same change arguments plus the returned token and a client-generated `idempotencyKey` to commit. The token expires after ten minutes and binds the actor, transport, operation and exact change arguments. A fresh permission and feature check and a D1 version check govern the commit. Retry with the same token and key after a lost response. After expiry, inspect `read` or request the same operation with the exact key and arguments to recover an already committed receipt. Drafts through the backoffice and API save with the regular v1 arguments. The existing Vite CTA editor operates on checked-in files.
 
@@ -53,7 +53,7 @@ When the Argos service is configured, edit the text in one language and choose *
 
 Call `POST /api/cms/v1/translate` or `cms_v1_translate` with the document, `expectedVersion` from `read`, `sourceLocale`, and the edited fields as `{ id, text }` objects. For the homepage hero, use `heading`, `emphasis` and `cta-label`. For the Workslip case, use `heading`, `body` and `link-label`. Use the IDs from the page catalogue for the other text fields. Apply the returned fields to the target locale of the draft, keep the remaining fields, and use the normal draft preview and confirmation. Translation requires the editor role and the current authoring version.
 
-Set `CMS_TRANSLATION_ORIGIN` to the verified HTTPS origin in the protected Backoffice release environment and install the app's `CMS_TRANSLATION_TOKEN` as a secret on the commercial Worker. The release verifies the origin and secret binding on the uploaded version. Refresh the connected MCP app's tools to discover `cms_v1_translate`. [Argos Translation service](https://github.com/TBD-APS/platform/tree/main/services/argos-translation)
+Set `CMS_TRANSLATION_ORIGIN` to the verified HTTPS origin in the protected Backoffice release environment and install the app's `CMS_TRANSLATION_TOKEN` as a secret on the commercial Worker. The release verifies the origin and secret binding on the uploaded version. Refresh the connected MCP app's tools to discover `cms_v1_translate`. [Argos Translation service](https://github.com/TBD-APS/platformy/tree/main/services/argos-translation)
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
@@ -99,7 +99,7 @@ an editor's own job. Queue text is never included in the confirmation preview.
 
 Production sequence:
 
-1. Finish [the Platform root](https://github.com/TBD-APS/platform/pull/13) and verify
+1. Finish [the Platform root](https://github.com/TBD-APS/platformy/pull/13) and verify
    the actual Functions image and queue round-trip. Give a dedicated Entra CMS
    service principal only the request-sender and result-processor roles defined
    there; Terraform takes its **principal object ID**. The private Worker takes

@@ -12,12 +12,17 @@ test('editorial media is fingerprinted and stays within the poster and film budg
     const bytes = await readFile(new URL(name, directory));
     const fingerprint = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
     assert.match(name, new RegExp(`^[a-z-]+\\.${fingerprint}\\.(?:webp|mp4)$`));
+    const highQualityHomeMap = name.startsWith('home-map');
     if (name.endsWith('.mp4')) {
       assert.equal(bytes.toString('ascii', 4, 8), 'ftyp', name);
-      assert.ok(bytes.length <= 450_000, name);
+      const compact = name.includes('-compact.');
+      assert.ok(bytes.length <= (highQualityHomeMap && !compact ? 4_000_000 : 450_000), name);
     } else {
       assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
-      assert.ok(bytes.length <= (name.includes('-compact.') ? 45_000 : 75_000), name);
+      const budget = highQualityHomeMap
+        ? (name.includes('-compact.') ? 48_000 : 240_000)
+        : (name.includes('-compact.') ? 45_000 : 75_000);
+      assert.ok(bytes.length <= budget, name);
     }
   }
 });

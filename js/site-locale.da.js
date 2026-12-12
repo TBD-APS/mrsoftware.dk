@@ -27,5 +27,7 @@ window.MR_SOFTWARE_TRANSLATIONS = {
   "Google tags stay off until you allow them.": "Google-tags er slået fra, indtil du tillader dem.",
   "Allow": "Tillad",
   "Only necessary": "Kun det nødvendige",
-  "Privacy policy": "Privatlivspolitik"
+  "Privacy policy": "Privatlivspolitik",
+  "Book a demo": "Book en demo",
+  "Dismiss demo prompt": "Luk demo-invitationen"
 };

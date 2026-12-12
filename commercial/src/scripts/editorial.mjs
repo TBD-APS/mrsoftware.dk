@@ -136,6 +136,7 @@ function render() {
   const revision = preview?.revision;
   const published = revision && revision === state.publishedRevision;
   const approved = revision && revision === state.approvedRevision;
+  const superseded = revision && state.draft && revision !== state.draft.info.id;
   $('live').href = locale === 'da' ? 'https://mrsoftware.dk/da/' : 'https://mrsoftware.dk/';
   for (const button of localeButtons) button.setAttribute('aria-pressed', String(locale === button.dataset.locale));
   updateLocaleStates(preview);
@@ -146,10 +147,11 @@ function render() {
   $('differences').hidden = !changed;
   $('revision-status').textContent = preview?.missingLocales.length
     ? 'Begge sprog skal være udfyldt før godkendelse.'
-    : proposal && !changed ? 'Samme indhold i dette sprog.' : '';
+    : superseded ? 'En nyere kladde er gemt. Vælg seneste kladde for at godkende eller udgive.'
+      : proposal && !changed ? 'Samme indhold i dette sprog.' : '';
   $('revision-id').textContent = revision ?? '';
   $('revision-id').hidden = !revision;
-  review.hidden = !canPublish || !revision || Boolean(published) || Boolean(preview.missingLocales.length);
+  review.hidden = !canPublish || !revision || Boolean(published) || Boolean(superseded) || Boolean(preview.missingLocales.length);
   review.textContent = actionFor() === 'publish' ? 'Udgiv revision' : 'Godkend revision';
   $('comparison').hidden = false;
 }

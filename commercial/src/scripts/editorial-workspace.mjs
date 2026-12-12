@@ -1,6 +1,7 @@
 import { editorialEntries, editorialScope } from '../../../cms/editorial-home.mjs';
 import { apiJson } from './api.mjs';
 import { el } from './sales/dom.mjs';
+import { compactField } from './compact-field.mjs';
 
 const main = document.querySelector('main');
 const status = document.querySelector('#cms-status');
@@ -34,6 +35,7 @@ const definitions = {
 let editor;
 let canEdit = false;
 let busy = false;
+let activeFields = [];
 const cms = (operation, body) => apiJson('/api/cms/v1/' + operation, { method: 'POST', body });
 const getValue = (block, field) => field.split('.').reduce((value, part) => value?.[part], block) ?? '';
 const isAccessError = error => error.status === 401 || error.status === 403 && error.code === 'forbidden';
@@ -73,12 +75,25 @@ function draftContent() {
 }
 
 function renderFields(content) {
+  activeFields = [];
   fields.replaceChildren(...Object.entries(locales).map(([locale, name]) =>
     el('fieldset', {}, el('legend', {}, name), ...definitions[editor.kind].map(({ key, label, limit }) => {
-      const input = el(key === 'body' ? 'textarea' : 'input', { name: locale + '.' + key, maxlength: limit, ...(key === 'body' ? { rows: 4 } : {}) });
-      input.value = getValue(content?.[locale], key);
+      const { field, input } = compactField({
+        id: locale + '-' + key,
+        name: locale + '.' + key,
+        label,
+        maxLength: limit,
+        multiline: key === 'body',
+        lang: locale,
+        hint: `${label} · up to ${limit} characters`,
+        infoLabel: 'Show field info',
+        cancelLabel: 'Cancel',
+        saveLabel: 'Save',
+        value: getValue(content?.[locale], key),
+      });
       input.readOnly = !canEdit;
-      return el('label', { className: 'field' }, el('span', {}, label), input);
+      activeFields.push(input);
+      return field;
     })),
   ));
   editor.saved = JSON.stringify(draftContent());
@@ -152,6 +167,7 @@ form.addEventListener('submit', event => {
       document: editor.document, expectedVersion: editor.version, idempotencyKey: editor.pendingKey, content,
     });
     Object.assign(editor, { version: result.version, draft: result.revision, published: result.publishedRevision, saved: signature, pendingContent: undefined });
+    for (const input of activeFields) input.dispatchEvent(new Event('compact:saved'));
     comparison.hidden = true;
     status.textContent = 'Draft saved.';
   });
