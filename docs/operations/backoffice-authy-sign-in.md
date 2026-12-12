@@ -139,8 +139,8 @@ or the previous website version for the dashboard. Once an Access application is
 gone, rolling back also means creating it again for the exact host with the same
 approved people. Neither step changes any data.
 
-## What is not covered
+## CMS MCP clients
 
-- Authy offers no OAuth discovery for MCP clients. An MCP client needs an Authy
-  access token for backoffice's client ID; Cloudflare Access's MCP sign-in ends
-  with the Access application.
+The CMS can use a dedicated Authy OAuth client for `/mcp/cms`. With that client
+configured, the endpoint discovers Authy and accepts a Bearer access token
+bound to the CMS MCP URL. See the [connector setup](../editorial-cms.md#chatgpt-and-codex-sign-in).

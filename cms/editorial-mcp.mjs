@@ -2,6 +2,18 @@ import schema from '../vendor/boney/cms-v1/schema.json' with { type: 'json' };
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { object, operations } from './editorial-operations.mjs';
 
+export const editorialMcpPath = '/mcp/cms';
+export const editorialMcpMetadataPath = '/.well-known/oauth-protected-resource' + editorialMcpPath;
+export const editorialMcpClientSetting = 'CMS_MCP_AUTHY_CLIENT_ID';
+
+export function editorialMcpClientId(env) {
+  const id = env[editorialMcpClientSetting];
+  const guid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+  if (typeof id !== 'string' || !guid.test(id) || /^0+(?:-0+)+$/.test(id)) return null;
+  if ([env.AUTHY_CLIENT_ID, env.PLATFORM_CMS_AUTHY_CLIENT_ID].some(value => value?.trim().toLowerCase() === id)) return null;
+  return id;
+}
+
 const supportedVersions = ['2025-11-25', '2025-06-18'];
 const prefix = 'cms_v1_';
 // Some MCP clients close each branch of the wire schema's locale presence check,

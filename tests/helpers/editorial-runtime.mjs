@@ -21,6 +21,7 @@ export const withHeroHeading = heading => ({ ...baselineHero, da: { ...baselineH
 // one person on the sales list has no CMS role.
 const authy = 'https://authy.mrsoftware.dk';
 export const editorialClientId = '11111111-2222-4333-8444-555555555555';
+export const editorialMcpClientId = '11111111-2222-4333-8444-555555555556';
 export const subjects = {
   'site-editor': '00000000-0000-4000-8000-0000000000e1',
   'site-publisher': '00000000-0000-4000-8000-0000000000e2',
@@ -96,6 +97,8 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
           headers.delete('X-Fixture-Origin');
           const settings = {
             disabled: { CMS_BACKOFFICE_ENABLED: undefined },
+            'mcp-oauth': { CMS_MCP_AUTHY_CLIENT_ID: '${editorialMcpClientId}' },
+            'mcp-oauth-invalid': { CMS_MCP_AUTHY_CLIENT_ID: '${editorialClientId}' },
             'draft-off': { CMS_AUTHORING_ENABLED: undefined },
             'translation-off': { CMS_TRANSLATION_TOKEN: undefined },
             'publish-off': { CMS_PUBLISH_ENABLED: undefined },
@@ -157,7 +160,7 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
           const form = new URLSearchParams(body);
           const token = form.get('token');
           authyState.introspections.push(token);
-          return Response.json({ active: form.get('client_id') === editorialClientId && issued.has(token) && !authyState.revoked.has(token) });
+          return Response.json({ active: [editorialClientId, editorialMcpClientId].includes(form.get('client_id')) && issued.has(token) && !authyState.revoked.has(token) });
         });
       },
     })),

@@ -10,11 +10,30 @@ save and preview localized drafts for the homepage and Workslip product page. Th
 shows the active backoffice switches and the current Authy newsletter delivery
 decision.
 
-POST the Boney v1 arguments to `/api/cms/v1/{operation}` or call `cms_v1_{operation}` over stateless Streamable HTTP at `/mcp/cms`. Use the backoffice Authy sign-in: the browser's session cookie, or an Authy access token for backoffice's client as `Authorization: Bearer`. The Worker verifies the issuer, audience, signature and current access on each request and maps that person's `sub` (their Entra object ID) to explicit CMS roles. [Backoffice sign-in](operations/backoffice-authy-sign-in.md) Browser API calls use `X-Requested-With: MRSoftware` from the same origin. The Worker returns private responses with `no-store`. [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+POST the Boney v1 arguments to `/api/cms/v1/{operation}` or call `cms_v1_{operation}` over stateless Streamable HTTP at `/mcp/cms`. Browser API calls use the Authy session cookie and `X-Requested-With: MRSoftware` from the same origin. By default an MCP client can send an Authy access token for the Backoffice client as `Authorization: Bearer`. The Worker verifies the issuer, audience, signature and current access on each request and maps that person's `sub` (their Entra object ID) to explicit CMS roles. The Worker returns private responses with `no-store`. [Backoffice sign-in](operations/backoffice-authy-sign-in.md) · [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Editors can save a draft and use `preview` to inspect the exact revision and its localized diff. Publishers can approve and activate an exact revision, roll back to a previous publication, or withdraw the current one. Both roles can read and preview. Each write requires its own idempotency key and expected document version.
 
 Every MCP write and every publisher API operation takes two requests. Submit the operation arguments to obtain `status: "confirmation_required"`, a localized `preview`, `confirmationToken` and `expiresAt`. The client shows the preview and asks the signed-in person to confirm. Submit the same change arguments plus the returned token and a client-generated `idempotencyKey` to commit. The token expires after ten minutes and binds the actor, transport, operation and exact change arguments. A fresh permission and feature check and a D1 version check govern the commit. Retry with the same token and key after a lost response. After expiry, inspect `read` or request the same operation with the exact key and arguments to recover an already committed receipt. Drafts through the backoffice and API save with the regular v1 arguments. The existing Vite CTA editor operates on checked-in files.
+
+### ChatGPT and Codex sign-in
+
+1. Register a dedicated managed public client in Authy with the exact callback
+   shown by the connector. Apply the Authy resource setting for this client
+   with `https://backoffice.mrsoftware.dk/mcp/cms` as its value, then verify
+   Authy's `/.well-known/oauth-authorization-server` discovery. [Authy configuration](https://github.com/TBD-APS/authy/blob/main/docs/identity-platform.md#oauth-for-a-protected-mcp-resource)
+2. Set `CMS_MCP_AUTHY_CLIENT_ID` in the protected commercial release environment
+   and use the approved **update** release. The connector uses the predefined
+   client ID, the MCP URL above and token authentication method `none`.
+3. Expect an anonymous MCP call to return `401` with a `resource_metadata`
+   challenge. Complete sign-in with an approved editor and run `cms_v1_read`.
+   The signed token must name the exact MCP URL in `aud` and the configured ID
+   in `client_id`. The Worker checks both claims, current Authy access and the
+   existing CMS role. Browser sign-in continues through the Backoffice client.
+
+When this setting is active, clients calling `/mcp/cms` use the resource-bound
+Bearer token. To revert to the previous client configuration, remove the
+setting through the approved commercial update.
 
 ## Live preview in Backoffice
 

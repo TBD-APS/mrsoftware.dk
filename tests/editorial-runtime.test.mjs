@@ -2,9 +2,56 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { readHeroDom } from './helpers/editorial-hero-dom.mjs';
-import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading, signedIn, subjects } from './helpers/editorial-runtime.mjs';
+import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading, signedIn, subjects, editorialMcpClientId } from './helpers/editorial-runtime.mjs';
 
 async function startWorkers(t, options) { return startEditorialRuntime(t, options); }
+
+test('MCP OAuth discovers and admits only the dedicated CMS resource and registered client', { timeout: 30000 }, async t => {
+  const { workers, issueJwt, authy } = await startWorkers(t);
+  const worker = workers.get('authoring');
+  const resource = backoffice + '/mcp/cms';
+  const metadataPath = '/.well-known/oauth-protected-resource/mcp/cms';
+  const oauthMode = { 'X-Fixture-Mode': 'mcp-oauth' };
+  const rpc = (token, { mode = oauthMode, transport = 'bearer' } = {}) => worker.fetch(resource, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...mode, ...signedIn(token, transport) },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'cms_v1_read', arguments: { document } } }),
+  });
+
+  const anonymous = await rpc(null);
+  assert.equal(anonymous.status, 401);
+  assert.equal(anonymous.headers.get('WWW-Authenticate'), `Bearer resource_metadata="${backoffice}${metadataPath}"`);
+  const metadata = await worker.fetch(backoffice + metadataPath, { headers: oauthMode });
+  assert.equal(metadata.status, 200);
+  assert.deepEqual(await metadata.json(), {
+    resource, authorization_servers: ['https://authy.mrsoftware.dk'], bearer_methods_supported: ['header'],
+  });
+  assert.equal((await worker.fetch(backoffice + metadataPath)).status, 404);
+  assert.equal((await worker.fetch(company + metadataPath, { headers: oauthMode })).status, 404);
+
+  const legacy = await issueJwt('site-editor');
+  const cms = await issueJwt('site-editor', { audience: resource, client_id: editorialMcpClientId });
+  const foreign = await issueJwt('site-editor', { audience: 'https://other.example/mcp', client_id: editorialMcpClientId });
+  const wrongClient = await issueJwt('site-editor', { audience: resource, client_id: '22222222-3333-4444-5555-666666666666' });
+  const machine = await issueJwt('site-editor', { audience: resource, client_id: editorialMcpClientId, authy_kind: 'machine' });
+  for (const token of [legacy, foreign, wrongClient, machine]) assert.equal((await rpc(token)).status, 401);
+  assert.equal((await rpc(cms, { transport: 'cookie' })).status, 401);
+  assert.equal((await rpc(legacy, { mode: { 'X-Fixture-Mode': 'mcp-oauth-invalid' } })).status, 503);
+  assert.deepEqual(authy.introspections, []);
+
+  const allowed = await rpc(cms);
+  assert.equal(allowed.status, 200);
+  assert.equal(JSON.parse((await allowed.json()).result.content[0].text).version, null);
+  assert.deepEqual(authy.introspections, [cms]);
+  authy.revoked.add(cms);
+  assert.equal((await rpc(cms)).status, 401);
+  assert.equal((await rpc(legacy, { mode: {} })).status, 200);
+  const browserApi = token => worker.fetch(backoffice + '/api/cms/v1/read', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...oauthMode, ...signedIn(token) },
+    body: JSON.stringify({ document }),
+  });
+  assert.equal((await browserApi(cms)).status, 401);
+  assert.equal((await browserApi(legacy)).status, 200);
+});
 
 test('a visual draft saves its media with the text and only the published revision serves the files', { timeout: 30000 }, async t => {
   const { workers, issueJwt } = await startWorkers(t);
