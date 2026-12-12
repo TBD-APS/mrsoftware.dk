@@ -149,7 +149,12 @@ async function publishSnapshots(staging, images, manifest) {
   // Serialize the short publish phase so two builds cannot mix their outputs.
   const lock = path.join(path.dirname(imageDir), '.cms-snapshots-publish');
   const backup = staging + '-previous-images';
-  await mkdir(lock);
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`CMS snapshots are locked by ${lock}. Wait for the publisher to finish. If it was interrupted, check for a previous-images backup beside the lock before removing it.`, { cause: error });
+  }
   try {
     let hadImages = false;
     try {
@@ -165,13 +170,24 @@ async function publishSnapshots(staging, images, manifest) {
       installedImages = true;
       await rename(manifest, manifestFile);
     } catch (error) {
-      if (installedImages) await rename(imageDir, images);
-      if (hadImages) await rename(backup, imageDir);
+      const rollbackErrors = [];
+      if (installedImages) await rm(imageDir, { recursive: true, force: true }).catch(failure => rollbackErrors.push(failure));
+      if (hadImages) await rename(backup, imageDir).catch(failure => rollbackErrors.push(failure));
+      if (rollbackErrors.length) {
+        const message = hadImages
+          ? `Could not roll back the CMS snapshot publish. Check the previous pictures at ${backup}.`
+          : 'Could not remove the incomplete CMS snapshot publish.';
+        throw new AggregateError([error, ...rollbackErrors], message);
+      }
       throw error;
     }
-    if (hadImages) await rm(backup, { recursive: true });
+    if (hadImages) {
+      await rm(backup, { recursive: true }).catch(error => {
+        console.warn(`CMS snapshots were written, but the previous pictures remain at ${backup}: ${error.message}`);
+      });
+    }
   } finally {
-    await rmdir(lock);
+    await rmdir(lock).catch(error => console.warn(`Could not remove the CMS snapshot publish lock at ${lock}: ${error.message}`));
   }
 }
 
@@ -187,7 +203,9 @@ export async function buildCmsSnapshots() {
     await publishSnapshots(staging, images, nextManifest);
     return { manifest, images: names };
   } finally {
-    await rm(staging, { recursive: true, force: true });
+    await rm(staging, { recursive: true, force: true }).catch(error => {
+      console.warn(`Could not remove the temporary CMS snapshots at ${staging}: ${error.message}`);
+    });
   }
 }
 
