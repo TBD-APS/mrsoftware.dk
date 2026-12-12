@@ -1,14 +1,16 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-07T06:06:01Z",
+  "checkedAt": "2026-12-12T06:54:52Z",
   "apps": {
     "authy": {
-      "status": "unreleased"
+      "status": "released",
+      "version": "1.1.1",
+      "publishedAt": "2026-12-11T09:15:12Z"
     },
     "boney": {
       "status": "released",
-      "version": "1.1.0",
-      "publishedAt": "2026-12-06T21:27:18Z"
+      "version": "1.4.2",
+      "publishedAt": "2026-12-10T16:51:23Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -24,11 +26,6 @@
       "version": "0.1.1",
       "publishedAt": "2026-12-04T12:27:50Z"
     },
-    "website": {
-      "status": "released",
-      "version": "1.18.0",
-      "publishedAt": "2026-12-06T22:04:11Z"
-    },
     "platform": {
       "status": "unreleased"
     },
@@ -37,16 +34,16 @@
     },
     "roady": {
       "status": "released",
-      "version": "1.0.0",
-      "publishedAt": "2026-12-06T18:02:08Z"
+      "version": "1.7.11",
+      "publishedAt": "2026-12-10T21:46:23Z"
     },
     "saley": {
       "status": "unreleased"
     },
     "shippy": {
       "status": "released",
-      "version": "0.1.1",
-      "publishedAt": "2026-12-06T16:38:07Z"
+      "version": "0.2.0",
+      "publishedAt": "2026-12-07T07:54:02Z"
     },
     "shoppy": {
       "status": "released",
@@ -62,6 +59,11 @@
     "tradey": {
       "status": "unreleased"
     },
+    "website": {
+      "status": "released",
+      "version": "1.28.1",
+      "publishedAt": "2026-12-11T12:02:50Z"
+    },
     "workslip": {
       "status": "unreleased"
     },
@@ -70,7 +72,129 @@
     }
   },
   "history": {
+    "authy": [
+      {
+        "version": "1.1.1",
+        "publishedAt": "2026-12-11T09:15:12Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.1.0",
+        "publishedAt": "2026-12-11T07:28:11Z",
+        "notes": {
+          "da": [
+            "Organisationer kan tildele rollen som disponent.",
+            "Brugere kan logge ud af en offentlig konto uden at være logget ind via Microsoft Entra."
+          ],
+          "en": [
+            "Organizations can assign the dispatcher role.",
+            "Users can sign out of a public account without signing in through Microsoft Entra."
+          ]
+        }
+      },
+      {
+        "version": "1.0.2",
+        "publishedAt": "2026-12-08T19:37:51Z",
+        "notes": {
+          "da": [
+            "Roady-brugere kan se deres egen verificerede profil."
+          ],
+          "en": [
+            "Roady users can view their own verified profile."
+          ]
+        }
+      },
+      {
+        "version": "1.0.1",
+        "publishedAt": "2026-12-08T17:54:07Z",
+        "notes": {
+          "da": [
+            "Authy viser organisations- og installationsnavne fra Microsoft Entra."
+          ],
+          "en": [
+            "Authy displays organization and installation names from Microsoft Entra."
+          ]
+        }
+      },
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-08T11:03:10Z",
+        "notes": {
+          "da": [
+            "Organisationsadministratorer kan vælge funktioner til deres egen organisation.",
+            "Authy viser verificerede Workslip-medlemskaber.",
+            "Organisationsejere får et overblik over funktionerne for deres organisation."
+          ],
+          "en": [
+            "Organization admins can choose features for their own organization.",
+            "Authy displays verified Workslip memberships.",
+            "Organization owners can see an overview of their organization's features."
+          ]
+        }
+      }
+    ],
     "boney": [
+      {
+        "version": "1.4.2",
+        "publishedAt": "2026-12-10T16:51:23Z",
+        "notes": {
+          "da": [
+            "Boney-udgivelsen indeholder nu også CMS-pakkerne."
+          ],
+          "en": [
+            "The Boney release now includes the CMS packages."
+          ]
+        }
+      },
+      {
+        "version": "1.4.1",
+        "publishedAt": "2026-12-09T14:50:48Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.4.0",
+        "publishedAt": "2026-12-09T13:33:55Z",
+        "notes": {
+          "da": [
+            "CMS v2 kan vise en liste over de websteder, brugeren har adgang til."
+          ],
+          "en": [
+            "CMS v2 can list the sites available to the user."
+          ]
+        }
+      },
+      {
+        "version": "1.3.0",
+        "publishedAt": "2026-12-08T18:14:57Z",
+        "notes": {
+          "da": [
+            "Udviklere kan bruge medielagringens grænseflader fra en separat pakke."
+          ],
+          "en": [
+            "Developers can use the media-storage interfaces from a separate package."
+          ]
+        }
+      },
+      {
+        "version": "1.2.0",
+        "publishedAt": "2026-12-08T17:11:33Z",
+        "notes": {
+          "da": [
+            "Redaktører kan bruge navngivne tekstfelter og tilvælge maskinoversættelse.",
+            "CMS'et understøtter versionerede undersideskabeloner og en valgfri navigationsblok."
+          ],
+          "en": [
+            "Editors can use named text fields and opt into machine translation.",
+            "The CMS supports versioned page templates and an optional navigation block."
+          ]
+        }
+      },
       {
         "version": "1.1.0",
         "publishedAt": "2026-12-06T21:27:18Z",
@@ -138,7 +262,653 @@
         }
       }
     ],
+    "roady": [
+      {
+        "version": "1.7.11",
+        "publishedAt": "2026-12-10T21:46:23Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.10",
+        "publishedAt": "2026-12-10T21:03:27Z",
+        "notes": {
+          "da": [
+            "Roady afviser dubletter og ugyldige identifikatorer."
+          ],
+          "en": [
+            "Roady rejects duplicate entries and invalid identifiers."
+          ]
+        }
+      },
+      {
+        "version": "1.7.9",
+        "publishedAt": "2026-12-10T19:43:19Z",
+        "notes": {
+          "da": [
+            "Undtagelseslisten afviser ugyldige tidspunkter og tomme poster, så siden fortsat virker."
+          ],
+          "en": [
+            "The exceptions list rejects invalid times and blank entries so the page keeps working."
+          ]
+        }
+      },
+      {
+        "version": "1.7.8",
+        "publishedAt": "2026-12-09T22:06:25Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.7",
+        "publishedAt": "2026-12-09T16:34:44Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.6",
+        "publishedAt": "2026-12-09T14:50:39Z",
+        "notes": {
+          "da": [
+            "Roady kan vise versionsnummeret for den kørende udgave."
+          ],
+          "en": [
+            "Roady can report the version currently running."
+          ]
+        }
+      },
+      {
+        "version": "1.7.5",
+        "publishedAt": "2026-12-09T14:16:10Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.4",
+        "publishedAt": "2026-12-09T12:55:28Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.3",
+        "publishedAt": "2026-12-09T12:28:00Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.2",
+        "publishedAt": "2026-12-09T09:01:16Z",
+        "notes": {
+          "da": [
+            "Overblik, Ordrer og Funktioner er tilbage i hovedkontorets menu."
+          ],
+          "en": [
+            "Overview, Orders and Features are back in the head-office menu."
+          ]
+        }
+      },
+      {
+        "version": "1.7.1",
+        "publishedAt": "2026-12-08T22:57:03Z",
+        "notes": {
+          "da": [
+            "Butiksvisningens menu fokuserer på Ordrer og Konto.",
+            "Butiksdemoen har fået en startside til leveringer."
+          ],
+          "en": [
+            "The store-view menu focuses on Orders and Account.",
+            "The store demo has a new delivery homepage."
+          ]
+        }
+      },
+      {
+        "version": "1.7.0",
+        "publishedAt": "2026-12-08T21:45:07Z",
+        "notes": {
+          "da": [
+            "Billeder fra varemodtagelsen bruger den fælles filupload."
+          ],
+          "en": [
+            "Goods-receipt photos use the shared file upload."
+          ]
+        }
+      },
+      {
+        "version": "1.6.7",
+        "publishedAt": "2026-12-08T19:44:13Z",
+        "notes": {
+          "da": [
+            "Kontosiden viser den verificerede bruger og dennes butiksadgang."
+          ],
+          "en": [
+            "The account page shows the verified user and their store access."
+          ]
+        }
+      },
+      {
+        "version": "1.6.6",
+        "publishedAt": "2026-12-08T19:16:51Z",
+        "notes": {
+          "da": [
+            "Demovisningen er tilgængelig på alle faner i Roady.",
+            "Tolddokumenter bruger den fælles filupload."
+          ],
+          "en": [
+            "The demo view is available from every Roady tab.",
+            "Customs documents use the shared file upload."
+          ]
+        }
+      },
+      {
+        "version": "1.6.5",
+        "publishedAt": "2026-12-08T18:10:23Z",
+        "notes": {
+          "da": [
+            "Butikker kan optælle varer op mod følgesedlen."
+          ],
+          "en": [
+            "Stores can count goods against the delivery note."
+          ]
+        }
+      },
+      {
+        "version": "1.6.4",
+        "publishedAt": "2026-12-08T17:53:56Z",
+        "notes": {
+          "da": [
+            "En eksempelordre er tilgængelig i butiksdemoen."
+          ],
+          "en": [
+            "A sample order is available in the store demo."
+          ]
+        }
+      },
+      {
+        "version": "1.6.3",
+        "publishedAt": "2026-12-08T17:27:49Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.6.2",
+        "publishedAt": "2026-12-08T17:09:24Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.6.1",
+        "publishedAt": "2026-12-08T16:41:07Z",
+        "notes": {
+          "da": [
+            "Beskeder om samtidige ændringer beskriver konflikten mere præcist.",
+            "Butikker har fået et ordreoverblik."
+          ],
+          "en": [
+            "Messages about concurrent changes describe the conflict more accurately.",
+            "Stores have a new order overview."
+          ]
+        }
+      },
+      {
+        "version": "1.6.0",
+        "publishedAt": "2026-12-08T14:46:12Z",
+        "notes": {
+          "da": [
+            "Den kundevendte brugerflade understøtter valg af sprog."
+          ],
+          "en": [
+            "The customer-facing interface supports language selection."
+          ]
+        }
+      },
+      {
+        "version": "1.5.1",
+        "publishedAt": "2026-12-08T14:16:39Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.5.0",
+        "publishedAt": "2026-12-08T13:02:50Z",
+        "notes": {
+          "da": [
+            "Butiksportalen viser det samme rutekort som resten af Roady."
+          ],
+          "en": [
+            "The store portal shows the same route map as the rest of Roady."
+          ]
+        }
+      },
+      {
+        "version": "1.4.1",
+        "publishedAt": "2026-12-08T12:34:19Z",
+        "notes": {
+          "da": [
+            "Butikslisten har tydeligere adskillelse mellem butiksnavne."
+          ],
+          "en": [
+            "The store notice separates store names more clearly."
+          ]
+        }
+      },
+      {
+        "version": "1.4.0",
+        "publishedAt": "2026-12-08T11:54:22Z",
+        "notes": {
+          "da": [
+            "Demoruter for lastbiler kan vises uden Google Maps.",
+            "Hovedkontorets butiksoversigt viser navnet på hver butik."
+          ],
+          "en": [
+            "Demo truck routes can be shown without Google Maps.",
+            "The head-office store notice lists each store by name."
+          ]
+        }
+      },
+      {
+        "version": "1.3.0",
+        "publishedAt": "2026-12-08T10:54:00Z",
+        "notes": {
+          "da": [
+            "Butikker kan optælle leverancer, og hovedkontoret kan godkende simulerede genbestillinger og krediteringer."
+          ],
+          "en": [
+            "Stores can count deliveries, and head office can approve simulated reorders and credits."
+          ]
+        }
+      },
+      {
+        "version": "1.2.4",
+        "publishedAt": "2026-12-08T10:15:59Z",
+        "notes": {
+          "da": [
+            "Demoen simulerer kun forsinkede ankomsttider for leverancer, der stadig er på vej."
+          ],
+          "en": [
+            "The demo only simulates late arrival times for deliveries still in transit."
+          ]
+        }
+      },
+      {
+        "version": "1.2.3",
+        "publishedAt": "2026-12-08T09:31:07Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.2.2",
+        "publishedAt": "2026-12-08T09:07:48Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.2.1",
+        "publishedAt": "2026-12-08T08:40:33Z",
+        "notes": {
+          "da": [
+            "Ordre- og driftssiderne kan genindlæses korrekt."
+          ],
+          "en": [
+            "Order and operations pages now reload correctly."
+          ]
+        }
+      },
+      {
+        "version": "1.2.0",
+        "publishedAt": "2026-12-08T07:55:21Z",
+        "notes": {
+          "da": [
+            "Butiksordrer viser pakkesporing og tolddokumenter.",
+            "Brugere kan logge ud fra alle skærme og se en bekræftelsesside."
+          ],
+          "en": [
+            "Store orders include shipment tracking and customs documents.",
+            "Users can sign out from every screen and land on a signed-out confirmation page."
+          ]
+        }
+      },
+      {
+        "version": "1.1.2",
+        "publishedAt": "2026-12-07T15:13:43Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.1.1",
+        "publishedAt": "2026-12-07T14:28:07Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.1.0",
+        "publishedAt": "2026-12-07T13:05:36Z",
+        "notes": {
+          "da": [
+            "Roady har separate visninger til butikker og hovedkontor."
+          ],
+          "en": [
+            "Roady adds separate store and head-office views."
+          ]
+        }
+      },
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-06T18:02:08Z",
+        "notes": {
+          "da": [
+            "Kontosiden viser, hvad der er verificeret om din adgang.",
+            "Filtrér på kommende og leverede ordrer, og behold filteret, når du går tilbage.",
+            "Se sporingshistorikken for butikkens egne leverancer.",
+            "Se kilderne til tidlige og forsinkede leverancer i demoen."
+          ],
+          "en": [
+            "The account page shows what has been verified about your access.",
+            "Filter upcoming and delivered orders and keep the filter when you go back.",
+            "See tracking history for your store's own deliveries.",
+            "See source history for early and late deliveries in the demo."
+          ]
+        }
+      }
+    ],
+    "shippy": [
+      {
+        "version": "0.2.0",
+        "publishedAt": "2026-12-07T07:54:02Z",
+        "notes": {
+          "da": [
+            "MR Software er blevet den første organisation i Shippy."
+          ],
+          "en": [
+            "MR Software became the first organization in Shippy."
+          ]
+        }
+      },
+      {
+        "version": "0.1.1",
+        "publishedAt": "2026-12-06T16:38:07Z",
+        "notes": {
+          "da": [
+            "Opdaterede dokumentationen til udgivelse af Shippy."
+          ],
+          "en": [
+            "Updated Shippy's release documentation."
+          ]
+        }
+      },
+      {
+        "version": "0.1.0",
+        "publishedAt": "2026-12-06T15:05:22Z",
+        "notes": {
+          "da": [
+            "Kundeportalen viser de moduler, kunden har adgang til.",
+            "Anmeld transportskader og følg skadessagen i Shippy.",
+            "Del indkøbsordrer og ordreændringer med tilknyttede produkter."
+          ],
+          "en": [
+            "The customer portal shows the modules each customer can access.",
+            "Report shipment damage and follow the claim in Shippy.",
+            "Share purchase orders and order updates with connected products."
+          ]
+        }
+      }
+    ],
+    "shoppy": [
+      {
+        "version": "1.0.0",
+        "publishedAt": "2026-12-06T18:08:38Z",
+        "notes": {
+          "da": [
+            "The Room samler butikken og medarbejdernes backoffice på samme website.",
+            "Gæstekassen er gjort hurtigere, og en kladde til GLS-afhentning kan tage udgangspunkt i leveringsadressen.",
+            "Checkout kan afprøves i Stripes testmiljø med kontrol af lagerbeholdningen.",
+            "Rettede login efter en afvist backoffice-session."
+          ],
+          "en": [
+            "The Room brings the storefront and backoffice together on one website.",
+            "Guest checkout is faster, and a GLS pickup draft can use the delivery address.",
+            "Checkout can be tested in Stripe's sandbox with inventory verification.",
+            "Fixed sign-in after a rejected backoffice session."
+          ]
+        }
+      }
+    ],
     "website": [
+      {
+        "version": "1.28.1",
+        "publishedAt": "2026-12-11T12:02:50Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.28.0",
+        "publishedAt": "2026-12-11T05:23:00Z",
+        "notes": {
+          "da": [
+            "Webstedet har fået en visuel fortælling om forsyningskæden."
+          ],
+          "en": [
+            "The website adds a visual story about the supply chain."
+          ]
+        }
+      },
+      {
+        "version": "1.27.1",
+        "publishedAt": "2026-12-10T22:01:46Z",
+        "notes": {
+          "da": [
+            "Webstedet præsenterer menneskene bag MR Software."
+          ],
+          "en": [
+            "The website introduces the people behind MR Software."
+          ]
+        }
+      },
+      {
+        "version": "1.27.0",
+        "publishedAt": "2026-12-10T21:14:02Z",
+        "notes": {
+          "da": [
+            "Redaktører kan redigere den aktive webstedsinstallation via Platform.",
+            "Backoffice og dashboardet bruger nu Authy til login."
+          ],
+          "en": [
+            "Editors can edit the active website installation through Platform.",
+            "Backoffice and the dashboard now use Authy for sign-in."
+          ]
+        }
+      },
+      {
+        "version": "1.26.6",
+        "publishedAt": "2026-12-10T09:32:04Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.26.5",
+        "publishedAt": "2026-12-09T14:56:17Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.26.4",
+        "publishedAt": "2026-12-09T14:16:41Z",
+        "notes": {
+          "da": [
+            "Forsiden viser et kort over havne i forsendelsesforløbet."
+          ],
+          "en": [
+            "The homepage shows a map of ports along the shipping journey."
+          ]
+        }
+      },
+      {
+        "version": "1.26.3",
+        "publishedAt": "2026-12-09T11:37:15Z",
+        "notes": {
+          "da": [
+            "Links på forsiden ruller til den rigtige sektion, mens billedgalleriet indlæses."
+          ],
+          "en": [
+            "Homepage links scroll to the right section while the image gallery loads."
+          ]
+        }
+      },
+      {
+        "version": "1.26.2",
+        "publishedAt": "2026-12-08T14:53:01Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.26.1",
+        "publishedAt": "2026-12-08T09:15:53Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.26.0",
+        "publishedAt": "2026-12-08T08:34:32Z",
+        "notes": {
+          "da": [
+            "Forsiden har fået en beregner, der hjælper med at anslå tidsforbruget.",
+            "Workslip-casen viser forløbet før og efter.",
+            "Forsiden svarer på spørgsmål fra købere, blandt andet om de kan beholde deres eksisterende systemer."
+          ],
+          "en": [
+            "The homepage adds a calculator for estimating time spent.",
+            "The Workslip case study shows the workflow before and after.",
+            "The homepage answers buyer questions, including whether they can keep their existing systems."
+          ]
+        }
+      },
+      {
+        "version": "1.25.0",
+        "publishedAt": "2026-12-07T22:33:42Z",
+        "notes": {
+          "da": [
+            "Webstedet viser transportør- og systemlogoer samlet."
+          ],
+          "en": [
+            "The website displays carrier and system logos together."
+          ]
+        }
+      },
+      {
+        "version": "1.24.0",
+        "publishedAt": "2026-12-07T21:53:24Z",
+        "notes": {
+          "da": [
+            "Redaktører kan sende private CMS-kladder til oversættelse."
+          ],
+          "en": [
+            "Editors can send private CMS drafts for translation."
+          ]
+        }
+      },
+      {
+        "version": "1.23.1",
+        "publishedAt": "2026-12-07T16:28:21Z",
+        "notes": {
+          "da": [
+            "Privatlivspolitikken beskriver nu kampagnemails fra Saley."
+          ],
+          "en": [
+            "The privacy policy now describes Saley campaign emails."
+          ]
+        }
+      },
+      {
+        "version": "1.23.0",
+        "publishedAt": "2026-12-07T13:24:43Z",
+        "notes": {
+          "da": [
+            "Redaktionelle kladder kan oversættes direkte fra redigeringsforløbet."
+          ],
+          "en": [
+            "Editorial drafts can be translated from the editing workflow."
+          ]
+        }
+      },
+      {
+        "version": "1.22.0",
+        "publishedAt": "2026-12-07T11:37:38Z",
+        "notes": {
+          "da": [
+            "Redaktører kan ændre sideteksten på forsiden og Workslip-siden."
+          ],
+          "en": [
+            "Editors can update page text on the homepage and the Workslip page."
+          ]
+        }
+      },
+      {
+        "version": "1.21.0",
+        "publishedAt": "2026-12-07T09:56:33Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.20.0",
+        "publishedAt": "2026-12-07T08:34:48Z",
+        "notes": {
+          "da": [
+            "Webstedets indhold fokuserer på det daglige arbejde i forsyningskæden."
+          ],
+          "en": [
+            "The website focuses on day-to-day supply chain work."
+          ]
+        }
+      },
+      {
+        "version": "1.19.0",
+        "publishedAt": "2026-12-07T07:47:36Z",
+        "notes": {
+          "da": [
+            "Redaktører kan ændre tekst og medier på forsiden, mens de ser ændringerne i en forhåndsvisning."
+          ],
+          "en": [
+            "Editors can change homepage text and media while previewing their changes."
+          ]
+        }
+      },
       {
         "version": "1.18.0",
         "publishedAt": "2026-12-06T22:04:11Z",
@@ -544,76 +1314,6 @@
             "Made products, customer stories and demos easier to find from the homepage.",
             "Aligned product page colours and illustrations.",
             "Added a visual planning timeline to the roadmap."
-          ]
-        }
-      }
-    ],
-    "roady": [
-      {
-        "version": "1.0.0",
-        "publishedAt": "2026-12-06T18:02:08Z",
-        "notes": {
-          "da": [
-            "Kontosiden viser, hvad der er verificeret om din adgang.",
-            "Filtrér på kommende og leverede ordrer, og behold filteret, når du går tilbage.",
-            "Se sporingshistorikken for butikkens egne leverancer.",
-            "Se kilderne til tidlige og forsinkede leverancer i demoen."
-          ],
-          "en": [
-            "The account page shows what has been verified about your access.",
-            "Filter upcoming and delivered orders and keep the filter when you go back.",
-            "See tracking history for your store's own deliveries.",
-            "See source history for early and late deliveries in the demo."
-          ]
-        }
-      }
-    ],
-    "shippy": [
-      {
-        "version": "0.1.1",
-        "publishedAt": "2026-12-06T16:38:07Z",
-        "notes": {
-          "da": [
-            "Opdaterede dokumentationen til udgivelse af Shippy."
-          ],
-          "en": [
-            "Updated Shippy's release documentation."
-          ]
-        }
-      },
-      {
-        "version": "0.1.0",
-        "publishedAt": "2026-12-06T15:05:22Z",
-        "notes": {
-          "da": [
-            "Kundeportalen viser de moduler, kunden har adgang til.",
-            "Anmeld transportskader og følg skadessagen i Shippy.",
-            "Del indkøbsordrer og ordreændringer med tilknyttede produkter."
-          ],
-          "en": [
-            "The customer portal shows the modules each customer can access.",
-            "Report shipment damage and follow the claim in Shippy.",
-            "Share purchase orders and order updates with connected products."
-          ]
-        }
-      }
-    ],
-    "shoppy": [
-      {
-        "version": "1.0.0",
-        "publishedAt": "2026-12-06T18:08:38Z",
-        "notes": {
-          "da": [
-            "The Room samler butikken og medarbejdernes backoffice på samme website.",
-            "Gæstekassen er gjort hurtigere, og en kladde til GLS-afhentning kan tage udgangspunkt i leveringsadressen.",
-            "Checkout kan afprøves i Stripes testmiljø med kontrol af lagerbeholdningen.",
-            "Rettede login efter en afvist backoffice-session."
-          ],
-          "en": [
-            "The Room brings the storefront and backoffice together on one website.",
-            "Guest checkout is faster, and a GLS pickup draft can use the delivery address.",
-            "Checkout can be tested in Stripe's sandbox with inventory verification.",
-            "Fixed sign-in after a rejected backoffice session."
           ]
         }
       }
