@@ -342,10 +342,11 @@
       if (!selected || version !== lookupVersion) return;
       const { item, global } = selected;
       const latest = state[item.kind].items.get(item.id.toUpperCase());
-      if (latest && !(item.kind === 'ship' && Date.parse(latest.observedAt) < Date.parse(item.observedAt))) selectRecord(latest, false, false);
-      else if (item.kind === 'ship') await findPosition('ship', item.id, false);
-      else if (global && Date.now() - lastGlobalCheck >= 300_000) await findPosition(item.kind, item.id, false);
-      else if (global) $('lookup-result').replaceChildren(description(item));
+      // Keep the global flag, so a looked-up flight that leaves the regional feed is checked globally again.
+      if (latest && !(item.kind === 'ship' && Date.parse(latest.observedAt) < Date.parse(item.observedAt))) selectRecord(latest, global, false);
+      // Ship and flight lookups share the same five-minute throttle; each lookup counts against a daily cap.
+      else if ((global || item.kind === 'ship') && Date.now() - lastGlobalCheck >= 300_000) await findPosition(item.kind, item.id, false);
+      else if (global || item.kind === 'ship') $('lookup-result').replaceChildren(description(item));
       else { clearSelection(); $('lookup-result').textContent = missing(state[item.kind]); }
     } finally { refreshing = false; $('refresh').disabled = false; }
   }

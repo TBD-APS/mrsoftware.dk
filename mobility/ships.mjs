@@ -46,6 +46,16 @@ async function bulkMetadata(fetcher) {
   }
 }
 
+// AIS pads names with trailing @. Strip them in linear time; a regex such as
+// /@+\s*$/ backtracks quadratically on a long run of @ that is not at the end.
+export function vesselName(value) {
+  if (typeof value !== 'string') return '';
+  const text = value.trimEnd();
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '@') end--;
+  return text.slice(0, end).trim();
+}
+
 function positions(collection, vessels, earliest, now) {
   if (collection?.type !== 'FeatureCollection' || !Array.isArray(collection.features)) {
     throw new Error('Ugyldige AIS-positioner.');
@@ -69,7 +79,7 @@ function positions(collection, vessels, earliest, now) {
     const detail = ['AIS'];
     if (Number.isFinite(p.sog) && p.sog >= 0 && p.sog < 102.3) detail.push(`${p.sog} kn`);
     if (Number.isFinite(p.cog) && p.cog >= 0 && p.cog < 360) detail.push(`${p.cog}°`);
-    const name = typeof vessel.name === 'string' ? vessel.name.replace(/@+\s*$/u, '').trim() : '';
+    const name = vesselName(vessel.name);
     latest.set(id, { id, label: name || id, kind: 'ship', lat, lon, observedAt, detail: detail.join(' · ') });
   }
   return [...latest.values()];
