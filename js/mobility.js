@@ -215,7 +215,7 @@
     }
     selected = { item, lookupAt };
     setVisible(item.kind, true);
-    $('tracking-id').value = item.id;
+    if (center) $('tracking-id').value = item.id;
     $('lookup-result').replaceChildren(description(item));
     if (!map) return;
     const popupWasOpen = focusMarker?.isPopupOpen();
@@ -348,8 +348,13 @@
         selectRecord(latest, false, lookupAt);
       } else if (item.kind === 'ship' || lookupAt !== null) {
         // Limit automatic provider calls for this selection. Manual searches still run immediately.
-        if (lookupAt === null || Date.now() - lookupAt >= lookupInterval) await findPosition(item.kind, item.id, false);
-        else selectRecord(item, false, lookupAt);
+        if (lookupAt === null || Date.now() - lookupAt >= lookupInterval) {
+          await findPosition(item.kind, item.id, false);
+        } else {
+          // Update the age without dismissing a lookup failure before the next retry.
+          $('lookup-result').querySelector('.map-popup')?.replaceWith(description(item));
+          focusMarker?.setPopupContent(description(item));
+        }
       } else {
         clearSelection();
         $('lookup-result').textContent = missing(state[item.kind]);
