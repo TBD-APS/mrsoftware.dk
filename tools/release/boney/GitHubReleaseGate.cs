@@ -38,13 +38,86 @@ public sealed class GitHubReleaseGate
         foreach (var number in associated.Select(pr => pr.Number("number")).Distinct())
         {
             var pr = await request($"/repos/{repository}/pulls/{number}");
-            if (pr.Number("number") == number && pr.True("merged") && pr.Text("merged_at").Length > 0
-                && pr.Text("merge_commit_sha") == sha && pr["base"].Text("ref") == branch
-                && pr["base"]?["repo"].Text("full_name") == repository && mergerIds.Contains(pr["merged_by"].Number("id")))
-                matches.Add(new JsonObject { ["pullRequest"] = number, ["mergerId"] = pr["merged_by"].Number("id") });
+            if (!OwnerLanded(pr, number) || pr.Text("merge_commit_sha") != sha) continue;
+            var evidence = new JsonObject { ["pullRequest"] = number, ["mergerId"] = pr["merged_by"].Number("id") };
+            if (pr["base"].Text("ref") == branch) matches.Add(evidence);
+            else if (profile["ci"] is not null && await VerifyStackPrefixAsync(request, pr, sha) is JsonArray prefix)
+            {
+                evidence["stackNumber"] = pr["stack"].Number("number");
+                evidence["stackPullRequests"] = prefix;
+                matches.Add(evidence);
+            }
         }
         if (matches.Count != 1) throw Json.Error("OWNER_MERGE_REQUIRED");
         return matches[0];
+    }
+
+    private bool OwnerLanded(JsonNode? pr, long number) => pr is JsonObject && pr.Number("number") == number &&
+        pr.True("merged") && pr.Text("merged_at").Length > 0 && Json.Sha(pr.Text("merge_commit_sha")) &&
+        pr["base"] is JsonObject prBase && prBase["repo"] is JsonObject repo && repo.Text("full_name") == repository &&
+        pr["merged_by"] is JsonObject merger && mergerIds.Contains(merger.Number("id"));
+
+    // GitHub's PR base is its immediate parent, not the stack's protected target.
+    // Accept only a provider-verified, contiguous, owner-merged prefix of squash-shaped commits.
+    // Do not infer stacks from branch names, PR text, commit messages, or a stack number alone.
+    private async Task<JsonArray?> VerifyStackPrefixAsync(GitHubRequest request, JsonNode top, string sha)
+    {
+        if (top["stack"] is not JsonObject metadata || metadata["base"] is not JsonObject target ||
+            target.Text("ref") != branch || metadata.Number("id") <= 0 ||
+            metadata.Number("number") <= 0 || metadata.Number("size") is < 2 or > 25 ||
+            metadata.Number("position") < 2 || metadata.Number("position") > metadata.Number("size")) return null;
+
+        var stackNumber = metadata.Number("number");
+        var stackId = metadata.Number("id");
+        var position = (int)metadata.Number("position");
+        var repoId = top["base"]?["repo"].Number("id") ?? -1;
+        if (repoId <= 0) return null;
+        var stack = await request($"/repos/{repository}/stacks/{stackNumber}");
+        if (stack is not JsonObject || stack.Number("id") != stackId || stack.Number("number") != stackNumber ||
+            stack["base"] is not JsonObject stackBase || stackBase.Text("ref") != branch ||
+            stack["pull_requests"] is not JsonArray members || members.Count != metadata.Number("size") ||
+            members.Any(member => member is not JsonObject || member.Number("number") <= 0) ||
+            members.Select(member => member.Number("number")).Distinct().Count() != members.Count ||
+            members[position - 1].Number("number") != top.Number("number")) return null;
+
+        var result = new JsonArray();
+        var landedShas = new HashSet<string>(StringComparer.Ordinal);
+        string previousMerge = "", previousHeadRef = branch, previousHeadSha = "";
+        static bool SameRef(JsonNode? listed, JsonNode? actual, long repositoryId) =>
+            listed is JsonObject && actual is JsonObject &&
+            listed.Text("ref").Length > 0 && listed.Text("ref") == actual.Text("ref") &&
+            Json.Sha(listed.Text("sha")) && listed.Text("sha") == actual.Text("sha") &&
+            listed["repo"] is JsonObject listedRepo && listedRepo.Number("id") == repositoryId &&
+            actual["repo"] is JsonObject actualRepo && actualRepo.Number("id") == repositoryId;
+
+        for (var index = 0; index < position; index++)
+        {
+            var member = members[index]!;
+            var number = member.Number("number");
+            var pr = index == position - 1 ? top : await request($"/repos/{repository}/pulls/{number}");
+            if (!OwnerLanded(pr, number) || member.Text("state") != "closed" || pr.Text("state") != "closed" ||
+                pr["stack"] is not JsonObject memberStack || memberStack["base"] is not JsonObject memberTarget ||
+                memberTarget.Text("ref") != branch || memberStack.Number("id") != stackId ||
+                memberStack.Number("number") != stackNumber || memberStack.Number("size") != members.Count ||
+                memberStack.Number("position") != index + 1 ||
+                !SameRef(member["base"], pr["base"], repoId) || !SameRef(member["head"], pr["head"], repoId) ||
+                pr["base"].Text("ref") != previousHeadRef ||
+                (index > 0 && pr["base"].Text("sha") != previousHeadSha)) return null;
+
+            var merged = pr.Text("merge_commit_sha");
+            if (!landedShas.Add(merged)) return null;
+            var commit = await request($"/repos/{repository}/git/commits/{merged}");
+            if (commit is not JsonObject || commit.Text("sha") != merged ||
+                commit["parents"] is not JsonArray { Count: 1 } parents ||
+                parents[0] is not JsonObject parent || !Json.Sha(parent.Text("sha")) ||
+                (index > 0 && parent.Text("sha") != previousMerge)) return null;
+
+            result.Add(number);
+            previousMerge = merged;
+            previousHeadRef = pr["head"].Text("ref");
+            previousHeadSha = pr["head"].Text("sha");
+        }
+        return previousMerge == sha ? result : null;
     }
 
     public async Task<JsonObject> AuthorizeAsync(ReleaseContext context, GitHubRequest request)
