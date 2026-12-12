@@ -222,6 +222,33 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
 });
 
+test('a pending background read cannot delay or replace the saved preview', async ({ page, cms }) => {
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const edit = page.getByRole('button', { name: 'Redigér', exact: true });
+  const preview = page.frameLocator('#preview-frame');
+  await expect(edit).toBeEnabled();
+  const stale = await cms.read();
+  const pending = Promise.withResolvers();
+  await page.route('**/api/cms/v1/read', async route => {
+    await pending.promise;
+    await route.fulfill({ json: stale });
+  }, { times: 1 });
+  const started = page.waitForRequest('**/api/cms/v1/read');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const slowRead = await started;
+  try {
+    await edit.click();
+    await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('Den nyeste kladde');
+    await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+    await expect(page.locator('#preview-status')).toHaveText('Kladde');
+    await expect(edit).toBeEnabled();
+  } finally { pending.resolve(); }
+  await (await slowRead.response()).finished();
+  await expect(page.locator('#preview-frame')).not.toHaveAttribute('inert');
+  await edit.click();
+  await expect(preview.getByRole('textbox', { name: 'Overskrift', exact: true })).toHaveText('Den nyeste kladde');
+});
+
 test('alt text uses compact cancel and saves the draft from the field', async ({ page, cms }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -252,6 +279,9 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await field.getByRole('button', { name: 'Vis feltinfo' }).click();
   await expect(field.getByText('Beskriv billedets indhold for skærmlæsere.')).toBeVisible();
   await alt.focus();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(alt).toHaveCSS('outline-style', 'solid');
+  await page.emulateMedia({ forcedColors: null });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
   const screenshot = testInfo.outputPath('compact-alt.png');
   await field.screenshot({ path: screenshot });
@@ -289,17 +319,18 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   const saves = [];
   page.on('request', request => { if (request.url().endsWith('/api/cms/v1/draft')) saves.push(request); });
   await alt.fill('Trailer ved rampen ');
+  await expect(field).toHaveAttribute('data-dirty', 'true');
   await save.click();
-  await expect(save).toBeEnabled();
   await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(field).toHaveAttribute('data-dirty', 'false');
-  expect(saves).toHaveLength(0);
+  await expect(save).toBeEnabled();
   await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('En ny overskrift');
   await alt.fill('Trailer ved rampen ');
   await save.click();
   await expect(page.locator('#preview-status')).toHaveText('Kladde');
-  expect(saves).toHaveLength(1);
   expect((await cms.read()).draft.content.da.heading).toBe('En ny overskrift');
+  // Observe both actions through the real save and reload. Only the changed heading should reach the API.
+  expect(saves.map(request => request.postDataJSON().content.da.heading)).toEqual(['En ny overskrift']);
   expect(errors).toEqual([]);
 });
 

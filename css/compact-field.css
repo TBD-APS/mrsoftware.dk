@@ -20,6 +20,12 @@
   outline: none; border-color: #5b8cff;
   box-shadow: 0 0 0 1px #5b8cff, 0 0 18px rgb(91 140 255 / 45%);
 }
+@media (forced-colors: active) {
+  .compact-editor input:focus, .compact-editor textarea:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
 .compact-editor input:read-only, .compact-editor textarea:read-only { background: #1f2126; color: #b9bcc4; }
 .compact-actions { display: none; align-items: center; gap: 14px; }
 .compact-actions button { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }

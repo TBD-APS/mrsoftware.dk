@@ -40,7 +40,7 @@ let selection = { entry: entry.value, locale: locale.value };
 let loadingFrame;
 let reviewed;
 let intent;
-let reading = false;
+let readingTarget;
 let publishing = false;
 let opening = false;
 let editor;
@@ -156,9 +156,9 @@ function openFrame(target, record) {
 }
 
 async function refresh() {
-  if (document.hidden || reading || publishing || dialog.open || editor || opening) return;
+  if (document.hidden || readingTarget === selection || publishing || dialog.open || editor || opening) return;
   const target = selection;
-  reading = true;
+  readingTarget = target;
   try {
     const record = await call(target.entry, 'read');
     if (target === selection && !editor && !opening) {
@@ -173,7 +173,7 @@ async function refresh() {
     status.textContent = '';
     showError(error, [401, 403].includes(failure.status) ? 'Log ind igen for at se kladden.' : 'Forhåndsvisningen kunne ikke opdateres. Vi prøver igen.');
   } finally {
-    reading = false;
+    if (readingTarget === target) readingTarget = undefined;
   }
 }
 
@@ -346,13 +346,9 @@ async function saveDraft(plan) {
     await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
       ...(Object.keys(changes).length && { media: changes }), ...(translationLocales && { translationLocales }) });
     editor = undefined;
-    reviewed = undefined;
-    if (plan) {
-      locale.value = plan.targetLocale;
-      selection = { entry: selection.entry, locale: plan.targetLocale };
-    }
-    updateControls();
-    refresh();
+    if (plan) locale.value = plan.targetLocale;
+    // A poll started before editing must neither block nor replace the saved preview.
+    changeSelection();
     return true;
   } catch (failure) {
     editor.busy = false;
