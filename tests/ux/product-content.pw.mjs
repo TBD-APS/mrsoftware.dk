@@ -96,10 +96,10 @@ test('product content and pricing remain available without JavaScript', async ({
 });
 
 for (const locale of [
-  { prefix: '', language: 'en', entry: 'Supply chain pilot and prices', pilot: 'DKK 95,000 excl. VAT', saas: 'From DKK 18,000/month excl. VAT', azure: 'Price on request', cta: 'Book a demo' },
-  { prefix: 'da/', language: 'da', entry: 'Pilot og priser for forsyningskæden', pilot: '95.000 kr. ekskl. moms', saas: 'Fra 18.000 kr./md. ekskl. moms', azure: 'Efter tilbud', cta: 'Book en demo' },
+  { prefix: '', language: 'en', entry: 'Supply chain pilot and prices', pilot: 'DKK 95,000 excl. VAT', saas: 'From DKK 18,000/month excl. VAT', azure: 'Price on request', cta: 'Get a quote' },
+  { prefix: 'da/', language: 'da', entry: 'Pilot og priser for forsyningskæden', pilot: '95.000 kr. ekskl. moms', saas: 'Fra 18.000 kr./md. ekskl. moms', azure: 'Efter tilbud', cta: 'Få et tilbud' },
 ]) {
-  test(`${locale.language}: find the supply chain pilot from Shippy or Roady and book a demo`, async ({ page, context }, testInfo) => {
+  test(`${locale.language}: find the supply chain pilot from Shippy or Roady and request a quote`, async ({ page, context }) => {
     const app = await startSite();
     try {
       await prepareContext(context, app.base);
@@ -121,14 +121,10 @@ for (const locale of [
       const offer = page.locator('#supply-chain-offer');
       await expect(offer.getByRole('heading', { level: 2 })).toBeInViewport();
       await expect(offer.locator('.supply-chain-price')).toHaveText([locale.pilot, locale.saas, locale.azure]);
-      await expect(offer.getByRole('link')).toHaveCount(1);
       await expect(offer.locator('form')).toHaveCount(0);
       await expect(offer).not.toContainText('Workslip');
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
-      const screenshot = testInfo.outputPath(`supply-chain-${locale.language}-${testInfo.project.name}.png`);
-      await offer.screenshot({ path: screenshot, style: '.site-header { visibility: hidden; }' });
-      await testInfo.attach('Supply chain offer', { path: screenshot, contentType: 'image/png' });
       await offer.getByRole('link', { name: locale.cta, exact: true }).click();
       await expect(page).toHaveURL(base + 'contact/#book-demo-shippy');
       await expect(page.locator('#book-demo-form')).toBeVisible();

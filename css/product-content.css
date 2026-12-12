@@ -110,6 +110,57 @@
   line-height: 1.65;
 }
 .product-card-grid .supply-chain-price { color: var(--ink); }
+.supply-builder {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+  margin-top: var(--s5);
+}
+.supply-builder [hidden] { display: none; }
+.builder-catalogue, .builder-summary {
+  min-width: 0;
+  padding: var(--s4);
+  border: 1px solid var(--hairline-dark-strong);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+}
+.builder-summary { position: sticky; top: calc(var(--header-h) + var(--s2)); }
+.builder-catalogue h3, .builder-summary h3 { margin: 0; }
+.builder-group { margin-top: var(--s4); }
+.builder-group h4 { margin-bottom: var(--s2); }
+.builder-group .product-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--s2); }
+.builder-group .product-card-grid > li { padding: var(--s3); }
+.builder-group h5 { margin: 0; font: var(--fs-title)/1.2 var(--serif); }
+.builder-group [data-build-price] { color: var(--ink); font-weight: 600; }
+.supply-builder .button { min-height: 44px; }
+.builder-group [data-build-toggle] { align-self: flex-start; margin-top: auto; }
+.builder-group .is-selected, .supply-builder .is-drop-target { border-color: var(--accent); }
+.supply-builder .is-drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.supply-builder [draggable="true"] { cursor: grab; }
+.builder-jump { display: none; }
+.builder-lines { list-style: none; padding: 0; margin: var(--s3) 0 0; }
+.builder-lines li {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--hairline-dark-strong);
+}
+.builder-lines button { justify-self: start; }
+.builder-empty, .builder-terms { font-size: var(--fs-small); }
+.builder-totals { margin: var(--s3) 0; padding: var(--s3); border-radius: var(--radius); background: var(--paper); }
+.builder-totals > div + div { margin-top: var(--s2); }
+.builder-totals dt { font-size: var(--fs-small); }
+.builder-totals dd { margin: 0; font-weight: 700; }
+@media (max-width: 900px) {
+  .supply-builder { grid-template-columns: minmax(0, 1fr); }
+  .builder-summary { position: static; }
+  .builder-jump { display: block; }
+}
+@media (max-width: 640px) {
+  .builder-catalogue, .builder-summary { padding: var(--s3); }
+  .builder-group .product-card-grid { grid-template-columns: 1fr; }
+}
 .product-card-status {
   align-self: flex-start;
   color: var(--muted-on-light);

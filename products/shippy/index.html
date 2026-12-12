@@ -156,7 +156,7 @@
           <li>
             <h3>Managed SaaS</h3>
             <p class="supply-chain-price"><strong>From DKK 18,000/month excl. VAT</strong></p>
-            <p>Pricing depends on the agreed modules, integrations and service level. Cloud and AI usage are billed separately as agreed.</p>
+            <p>Standard support is included. Pricing depends on the agreed modules, integrations and service level. Cloud and AI usage are billed separately as agreed.</p>
           </li>
           <li>
             <h3>Your own Azure environment</h3>
@@ -164,12 +164,125 @@
             <p>You own the environment. MR Software can operate it by agreement. Setup, an annual licence and support are agreed with you.</p>
           </li>
         </ul>
-        <div class="contact-actions">
-          <a class="button button-primary" href="/contact/#book-demo-shippy">Book a demo</a>
+        <div class="supply-builder" data-supply-builder data-base="18000">
+          <div class="builder-catalogue" data-build-catalogue>
+            <h3>Build your supply chain solution</h3>
+            <p>Choose modules and services to discuss with us. <span data-build-dynamic hidden>You can also drag cards between the catalogue and the summary.</span></p>
+            <p class="builder-jump" data-build-dynamic hidden><a class="text-link" href="#solution-summary">See your price summary</a></p>
+            <div class="builder-group">
+              <h4>Indicative project price</h4>
+              <ul class="product-card-grid" role="list">
+              <li data-build-card="pilot" data-once="95000">
+                <h5 data-build-name>Shippy to Roady pilot</h5>
+                <p>One agreed workflow with data review, setup, training and a joint acceptance test.</p>
+                <p data-build-price>DKK 95,000 one-time excl. VAT</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              </ul>
+            </div>
+            <div class="builder-group">
+              <h4>Price on request</h4>
+              <ul class="product-card-grid" role="list">
+              <li data-build-card="shippy">
+                <h5 data-build-name>Shippy</h5>
+                <p>Purchase orders, shipping documents and shipment status.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="roady">
+                <h5 data-build-name>Roady</h5>
+                <p>Transport planning, recorded stops and handovers.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="rasmus" data-exclusive="specialist">
+                <h5 data-build-name>Rasmus</h5>
+                <p>Specialist help with setup and workflows.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="mahad" data-exclusive="specialist">
+                <h5 data-build-name>Mahad</h5>
+                <p>Specialist help with architecture, Azure and integrations.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              </ul>
+            </div>
+            <div class="builder-group">
+              <h4>In preparation</h4>
+              <p>Add these as expressions of interest. Availability is agreed separately.</p>
+              <ul class="product-card-grid" role="list">
+              <li data-build-card="tradey" data-interest>
+                <h5 data-build-name>Tradey</h5>
+                <p>Buyers, suppliers and offers for food trade.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="producey" data-interest>
+                <h5 data-build-name>Producey</h5>
+                <p>Factory stock, customer orders and dispatch.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="supporty" data-interest>
+                <h5 data-build-name>Supporty</h5>
+                <p>Customer service workflows.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="saley" data-interest>
+                <h5 data-build-name>Saley</h5>
+                <p>Sales work and follow-up.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="filey" data-interest>
+                <h5 data-build-name>Filey</h5>
+                <p>Editorial content workflows.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              <li data-build-card="shoppy" data-interest>
+                <h5 data-build-name>Shoppy</h5>
+                <p>Online storefront workflows.</p>
+                <p data-build-price>Price on request · excluded from subtotal</p>
+                <button type="button" class="button button-secondary" data-variant="outline" data-build-toggle hidden></button>
+              </li>
+              </ul>
+            </div>
+          </div>
+          <section class="builder-summary" id="solution-summary" aria-labelledby="solution-summary-heading" data-build-summary>
+            <h3 id="solution-summary-heading" tabindex="-1">Your solution</h3>
+            <ul class="builder-lines" role="list">
+              <li><strong>Common platform and standard support</strong><span>Included</span></li>
+              <li><strong>Managed SaaS</strong><span>From DKK 18,000/month excl. VAT</span></li>
+              <li data-build-no-specialist><strong>Specialist support</strong><span>No specialist selected</span></li>
+            </ul>
+            <p class="builder-empty" data-build-empty hidden>Selected items appear here.</p>
+            <ul class="builder-lines" data-build-lines role="list" hidden></ul>
+            <dl class="builder-totals" data-build-dynamic hidden>
+              <div><dt data-monthly-label>Monthly subtotal excl. VAT</dt><dd><span data-from>From</span> <span data-build-monthly></span></dd></div>
+              <div><dt data-once-label>One-time subtotal excl. VAT</dt><dd><span data-build-once></span></dd></div>
+            </dl>
+            <p class="builder-terms">Subtotals cover the displayed prices. Cloud and AI usage are billed separately as agreed.</p>
+            <p class="builder-terms">We agree the scope, availability and final price in a quote. Tell us what you want to explore.</p>
+            <div class="contact-actions">
+              <a class="button button-primary" href="/contact/#book-demo-shippy">Get a quote</a>
+            </div>
+            <p class="visually-hidden" role="status" data-build-announcement></p>
+            <div hidden>
+              <span data-build-add>Add</span>
+              <span data-build-remove>Remove</span>
+              <span data-build-interest-label>Expression of interest</span>
+            </div>
+          </section>
         </div>
-        <p class="note">Tell us which workflow you want to explore. The demo form sends an enquiry only. We agree the scope and confirm pricing in a quote.</p>
       </div>
     </section>
+
+    <!-- Initialize the catalogue before the browser can restore anchors below it. -->
+    <script src="/js/supply-chain-builder.js"></script>
 
     <section class="section band-paper" id="use-cases" aria-labelledby="use-cases-heading">
       <div class="page-width">
