@@ -198,3 +198,38 @@ legend { padding: 0 8px; font-size: .875rem; }
 
 .content-creator-widget:not(:empty) { min-block-size: 30rem; }
 .content-creator-widget elevenlabs-convai { display: block; min-block-size: 30rem; }
+
+/* Compact inline field editor: a dark, content-sized pill with a blue focus
+   glow and its actions directly underneath — replaces wide form boxes. */
+.compact-field { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.compact-field > label { font-size: .8125rem; font-weight: 500; color: var(--muted); }
+.compact-editor { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.compact-editor input, .compact-editor textarea {
+  width: auto; min-width: min(300px, 100%); max-width: min(560px, 100%);
+  min-height: 44px; padding: 10px 16px;
+  background: #17181d; color: #f4f5f7; caret-color: #8fb2ff;
+  border: 1px solid #2c2f38; border-radius: 14px;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.compact-editor textarea { field-sizing: content; resize: none; line-height: 1.45; }
+@supports not (field-sizing: content) {
+  .compact-editor textarea { min-height: 96px; resize: vertical; }
+}
+.compact-editor input:focus, .compact-editor textarea:focus {
+  outline: none; border-color: #5b8cff;
+  box-shadow: 0 0 0 1px #5b8cff, 0 0 18px rgb(91 140 255 / 45%);
+}
+.compact-editor input:read-only, .compact-editor textarea:read-only { background: #1f2126; color: #b9bcc4; }
+.compact-actions { display: none; align-items: center; gap: 14px; }
+.compact-editor:focus-within .compact-actions, .compact-field[data-dirty="true"] .compact-actions { display: inline-flex; }
+.compact-info {
+  width: 26px; height: 26px; min-height: 26px; padding: 0;
+  border: 1px solid var(--hairline-dark-strong); border-radius: 50%;
+  background: transparent; color: var(--muted); font: italic 600 .8125rem/1 var(--serif);
+}
+.compact-info[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.compact-cancel { min-height: 44px; padding: 6px 4px; border: 0; background: transparent; color: var(--ink); font-size: .9375rem; }
+.compact-cancel:hover { color: var(--accent); }
+.compact-save { min-height: 36px; padding: 6px 18px; border: 0; border-radius: 999px; background: #26282e; color: #c9ccd4; font-size: .875rem; }
+.compact-save:hover { background: #31343c; color: #fff; }
+.compact-hint { font-size: .8125rem; color: var(--muted); }

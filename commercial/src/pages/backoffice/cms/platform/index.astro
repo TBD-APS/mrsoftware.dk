@@ -1,7 +1,6 @@
 ---
 import '../../../../styles/backoffice.css';
 import '../../../../styles/editorial.css';
-import platformScript from '../../../../scripts/platform-cms.mjs?url&no-inline';
 ---
 <!doctype html>
 <html lang="da">
@@ -34,6 +33,6 @@ import platformScript from '../../../../scripts/platform-cms.mjs?url&no-inline';
         <div id="cms-preview-value"></div>
       </section>
     </main>
-    <script is:inline type="module" src={platformScript}></script>
+    <script>import '../../../../scripts/platform-cms.mjs';</script>
   </body>
 </html>

@@ -1,3 +1,5 @@
+import { compactField } from './compact-field.mjs';
+
 const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
 const status = byId('cms-status'), failure = byId('cms-error'), contextLabel = byId('cms-site');
@@ -57,17 +59,19 @@ function showForm(info) {
     legend.textContent = language;
     group.append(legend);
     for (const spec of specs) {
-      const row = document.createElement('p');
-      const label = document.createElement('label');
-      const input = document.createElement('textarea');
-      input.id = locale + '-' + spec.id;
-      label.htmlFor = input.id;
-      label.textContent = spec.label || spec.id;
-      input.lang = locale;
-      input.maxLength = spec.maxLength ?? 500;
-      input.value = localeFields(currentRecord, locale)[spec.id]?.text ?? spec.defaults?.[locale]?.text ?? '';
-      row.append(label, input);
-      group.append(row);
+      const { field, input } = compactField({
+        id: locale + '-' + spec.id,
+        label: spec.label || spec.id,
+        lang: locale,
+        maxLength: spec.maxLength ?? 500,
+        multiline: true,
+        hint: `${spec.label || spec.id} · højst ${spec.maxLength ?? 500} tegn`,
+        infoLabel: 'Vis feltinfo',
+        cancelLabel: 'Annullér',
+        saveLabel: 'Gem',
+        value: localeFields(currentRecord, locale)[spec.id]?.text ?? spec.defaults?.[locale]?.text ?? '',
+      });
+      group.append(field);
       activeInputs.push({ input, locale, id: spec.id });
     }
     fields.append(group);
@@ -109,6 +113,7 @@ form.addEventListener('submit', async event => {
       }
     }
     pending = null;
+    for (const { input } of activeInputs) input.dispatchEvent(new Event('compact:saved'));
     preview.hidden = false;
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }
