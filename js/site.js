@@ -163,25 +163,34 @@
     });
 
     // Re-apply the address fragment while the page settles: on slow devices
-    // the browser can restore the scroll before the layout has its final
-    // height, and a restored position can still be lost when late resources
-    // shift the layout — leaving a deep link stranded at the top of the page.
-    // Only step in while the page sits at the very top: any real scroll
-    // position, restored or chosen, is left alone. Back/forward restoration
-    // is precise, so never second-guess it.
+    // the browser restores the scroll before the layout has its final height,
+    // so a deep link ends up stranded above its target — at the very top or
+    // at a stale offset — once late fonts and media grow the page. Scroll the
+    // target back up whenever it has drifted below where a fragment landing
+    // would leave it, but never when it sits above that point: an upward
+    // drift means a person or a script chose the position. Back and forward
+    // restoration is precise, so never second-guess it.
     var fragmentTarget = location.hash && document.getElementById(location.hash.slice(1));
     if (fragmentTarget) {
       var navEntries = performance.getEntriesByType && performance.getEntriesByType('navigation');
       var navType = navEntries && navEntries.length ? navEntries[0].type : 'navigate';
       if (navType !== 'back_forward') {
         var reapplyFragment = function () {
-          if (window.scrollY > 1 || !fragmentTarget.isConnected) return;
+          if (!fragmentTarget.isConnected) return;
+          var drift = fragmentTarget.getBoundingClientRect().top;
+          if (drift <= Math.max(2, window.innerHeight * 0.05)) return;
           fragmentTarget.scrollIntoView({ block: 'start', behavior: 'instant' });
         };
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(reapplyFragment);
         window.addEventListener('load', reapplyFragment);
         setTimeout(reapplyFragment, 600);
         setTimeout(reapplyFragment, 1800);
+        setTimeout(reapplyFragment, 4000);
+        if (window.ResizeObserver) {
+          var fragmentObserver = new ResizeObserver(reapplyFragment);
+          fragmentObserver.observe(document.body);
+          setTimeout(function () { fragmentObserver.disconnect(); }, 15000);
+        }
       }
     }
 
