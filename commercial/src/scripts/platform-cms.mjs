@@ -114,7 +114,8 @@ form.addEventListener('submit', async event => {
       }
     }
     pending = null;
-    for (const { input } of activeInputs) input.dispatchEvent(new Event('inline:saved'));
+    // The saved point is the text that went into the draft, so text typed while it saved stays unsaved.
+    for (const { locale, id, input } of activeInputs) input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
     preview.hidden = false;
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }

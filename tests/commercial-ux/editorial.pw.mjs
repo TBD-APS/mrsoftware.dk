@@ -464,6 +464,11 @@ test.describe('editor on the backoffice list', () => {
   test('CMS page replaces the homepage picture with its descriptions in one draft', async ({ page, cms }) => {
     await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
     const picture = page.getByRole('group', { name: '4 Picture' });
+    if (test.info().project.name === 'desktop') {
+      // The picture's number focuses its choose button, not a hidden description field.
+      await page.getByRole('button', { name: /^Go to text 4[: ]/ }).click();
+      await expect(picture.getByRole('button', { name: 'Choose a new picture' })).toBeFocused();
+    }
     await expect(picture).toContainText('The picture on the website now.');
     const file = fileURLToPath(new URL('../../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
     await picture.locator('input[type="file"]').setInputFiles(file);

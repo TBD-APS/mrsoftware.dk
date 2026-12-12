@@ -90,6 +90,8 @@ input:not([type="checkbox"], [type="radio"], [type="search"], [type="range"], [t
 :is(input, select, textarea):disabled { color: var(--muted); cursor: default; }
 :is(input, textarea)[readonly] { cursor: default; }
 textarea { resize: none; field-sizing: content; overflow-wrap: anywhere; }
+/* Without field-sizing, inline fields grow from script (autoGrow); other text areas keep a usable height and can be dragged taller. */
+@supports not (field-sizing: content) { textarea:not(.inline-input) { min-height: 96px; resize: vertical; } }
 select, input[type="file"] { width: auto; max-width: 100%; justify-self: start; cursor: pointer; }
 select {
   appearance: none; padding-right: 24px;
