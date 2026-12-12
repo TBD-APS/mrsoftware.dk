@@ -10,6 +10,7 @@ humanAttributes.add('data-label-play');
 for (const label of ['updated', 'unreleased', 'unavailable', 'last-known', 'stale', 'failed', 'website']) humanAttributes.add(`data-version-${label}`);
 for (const label of ['components', 'sign-in', 'contract', 'origin', 'product', 'empty']) humanAttributes.add(`data-graph-${label}`);
 for (const label of ['unreleased', 'unavailable', 'no-notes']) humanAttributes.add(`data-history-${label}`);
+for (const label of ['loading', 'empty', 'no-active', 'investigating', 'fixing', 'resolved', 'updated', 'workaround']) humanAttributes.add(`data-incident-${label}`);
 const humanJsonKeys = new Set(['name', 'description', 'headline', 'text', 'caption']);
 export const runtimeStrings = ['See also', 'The offer', 'The job', 'The shipment', 'The choices', 'Excel and Outlook examples', 'What we can connect', 'Reusable Boney modules', 'Principles', 'Decision gates', 'Evaluation', 'Research papers', 'Security and data privacy', 'How we validate', 'System status', 'Sample reply approved. No email was sent.', 'contact selected for import.', 'contacts selected for import.',
   'Sending your request…',

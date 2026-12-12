@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Systemstatus | MR Software</title>
-  <meta name="description" content="Aktuel status for mrsoftware.dk og de tjenester, vi driver, kontrolleret direkte fra denne side.">
+  <meta name="description" content="Driftskontrol, offentliggjorte kundehændelser og udgivelseshistorik for MR Software.">
   <link rel="canonical" href="https://mrsoftware.dk/da/status/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="Systemstatus | MR Software">
-  <meta property="og:description" content="Aktuel status for mrsoftware.dk og de tjenester, vi driver, kontrolleret direkte fra denne side.">
+  <meta property="og:description" content="Driftskontrol, offentliggjorte kundehændelser og udgivelseshistorik for MR Software.">
   <meta property="og:url" content="https://mrsoftware.dk/da/status/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. Ét sted til alle ordrer, forsendelser og dokumenter.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Systemstatus | MR Software">
-  <meta name="twitter:description" content="Aktuel status for mrsoftware.dk og de tjenester, vi driver, kontrolleret direkte fra denne side.">
+  <meta name="twitter:description" content="Driftskontrol, offentliggjorte kundehændelser og udgivelseshistorik for MR Software.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/css/brand-tokens.css" as="style">
@@ -56,11 +56,29 @@
       <p class="label">MR Software</p>
       <h1>Systemstatus</h1>
       <p class="lead">
-        Denne side sender forespørgsler til vores tjenester direkte fra din browser og viser, om de svarer. Hver tjeneste skal svare med HTTP 200 og en JSON-besked, der identificerer tjenesten, ikke blot en generisk side. Tjenesternes status tjekkes hvert 60. sekund.
+        Din browser kontrollerer, om de websites, der er angivet under Overvågede tjenester, svarer. Kontrollen gentages hvert 60. sekund.
       </p>
       </div>
     </div>
     <div class="page-body page-width">
+    <section id="known-issues" aria-labelledby="known-issues-title"
+      data-incident-loading="Henter hændelsesstatus…"
+      data-incident-empty="Ingen offentliggjorte hændelser"
+      data-incident-no-active="Ingen aktive offentliggjorte hændelser"
+      data-incident-investigating="Undersøger"
+      data-incident-fixing="Retter"
+      data-incident-resolved="Løst"
+      data-incident-updated="Senest opdateret"
+      data-incident-workaround="Midlertidig løsning">
+      <h2 id="known-issues-title">Kendte problemer</h2>
+      <p>Vi offentliggør bekræftede problemer, der påvirker kunder, og opdaterer dem, når vi har bekræftet nyt.</p>
+      <p class="incident-message" role="status">Status ikke tilgængelig</p>
+      <ul class="incident-list" role="list" aria-labelledby="known-issues-title" hidden></ul>
+      <div id="resolved-incidents" hidden>
+        <h3 id="resolved-incidents-title">Løste hændelser</h3>
+        <ul class="incident-list" role="list" aria-labelledby="resolved-incidents-title"></ul>
+      </div>
+    </section>
     <section id="versions" aria-labelledby="versions-title"
       data-version-updated="Senest opdateret"
       data-version-unreleased="Ingen udgivet version"
@@ -161,6 +179,7 @@
   </footer>
 
 <script src="/js/status.js" defer></script>
+<script src="/js/status-incidents.js" type="module"></script>
 <script src="/js/app-versions.js" type="module"></script>
 </body>
 </html>
