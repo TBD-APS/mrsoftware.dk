@@ -8,7 +8,7 @@ const snapshot = 'tools/release/boney';
 const names = ['Boney.Delivery.csproj', 'Json.cs', 'DeliveryProfile.cs', 'GitHubReleaseGate.cs', 'ReleasePipeline.cs',
   'FileReleaseStore.cs', 'AzureBlobReleaseStore.cs', 'ReleaseRisk.cs', 'TrackedSources.cs', 'DeliverySnapshot.cs',
   'DeliveryScaffold.cs', 'ReferenceRelease.cs', 'DeliveryCommandLine.cs', 'CSharpProcessAdapter.cs', 'Program.cs', 'DeliveryPolicyProtocol.cs'];
-const pin = 'd95027cc789e2408f1492bc932f92cf434a7a3b7';
+const pin = 'e89eafcdd8ef9418e430411818853880874fd584';
 
 for (const directory of ['tools', 'tools/release', snapshot]) assert((await lstat(directory)).isDirectory());
 const entries = [...names, 'boney.lock.json'];
@@ -21,7 +21,7 @@ for (const name of entries) {
 }
 const manifest = JSON.parse(buffers.get('boney.lock.json'));
 assert.equal(createHash('sha256').update(buffers.get('boney.lock.json')).digest('hex'),
-  'dfba02bce70213cfe604a71a03661fa615daff98e2c092f913e45b06de071871');
+  '6e4b4c9d007b26e7fedaaea05ce1bca4d2dd52231b1b9d84d524330684a6ec59');
 assert.equal(manifest.schemaVersion, 1);
 assert.equal(manifest.sourceRepository, 'TBD-APS/boney');
 assert.equal(manifest.sourceRevision, pin);
