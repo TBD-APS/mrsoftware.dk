@@ -1,0 +1,58 @@
+---
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { InventoryExample } from '../../storagey/view';
+import { catalogue, dateAt, exampleReceipt, formatDate, pilotDay, snapshot, warehouses } from '../../storagey/fixture';
+
+const views = warehouses.flatMap(warehouse => [false, true].map(received => renderToStaticMarkup(
+  React.createElement(InventoryExample, {
+    model: snapshot(warehouse, received), received, hidden: warehouse.id !== 'west' || received,
+  }),
+)));
+const receiptItem = catalogue[exampleReceipt.sku];
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Storagey – lagerdemo med eksempeldata</title>
+    <meta name="description" content="Se lager pr. parti, udløbsdatoer og et genbestillingsforslag med fiktive varer." />
+    <link rel="canonical" href="https://storagey.mrsoftware.dk/" />
+    <link rel="icon" href="/storagey/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/storagey/demo.css" />
+    <script is:inline type="module" src="/storagey/demo.mjs"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">ST</span><span>Storagey</span></div>
+      <span class="example-badge">Eksempeldata</span>
+    </header>
+    <main class="inventory-page">
+      <header class="inventory-header">
+        <div>
+          <h1>Lageroverblik</h1>
+          <p>Fiktive varer og partier. Dato i eksemplet <time datetime={pilotDay}>{formatDate(pilotDay)}</time>.</p>
+        </div>
+        <div class="inventory-actions" data-controls hidden>
+          <button type="button" class="quiet-button" data-reset>Nulstil demo</button>
+        </div>
+      </header>
+      <div class="demo-controls" data-controls hidden>
+        <div class="warehouse-choice" role="group" aria-label="Vælg eksempellager">
+          {warehouses.map(warehouse => <button type="button" class="warehouse-button"
+            aria-pressed={warehouse.id === 'west' ? 'true' : 'false'} data-warehouse={warehouse.id}>{warehouse.name}</button>)}
+        </div>
+        <button type="button" class="primary-button" data-receive aria-describedby="receipt-description">Modtag eksempelparti</button>
+      </div>
+      <section class="inventory-panel receipt-preview" data-controls hidden aria-labelledby="receipt-heading">
+        <div><h2 id="receipt-heading">Eksempelmodtagelse</h2>
+          <p id="receipt-description">{receiptItem.name} · {exampleReceipt.code} · {exampleReceipt.quantity} {receiptItem.unit} · Udløb <time datetime={dateAt(exampleReceipt.days)}>{formatDate(dateAt(exampleReceipt.days))}</time></p>
+        </div>
+        <span class="state-pill complete" data-receipt-complete hidden>Tilføjet i fanen</span>
+      </section>
+      <p class="visually-hidden" role="status" data-announcement></p>
+      {views.map(view => <Fragment set:html={view} />)}
+    </main>
+  </body>
+</html>
