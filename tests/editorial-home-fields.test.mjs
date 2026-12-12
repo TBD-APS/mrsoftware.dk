@@ -119,6 +119,10 @@ test('only draft saves accept up to 64 KiB on the API and MCP transports', { tim
   const apiPath = '/api/cms/v1/draft';
   const mcpDraft = tool('cms_v1_draft', draft);
   const read = { document: homepage };
+  // The decoder strips a UTF-8 byte order mark, but it still counts on the wire.
+  const ping = { jsonrpc: '2.0', id: 2, method: 'ping' };
+  const overLimit = '\uFEFF' + sized(ping, 16 * 1024 - 2);
+  assert.equal((await post('/mcp/cms', overLimit)).status, 413);
   for (const [path, message, limit] of [
     ['/api/cms/v1/read', read, 16 * 1024],
     ['/mcp/cms', tool('cms_v1_read', read), 16 * 1024],
