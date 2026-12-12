@@ -83,7 +83,7 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
     element(element) { element.setAttribute('href', new URL(liveStylePrefix + 'site.css', url).href); },
   }).on('script, meta[http-equiv="refresh"], link[rel="preload"][as="font"]', { element(element) { element.remove(); } });
   applyEditorialHome(rewriter, hero?.block, story?.block, {
-    heroMedia: hero?.media, storyMedia: story?.media, storyFormatting: story?.formatting, locale: templateLocale,
+    heroMedia: hero?.media, storyMedia: story?.media, storyFormatting: story?.formatting, locale: templateLocale, preview: true,
     mediaUrl: key => new URL(privateMediaPath + key, url).href,
   });
   return applyEditorialFields(rewriter, page?.block, { preview: true, formatting: page?.formatting }).transform(html);

@@ -15,29 +15,41 @@ Each part has its own address, such as `/backoffice/?page=home&section=who`. The
 shows the active backoffice switches and the current Authy newsletter delivery
 decision.
 
-Every field in the backoffices edits in place. Its name sits above the value,
+Plain fields in Backoffice edit in place. The name sits above the value,
 and the value reads as plain text, with "-" when it is empty. Click the value
 and type: there is no box, only a line under the text while you edit. When the
 text differs from the saved draft, **Cancel** and **Save** appear under it.
 Escape cancels, and Enter saves a one-line text. The info button next to a
 field's name shows its length limit.
 
-**Rich text** is available on the Workslip case body and the descriptive
-paragraphs marked for formatting in the page catalogue. With keyboard focus
-on that button, press **R** on desktop, or choose the button on a phone.
-Select words, use **Bold** or **Italic**, check the preview and choose **Use
-formatted text**. **Save draft** still saves both languages. The field stores
-its existing plain text plus validated offsets on the immutable draft.
-Only `<strong>` and `<em>` can render, with escaped text and no HTML, links,
-attributes or scripts from editors. Titles, labels and URLs stay plain. An
-ordinary text edit drops the markup for the edited field, while untouched
-fields and locales keep theirs. Live preview renders the draft markup. The
-public page uses the same markup only for an explicitly published revision.
-Additional machine-translated previews use plain text because the saved
-positions belong to the source text.
+**Rich text** is available in both the section editor and Live preview. In
+Live preview, choose **Redigér**, then select the marked body text. Click or
+tap the body text to open the editor. On desktop, press **R** while the body
+control is focused. The toolbar's **Rich text** button opens the selected
+field, and ordinary typing in an input preserves **r**.
 
-**Beskriv en større ændring** opens a private request for the current page or
-section. Write a description and choose **Gem til gennemgang**. Signed-in CMS
+Field types are defined in `cms/editorial-formatting.mjs` and recorded in the
+private page catalogue. Body fields support paragraphs, subheadings, bulleted
+lists and numbered lists. Short description fields support inline formatting
+and links within a paragraph. Both support bold and italic. Select text for a
+mark or link, or select a line to change its block type. Links accept HTTPS,
+same-site paths starting with `/`, and section anchors. The allowed output is
+`p`, `h3`, `ul`, `ol`, `li`, `strong`, `em` and `a` with a validated `href`.
+All text and link attributes are escaped. Titles, labels and separate URL
+fields use the existing plain inline editor.
+
+Choose **Use formatted text**, then **Save draft** or **Gem kladde**. The
+existing Boney v1 plain-text draft remains valid. Structured blocks use
+version 2 formatting metadata alongside that text in the immutable revision.
+Earlier inline offsets still load. The public page uses the same renderer
+after explicit publication. Additional machine-translated previews show
+translated plain text because the saved positions belong to the source text.
+Page-section layout, movement between sections and arbitrary styles remain
+outside the body-field controls.
+
+**Beskriv en større ændring** opens a private request from the section editor
+or Live preview. In Live preview the selected section supplies the context.
+Write a description and choose **Gem til gennemgang**. Signed-in CMS
 editors and publishers can read saved requests, and only CMS editors with
 authoring enabled can add them. Requests use a separate private address in the
 existing D1 store. They do not change content drafts or publications, invoke
@@ -75,7 +87,7 @@ Open **Live preview** and select the homepage hero, the Workslip case on the hom
 
 Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
 
-Editors can choose **Redigér**, click a text with a dotted line under it and type on the page itself. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
+Editors can choose **Redigér**, then click a marked field to type in place or open Rich text according to that field's type. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
 
 `home-page` and `workslip-page` use the shared `fields` block. Call `cms_v1_read` for the entry to find the admitted field IDs and bundled copy in `page.fields`. When drafting, send each desired override as `{ "id": "hero-heading", "text": "…" }` inside the locale's `{ "kind": "fields", "fields": [...] }` block. Include any earlier overrides that should carry forward. An empty list keeps the bundled copy for that language. The existing `home-hero` and `workslip-case` entries own their headline, case body, link labels and selected media.
 

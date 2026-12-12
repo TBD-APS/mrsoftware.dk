@@ -4,7 +4,7 @@ import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMed
 import { applyEditorialFields, editorialRoute, homePageEntry } from './editorial-pages.mjs';
 import { choicesEntry, choicesPaths, choicesMedia, withEditorialChoices } from './editorial-choices.mjs';
 import { editorialEntries } from './editorial-config.mjs';
-import { formattedEditorialHtml } from './editorial-formatting.mjs';
+import { formattedEditorialHtml, usesEditorialBlocks, validEditorialFormatting } from './editorial-formatting.mjs';
 import { escapeHtml } from '../js/linking.js';
 
 export { editorialEntries };
@@ -24,7 +24,7 @@ export function createHomeEditorialCms(store, isEnabled) {
 }
 
 export function applyEditorialHome(rewriter, hero, story, {
-  heroMedia, storyMedia, storyFormatting, locale = 'en', mediaUrl = key => publicMediaPath + key,
+  heroMedia, storyMedia, storyFormatting, preview = false, locale = 'en', mediaUrl = key => publicMediaPath + key,
 } = {}) {
   const render = (selector, text, path) => rewriter.on(selector, {
     element(element) {
@@ -42,9 +42,16 @@ export function applyEditorialHome(rewriter, hero, story, {
     let firstParagraph = true;
     rewriter.on('#results .copy > p.lead', {
       element(element) {
-        if (firstParagraph && storyFormatting?.body?.length) element.setInnerContent(formattedEditorialHtml(story.body, storyFormatting.body, escapeHtml), { html: true });
-        else if (firstParagraph) element.setInnerContent(story.body);
-        else element.remove();
+        if (!firstParagraph) { element.remove(); return; }
+        if (preview) element.setAttribute('data-cms-story-body', story.body);
+        const formatting = storyFormatting?.body;
+        if (validEditorialFormatting(story.body, formatting)) {
+          if (usesEditorialBlocks(formatting)) {
+            element.tagName = 'div';
+            element.setAttribute('data-cms-rich-body', '');
+          }
+          element.setInnerContent(formattedEditorialHtml(story.body, formatting, escapeHtml), { html: true });
+        } else element.setInnerContent(story.body);
         firstParagraph = false;
       },
     });

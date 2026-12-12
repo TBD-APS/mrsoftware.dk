@@ -7,7 +7,7 @@ import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
 import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
-import { allowsEditorialFormatting, validEditorialRanges } from './editorial-formatting.mjs';
+import { editorialFieldFormat, hasEditorialFormatting, validEditorialFormatting } from './editorial-formatting.mjs';
 import { editorialChangeBriefs } from './editorial-change-briefs.mjs';
 import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
@@ -80,17 +80,19 @@ async function suggestTranslation(env, store, cms, grant, input) {
 
 const fieldTexts = block => block?.kind === 'fields' ? new Map(block.fields.map(field => [field.id, field.text]))
   : new Map(block?.kind === 'story' ? [['body', block.body]] : []);
+const formatFingerprint = value => JSON.stringify(value, (_key, member) => object(member)
+  ? Object.fromEntries(Object.keys(member).sort().map(key => [key, member[key]])) : member);
 
 function withDraftFields(store, env, { subject, key, targets, localized, formatting }) {
   const localeFingerprint = targets === undefined ? null : JSON.stringify(targets);
-  const formattingFingerprint = formatting === undefined ? null : JSON.stringify(formatting);
+  const formattingFingerprint = formatting === undefined ? null : formatFingerprint(formatting);
   let previous;
   return {
     async read(document) {
       const state = await store.read(document);
       const receipt = state?.receipts.find(item => item.actor === subject && item.key === key);
       if (receipt && ((receipt.localeFingerprint ?? null) !== localeFingerprint ||
-          (receipt.formattingFingerprint ?? null) !== formattingFingerprint)) throw new CmsError('idempotency_key_reused');
+          formatFingerprint(JSON.parse(receipt.formattingFingerprint ?? 'null')) !== (formattingFingerprint ?? 'null'))) throw new CmsError('idempotency_key_reused');
       previous = findEditorialRevision(state, state?.draft ?? state?.published);
       return state;
     },
@@ -110,14 +112,14 @@ function withDraftFields(store, env, { subject, key, targets, localized, formatt
         const before = fieldTexts(previous?.content[locale]);
         const source = formatting === undefined ? previous?.formatting?.[locale] ?? {} : formatting[locale] ?? {};
         if (formatting !== undefined && Object.hasOwn(formatting, locale) && !object(formatting[locale])) throw new CmsError('invalid_content');
-        const marks = Object.entries(source).flatMap(([id, ranges]) => {
+        const marks = Object.entries(source).flatMap(([id, value]) => {
           const text = texts.get(id);
           if (formatting === undefined && text !== before.get(id)) return [];
-          if (!allowsEditorialFormatting(document.entry, id, fields?.[locale]) || !validEditorialRanges(text, ranges)) {
+          if (!validEditorialFormatting(text, value, editorialFieldFormat(document.entry, id, fields?.[locale]))) {
             if (formatting !== undefined) throw new CmsError('invalid_content');
             return [];
           }
-          return ranges.length ? [[id, ranges]] : [];
+          return hasEditorialFormatting(value) ? [[id, value]] : [];
         });
         if (marks.length) saved[locale] = Object.fromEntries(marks);
       }

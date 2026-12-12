@@ -3,7 +3,7 @@ import { el } from './sales/dom.mjs';
 import { inlineField, inlineInput } from './inline-field.mjs';
 import { bindRichTextShortcut, richTextDialog } from './editorial-rich-text.mjs';
 import { mountChangeBriefs } from './editorial-change-briefs.mjs';
-import { allowsEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
+import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
 
 // The CMS page: every editable text of the public pages, shown on a picture of the
 // part of the page it belongs to. Changes are saved as drafts of the CMS entries.
@@ -125,18 +125,18 @@ const savedValueOf = (record, locale, field) => record.kind === 'fields'
 const formatOf = (record, locale, field) => record.formatting[locale][field] ?? [];
 const savedFormatOf = (record, locale, field) => record.savedFormatting[locale]?.[field] ?? [];
 const formatChanged = (record, locale, field) => JSON.stringify(formatOf(record, locale, field)) !== JSON.stringify(savedFormatOf(record, locale, field));
-const isChanged = (record, locale, field) => formatOf(record, locale, field).length > 0 || (record.kind === 'fields'
+const isChanged = (record, locale, field) => hasEditorialFormatting(formatOf(record, locale, field)) || (record.kind === 'fields'
   ? record.values[locale].has(field)
   : plain(record.values[locale].get(field)) !== plain(record.defaults[locale].get(field)));
 
 function setFormat(record, locale, field, ranges) {
-  if (ranges.length) record.formatting[locale][field] = ranges;
+  if (hasEditorialFormatting(ranges)) record.formatting[locale][field] = ranges;
   else delete record.formatting[locale][field];
 }
 
 function setValue(record, locale, field, text) {
   if (record.kind !== 'fields') { record.values[locale].set(field, text); return; }
-  if (!plain(text) || plain(text) === plain(record.defaults[locale].get(field)) && !formatOf(record, locale, field).length) record.values[locale].delete(field);
+  if (!plain(text) || plain(text) === plain(record.defaults[locale].get(field)) && !hasEditorialFormatting(formatOf(record, locale, field))) record.values[locale].delete(field);
   else record.values[locale].set(field, text);
 }
 
@@ -257,7 +257,7 @@ function renderMarks(section) {
 }
 
 function textField(record, item, locale, number) {
-  const rich = allowsEditorialFormatting(record.entry, item.field, record.catalogue?.[locale]);
+  const rich = editorialFieldFormat(record.entry, item.field, record.catalogue?.[locale]);
   const multiline = item.multiline || item.limit > 200 && valueOf(record, locale, item.field).length > 70;
   const { field, input, cancel, save } = inlineField({
     id: `cms-text-${number}-${locale}`,
@@ -290,7 +290,7 @@ function textField(record, item, locale, number) {
     bindRichTextShortcut(button, () => {
       if (busy) return;
       openRichText({ value: plain(input.value), ranges: formatOf(record, locale, item.field), label: `${item.label} · ${locales[locale]}`,
-        locale, limit: item.limit, onApply: ({ text, ranges }) => edit(text, ranges) });
+        locale, limit: item.limit, definition: rich, source: button, onApply: ({ text, ranges }) => edit(text, ranges) });
     });
     field.querySelector('.inline-label').append(button);
     cancel.addEventListener('click', () => edit(input.value, savedFormatOf(record, locale, item.field)));

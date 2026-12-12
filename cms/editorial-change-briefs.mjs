@@ -2,7 +2,9 @@ import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { cmsSnapshotPages, sectionTitles } from './editorial-config.mjs';
 
 const scope = { product: 'website', tenant: 'mr-software', site: 'private-change-briefs' };
+const document = { scope, entry: 'change-briefs' };
 const briefLimit = 64;
+const rowLimit = 1_048_576;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -16,8 +18,7 @@ export async function editorialChangeBriefs(store, { action, input, subject, per
   }
   const { page } = input;
   if (!cmsSnapshotPages.some(item => item.id === page)) throw new CmsError('unknown_entry');
-  const document = { scope, entry: page };
-  if (!write) return { briefs: (await store.read(document))?.briefs ?? [] };
+  if (!write) return { briefs: ((await store.read(document))?.briefs ?? []).filter(brief => brief.page === page) };
 
   const { id, section } = input;
   const description = typeof input.description === 'string' ? input.description.trim() : '';
@@ -26,23 +27,24 @@ export async function editorialChangeBriefs(store, { action, input, subject, per
     throw new CmsError('invalid_content');
   }
   const brief = { id, page, section, description, createdAt: new Date().toISOString() };
-  // Each page has an independent private row. Its scope is never admitted by
-  // the public CMS or its publication operations.
+  // One private ledger makes an ID unique across pages in the same atomic
+  // write. Its scope is outside the public CMS and publication operations.
   for (let attempt = 0; attempt < 3; attempt++) {
     const state = await store.read(document);
     const briefs = state?.briefs ?? [];
     const existing = briefs.find(item => item.id === id);
     if (existing) {
-      if (state.receipts.find(item => item.key === id)?.actor !== subject || existing.section !== section || existing.description !== description) {
+      if (state.receipts.find(item => item.key === id)?.actor !== subject || existing.page !== page || existing.section !== section || existing.description !== description) {
         throw new CmsError('idempotency_key_reused');
       }
       return { brief: existing };
     }
-    if (briefs.length >= briefLimit) throw new CmsError('brief_limit_reached');
+    if (briefs.filter(item => item.page === page).length >= briefLimit) throw new CmsError('brief_limit_reached');
     const next = {
       version: crypto.randomUUID(), revisions: [], audit: [],
       receipts: [...(state?.receipts ?? []), { key: id, actor: subject }], briefs: [brief, ...briefs],
     };
+    if (new TextEncoder().encode(JSON.stringify(next)).length > rowLimit) throw new CmsError('brief_limit_reached');
     if (await store.compareExchange(document, state?.version ?? null, next)) return { brief };
   }
   throw new CmsError('write_conflict');

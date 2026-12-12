@@ -1,6 +1,6 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { escapeHtml } from '../js/linking.js';
-import { formattedEditorialHtml, isRichBodyField } from './editorial-formatting.mjs';
+import { editorialFormatTypes, formattedEditorialHtml, richBodyType, usesEditorialBlocks, validEditorialFormatting } from './editorial-formatting.mjs';
 
 export const livePreviewPath = '/backoffice/cms/live/';
 export const liveTemplatePrefix = livePreviewPath + 'templates/';
@@ -38,10 +38,13 @@ export function applyEditorialFields(rewriter, block, { preview = false, formatt
         const words = text.trim().split(/\s+/u).map((word, index) =>
           '<span style="--i:' + index + '">' + escapeHtml(word) + '</span>');
         element.setInnerContent(words.join(' '), { html: true });
-      } else if (element.tagName === 'p' && isRichBodyField(id) && formatting?.[id]?.length) {
-        element.setInnerContent(formattedEditorialHtml(text, formatting[id], escapeHtml), { html: true });
       } else {
-        element.setInnerContent(text);
+        const definition = element.tagName === 'p' ? editorialFormatTypes[richBodyType(id)] : null;
+        const value = formatting?.[id];
+        if (definition && validEditorialFormatting(text, value, definition)) {
+          if (usesEditorialBlocks(value)) element.tagName = 'div';
+          element.setInnerContent(formattedEditorialHtml(text, value, escapeHtml, definition), { html: true });
+        } else element.setInnerContent(text);
       }
       if (preview) element.setAttribute('data-cms-override', text);
     },

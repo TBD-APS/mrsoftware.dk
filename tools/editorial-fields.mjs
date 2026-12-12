@@ -1,5 +1,5 @@
 import { parse } from 'parse5';
-import { isRichBodyField } from '../cms/editorial-formatting.mjs';
+import { richBodyType } from '../cms/editorial-formatting.mjs';
 
 const fieldId = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u;
 const textContent = node => node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textContent).join('');
@@ -15,7 +15,8 @@ export function collectEditorialFields(source, { marker = 'data-cms-field' } = {
         throw new Error('CMS field ' + id + ' must wrap its text without surrounding markup');
       }
       const value = { id, text };
-      if (marker === 'data-cms-field' && node.tagName === 'p' && isRichBodyField(id)) value.richText = true;
+      const type = marker === 'data-cms-field' && node.tagName === 'p' && richBodyType(id);
+      if (type) value.richText = type;
       if (marker === 'data-cms-id') {
         value.kind = node.attrs.find(attr => attr.name === 'data-cms-kind')?.value;
         value.label = node.attrs.find(attr => attr.name === 'data-cms-label')?.value;

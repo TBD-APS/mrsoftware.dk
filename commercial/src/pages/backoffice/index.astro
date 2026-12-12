@@ -1,5 +1,6 @@
 ---
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
+import EditorialDialogs from '../../components/EditorialDialogs.astro';
 import snapshots from '../../data/cms-snapshots.json';
 import { cmsSnapshotPages, sectionItems, sectionTitles } from '../../../../cms/editorial-config.mjs';
 import { editorialBaseline } from '../../../../cms/editorial-baseline.mjs';
@@ -91,56 +92,15 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
       </form>
     </div>
   </section>
-  <dialog id="cms-rich-dialog" class="cms-dialog" aria-labelledby="cms-rich-title">
-    <h2 id="cms-rich-title">Rich text</h2>
-    <p class="muted" data-format-label></p>
-    <form>
-      <div class="cms-dialog-toolbar" role="group" aria-label="Text formatting">
-        <button type="button" class="button secondary" data-format-style="1" disabled>Bold</button>
-        <button type="button" class="button secondary" data-format-style="2" disabled>Italic</button>
-        <button type="button" class="button secondary" data-format-style="0" disabled>Clear formatting</button>
-      </div>
-      <label for="cms-rich-content">Text</label>
-      <p id="cms-rich-help" class="muted">Select text to format it. Click Use formatted text, then save the draft.</p>
-      <textarea id="cms-rich-content" rows="5" aria-describedby="cms-rich-help" required></textarea>
-      <h3>Preview</h3>
-      <p class="cms-format-preview" data-format-preview></p>
-      <p role="alert" class="form-error" hidden></p>
-      <div class="cms-dialog-toolbar">
-        <button class="button primary" type="submit">Use formatted text</button>
-        <button class="button secondary" type="button" data-close-dialog>Cancel</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="cms-brief-dialog" class="cms-dialog" aria-labelledby="cms-brief-title">
-    <h2 id="cms-brief-title">Beskriv en større ændring</h2>
-    <p class="muted" data-brief-context></p>
-    <form>
-      <label for="cms-brief-description">Hvad skal ændres?</label>
-      <textarea id="cms-brief-description" rows="5" maxlength="4000" required></textarea>
-      <button class="button primary" type="submit">Gem til gennemgang</button>
-    </form>
-    <h3>Gemte forslag</h3>
-    <p role="status"></p>
-    <ul class="cms-brief-list" data-brief-list></ul>
-    <button class="button secondary" type="button" data-close-dialog>Luk</button>
-  </dialog>
+  <EditorialDialogs />
   <script type="application/json" id="cms-config" set:html={JSON.stringify(config).replaceAll('<', '\\u003c')}></script>
   <noscript><p>Enable JavaScript to load website content.</p></noscript>
   <script>import '../../scripts/editorial-workspace.mjs';</script>
 </PrivateLayout>
 
 <style is:global>
-  .cms-page-actions, .cms-dialog-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cms-page-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .cms-rich-trigger { border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 6px; }
-  .cms-dialog { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: clamp(14px, 4vw, 28px); border: 1px solid #d5ccc8; border-radius: 8px; background: #fffaf5; color: #281e1c; }
-  .cms-dialog::backdrop { background: rgb(40 30 28 / 45%); }
-  .cms-dialog form { display: grid; gap: 8px; margin: 12px 0; }
-  .cms-dialog form[hidden] { display: none; }
-  .cms-dialog textarea { box-sizing: border-box; width: 100%; min-height: 100px; padding: 8px; border: 1px solid #807570; background: #fff; color: #281e1c; }
-  .cms-dialog h2, .cms-dialog h3, .cms-dialog p { margin: 0 0 8px; }
-  .cms-format-preview { min-height: 2em; overflow-wrap: anywhere; }
-  .cms-brief-list { padding-left: 24px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .cms-pages { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0 var(--s3); }
   .cms-pages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: .875rem; }
   .cms-pages a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }

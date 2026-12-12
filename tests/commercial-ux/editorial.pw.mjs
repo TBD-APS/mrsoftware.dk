@@ -75,6 +75,7 @@ const test = base.extend({
       let viewer = editor;
       let loseReceipt = false;
       let beforeBrowserDraft;
+      let beforeBrowserBrief;
       const publishRequests = [];
       await context.route('**/*', async route => {
         const request = route.request();
@@ -85,6 +86,11 @@ const test = base.extend({
         if (method === 'POST' && url.pathname === '/api/cms/v1/draft' && beforeBrowserDraft) {
           const before = beforeBrowserDraft;
           beforeBrowserDraft = undefined;
+          await before();
+        }
+        if (method === 'POST' && url.pathname === '/api/cms/v1/change-brief' && beforeBrowserBrief) {
+          const before = beforeBrowserBrief;
+          beforeBrowserBrief = undefined;
           await before();
         }
         const browserHeaders = await request.allHeaders();
@@ -116,6 +122,7 @@ const test = base.extend({
         ...app, editor, publisher, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
         beforeNextBrowserDraft(callback) { beforeBrowserDraft = callback; },
+        beforeNextBrowserBrief(callback) { beforeBrowserBrief = callback; },
         loseNextPublicationReceipt() { loseReceipt = true; },
         failNextTranslation() { translationUnavailable = true; },
       });
@@ -132,6 +139,82 @@ const test = base.extend({
 
 test.describe('editor workspace with signed CMS access', () => {
   test.use({ editorInBackoffice: true });
+
+  test('live preview edits the selected body with text blocks and saves a contextual brief', async ({ page, cms }, info) => {
+    const story = { ...documentKey, entry: 'workslip-case' };
+    await page.goto(browserOrigin + '/backoffice/cms/live/?entry=workslip-case');
+    await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+    const frame = page.frameLocator('#preview-frame');
+    const selected = frame.getByRole('button', { name: 'Brødtekst · Rich text' });
+    const dialog = page.getByRole('dialog', { name: 'Rich text' });
+    if (info.project.name === 'desktop') {
+      await selected.focus();
+      await expect(page.getByRole('button', { name: 'Rich text', exact: true })).toBeEnabled();
+      await selected.press('r');
+    } else await selected.tap();
+    await expect(dialog).toBeVisible();
+    const text = dialog.getByRole('textbox', { name: 'Text', exact: true });
+    await text.fill('aaa');
+    await text.evaluate(control => {
+      control.setSelectionRange(0, 1);
+      control.dispatchEvent(new Event('select'));
+    });
+    await dialog.getByRole('button', { name: 'Bold', exact: true }).click();
+    await text.evaluate(control => control.setSelectionRange(0, 0));
+    await text.press('a');
+    await expect(dialog.locator('[data-format-preview]')).toHaveText('aaaa');
+    expect(await dialog.locator('[data-format-preview]').evaluate(node =>
+      [...node.childNodes].map(child => [child.nodeName, child.textContent]),
+    )).toEqual([['#text', 'a'], ['STRONG', 'a'], ['#text', 'aa']]);
+    const source = 'Syntetisk overskrift\nFørste punkt\nAndet punkt\nLæs vejledningen';
+    await text.fill(source);
+    const selectText = async term => text.evaluate((control, needle) => {
+      const start = control.value.indexOf(needle);
+      control.setSelectionRange(start, start + needle.length);
+      control.dispatchEvent(new Event('select'));
+    }, term);
+    await selectText('Syntetisk overskrift');
+    await dialog.getByRole('combobox', { name: 'Block type' }).selectOption('heading');
+    await selectText('Første punkt\nAndet punkt');
+    await dialog.getByRole('combobox', { name: 'Block type' }).selectOption('bullets');
+    await selectText('Læs vejledningen');
+    await dialog.getByLabel('Link address').fill('javascript:synthetic');
+    await dialog.getByRole('button', { name: 'Add link', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Use an HTTPS address');
+    await dialog.getByLabel('Link address').fill('/contact/');
+    await dialog.getByRole('button', { name: 'Add link', exact: true }).click();
+    await expect(dialog.locator('[data-format-preview] a')).toHaveAttribute('href', '/contact/');
+    await dialog.getByRole('button', { name: 'Use formatted text' }).click();
+    await expect(selected.locator('h3')).toHaveText('Syntetisk overskrift');
+    await expect(selected.locator('ul > li')).toHaveText(['Første punkt', 'Andet punkt']);
+    await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+    await expect(frame.locator('[data-cms-rich-body] h3')).toHaveText('Syntetisk overskrift');
+    await page.reload();
+    await expect(frame.locator('[data-cms-rich-body] ul > li')).toHaveText(['Første punkt', 'Andet punkt']);
+    await expect(frame.locator('[data-cms-rich-body] a')).toHaveAttribute('href', '/contact/');
+    const saved = await cms.read(story);
+    expect(saved.draft.content.da.body).toBe(source.replaceAll('\n', ' '));
+    expect(saved.draft.content.en.body).toBeTruthy();
+    expect(saved.draft.formatting.da.body.lines.map(line => line.kind)).toEqual(['heading', 'bullets', 'bullets', 'paragraph']);
+    expect(saved.draft.formatting.en).toBeUndefined();
+    expect(saved.publishedRevision).toBeNull();
+
+    await page.getByRole('button', { name: 'Beskriv en større ændring' }).click();
+    const brief = page.getByRole('dialog', { name: 'Beskriv en større ændring' });
+    await expect(brief.locator('[data-brief-context]')).toHaveText('Homepage · Workslip customer story');
+    await brief.getByLabel('Hvad skal ændres?').fill('Syntetisk forslag gemt fra Live preview.');
+    let releaseBrief;
+    const saving = new Promise(resolve => { releaseBrief = resolve; });
+    cms.beforeNextBrowserBrief(() => saving);
+    try {
+      await brief.getByRole('button', { name: 'Gem til gennemgang' }).click();
+      await expect(brief.getByRole('button', { name: 'Luk' })).toBeDisabled();
+      await page.keyboard.press('Escape');
+      await expect(brief).toBeVisible();
+    } finally { releaseBrief(); }
+    await expect(brief.locator('[data-brief-list]')).toContainText('Syntetisk forslag gemt fra Live preview.');
+    expect((await cms.read(story)).version).toBe(saved.version);
+  });
 
   test('rich text uses a field-scoped shortcut and survives a bilingual draft and live preview', async ({ page, cms }, info) => {
     const story = { ...documentKey, entry: 'workslip-case' };
