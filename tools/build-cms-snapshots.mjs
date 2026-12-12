@@ -1,0 +1,149 @@
+// Pictures for the backoffice CMS page: one picture of each part of a public page
+// that holds editable text, with a box around every text a person can change.
+// Run `npm run build:cms-snapshots` after adding, moving or removing an editable
+// text, then commit the pictures and commercial/src/data/cms-snapshots.json.
+import { chromium } from '@playwright/test';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startSite } from './ux-site.mjs';
+import { cmsSnapshotPages, structuredFields } from '../cms/editorial-config.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const imageDir = path.join(root, 'commercial/src/assets/cms-snapshots');
+const manifestFile = path.join(root, 'commercial/src/data/cms-snapshots.json');
+const width = 1280;
+const padding = 32;
+
+// Runs in the page. Groups every visible editable text by the page section it sits in.
+function measure({ structured, padding: pad }) {
+  const visible = node => {
+    if (!node || node.closest('[aria-hidden="true"], [hidden], template')) return null;
+    const style = getComputedStyle(node);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return null;
+    const rect = node.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    return { x: rect.left + scrollX, y: rect.top + scrollY, w: rect.width, h: rect.height };
+  };
+  const sectionOf = node => node.closest('section[id], section[aria-labelledby], header, footer') ?? document.body;
+  const sectionKey = element => element.id || element.getAttribute('aria-labelledby')?.replace(/-heading$/u, '') ||
+    (element.tagName === 'HEADER' ? 'site-header' : element.tagName === 'FOOTER' ? 'site-footer' : 'page');
+  const groups = new Map();
+  const add = (element, item) => {
+    const section = sectionOf(element);
+    const key = sectionKey(section);
+    if (!groups.has(key)) {
+      const labelId = section.getAttribute('aria-labelledby');
+      const heading = (labelId && document.getElementById(labelId)) || section.querySelector('h1, h2, h3');
+      groups.set(key, { id: key, heading: heading?.textContent.replace(/\s+/gu, ' ').trim() ?? '', items: [] });
+    }
+    groups.get(key).items.push(item);
+  };
+  const seen = new Set();
+  for (const node of document.querySelectorAll('[data-cms-field]')) {
+    const id = node.dataset.cmsField;
+    const box = visible(node);
+    if (seen.has(id) && !box) continue;
+    if (seen.has(id)) {
+      // A field shown twice keeps its first visible place.
+      const earlier = [...groups.values()].flatMap(group => group.items).find(item => item.field === id);
+      if (earlier.box) continue;
+      earlier.box = box;
+      continue;
+    }
+    seen.add(id);
+    add(node, { entry: null, field: id, box, top: box?.y ?? Infinity });
+  }
+  for (const { entry, field, selector } of structured) {
+    const node = document.querySelector(selector);
+    if (!node) throw new Error('Missing ' + selector);
+    const box = visible(node);
+    add(node, { entry, field, box, top: box?.y ?? Infinity });
+  }
+  const pageWidth = document.documentElement.clientWidth;
+  return [...groups.values()].map(group => {
+    const boxes = group.items.map(item => item.box).filter(Boolean);
+    if (!boxes.length) return { ...group, clip: null };
+    const top = Math.max(0, Math.floor(Math.min(...boxes.map(box => box.y)) - pad));
+    const bottom = Math.ceil(Math.max(...boxes.map(box => box.y + box.h)) + pad);
+    return { ...group, clip: { x: 0, y: top, width: pageWidth, height: bottom - top } };
+  }).sort((a, b) => (a.clip?.y ?? Infinity) - (b.clip?.y ?? Infinity));
+}
+
+// A box in picture pixels, cut to the picture. Text outside the picture has no box.
+function inside(box, clip) {
+  const left = Math.max(box.x, clip.x), top = Math.max(box.y, clip.y);
+  const right = Math.min(box.x + box.w, clip.x + clip.width), bottom = Math.min(box.y + box.h, clip.y + clip.height);
+  if (right - left < 8 || bottom - top < 8) return null;
+  return [left - clip.x, top - clip.y, right - left, bottom - top].map(value => Math.round(value));
+}
+
+async function settle(page) {
+  // Scroll through once so lazy pictures load and reveal effects run.
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  for (let y = 0; y < height; y += 600) {
+    await page.evaluate(top => window.scrollTo(0, top), y);
+    await page.waitForTimeout(60);
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({ content: `
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    [data-reveal] { opacity: 1 !important; transform: none !important; }
+    video { visibility: hidden; }
+  ` });
+  await page.waitForTimeout(200);
+}
+
+export async function buildCmsSnapshots() {
+  const site = await startSite();
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const manifest = { width, pages: [] };
+  try {
+    await rm(imageDir, { recursive: true, force: true });
+    await mkdir(imageDir, { recursive: true });
+    for (const config of cmsSnapshotPages) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
+      const page = await context.newPage();
+      // Keep the server-rendered related links: they carry the CMS field marks.
+      await page.route('**/js/related.js', route => route.fulfill({ body: '', contentType: 'text/javascript' }));
+      const base = new URL(site.base);
+      base.hostname = '127.0.0.1';
+      await page.goto(new URL(config.paths.en, base).href, { waitUntil: 'load' });
+      await settle(page);
+      const structured = structuredFields.filter(field => config.entries.includes(field.entry));
+      const groups = await page.evaluate(measure, { structured, padding });
+      const sections = [];
+      for (const group of groups) {
+        const image = group.clip ? `${config.id}-${group.id}.jpg` : null;
+        if (image) {
+          const bytes = await page.screenshot({ type: 'jpeg', quality: 72, fullPage: true, clip: group.clip, animations: 'disabled' });
+          await writeFile(path.join(imageDir, image), bytes);
+        }
+        sections.push({
+          id: group.id, heading: group.heading, image,
+          width: group.clip?.width ?? null, height: group.clip?.height ?? null,
+          // Reading order: rows from the top, then left to right.
+          items: group.items.sort((a, b) => Math.round(a.top / 24) - Math.round(b.top / 24) || (a.box?.x ?? 0) - (b.box?.x ?? 0))
+            .map(({ entry, field, box }) => ({ entry: entry ?? config.entry, field, box: box && inside(box, group.clip) })),
+        });
+      }
+      manifest.pages.push({ id: config.id, sections });
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+    await site.close();
+  }
+  await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
+  return { manifest, images: await readdir(imageDir) };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { manifest, images } = await buildCmsSnapshots();
+  for (const page of manifest.pages) {
+    console.log(page.id, page.sections.map(section => `${section.id}(${section.items.length})`).join(' '));
+  }
+  console.log(`${images.length} pictures written.`);
+}

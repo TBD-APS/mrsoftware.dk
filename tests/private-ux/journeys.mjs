@@ -1,16 +1,12 @@
-const english = { selector: 'fieldset', hasText: 'English' };
-
 export const journeys = [
   {
-    id: 'cms-draft', task: 'Save a draft of the English homepage hero', start: '', budget: { clicks: 1, fields: 4 },
+    id: 'cms-section-text', task: 'Change the team intro on the homepage from its picture', start: '', budget: { clicks: 2, fields: 1 },
     steps: [
-      { fill: 'Heading', within: english, value: 'A new homepage draft' },
-      { fill: 'Emphasized words', within: english, value: 'for the editorial rehearsal' },
-      { fill: 'Button label', within: english, value: 'Read more' },
-      { fill: 'Button path', within: english, value: '/contact/' },
+      { clickCard: '.cms-section-card', hasText: 'The team' },
+      { fill: 'English', within: { selector: 'fieldset', hasText: 'Intro text' }, value: 'We build software around the way your team already works.' },
       { click: 'button', name: 'Save draft' },
     ],
-    done: { text: [['h1', /^CMS$/], ['#cms-status', /Draft saved|A saved draft is available/i]] },
+    done: { route: '?page=home&section=who', text: [['h2#cms-section-title', /^The team$/], ['#cms-status', /Draft saved|saved draft that is not published/]], inView: '#cms-status' },
   },
   {
     id: 'feature-flags', task: 'See the current website feature flags', start: '', budget: { clicks: 1, fields: 0 },

@@ -1,0 +1,2312 @@
+{
+  "width": 1280,
+  "pages": [
+    {
+      "id": "home",
+      "sections": [
+        {
+          "id": "hero",
+          "heading": "Save time across your supply chain.",
+          "image": "home-hero.jpg",
+          "width": 1280,
+          "height": 758,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "hero-kicker",
+              "box": [
+                32,
+                33,
+                588,
+                21
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "heading",
+              "box": [
+                32,
+                78,
+                588,
+                83
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "emphasis",
+              "box": [
+                32,
+                149,
+                415,
+                188
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "media.image",
+              "box": [
+                671,
+                146,
+                577,
+                391
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "media.video",
+              "box": [
+                671,
+                146,
+                577,
+                391
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "hero-intro",
+              "box": [
+                32,
+                350,
+                512,
+                89
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "cta.label",
+              "box": [
+                32,
+                471,
+                191,
+                50
+              ]
+            },
+            {
+              "entry": "home-hero",
+              "field": "cta.path",
+              "box": [
+                32,
+                471,
+                191,
+                50
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "hero-demo-mini-demo-label",
+              "box": [
+                235,
+                471,
+                212,
+                50
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "hero-caption",
+              "box": [
+                671,
+                514,
+                577,
+                22
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "hero-story-the-job-label",
+              "box": [
+                32,
+                545,
+                588,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "hero-story-the-shipment-label",
+              "box": [
+                32,
+                605,
+                588,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-approach-link",
+              "box": [
+                32,
+                681,
+                144,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-team-link",
+              "box": [
+                188,
+                681,
+                114,
+                44
+              ]
+            }
+          ]
+        },
+        {
+          "id": "page",
+          "heading": "Save time across your supply chain.",
+          "image": "home-page.jpg",
+          "width": 1280,
+          "height": 107,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "ticker-erp",
+              "box": [
+                18,
+                32,
+                306,
+                42
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-accounting",
+              "box": [
+                406,
+                32,
+                278,
+                42
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-carriers",
+              "box": [
+                766,
+                32,
+                292,
+                42
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-forwarders",
+              "box": [
+                1140,
+                32,
+                140,
+                42
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-customs",
+              "box": null
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-inventory",
+              "box": null
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-messaging",
+              "box": null
+            },
+            {
+              "entry": "home-page",
+              "field": "ticker-files",
+              "box": null
+            }
+          ]
+        },
+        {
+          "id": "results",
+          "heading": "From paper jobs to searchable KLS records",
+          "image": "home-results.jpg",
+          "width": 1280,
+          "height": 594,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "case-kicker",
+              "box": [
+                32,
+                32,
+                389,
+                21
+              ]
+            },
+            {
+              "entry": "workslip-case",
+              "field": "media.image",
+              "box": [
+                574,
+                51,
+                648,
+                354
+              ]
+            },
+            {
+              "entry": "workslip-case",
+              "field": "heading",
+              "box": [
+                32,
+                69,
+                389,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-case",
+              "field": "body",
+              "box": [
+                32,
+                183,
+                389,
+                81
+              ]
+            },
+            {
+              "entry": "workslip-case",
+              "field": "link.label",
+              "box": [
+                32,
+                410,
+                277,
+                44
+              ]
+            },
+            {
+              "entry": "workslip-case",
+              "field": "link.path",
+              "box": [
+                32,
+                410,
+                277,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "case-caption",
+              "box": [
+                549,
+                539,
+                699,
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "id": "solutions",
+          "heading": "Small changes that save time.",
+          "image": "home-solutions.jpg",
+          "width": 1280,
+          "height": 1593,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "use-cases-kicker",
+              "box": [
+                150,
+                32,
+                980,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-heading",
+              "box": [
+                150,
+                69,
+                980,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-picker-label",
+              "box": [
+                32,
+                138,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-approval-link",
+              "box": [
+                421,
+                167,
+                130,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-document-link",
+              "box": [
+                576,
+                167,
+                127,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-update-link",
+              "box": [
+                726,
+                167,
+                133,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "use-cases-example-note",
+              "box": [
+                32,
+                235,
+                650,
+                54
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "tradey-card-name",
+              "box": [
+                32,
+                752,
+                600,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "shippy-card-name",
+              "box": [
+                648,
+                752,
+                600,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "tradey-card-description",
+              "box": [
+                32,
+                789,
+                600,
+                51
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "shippy-card-description",
+              "box": [
+                648,
+                789,
+                600,
+                51
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "tradey-card-sector",
+              "box": [
+                293,
+                856,
+                79,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "shippy-card-shipment-journey-label",
+              "box": [
+                648,
+                848,
+                212,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "shippy-card-sector",
+              "box": [
+                733,
+                908,
+                65,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-example-label",
+              "box": [
+                681,
+                1084,
+                534,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-example-stock",
+              "box": [
+                681,
+                1133,
+                259,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-example-orders",
+              "box": [
+                956,
+                1133,
+                259,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-example-picking",
+              "box": [
+                681,
+                1206,
+                259,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-example-dispatch",
+              "box": [
+                956,
+                1206,
+                259,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "roady-card-name",
+              "box": [
+                32,
+                1381,
+                600,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-card-name",
+              "box": [
+                648,
+                1381,
+                600,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "roady-card-description",
+              "box": [
+                32,
+                1417,
+                600,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-card-description",
+              "box": [
+                648,
+                1417,
+                600,
+                51
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "roady-card-case-link",
+              "box": [
+                32,
+                1475,
+                138,
+                44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "producey-card-sector",
+              "box": [
+                788,
+                1485,
+                100,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "roady-card-sector",
+              "box": [
+                117,
+                1535,
+                118,
+                26
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stories",
+          "heading": "Four working days, and the choices behind them.",
+          "image": "home-stories.jpg",
+          "width": 1280,
+          "height": 749,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "stories-kicker",
+              "box": [
+                32,
+                33,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "stories-heading",
+              "box": [
+                32,
+                80,
+                564,
+                33
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "stories-link-the-offer-label",
+              "box": [
+                36,
+                133,
+                1208,
+                584
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "stories-link-the-job-label",
+              "box": [
+                1260,
+                133,
+                20,
+                584
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "stories-link-the-shipment-label",
+              "box": null
+            },
+            {
+              "entry": "home-page",
+              "field": "stories-link-the-choices-label",
+              "box": null
+            }
+          ]
+        },
+        {
+          "id": "related-home",
+          "heading": "Try the software",
+          "image": "home-related-home.jpg",
+          "width": 1280,
+          "height": 198,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "commercial-link-heading",
+              "box": [
+                32,
+                33,
+                1216,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-feature-showcase-label",
+              "box": [
+                57,
+                91,
+                347,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-demos-label",
+              "box": [
+                466,
+                102,
+                347,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-prices-label",
+              "box": [
+                876,
+                102,
+                347,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-feature-showcase-summary",
+              "box": [
+                57,
+                121,
+                347,
+                45
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-demos-summary",
+              "box": [
+                466,
+                132,
+                347,
+                22
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-prices-summary",
+              "box": [
+                876,
+                132,
+                347,
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "id": "time-cost",
+          "heading": "How much time does one manual task take?",
+          "image": "home-time-cost.jpg",
+          "width": 1280,
+          "height": 346,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "time-cost-kicker",
+              "box": [
+                32,
+                32,
+                493,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "time-cost-heading",
+              "box": [
+                32,
+                69,
+                493,
+                90
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "time-cost-intro",
+              "box": [
+                32,
+                184,
+                493,
+                84
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "time-cost-note",
+              "box": [
+                32,
+                292,
+                493,
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "id": "integrations",
+          "heading": "Keep the systems that already work.",
+          "image": "home-integrations.jpg",
+          "width": 1280,
+          "height": 366,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "integrations-kicker",
+              "box": [
+                32,
+                33,
+                389,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "integrations-heading",
+              "box": [
+                32,
+                70,
+                389,
+                90
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "integrations-intro",
+              "box": [
+                32,
+                184,
+                389,
+                74
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "integrations-link",
+              "box": [
+                32,
+                290,
+                160,
+                44
+              ]
+            }
+          ]
+        },
+        {
+          "id": "foundation",
+          "heading": "One suite, configured for your business.",
+          "image": "home-foundation.jpg",
+          "width": 1280,
+          "height": 803,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "approach-kicker",
+              "box": [
+                32,
+                32,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "suite-heading",
+              "box": [
+                32,
+                69,
+                548,
+                90
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-heading",
+              "box": [
+                32,
+                184,
+                636,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-systems-label",
+              "box": [
+                32,
+                333,
+                331,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-outcomes-label",
+              "box": [
+                917,
+                336,
+                331,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-outcome-access",
+              "box": [
+                957,
+                375,
+                212,
+                24
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-suite-core",
+              "box": [
+                503,
+                388,
+                222,
+                54
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-outcome-documents",
+              "box": [
+                957,
+                415,
+                223,
+                24
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-systems-caption",
+              "box": [
+                32,
+                442,
+                331,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-outcome-decisions",
+              "box": [
+                957,
+                455,
+                195,
+                24
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-discovery-heading",
+              "box": [
+                32,
+                594,
+                389,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-connections-heading",
+              "box": [
+                445,
+                594,
+                389,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-trial-heading",
+              "box": [
+                859,
+                594,
+                389,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-discovery-body",
+              "box": [
+                32,
+                631,
+                389,
+                53
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-connections-body",
+              "box": [
+                445,
+                631,
+                389,
+                53
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "approach-trial-body",
+              "box": [
+                859,
+                631,
+                389,
+                53
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "suite-intro",
+              "box": [
+                32,
+                716,
+                690,
+                54
+              ]
+            }
+          ]
+        },
+        {
+          "id": "who",
+          "heading": "Software that fits the way you work.",
+          "image": "home-who.jpg",
+          "width": 1280,
+          "height": 924,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "team-kicker",
+              "box": [
+                32,
+                32,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-heading",
+              "box": [
+                32,
+                69,
+                548,
+                90
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-intro",
+              "box": [
+                32,
+                183,
+                636,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-rasmus-name",
+              "box": [
+                32,
+                479,
+                384,
+                38
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-mahad-name",
+              "box": [
+                448,
+                479,
+                384,
+                38
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-william-name",
+              "box": [
+                864,
+                479,
+                384,
+                38
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-rasmus-role",
+              "box": [
+                32,
+                526,
+                384,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-mahad-role",
+              "box": [
+                448,
+                526,
+                384,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-william-role",
+              "box": [
+                864,
+                526,
+                384,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-rasmus-bio",
+              "box": [
+                32,
+                559,
+                371,
+                79
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-mahad-bio",
+              "box": [
+                448,
+                559,
+                371,
+                79
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-william-bio",
+              "box": [
+                864,
+                559,
+                371,
+                79
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-customer-heading",
+              "box": [
+                104,
+                707,
+                422,
+                29
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-customer-body",
+              "box": [
+                546,
+                695,
+                339,
+                53
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-location",
+              "box": [
+                571,
+                768,
+                212,
+                40
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "team-link",
+              "box": [
+                32,
+                847,
+                159,
+                44
+              ]
+            }
+          ]
+        },
+        {
+          "id": "responsibility",
+          "heading": "See what we test and what is still open.",
+          "image": "home-responsibility.jpg",
+          "width": 1280,
+          "height": 653,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "responsibility-kicker",
+              "box": [
+                32,
+                32,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-heading",
+              "box": [
+                366,
+                69,
+                548,
+                90
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-intro",
+              "box": [
+                322,
+                183,
+                636,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-security-heading",
+              "box": [
+                48,
+                405,
+                248,
+                32
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-validation-heading",
+              "box": [
+                360,
+                405,
+                248,
+                32
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-status-heading",
+              "box": [
+                672,
+                405,
+                248,
+                32
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-roadmap-heading",
+              "box": [
+                984,
+                405,
+                248,
+                32
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-security-body",
+              "box": [
+                48,
+                445,
+                248,
+                67
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-validation-body",
+              "box": [
+                360,
+                445,
+                248,
+                45
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-status-body",
+              "box": [
+                672,
+                445,
+                248,
+                45
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-roadmap-body",
+              "box": [
+                984,
+                445,
+                248,
+                45
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "responsibility-link",
+              "box": [
+                587,
+                577,
+                106,
+                44
+              ]
+            }
+          ]
+        },
+        {
+          "id": "questions",
+          "heading": "Straight answers.",
+          "image": "home-questions.jpg",
+          "width": 1280,
+          "height": 110,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "questions-kicker",
+              "box": [
+                32,
+                32,
+                286,
+                31
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "questions-heading",
+              "box": [
+                342,
+                32,
+                548,
+                45
+              ]
+            }
+          ]
+        },
+        {
+          "id": "contact",
+          "heading": "Tell us where the work gets stuck.",
+          "image": "home-contact.jpg",
+          "width": 1280,
+          "height": 307,
+          "items": [
+            {
+              "entry": "home-page",
+              "field": "contact-kicker",
+              "box": [
+                32,
+                32,
+                1216,
+                21
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "contact-heading",
+              "box": [
+                32,
+                69,
+                548,
+                45
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "contact-intro",
+              "box": [
+                32,
+                138,
+                636,
+                56
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "contact-primary-link",
+              "box": [
+                32,
+                226,
+                213,
+                48
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "contact-secondary-link",
+              "box": [
+                257,
+                226,
+                114,
+                48
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workslip",
+      "sections": [
+        {
+          "id": "product",
+          "heading": "Record work on site. Approve it in the office.",
+          "image": "workslip-product.jpg",
+          "width": 1280,
+          "height": 677,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "hero-sector",
+              "box": [
+                94,
+                33,
+                208,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "hero-heading",
+              "box": [
+                32,
+                79,
+                588,
+                101
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "hero-intro",
+              "box": [
+                32,
+                205,
+                552,
+                56
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "examples-jump-link",
+              "box": [
+                32,
+                331,
+                141,
+                44
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "features-jump-link",
+              "box": [
+                197,
+                331,
+                125,
+                44
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "hero-app-link",
+              "box": [
+                61,
+                423,
+                98,
+                17
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "hero-contact-link",
+              "box": [
+                200,
+                407,
+                213,
+                48
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "hero-caption",
+              "box": [
+                671,
+                417,
+                577,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-heading",
+              "box": [
+                57,
+                520,
+                174,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-created-label",
+              "box": [
+                106,
+                598,
+                214,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-checklist-label",
+              "box": [
+                402,
+                598,
+                214,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-photos-label",
+              "box": [
+                697,
+                598,
+                214,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-approval-label",
+              "box": [
+                993,
+                598,
+                214,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-created-detail",
+              "box": [
+                106,
+                625,
+                214,
+                20
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-checklist-detail",
+              "box": [
+                402,
+                625,
+                214,
+                20
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-photos-detail",
+              "box": [
+                697,
+                625,
+                214,
+                20
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "timeline-approval-detail",
+              "box": [
+                993,
+                625,
+                214,
+                20
+              ]
+            }
+          ]
+        },
+        {
+          "id": "related-workslip",
+          "heading": "Try it yourself",
+          "image": "workslip-related-workslip.jpg",
+          "width": 1280,
+          "height": 199,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-heading",
+              "box": [
+                32,
+                32,
+                1216,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-workslip-demo-label",
+              "box": [
+                58,
+                92,
+                308,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-workslip-prices-label",
+              "box": [
+                430,
+                103,
+                308,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-the-job-label",
+              "box": [
+                802,
+                103,
+                308,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-workslip-demo-summary",
+              "box": [
+                58,
+                122,
+                308,
+                45
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-workslip-prices-summary",
+              "box": [
+                430,
+                133,
+                308,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "commercial-link-the-job-summary",
+              "box": [
+                802,
+                133,
+                308,
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "id": "how",
+          "heading": "From the job on site to the approval in the office.",
+          "image": "workslip-how.jpg",
+          "width": 1280,
+          "height": 259,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "workflow-heading",
+              "box": [
+                342,
+                33,
+                552,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-kicker",
+              "box": [
+                59,
+                43,
+                104,
+                167
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-intro",
+              "box": [
+                342,
+                123,
+                906,
+                51
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-language-note",
+              "box": [
+                342,
+                198,
+                636,
+                28
+              ]
+            }
+          ]
+        },
+        {
+          "id": "flow-field",
+          "heading": "The job is recorded in six steps",
+          "image": "workslip-flow-field.jpg",
+          "width": 1280,
+          "height": 508,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "workflow-field-kicker",
+              "box": [
+                56,
+                32,
+                526,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-field-heading",
+              "box": [
+                56,
+                61,
+                526,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-details-label",
+              "box": [
+                70,
+                154,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-installations-label",
+              "box": [
+                248,
+                154,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-checks-label",
+              "box": [
+                426,
+                154,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-details-body",
+              "box": [
+                70,
+                205,
+                142,
+                63
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-installations-body",
+              "box": [
+                248,
+                205,
+                142,
+                84
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-checks-body",
+              "box": [
+                426,
+                205,
+                142,
+                84
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-time-label",
+              "box": [
+                70,
+                361,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-completion-label",
+              "box": [
+                248,
+                361,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-attestation-label",
+              "box": [
+                426,
+                361,
+                142,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-time-body",
+              "box": [
+                70,
+                412,
+                142,
+                63
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-completion-body",
+              "box": [
+                248,
+                412,
+                142,
+                63
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-attestation-body",
+              "box": [
+                426,
+                412,
+                142,
+                63
+              ]
+            }
+          ]
+        },
+        {
+          "id": "flow-office",
+          "heading": "The office reviews the same record",
+          "image": "workslip-flow-office.jpg",
+          "width": 1280,
+          "height": 645,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "workflow-office-kicker",
+              "box": [
+                690,
+                32,
+                213,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-office-heading",
+              "box": [
+                690,
+                61,
+                213,
+                58
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-review-label",
+              "box": [
+                704,
+                148,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-review-body",
+              "box": [
+                704,
+                199,
+                185,
+                42
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-approval-label",
+              "box": [
+                704,
+                279,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-approval-body",
+              "box": [
+                704,
+                330,
+                185,
+                21
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-rejected-label",
+              "box": [
+                704,
+                389,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-rejected-body",
+              "box": [
+                704,
+                439,
+                185,
+                42
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-reopened-label",
+              "box": [
+                704,
+                519,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-reopened-body",
+              "box": [
+                704,
+                570,
+                185,
+                42
+              ]
+            }
+          ]
+        },
+        {
+          "id": "flow-done",
+          "heading": "Documentation and overview",
+          "image": "workslip-flow-done.jpg",
+          "width": 1280,
+          "height": 385,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "workflow-afterwards-kicker",
+              "box": [
+                1011,
+                32,
+                213,
+                22
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-afterwards-heading",
+              "box": [
+                1011,
+                61,
+                213,
+                58
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-documentation-label",
+              "box": [
+                1025,
+                148,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-documentation-body",
+              "box": [
+                1025,
+                180,
+                185,
+                42
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-analysis-label",
+              "box": [
+                1025,
+                260,
+                185,
+                26
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "workflow-analysis-body",
+              "box": [
+                1025,
+                311,
+                185,
+                42
+              ]
+            }
+          ]
+        },
+        {
+          "id": "use-cases",
+          "heading": "From a site visit to an office review.",
+          "image": "workslip-use-cases.jpg",
+          "width": 1280,
+          "height": 449,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "examples-kicker",
+              "box": [
+                32,
+                32,
+                286,
+                126
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "examples-heading",
+              "box": [
+                342,
+                32,
+                552,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "examples-intro",
+              "box": [
+                342,
+                146,
+                636,
+                28
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-visit-heading",
+              "box": [
+                65,
+                292,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-review-heading",
+              "box": [
+                478,
+                292,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-continue-heading",
+              "box": [
+                892,
+                292,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-visit-body",
+              "box": [
+                65,
+                337,
+                323,
+                79
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-review-body",
+              "box": [
+                478,
+                337,
+                323,
+                79
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "example-continue-body",
+              "box": [
+                892,
+                337,
+                323,
+                79
+              ]
+            }
+          ]
+        },
+        {
+          "id": "product-features",
+          "heading": "The job record, from field to office.",
+          "image": "workslip-product-features.jpg",
+          "width": 1280,
+          "height": 412,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "features-kicker",
+              "box": [
+                32,
+                32,
+                286,
+                126
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "features-heading",
+              "box": [
+                342,
+                32,
+                552,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "features-intro",
+              "box": [
+                342,
+                146,
+                636,
+                28
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-checks-heading",
+              "box": [
+                65,
+                255,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-time-heading",
+              "box": [
+                478,
+                255,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-review-heading",
+              "box": [
+                892,
+                255,
+                323,
+                29
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-checks-body",
+              "box": [
+                65,
+                300,
+                323,
+                79
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-time-body",
+              "box": [
+                478,
+                300,
+                323,
+                79
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "feature-review-body",
+              "box": [
+                892,
+                300,
+                323,
+                53
+              ]
+            }
+          ]
+        },
+        {
+          "id": "connect",
+          "heading": "It fits around the systems you already use.",
+          "image": "workslip-connect.jpg",
+          "width": 1280,
+          "height": 264,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "integrations-heading",
+              "box": [
+                342,
+                32,
+                552,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "integrations-kicker",
+              "box": [
+                59,
+                42,
+                104,
+                184
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "integrations-intro",
+              "box": [
+                342,
+                147,
+                636,
+                28
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "integrations-link",
+              "box": [
+                342,
+                209,
+                329,
+                22
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cta",
+          "heading": "See whether Workslip fits your workflow.",
+          "image": "workslip-cta.jpg",
+          "width": 1280,
+          "height": 283,
+          "items": [
+            {
+              "entry": "workslip-page",
+              "field": "contact-heading",
+              "box": [
+                32,
+                32,
+                552,
+                90
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "contact-intro",
+              "box": [
+                32,
+                147,
+                636,
+                28
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "contact-email-link",
+              "box": [
+                57,
+                220,
+                56,
+                17
+              ]
+            },
+            {
+              "entry": "workslip-page",
+              "field": "contact-details-link",
+              "box": [
+                150,
+                207,
+                153,
+                44
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

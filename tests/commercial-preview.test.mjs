@@ -17,7 +17,7 @@ test('runnable preview is loopback-only, visibly synthetic and uses local CMS st
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(new URL(response.headers.get('Location')).pathname, '/backoffice/');
     const flags = await (await fetch(new URL('/api/backoffice/feature-flags', site.privateBase))).json();
-    assert.deepEqual(flags.editorial, { backoffice: true, authoring: true, publishing: false, permissions: ['edit', 'read'] });
+    assert.deepEqual(flags.editorial, { backoffice: true, authoring: true, publishing: false, media: false, permissions: ['edit', 'read'] });
     const website = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
     const cms = await fetch(new URL('/api/cms/v1/read', site.privateBase), {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },

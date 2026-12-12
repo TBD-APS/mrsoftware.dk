@@ -53,7 +53,7 @@ test('approved backoffice users see their CMS roles and the deployed Worker reje
     const flags = await request('/api/backoffice/feature-flags');
     assert.equal(flags.status, 200);
     assert.equal(flags.headers.get('cache-control'), 'private, no-store');
-    assert.deepEqual(await flags.json(), { editorial: { backoffice: true, authoring: true, publishing: false, permissions } });
+    assert.deepEqual(await flags.json(), { editorial: { backoffice: true, authoring: true, publishing: false, media: false, permissions } });
     assert.equal((await request('/api/backoffice/feature-flags', 'POST')).status, 405);
     for (const path of ['/pricing/', '/api/catalog', '/api/backoffice/state', '/api/backoffice/today', '/api/backoffice/leads.csv', '/api/backoffice/customers', '/api/backoffice/opportunities', '/api/backoffice/quotes', '/api/backoffice/voice/session']) {
       const retired = await request(path, path.endsWith('/session') || path.endsWith('/customers') ? 'POST' : 'GET');

@@ -19,12 +19,16 @@ const salesOnlySubject = '00000000-0000-4000-8000-0000000000d2';
 
 const test = base.extend({
   translation: [false, { option: true }],
-  cms: async ({ context, translation }, use) => {
+  editorInBackoffice: [false, { option: true }],
+  cms: async ({ context, translation, editorInBackoffice }, use) => {
     const cleanup = [];
     let translationUnavailable = false;
     try {
       const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
-        editorial: true, people: `${productionOwner}=owner@example.test,${salesOnlySubject}=sales-only@example.test`, bindings: {
+        editorial: true, people: [
+          `${productionOwner}=owner@example.test`, `${salesOnlySubject}=sales-only@example.test`,
+          ...(editorInBackoffice ? [`${editorSubject}=editor@example.test`] : []),
+        ].join(','), bindings: {
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: productionOwner, CMS_CONFIRMATION_KEY: '01'.repeat(32),
           ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
@@ -409,4 +413,28 @@ test('requires a new review after a concurrent change and preserves the newer dr
   await expect(page.getByRole('status')).toContainText('Revisionen er udgivet.');
   await expect(page.getByRole('article', { name: 'Nuværende' })).toContainText('Nyere kladde');
   expect(await cms.read()).toMatchObject({ publishedRevision: newer.revision, draft: { info: { id: newer.revision } } });
+});
+
+test.describe('editor on the backoffice list', () => {
+  test.use({ editorInBackoffice: true });
+
+  test('CMS page replaces the homepage picture with its descriptions in one draft', async ({ page, cms }) => {
+    await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
+    const picture = page.getByRole('group', { name: '4 Picture' });
+    await expect(picture).toContainText('The picture on the website now.');
+    await picture.locator('input[type="file"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+    await expect(picture).toContainText('New picture chosen: home-compact.cc7ae4466ecd.webp. Save the draft to keep it.');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('#cms-form-error')).toHaveText('Describe the new picture in Danish and English.');
+    await picture.getByLabel('Describe the picture in Danish').fill('Trailer ved rampen');
+    await picture.getByLabel('Describe the picture in English').fill('Trailer at the ramp');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('#cms-status')).toHaveText('Draft saved. Readers see the change after it is published.');
+    const { draft, publishedRevision } = await cms.read();
+    expect(draft.media.image.key).toMatch(/^home-hero\/image\//);
+    expect(draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer at the ramp' });
+    expect(draft.content).toEqual(original);
+    expect(publishedRevision).toBeNull();
+    await expect(picture).toContainText('The saved draft has its own picture.');
+  });
 });

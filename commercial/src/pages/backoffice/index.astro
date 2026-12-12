@@ -1,46 +1,145 @@
 ---
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
+import snapshots from '../../data/cms-snapshots.json';
+import { cmsSnapshotPages, sectionItems, sectionTitles } from '../../../../cms/editorial-config.mjs';
+import { editorialBaseline } from '../../../../cms/editorial-baseline.mjs';
+import { editorialScope } from '../../../../cms/editorial-home.mjs';
+import danishHome from '../../../../da/index.html?raw';
+import englishHome from '../../../../index.html?raw';
+
+// Pictures of each part of the public pages, taken by tools/build-cms-snapshots.mjs.
+const pictures = import.meta.glob('../../assets/cms-snapshots/*.jpg', { eager: true, import: 'default' });
+const picture = name => pictures['../../assets/cms-snapshots/' + name];
+const baseline = { da: editorialBaseline(danishHome), en: editorialBaseline(englishHome) };
+const pages = cmsSnapshotPages.map(config => {
+  const { sections } = snapshots.pages.find(page => page.id === config.id);
+  return {
+    ...config,
+    sections: sections.map(section => ({
+      ...section,
+      items: sectionItems(section),
+      title: sectionTitles[config.id]?.[section.id] ?? section.heading,
+      src: section.image ? picture(section.image).src : null,
+      media: section.items.some(item => item.field.startsWith('media.')),
+    })),
+  };
+});
+const config = { scope: editorialScope, baseline, pages };
+const texts = count => count === 1 ? '1 text' : count + ' texts';
 ---
 <PrivateLayout title="CMS">
   <div class="page-heading">
-    <h1>CMS</h1>
+    <div>
+      <h1>CMS</h1>
+      <p class="muted">Pick a part of the website. Its picture shows where each text sits, and the numbers match the fields you can change.</p>
+    </div>
     <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
   </div>
   <p id="cms-status" role="status">Loading website content…</p>
   <p id="cms-error" class="load-error" role="alert" hidden></p>
-  <section id="cms-document" hidden>
-    <label class="field editorial-select">
-      <span>Website content</span>
-      <select id="cms-entry">
-        <option value="home-hero">Homepage hero</option>
-        <option value="workslip-case">Workslip case on the homepage</option>
-      </select>
-    </label>
-    <div class="heading-actions workspace-section">
-      <button id="cms-reload" type="button" class="button secondary">Reload content</button>
-      <button id="cms-preview" type="button" class="button secondary" disabled>Preview draft</button>
-    </div>
-    <form id="cms-draft" class="workspace-form workspace-section">
-      <div id="cms-fields" class="editorial-columns"></div>
-      <button id="cms-save" type="submit" class="button primary" hidden>Save draft</button>
-    </form>
-    <section id="cms-comparison" class="workspace-section" aria-labelledby="cms-comparison-title" hidden>
-      <h2 id="cms-comparison-title">Draft compared with published content</h2>
-      <div id="cms-diff" class="editorial-columns"></div>
+  <nav class="cms-pages" aria-label="Website pages">
+    {pages.map(page => <a href={'/backoffice/?page=' + page.id} data-page-link={page.id}>{page.title}</a>)}
+  </nav>
+  {pages.map(page => (
+    <section class="cms-page" data-page={page.id} aria-labelledby={'cms-page-' + page.id} hidden>
+      <h2 id={'cms-page-' + page.id}>{page.title}</h2>
+      <ul class="cms-section-list">
+        {page.sections.map(section => {
+          const address = `/backoffice/?page=${page.id}&section=${section.id}`;
+          return (
+            <li class="cms-section-card" data-href={address} data-section-card={page.id + '/' + section.id}>
+              {section.src && <img src={section.src} alt="" width={section.width} height={section.height} loading="lazy" decoding="async" />}
+              <div class="cms-card-text">
+                <h3><a href={address}>{section.title}</a></h3>
+                <p class="muted">{texts(section.items.filter(item => !item.field.startsWith('media.')).length)}{section.media ? ' and the picture' : ''}</p>
+                <p class="cms-card-state" data-card-state></p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
+  ))}
+  <section id="cms-section" class="cms-section" aria-labelledby="cms-section-title" hidden>
+    <a id="cms-back" class="back-link" href="/backoffice/">← All parts</a>
+    <div class="page-heading cms-section-heading">
+      <h2 id="cms-section-title"></h2>
+      <a id="cms-live" class="button secondary" href="/backoffice/cms/live/">See it on the page</a>
+    </div>
+    <div class="cms-editor">
+      <figure class="cms-shot">
+        <div class="cms-shot-frame">
+          <img id="cms-shot-image" alt="" />
+          <div id="cms-marks" class="cms-marks"></div>
+        </div>
+        <figcaption class="muted">A picture of the English page. The Danish page has the same layout.</figcaption>
+      </figure>
+      <form id="cms-draft" class="cms-fields" novalidate>
+        <div id="cms-fields"></div>
+        <p id="cms-form-error" class="form-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button id="cms-save" type="submit" class="button primary" hidden>Save draft</button>
+          <a id="cms-review" class="button secondary" href="/backoffice/cms/live/" hidden>Review and publish</a>
+        </div>
+      </form>
+    </div>
   </section>
+  <script type="application/json" id="cms-config" set:html={JSON.stringify(config).replaceAll('<', '\\u003c')}></script>
   <noscript><p>Enable JavaScript to load website content.</p></noscript>
   <script>import '../../scripts/editorial-workspace.mjs';</script>
 </PrivateLayout>
 
 <style is:global>
-  .editorial-select { max-width: 24rem; }
-  #cms-draft { max-width: 100%; }
-  .editorial-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
-  .editorial-columns fieldset { display: grid; gap: var(--s2); min-width: 0; margin: 0; padding: var(--s3); border: 1px solid var(--line); }
-  .editorial-columns legend { padding-inline: var(--s1); font-weight: 600; }
-  .editorial-columns article { min-width: 0; padding: var(--s3); border: 1px solid var(--line); overflow-wrap: anywhere; }
-  .editorial-columns article h4 { margin: var(--s3) 0 var(--s1); }
-  .editorial-columns article dd { margin-left: 0; margin-bottom: var(--s2); }
-  @media (max-width: 700px) { .editorial-columns { grid-template-columns: minmax(0, 1fr); } }
+  .cms-pages { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0 var(--s3); }
+  .cms-pages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: .875rem; }
+  .cms-pages a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .cms-page h2 { font-size: 1.5rem; }
+  .cms-section-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s3); }
+  .cms-section-card { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--paper); min-width: 0; }
+  .cms-section-card:hover { border-color: var(--accent); }
+  .cms-section-card img { display: block; width: 100%; height: 150px; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); background: var(--paper-raised); }
+  .cms-card-text { padding: 12px 16px 16px; display: grid; gap: 4px; align-content: start; }
+  .cms-card-text h3 { font-size: 1.125rem; }
+  .cms-card-text h3 a { color: var(--ink); text-decoration: none; }
+  .cms-card-text h3 a:hover { color: var(--accent); text-decoration: underline; }
+  .cms-card-text .muted { font-size: var(--fs-small); }
+  .cms-card-state { font-size: var(--fs-small); font-weight: 600; color: var(--accent); }
+  .cms-card-state:empty { display: none; }
+  .back-link { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--s2); font-size: .875rem; }
+  .cms-section-heading { padding-top: var(--s1); }
+  .cms-section-heading h2 { margin: 0; }
+  .cms-editor { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--s4); align-items: start; }
+  .cms-shot { position: sticky; top: 16px; margin: 0; display: grid; gap: var(--s1); }
+  .cms-shot figcaption { font-size: var(--fs-small); }
+  .cms-shot-frame { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--paper-raised); }
+  .cms-shot-frame img { display: block; width: 100%; height: auto; }
+  .cms-marks { position: absolute; inset: 0; }
+  .cms-mark-box { position: absolute; border: 2px solid var(--accent); border-radius: 3px; background: rgb(138 28 44 / 6%); pointer-events: none; transition: opacity .15s; }
+  .cms-mark { position: absolute; transform: translate(-40%, -55%); display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border: 2px solid var(--paper); border-radius: 13px; background: var(--accent); color: var(--paper); font: 600 .75rem/1 var(--sans); cursor: pointer; }
+  .cms-shot.has-active .cms-mark-box:not(.is-active), .cms-shot.has-active .cms-mark:not(.is-active) { opacity: .25; }
+  .cms-mark-box.is-active { border-width: 3px; background: rgb(138 28 44 / 14%); }
+  .cms-mark-box::before { content: attr(data-numbers); display: none; position: absolute; top: -9px; left: -7px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: var(--accent); color: var(--paper); font: 600 .625rem/16px var(--sans); text-align: center; }
+  .cms-fields { display: grid; gap: var(--s3); min-width: 0; }
+  #cms-fields { display: grid; gap: var(--s2); }
+  .cms-field { margin: 0; padding: 12px 16px 16px; border: 1px solid var(--line); border-radius: 6px; display: grid; gap: var(--s1); min-width: 0; scroll-margin-top: 16px; }
+  .cms-field.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .cms-field legend { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-weight: 600; }
+  .cms-field-number { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--accent); color: var(--paper); font: 600 .75rem/1 var(--sans); }
+  .cms-field-state { font-size: var(--fs-small); font-weight: 500; color: var(--accent); }
+  .cms-field .field-help { margin: 0; }
+  .cms-original { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
+  .cms-original button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font-size: var(--fs-small); }
+  .cms-media-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cms-fields .form-actions { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 0; z-index: 2; }
+  @media (max-width: 900px) {
+    .cms-editor { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
+    .cms-shot { position: static; }
+  }
+  @media (max-width: 740px) {
+    .cms-section-card img { height: 120px; }
+    /* The picture is small on a phone: its numbers are labels, and the fields below are the controls. */
+    .cms-mark { display: none; }
+    .cms-mark-box::before { display: block; }
+    .cms-fields .form-actions { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  }
 </style>
