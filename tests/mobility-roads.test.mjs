@@ -111,3 +111,11 @@ test('literal comparison signs in feed text keep the words between them', async 
   assert.equal(roads[0].label, 'Bredde < 3 m > 2 m');
   assert.equal(roads[0].detail, 'Højde < 4 m, vægt > 3 t');
 });
+
+test('text that only looks like a tag keeps its words, while real formatting tags are stripped', async () => {
+  const roads = await fetchRoads(async url => collection(url.includes('roadblocks') ? [point({
+    featureId: 'tag', header: 'Strækning A<B og C>D', description: '<p class="x">Se <a href="https://example.dk">omkørsel</a><br/>nu</p>',
+  })] : []));
+  assert.equal(roads[0].label, 'Strækning A<B og C>D');
+  assert.equal(roads[0].detail, 'Se omkørsel nu');
+});

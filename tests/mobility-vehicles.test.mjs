@@ -78,3 +78,12 @@ test('upstream failures stay distinct from successful empty observations', async
     await assert.rejects(adapter(json({})), /Ugyldige/);
   }
 });
+
+test('aircraft accept a Unix-seconds provider time and compare hex codes without case', async () => {
+  const now = Date.now();
+  const seconds = await fetchAircraft(json({ now: now / 1000, ac: [aircraft] }));
+  assert.equal(seconds.length, 1);
+  assert.equal(seconds[0].observedAt, new Date(now - 2000).toISOString());
+  const mixed = await lookupAircraft('SAS51B', json({ now, ac: [aircraft, { ...aircraft, hex: '4A91F8', seen_pos: 1 }] }));
+  assert.equal(mixed?.id, 'SAS51B');
+});

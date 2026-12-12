@@ -30,13 +30,16 @@ async function fetchPoints(url, fetcher) {
   });
 }
 
+const markupTag = /<\/?(?:a|b|br|div|em|font|h[1-6]|i|li|ol|p|span|strong|sub|sup|u|ul)(?:\s+[a-z-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s<>"']+))*\s*\/?>/gi;
+
 function plainText(value) {
   if (typeof value !== 'string') return '';
   // Decode escaped angle brackets before stripping tags, so escaped markup such
   // as &lt;b&gt; cannot survive as literal HTML in a label or detail. Only
-  // tag-shaped text (a letter right after < or </) is removed, so ordinary
-  // comparisons such as "bredde < 3 m > 2 m" keep their words.
-  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<\/?[a-z][^<>]*>/gi, ' ')
+  // formatting tags the feed uses (with name="value" attributes) are removed,
+  // so ordinary text such as "bredde < 3 m > 2 m" or "A<B og C>D" keeps its
+  // words. Labels are rendered as text, never as HTML.
+  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(markupTag, ' ')
     .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/\s+/gu, ' ').trim();
 }

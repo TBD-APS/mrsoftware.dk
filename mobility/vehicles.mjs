@@ -40,6 +40,8 @@ async function aircraftPositions(fetcher, path, requestedId) {
   const data = await getJson(fetcher, aircraftApi + path, { Accept: 'application/json' });
   if (!Array.isArray(data?.ac) || !Number.isFinite(data.now)) throw new Error('Ugyldige flydata.');
   const now = Date.now();
+  // ADS-B.lol answers in milliseconds; accept a Unix-seconds `now` too instead of treating it as stale.
+  const providerNow = data.now < 1e12 ? data.now * 1000 : data.now;
   const positions = new Map();
   const ambiguous = new Set();
   for (const plane of data.ac) {
@@ -48,12 +50,13 @@ async function aircraftPositions(fetcher, path, requestedId) {
     if (!['A3', 'A4', 'A5'].includes(plane.category) || (plane.dbFlags & 13)) continue;
     if (!['adsb_icao', 'mlat'].includes(plane.type) || !/^[0-9a-f]{6}$/i.test(plane.hex)) continue;
     if (!Number.isFinite(plane.seen_pos) || plane.seen_pos < 0) continue;
-    const time = data.now - plane.seen_pos * 1000;
-    if (!fresh(data.now, now, 2 * minute) || !fresh(time, now, 2 * minute)) continue;
+    const time = providerNow - plane.seen_pos * 1000;
+    if (!fresh(providerNow, now, 2 * minute) || !fresh(time, now, 2 * minute)) continue;
     if (!inside(plane.lat, plane.lon, -90, -180, 90, 180)) continue;
     if (!requestedId && !inside(plane.lat, plane.lon, 54.45, 7.8, 57.9, 15.3)) continue;
     const previous = positions.get(id);
-    if (previous && previous.hex !== plane.hex) ambiguous.add(id);
+    const hex = plane.hex.toLowerCase();
+    if (previous && previous.hex !== hex) ambiguous.add(id);
     if (previous && previous.time >= time) continue;
     const method = plane.type === 'mlat' ? 'MLAT' : 'ADS-B';
     const record = {
@@ -61,7 +64,7 @@ async function aircraftPositions(fetcher, path, requestedId) {
       observedAt: new Date(time).toISOString(),
       detail: `${airlines.get(id.slice(0, 3))} · ${method}`,
     };
-    positions.set(id, { hex: plane.hex, time, record });
+    positions.set(id, { hex, time, record });
   }
   for (const id of ambiguous) positions.delete(id);
   return Array.from(positions.values(), value => value.record);
