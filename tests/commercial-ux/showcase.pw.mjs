@@ -49,7 +49,7 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     expect(createHash('sha256').update(await readFile(await download.path())).digest('hex')).toBe(receipt.files['roadmap.xlsx'].sha256);
 
     await page.goto(base + 'demo/#try-workslip');
-    await page.locator('[data-related-from="feature-workslip"]').getByRole('link').click();
+    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Try the job checklist/ }).click();
     await expect(page).toHaveURL(app.base + 'workslip/jobs/ws-1042/');
     await page.getByLabel('Water supply checked').check();
     await page.getByLabel('Connections tested').check();
@@ -61,20 +61,28 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     await expect(page.locator('#history')).toContainText('45 minutes');
 
     await page.goto(base + 'demo/#try-tradey');
-    await page.locator('[data-related-from="feature-tradey"]').getByRole('link').click();
+    await page.locator('[data-related-from="feature-tradey"]').getByRole('link', { name: /Try offer approval/ }).click();
     await expect(page).toHaveURL(app.base + 'tradey/offers/offer-1048/');
     await page.getByRole('button', { name: 'Approve offer', exact: true }).click();
     await expect(page).toHaveURL(app.base + 'tradey/orders/order-1048/');
     await expect(page.locator('#scenario-result')).toContainText('Order created');
 
     await page.goto(base + 'demo/#try-shippy');
-    await page.locator('[data-related-from="feature-shippy"]').getByRole('link').click();
+    await page.locator('[data-related-from="feature-shippy"]').getByRole('link', { name: /Try proof of delivery/ }).click();
     await expect(page).toHaveURL(app.base + 'shippy/shipments/shp-2048/');
     await page.getByLabel('Received by').fill('Example receiver');
     await page.getByRole('button', { name: 'Complete delivery', exact: true }).click();
     await expect(page.locator('#scenario-result')).toContainText('Delivered to Example receiver');
     await page.getByRole('button', { name: 'Start over', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Complete delivery', exact: true })).toBeEnabled();
+
+    await page.goto(base + 'demo/#try-workslip');
+    for (const product of ['workslip', 'tradey', 'shippy']) {
+      await expect(page.locator(`[data-related-from="feature-${product}"]`).getByRole('link', { name: /Install it for offline use/ })).toHaveAttribute('href', `/demos/${product}/install/`);
+    }
+    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Install it for offline use/ }).click();
+    await expect(page).toHaveURL(app.base + 'workslip/install/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Keep the next step');
     expect(errors).toEqual([]);
   } finally { await company.close(); }
 });
