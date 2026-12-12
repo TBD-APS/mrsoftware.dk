@@ -1205,8 +1205,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .home .workflow-hero .hero-grid { gap: clamp(24px, 6vw, 92px); }
 .home .workflow-hero h1 {
-  font: 600 clamp(2.5rem, 6.4vw, 5.75rem)/1.01 "Space Grotesk", Arial, sans-serif;
+  --hero-title-size: clamp(2.5rem, 6.4vw, 5.75rem);
+  font: 600 var(--hero-title-size)/1.01 "Space Grotesk", Arial, sans-serif;
   letter-spacing: -.065em;
+}
+/* “forsyningskæden.” needs just under 7.8em, including the full stop. */
+.home:lang(da) .workflow-hero .hero-copy { container-type: inline-size; }
+.home:lang(da) .workflow-hero h1 {
+  font-size: min(var(--hero-title-size), 12.75cqi);
+  overflow-wrap: anywhere;
 }
 .home .workflow-hero h1 em { color: var(--accent); font-style: normal; }
 .home .workflow-hero .label { color: var(--make-dark); }
