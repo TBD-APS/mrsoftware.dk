@@ -1,7 +1,7 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { applyEditorialHome, createHomeEditorialCms, editorialEntries, editorialScope, readStoredEditorialBlock } from './editorial-home.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
-import { privateMediaPath } from './editorial-media.mjs';
+import { findEditorialRevision, privateMediaPath } from './editorial-media.mjs';
 import { applyEditorialFields, editorialPages, homePageEntry, livePreviewPath, liveTemplatePrefix, readFieldCatalogue } from './editorial-pages.mjs';
 import { isEditorialTarget, localeDirection, readLocaleDraft } from './editorial-locale-drafts.mjs';
 
@@ -24,13 +24,25 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
 
   const pageEntry = Object.hasOwn(editorialPages, entry) ? entry : homePageEntry;
   const templateLocale = translation ? 'da' : locale;
-  const translated = translation ? await readLocaleDraft(env, entry, record.draft, locale,
-    Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields.da : undefined) : null;
   const projection = async key => {
-    const draft = key === entry ? record.draft : null;
-    if (key === entry && translated) return { block: translated, media: draft.media };
+    const selected = key === entry;
+    const document = { scope: editorialScope, entry: key };
+    const draft = selected ? record.draft : null;
+    if (translation) {
+      const state = selected ? null : await store.read(document);
+      const sourceDraft = selected ? draft : findEditorialRevision(state, state?.draft);
+      if (selected || sourceDraft?.translationSource) {
+        try {
+          const fields = Object.hasOwn(editorialPages, key) ? (await readFieldCatalogue(env.ASSETS, key)).fields.da : undefined;
+          const block = await readLocaleDraft(env, key, sourceDraft, locale, fields);
+          return { block, media: sourceDraft.media };
+        } catch (error) {
+          if (selected || error.code !== 'translation_job_not_found') throw error;
+        }
+      }
+    }
     if (draft?.content[templateLocale]) return { block: draft.content[templateLocale], media: draft.media };
-    const published = await readStoredEditorialBlock(store, { scope: editorialScope, entry: key }, templateLocale);
+    const published = await readStoredEditorialBlock(store, document, templateLocale);
     return draft ? { block: published?.block, media: draft.media } : published;
   };
   const [page, hero, story, template] = await Promise.all([
