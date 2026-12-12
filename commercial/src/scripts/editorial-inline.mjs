@@ -1,4 +1,6 @@
+import compactStyles from '../../../css/compact-field.css?inline';
 import { ApiError, sessionFetch } from './api.mjs';
+import { compactField } from './compact-field.mjs';
 
 const textFields = {
   'home-hero': [
@@ -76,7 +78,7 @@ function displayMedia(doc, entry, locale, media) {
   }
 }
 
-function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
+function addMediaControls(doc, entry, locale, editor, { upload, changed, save }) {
   const hero = entry === 'home-hero';
   const target = doc.querySelector(hero ? '.hero-media-frame' : '#results .workslip-frame');
   if (!target) return;
@@ -91,19 +93,23 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
     controls.appendChild(result);
     return result;
   };
-  const altField = doc.createElement('label');
-  altField.className = 'cms-inline-alt';
-  altField.textContent = 'Alt-tekst';
-  const alt = doc.createElement('input');
-  alt.maxLength = 180;
-  altField.appendChild(alt);
-  target.after(altField);
-  const syncAlt = () => {
-    altField.hidden = !editor.media.image;
-    alt.value = editor.media.image?.alt[locale] ?? '';
-  };
-  alt.addEventListener('input', () => {
-    editor.media.image.alt[locale] = plain(alt.value);
+  // Changing locale remounts the iframe. Keep unsaved alt text separate from the cancel value.
+  const image = editor.media.image;
+  const original = editor.originalMedia.image;
+  const alt = compactField({
+    doc, id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale, maxLength: 180,
+    value: image?.alt[locale] ?? '',
+    savedValue: image && image.key === original?.key ? original.alt[locale] : '',
+    hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
+    cancelLabel: 'Annullér', saveLabel: 'Gem',
+    async onSave() {
+      if (await save()) alt.input.dispatchEvent(new Event('compact:saved'));
+    },
+  });
+  alt.field.hidden = !image;
+  target.after(alt.field);
+  alt.input.addEventListener('input', () => {
+    editor.media.image.alt[locale] = plain(alt.input.value);
     target.querySelector('img').alt = editor.media.image.alt[locale];
     changed();
   });
@@ -126,7 +132,11 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
         if (!key) return;
         editor.media[kind] = kind === 'image' ? { key, alt: { da: '', en: '' } } : { key };
         displayMedia(doc, entry, locale, editor.media);
-        syncAlt();
+        if (kind === 'image') {
+          alt.field.hidden = false;
+          alt.input.value = '';
+          alt.input.dispatchEvent(new Event('compact:saved'));
+        }
         changed();
       } finally { choose.disabled = false; }
     });
@@ -144,7 +154,6 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
     video.hidden = false;
     video.play().catch(() => { /* Keep the browser's controls available. */ });
   });
-  syncAlt();
 }
 
 function editText(node, label, update) {
@@ -181,18 +190,15 @@ function mountPageFields(doc, locale, editor, changed) {
   }
 }
 
-export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload }) {
+export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload, save }) {
   const css = doc.createElement('style');
-  css.textContent = `
+  css.textContent = `${compactStyles}
     [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
     [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
     #hero-heading [data-inline-field]:not(:focus) { outline: none; background: rgb(156 61 77 / 8%); border-radius: 4px; box-decoration-break: clone; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
-    .cms-inline-alt { display: flex; align-items: center; gap: 8px; padding: 8px 0; font: .85rem/1.4 system-ui; }
-    .cms-inline-alt[hidden] { display: none; }
-    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #d5ccc8; border-radius: 6px; background: #fffaf5; color: #281e1c; font: inherit; }
   `;
   doc.head.appendChild(css);
   if (editor.record.page) {
@@ -213,6 +219,6 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
   }
   if (canUpload) {
     displayMedia(doc, entry, locale, editor.media);
-    addMediaControls(doc, entry, locale, editor, { upload, changed });
+    addMediaControls(doc, entry, locale, editor, { upload, changed, save });
   }
 }

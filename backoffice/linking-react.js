@@ -1,5 +1,6 @@
 // Source: TBD-APS/boney packages/product-ui/src/links.js @ 70c52d6ec4f6. Keep this copy in step. LinkEditor is the Product UI component.
-import { createElement as h, useEffect, useLayoutEffect, useState } from 'react';
+import { createElement as h, useLayoutEffect, useRef, useState } from 'react';
+import { compactField } from '../commercial/src/scripts/compact-field.mjs';
 import { changeLinks, linksOn, searchPlaces } from '../js/linking.js';
 
 /** Public cards. An empty or invalid catalogue renders nothing. The host saves the catalogue. */
@@ -17,18 +18,26 @@ export function RelatedLinks({ graph, fromId, heading = 'See also' }) {
 }
 
 function Words({ link, title, onCommit }) {
-  const [value, setValue] = useState(link.label ?? '');
-  useEffect(() => { setValue(link.label ?? ''); }, [link.label, link.id]);
-  return h('label', null, 'Words on the link',
-    h('input', {
-      type: 'text',
-      value,
-      placeholder: title,
-      maxLength: 80,
-      'aria-label': `Words on the link to ${title}`,
-      onChange: event => setValue(event.target.value),
-      onBlur: () => onCommit(value),
-    }));
+  const host = useRef(null);
+  const commit = useRef(onCommit);
+  useLayoutEffect(() => { commit.current = onCommit; }, [onCommit]);
+  useLayoutEffect(() => {
+    const container = host.current;
+    const editor = compactField({
+      id: `link-label-${link.id}`, label: 'Words on the link',
+      ariaLabel: `Words on the link to ${title}`, value: link.label ?? '',
+      placeholder: title, maxLength: 80, hint: `Words shown on the link to ${title}.`,
+      infoLabel: 'Show field info', cancelLabel: 'Cancel', saveLabel: 'Save',
+      onSave(label) {
+        if (!commit.current(label)) return;
+        editor.input.value = label.trim();
+        editor.input.dispatchEvent(new Event('compact:saved'));
+      },
+    });
+    container.replaceChildren(editor.field);
+    return () => container.replaceChildren();
+  }, [link.id, link.label, title]);
+  return h('div', { className: 'compact-host', ref: host });
 }
 
 /**
@@ -64,8 +73,10 @@ export function LinkEditor({ graph, fromId, onChange }) {
       if (action.type === 'add') setQuery('');
       setStatus(message);
       setFocus(nextFocus);
+      return true;
     } catch (error) {
       setStatus(error.message);
+      return false;
     }
   }
 
@@ -74,7 +85,7 @@ export function LinkEditor({ graph, fromId, onChange }) {
     h('h2', { id: titleId }, `Links from ${place.title}`),
     h('p', { className: 'link-editor-address' }, place.href),
     h('ul', { className: 'link-editor-list' }, items.map(({ link, place: target }, index) => h('li', { key: link.id },
-      h('a', { href: target.href }, (link.label ?? target.title).trim()),
+      h('a', { href: target.href, style: { overflowWrap: 'anywhere' } }, (link.label ?? target.title).trim()),
       h('span', { className: 'link-editor-path' }, target.href),
       h(Words, {
         link,

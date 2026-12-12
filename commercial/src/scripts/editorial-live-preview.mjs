@@ -65,6 +65,7 @@ function updateControls() {
   editActions.hidden = editNote.hidden = !editor;
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
+  frame.inert = !reviewed || Boolean(editor?.busy);
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
   const selectedTargets = Boolean(editor?.targets.length);
   const readyToTranslate = canTranslate && !selectedTargets && editorialPlan();
@@ -230,7 +231,7 @@ function editorialPlan() {
 
 function mountEditing() {
   mountInlineEditor(frame.contentDocument, selection.entry, selection.locale, editor, {
-    canUpload, changed: editChanged,
+    canUpload, changed: editChanged, save: saveDraft,
     async upload(kind, file) {
       editor.busy = true;
       updateControls();
@@ -352,6 +353,7 @@ async function saveDraft(plan) {
     }
     updateControls();
     refresh();
+    return true;
   } catch (failure) {
     editor.busy = false;
     editChanged();

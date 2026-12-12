@@ -222,6 +222,72 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
 });
 
+test('alt text uses compact cancel and saves the draft from the field', async ({ page, cms }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const preview = page.frameLocator('#preview-frame');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  const alt = preview.getByLabel('Alt-tekst', { exact: true });
+  await expect(alt).toBeHidden();
+  await preview.locator('input[type="file"][accept*="image/webp"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+  const photo = preview.locator('.hero-media picture img');
+  await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
+  const field = preview.locator('.compact-field');
+  const cancel = field.getByRole('button', { name: 'Annullér', exact: true });
+  const save = field.getByRole('button', { name: 'Gem', exact: true });
+  await alt.fill('Midlertidig beskrivelse');
+  await page.getByLabel('Sprog').selectOption('en');
+  await expect(alt).toHaveValue('');
+  await page.getByLabel('Sprog').selectOption('da');
+  await expect(alt).toHaveValue('Midlertidig beskrivelse');
+  await alt.press('Escape');
+  await expect(alt).toHaveValue('');
+  await expect(photo).toHaveAttribute('alt', '');
+  await alt.fill('x'.repeat(180));
+  expect(await preview.locator('html').evaluate(html => html.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  await alt.fill('Trailer ved rampen');
+  await expect(photo).toHaveAttribute('alt', 'Trailer ved rampen');
+  await expect(cancel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await field.getByRole('button', { name: 'Vis feltinfo' }).click();
+  await expect(field.getByText('Beskriv billedets indhold for skærmlæsere.')).toBeVisible();
+  await alt.focus();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  const screenshot = testInfo.outputPath('compact-alt.png');
+  await field.screenshot({ path: screenshot });
+  await testInfo.attach('Compact alt-text editor', { path: screenshot, contentType: 'image/png' });
+  const pending = Promise.withResolvers();
+  await page.route('**/api/cms/v1/draft', async route => {
+    await pending.promise;
+    await route.fulfill({ status: 503, json: { error: { code: 'store_unavailable' } } });
+  }, { times: 1 });
+  await save.click();
+  try {
+    await expect(alt).toBeDisabled();
+    await expect(cancel).toBeDisabled();
+    await expect(save).toBeDisabled();
+  } finally { pending.resolve(); }
+  await expect(page.getByRole('alert').filter({ hasText: 'Kladden kunne ikke gemmes' })).toBeVisible();
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(save).toBeEnabled();
+  await cancel.click();
+  await expect(alt).toHaveValue('');
+  expect((await cms.read()).draft).toBeNull();
+  await alt.fill('Trailer ved rampen');
+  await alt.press('Enter');
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  const { draft, publishedRevision } = await cms.read();
+  expect(draft.media.image.alt.da).toBe('Trailer ved rampen');
+  expect(publishedRevision).toBeNull();
+  await expect(photo).toHaveAttribute('alt', 'Trailer ved rampen');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  await alt.fill('Ny beskrivelse');
+  await alt.press('Escape');
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(page.getByRole('button', { name: 'Gem kladde', exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('live preview updates after an MCP draft and publishes exactly the reviewed revision', async ({ page, cms }, testInfo) => {
   const livePath = '/backoffice/cms/live/';
   expect((await cms.dispatch(livePath)).status).toBe(401);
