@@ -25,8 +25,11 @@
     showCount('linear', verified ? source.issues.length : null);
     byId('linear-time').textContent = sourceTime(source.capturedAt);
     byId('linear-coverage').textContent = `${scope} ${verified ? 'Én pr. bekræftet, åben sag.' : reasons[source.state]}`;
+    // Issue links are only shown with a verified count, so the list never contradicts it.
+    const issues = verified ? source.issues : [];
     const list = byId('linear-issues');
-    for (const id of source.issues) {
+    list.replaceChildren();
+    for (const id of issues) {
       const item = document.createElement('li');
       const label = document.createElement(synthetic ? 'span' : 'a');
       label.textContent = id;
@@ -39,7 +42,7 @@
       item.append(label);
       list.append(item);
     }
-    byId('linear-details').hidden = !source.issues.length;
+    byId('linear-details').hidden = !issues.length;
   }
 
   function renderAzure(source) {

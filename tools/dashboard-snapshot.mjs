@@ -19,9 +19,9 @@ export async function readErrorSnapshot(directory) {
   try { snapshot = JSON.parse(await readFile(join(directory, 'errors.json'), 'utf8')); }
   catch (error) {
     if (error.code === 'ENOENT') return null;
-    if (error.code === 'EACCES' || error.code === 'EPERM') {
-      snapshot = { version: 1, kind: 'reviewed', linear: { state: 'denied' }, azure: { state: 'denied' } };
-    } else if (!(error instanceof SyntaxError)) throw error;
+    // An unreadable file (EACCES, EPERM, ...) is a local problem, not a denied source: fail the
+    // pack instead of publishing a snapshot that claims the providers refused access.
+    if (!(error instanceof SyntaxError)) throw error;
   }
   return normalizeErrorSnapshot(snapshot) ?? { version: 1, kind: 'reviewed', linear: { state: 'incomplete' }, azure: { state: 'incomplete' } };
 }

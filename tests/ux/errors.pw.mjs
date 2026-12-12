@@ -66,6 +66,10 @@ test('a dashboard visitor cannot load the error frame without a sign-in', async 
   try {
     await prepareContext(context, app.base, { signedIn: false });
     await page.goto(app.base + '?development=errors');
-    await expect(page.frameLocator('#development-frame').locator('body')).toContainText('Dashboard sign-in required');
+    const body = page.frameLocator('#development-frame').locator('body');
+    await expect(body).toContainText('Dashboard sign-in required');
+    // No error data reaches a signed-out visitor: no counts, issue IDs or pattern lists.
+    await expect(page.frameLocator('#development-frame').locator('#linear-count, #azure-count, #linear-issues, #azure-patterns')).toHaveCount(0);
+    await expect(body).not.toContainText('SYNTHETIC-');
   } finally { await app.close(); }
 });

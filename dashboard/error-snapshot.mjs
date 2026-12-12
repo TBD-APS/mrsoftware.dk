@@ -1,4 +1,6 @@
 const day = 24 * 60 * 60 * 1000;
+// A capture machine's clock may run slightly ahead of the reader's; only a larger lead is suspect.
+const clockSkew = 5 * 60 * 1000;
 const pilotApps = ['the-room', 'workslip'];
 const severities = ['warning', 'error', 'critical'];
 const sourceStates = ['missing', 'denied', 'incomplete'];
@@ -46,7 +48,7 @@ export function normalizeErrorSnapshot(snapshot, { allowSynthetic = false } = {}
 function currentSource(source, maxAge, now) {
   if (source.state !== 'verified') return source.state;
   const age = now - Date.parse(source.capturedAt);
-  if (age < 0) return 'incomplete';
+  if (age < -clockSkew) return 'incomplete';
   return age >= maxAge ? 'stale' : 'verified';
 }
 

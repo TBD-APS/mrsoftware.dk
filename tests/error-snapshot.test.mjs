@@ -37,3 +37,10 @@ test('keeps source states independent and withholds figures for stale, denied an
   }
   assert.throws(() => normalizeErrorSnapshot(snapshot), /Synthetic error snapshots/);
 });
+
+test('tolerates a small clock lead in the capture time but not a large one', () => {
+  const snapshot = syntheticErrorSnapshot(now);
+  const ahead = minutes => overview({ ...snapshot, linear: { ...snapshot.linear, capturedAt: new Date(now + minutes * 60_000).toISOString().replace('.000Z', 'Z') } }).linear.state;
+  assert.equal(ahead(2), 'verified');
+  assert.equal(ahead(10), 'incomplete');
+});

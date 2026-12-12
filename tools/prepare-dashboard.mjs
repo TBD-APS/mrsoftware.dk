@@ -16,5 +16,5 @@ const files = Object.fromEntries(await Promise.all(['index.html', 'app.js', 'cod
 files['data.js'] = 'window.MR_SOFTWARE_DATA = ' + JSON.stringify(data) + ';';
 files['graphs.js'] = 'window.MR_SOFTWARE_GRAPHS = ' + JSON.stringify(graphs) + ';';
 await writeFile('.local/private-dashboard.json', JSON.stringify({ kind: 'private-snapshot', snapshotAt: data.snapshotAt, files, errors }));
-await writeFile('.local/dashboard-provenance.json', JSON.stringify({ snapshotAt: data.snapshotAt, taskSha256: createHash('sha256').update(dataText).digest('hex'), graphSha256: createHash('sha256').update(graphsText).digest('hex') }, null, 2));
+await writeFile('.local/dashboard-provenance.json', JSON.stringify({ snapshotAt: data.snapshotAt, taskSha256: createHash('sha256').update(dataText).digest('hex'), graphSha256: createHash('sha256').update(graphsText).digest('hex'), errorsSha256: createHash('sha256').update(JSON.stringify(errors)).digest('hex') }, null, 2));
 console.log('Prepared the private snapshot for the Worker bundle; no data was added to static assets.');

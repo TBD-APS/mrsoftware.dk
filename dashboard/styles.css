@@ -27,5 +27,5 @@
 .pattern-list li{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 .pattern-list li span,.pattern-list time{color:var(--muted);font-size:12px}
 .test-notice{color:var(--muted);font-weight:600}
-@media(max-width:760px){.error-panels{grid-template-columns:minmax(0,1fr);gap:16px}.error-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.error-panels{grid-template-columns:minmax(0,1fr);gap:16px}.error-panel .panel-header h2{font-size:15px}.error-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:450px){.error-filters{grid-template-columns:1fr}}

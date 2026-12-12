@@ -52,7 +52,9 @@
     if (view.lang) heading.lang = view.lang;
     heading.append(element('a', view.label, { href: address(selected) }));
     section.append(heading);
-    section.append(element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + ' — MR Software overview', 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' }));
+    var frame = element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + (view.lang === 'da' ? ' — MR Software-oversigt' : ' — MR Software overview'), 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' });
+    if (view.lang) frame.lang = view.lang;
+    section.append(frame);
 
     // Keep the existing company information below the overview, with one main heading.
     var companyHeading = main.querySelector('h1');
