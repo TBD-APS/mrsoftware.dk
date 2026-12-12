@@ -6,6 +6,7 @@ import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { dashboardEnv, sessionCookie, testToken, verifyTestAccess } from '../tests/ux/sign-in-fixture.mjs';
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
+import { mobilityApi } from '../mobility/api.mjs';
 
 export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot } = {}) {
   const root = path.resolve(publicRoot ?? fileURLToPath(new URL('../', import.meta.url))) + path.sep;
@@ -37,7 +38,16 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
         response.end(Buffer.from(await result.arrayBuffer()));
         return;
       }
-      const entry = publicWebsiteEntry(new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method }));
+      const siteRequest = new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method });
+      if (url.pathname.startsWith('/api/mobility/')) {
+        const result = await mobilityApi(siteRequest);
+        if (result) {
+          response.writeHead(result.status, Object.fromEntries(result.headers));
+          response.end(Buffer.from(await result.arrayBuffer()));
+          return;
+        }
+      }
+      const entry = publicWebsiteEntry(siteRequest);
       if (entry) { response.writeHead(entry.status, Object.fromEntries(entry.headers)); response.end(); return; }
       const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       const filename = path.resolve(root, relative + (url.pathname.endsWith('/') ? 'index.html' : ''));

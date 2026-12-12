@@ -1,0 +1,75 @@
+.mobility-page { background: #f5f6f1; }
+.mobility { --board-line: #d3d8d1; --board-ink: #1c2927; --board-subtle: #4d5e59; width: min(1540px, 94%); margin: 0 auto; color: var(--board-ink); padding: clamp(24px, 3.7vw, 56px) 0 42px; }
+.board-title { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 20px; }
+.board-title h1 { font: 500 clamp(44px, 5vw, 78px)/.99 var(--serif); letter-spacing: -.05em; }
+.board-title p { color: var(--board-subtle); margin: 10px 0 0; font-size: clamp(.9rem, 1.15vw, 1.08rem); }
+.board-title button { flex-shrink: 0; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr) clamp(285px, 26%, 365px); border: 1px solid var(--board-line); background: white; }
+.map-panel { min-width: 0; display: flex; flex-direction: column; border-right: 1px solid var(--board-line); isolation: isolate; }
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 9px 16px; background: #fcfcf8; border-bottom: 1px solid var(--board-line); }
+.map-toolbar label { display: inline-flex; align-items: center; gap: 8px; }
+.map-toolbar label span, .map-foot, .layer-info, .sample-heading, .mobility-sources h2 { font: 400 .73rem/1.35 var(--mono); letter-spacing: .015em; }
+.map-toolbar label span { color: var(--board-subtle); }
+.map-toolbar select { min-height: 34px; min-width: 90px; border: 1px solid var(--board-line); border-radius: 3px; background: white; color: var(--board-ink); padding: 2px 6px; font-size: .88rem; font-weight: 550; }
+#map { width: 100%; min-height: clamp(465px, 60vh, 760px); flex: 1; background-color: #c6dce1; }
+#map .leaflet-control-attribution { font-size: .66rem; line-height: 1.35; max-width: min(100%, 500px); white-space: normal; }
+#map .leaflet-bottom.leaflet-right { max-width: 80%; }
+#map .leaflet-control-attribution a { color: #155878; }
+#map .leaflet-control-scale-line { background: #fffd; border-color: #596967; color: #223b3b; }
+.geo-label { width: max-content !important; color: #324946; font: 550 .78rem/1.2 var(--sans); white-space: nowrap; text-shadow: 0 1px 3px white, 1px 0 3px white, -1px 0 3px white; pointer-events: none; }
+.map-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; padding: 6px 14px; background: #f6f8f4; color: var(--board-subtle); border-top: 1px solid var(--board-line); }
+.map-foot output { white-space: nowrap; }
+.map-foot #map-notice { text-align: right; }
+.map-tools { min-width: 0; background: #fff; }
+.tool-section { padding: clamp(16px, 1.6vw, 24px); }
+.tool-section + .tool-section { border-top: 1px solid var(--board-line); }
+.tool-section h2 { font: 610 1.13rem/1.25 var(--sans); margin: 0 0 13px; letter-spacing: -.035em; }
+#lookup-form label, .tool-help { font-size: .8rem; color: var(--board-subtle); }
+.lookup-box { display: flex; gap: 6px; margin-top: 4px; }
+.lookup-box input { flex: 1; min-width: 0; height: 40px; padding: 4px 9px; border: 1px solid #88978f; border-radius: 3px; background: #fbfcf9; color: var(--board-ink); font: .9rem var(--mono); }
+.lookup-box button { min-height: 40px; flex-shrink: 0; }
+#lookup-result { font-size: .82rem; color: var(--board-subtle); line-height: 1.4; overflow-wrap: anywhere; }
+#lookup-result:not(:empty) { margin-top: 10px; padding-inline-start: 9px; border-inline-start: 2px solid #74978b; }
+.sample-heading { margin: 15px 0 4px; color: var(--board-subtle); }
+#sample-ids { display: flex; flex-wrap: wrap; gap: 4px; }
+.mobility .id-chip { display: inline-block; max-width: 100%; min-height: 30px; border-radius: 3px; border: 1px solid var(--board-line); padding: 3px 6px; background: #f6f8f5; color: var(--board-ink); font: 400 .72rem/1.35 var(--mono); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; cursor: pointer; }
+.mobility .id-chip:hover { background: #e8eee8; }
+.layer-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; min-height: 51px; border-bottom: 1px solid #e8ece6; cursor: pointer; }
+.layer-row:first-child { border-top: 1px solid #e8ece6; }
+.layer-dot { width: 11px; height: 11px; background: var(--layer-color); border-radius: 50%; }
+.layer-row strong { display: block; font-size: .89rem; line-height: 1.4; font-weight: 600; }
+.layer-info { display: block; color: var(--board-subtle); font-size: .68rem; padding: 2px 0; }
+.layer-info[data-failed="true"] { color: #973a24; }
+.layer-row input { width: 18px; height: 18px; accent-color: #19564f; cursor: pointer; }
+.road-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 5px 0 7px 21px; border-bottom: 1px solid #e8ece6; color: var(--board-subtle); font-size: .73rem; }
+.road-filter select { min-height: 31px; border-radius: 3px; border: 1px solid var(--board-line); color: var(--board-ink); background: white; }
+.mobility input, .mobility select { font-size: max(16px, 1rem); }
+.tool-help { margin: 13px 0 0; line-height: 1.45; }
+.map-popup { display: grid; gap: 5px; font: .84rem/1.4 var(--sans); }
+.map-popup strong { font-size: .94rem; }
+.map-popup code { overflow-wrap: anywhere; }
+.map-popup small { color: var(--board-subtle); }
+.position-age-notice { padding: 3px 6px; border-left: 2px solid #986019; background: #fff3da; color: #694109; }
+.mobility-sources { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 19px; margin-top: 14px; color: var(--board-subtle); }
+.mobility-sources div { display: flex; flex-wrap: wrap; gap: 6px 15px; font-size: .73rem; }
+.mobility-sources a { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 800px) {
+  .mobility { width: calc(100% - 24px); padding: 25px 0; }
+  .board { grid-template-columns: minmax(0,1fr); }
+  .map-panel { border-right: none; border-bottom: 1px solid var(--board-line); }
+  #map { min-height: clamp(320px, 52svh, 510px); }
+  .map-tools { display: grid; grid-template-columns: 1fr 1fr; }
+  .tool-section + .tool-section { border-top: none; border-left: 1px solid var(--board-line); }
+}
+@media (max-width: 520px) {
+  .board-title { gap: 8px; align-items: flex-start; }
+  .board-title h1 { font-size: 41px; }
+  .board-title p { max-width: 32ch; }
+  .board-title button { padding: 6px 8px; font-size: .8rem; }
+  .map-toolbar { gap: 3px 11px; padding: 6px 8px; }
+  .map-toolbar label { gap: 4px; }
+  .map-toolbar select { min-width: 76px; min-height: 38px; }
+  .map-tools { display: block; }
+  .tool-section + .tool-section { border-left: none; border-top: 1px solid var(--board-line); }
+  .map-foot { font-size: .65rem; }
+}
