@@ -7,7 +7,9 @@ The public Worker `mrsoftware` renders approved website content on both language
 Backoffice opens on [CMS](https://backoffice.mrsoftware.dk/backoffice/). It lists
 the parts of the homepage and the Workslip product page as cards with a picture of
 each part. Opening a part shows its picture with a numbered box around every text
-that can change, and the Danish and English fields with the same numbers. Editors
+that can change, and the Danish and English fields with the same numbers. The
+pictures show the English page as it was built; an English text that differs from
+it, whether published, saved or being typed, is drawn over its place. Editors
 can save every text, the homepage hero button and customer story link, and the
 homepage pictures and film as drafts, then review and publish them in Live preview.
 Each part has its own address, such as `/backoffice/?page=home&section=who`. The
