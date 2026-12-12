@@ -1,5 +1,6 @@
 import { apiJson, ApiError, sessionFetch } from './api.mjs';
 import { el } from './sales/dom.mjs';
+import { compactField } from './compact-field.mjs';
 
 // The CMS page: every editable text of the public pages, shown on a picture of the
 // part of the page it belongs to. Changes are saved as drafts of the CMS entries.
@@ -105,6 +106,9 @@ function markSaved(record, saved = signature(record)) {
 }
 const isDirty = record => signature(record) !== record.saved;
 const valueOf = (record, locale, field) => record.values[locale].get(field) ?? record.defaults[locale].get(field) ?? '';
+const savedValueOf = (record, locale, field) => record.kind === 'fields'
+  ? record.savedContent[locale].fields.find(item => item.id === field)?.text
+  : getPath(record.savedContent[locale], field);
 const isChanged = (record, locale, field) => record.kind === 'fields'
   ? record.values[locale].has(field)
   : plain(record.values[locale].get(field)) !== plain(record.defaults[locale].get(field));
@@ -152,13 +156,9 @@ function itemChanges(item) {
     const media = item.field.split('.')[1];
     return { changed: Boolean(record.media[media] || record.mediaChanges[media]), unsaved: Boolean(record.mediaChanges[media]) };
   }
-  const { savedContent } = record;
-  const savedValue = locale => record.kind === 'fields'
-    ? savedContent[locale].fields.find(field => field.id === item.field)?.text
-    : getPath(savedContent[locale], item.field);
   return {
     changed: Object.keys(locales).some(locale => isChanged(record, locale, item.field)),
-    unsaved: Object.keys(locales).some(locale => plain(record.values[locale].get(item.field)) !== plain(savedValue(locale))),
+    unsaved: Object.keys(locales).some(locale => plain(record.values[locale].get(item.field)) !== plain(savedValueOf(record, locale, item.field))),
   };
 }
 
@@ -174,13 +174,22 @@ function updateStates() {
   }
   const page = config.pages.find(item => item.id === current.page);
   if (page && pageEntries(page).length) status.textContent = notice ?? describePage(page);
+  const dirty = page ? pageEntries(page).some(isDirty) : false;
+  save.disabled = busy || !dirty;
   for (const box of fields.querySelectorAll('[data-item]')) {
     const item = current.section?.items[Number(box.dataset.item)];
     const state = item && itemChanges(item);
     box.querySelector('.cms-field-state').textContent = state?.unsaved ? 'Not saved' : state?.changed ? 'Changed' : '';
+    const record = item && entries.get(item.entry);
+    for (const input of box.querySelectorAll('.compact-editor input, .compact-editor textarea')) {
+      if (!record) continue;
+      const locale = input.name;
+      input.dispatchEvent(new CustomEvent('compact:saved', {
+        detail: savedValueOf(record, locale, item.field) ?? record.defaults[locale].get(item.field) ?? '',
+      }));
+    }
+    for (const button of box.querySelectorAll('.compact-save')) button.disabled = save.disabled;
   }
-  const dirty = page ? pageEntries(page).some(isDirty) : false;
-  save.disabled = busy || !dirty;
 }
 
 function setActive(index) {
@@ -221,23 +230,34 @@ function renderMarks(section) {
   }));
 }
 
-function textField(record, item, locale) {
+function textField(record, item, locale, number) {
   const multiline = item.multiline || item.limit > 200 && valueOf(record, locale, item.field).length > 70;
-  const input = el(multiline ? 'textarea' : 'input', { name: locale, maxlength: item.limit, lang: locale, ...(multiline ? { rows: 3 } : {}),
-    ...(item.kind === 'path' ? { inputmode: 'url', autocapitalize: 'off', spellcheck: 'false' } : {}) });
-  input.value = valueOf(record, locale, item.field);
+  const { field, input, cancel, save } = compactField({
+    id: `cms-text-${number}-${locale}`,
+    name: locale,
+    label: locales[locale],
+    value: valueOf(record, locale, item.field),
+    maxLength: item.limit,
+    multiline,
+    lang: locale,
+    hint: `${item.label} · up to ${item.limit} characters`,
+  });
+  if (multiline) input.rows = 3;
+  if (item.kind === 'path') {
+    input.inputMode = 'url';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+  }
   input.readOnly = !canEdit;
+  cancel.hidden = save.hidden = !canEdit;
   const original = el('p', { className: 'cms-original' });
   const showOriginal = () => {
     const changed = isChanged(record, locale, item.field);
     original.replaceChildren(...(changed ? [
       el('span', {}, `Website text: “${record.defaults[locale].get(item.field) ?? ''}”`),
       canEdit ? el('button', { type: 'button', onClick: () => {
-        notice = null;
-        setValue(record, locale, item.field, record.defaults[locale].get(item.field) ?? '');
-        input.value = valueOf(record, locale, item.field);
-        showOriginal();
-        updateStates();
+        input.value = record.defaults[locale].get(item.field) ?? '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         input.focus();
       } }, 'Use website text') : null,
     ] : []));
@@ -252,11 +272,12 @@ function textField(record, item, locale) {
   input.addEventListener('change', () => {
     if (record.kind === 'fields' && !plain(input.value)) {
       input.value = valueOf(record, locale, item.field);
-      showOriginal();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
   showOriginal();
-  return el('div', { className: 'field' }, el('label', {}, el('span', {}, locales[locale]), input), original);
+  field.append(original);
+  return field;
 }
 
 async function uploadMedia(entry, kind, file) {
@@ -347,7 +368,7 @@ function renderSection(page, section) {
       el('p', { className: 'cms-field-state', 'aria-live': 'polite' }),
       item.box ? null : el('p', { className: 'field-help' }, 'Not in the picture: it is further along a moving band or a slider.'),
       item.kind === 'path' ? el('p', { className: 'field-help' }, 'A page on this website, such as /contact/ or /da/contact/.') : null,
-      ...(media ? mediaField(record, item) : Object.keys(locales).map(locale => textField(record, item, locale))));
+      ...(media ? mediaField(record, item) : Object.keys(locales).map(locale => textField(record, item, locale, index + 1))));
     box.addEventListener('focusin', () => { focused = index; setActive(); });
     box.addEventListener('focusout', event => { if (!box.contains(event.relatedTarget)) { focused = null; setActive(); } });
     if (canHover) {

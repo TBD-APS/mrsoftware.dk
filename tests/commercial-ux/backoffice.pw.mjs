@@ -175,6 +175,11 @@ test('CMS loads a part opened while another page loads and keeps a text changed 
   await expect(checks.getByLabel('English')).toHaveValue('Site checks');
   await expect(checks.locator('.cms-field-state')).toHaveText('Not saved');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+
+  // The compact field cancels to the text that was sent, even when typing continued during save.
+  await checks.getByLabel('English').press('Escape');
+  await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 });
 
 test('CMS confirms a draft save after leaving the section for its overview', async ({ app, page }) => {
