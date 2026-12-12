@@ -9,3 +9,23 @@
 .file-detail p a{display:flex;align-items:center;min-height:24px;color:inherit;text-decoration:none;overflow-wrap:anywhere}.file-detail p a:hover{text-decoration:underline}
 .search-slot[data-active="true"]{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:#f8faff}.search-slot .file-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.code-panel[data-searching="true"] .code-grid{grid-template-columns:minmax(0,1fr)}.search-slot .code-browser{border-top:0;padding-top:0}
 @media(max-width:760px){.code-toolbar{grid-template-columns:minmax(0,.85fr) minmax(0,1.2fr);gap:10px}.code-toolbar label{min-width:0}}
+
+.error-panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:24px;align-items:start}
+.error-panel .panel-header h2{font-size:18px}
+.error-count{margin:15px 0 4px;font-size:36px;font-weight:600;line-height:1.2;font-variant-numeric:tabular-nums}
+.error-count[data-unverified]{font-size:23px}
+.error-coverage,.error-time{margin:6px 0 0;color:var(--muted)}
+.error-time{font-size:12px}
+.error-filters{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.error-filters select{width:100%;min-height:44px;padding-right:8px}
+.error-list{padding:0;margin:16px 0 0;list-style:none}
+.error-issues{margin-top:10px}
+.error-issues summary{padding:12px 0;min-height:44px;cursor:pointer;color:var(--blue)}
+.error-issues summary:focus-visible{outline:3px solid #759bf0;outline-offset:4px}
+.issue-list{columns:8em;column-gap:16px}
+.issue-list a{min-height:44px}
+.pattern-list li{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pattern-list li span,.pattern-list time{color:var(--muted);font-size:12px}
+.test-notice{color:var(--muted);font-weight:600}
+@media(max-width:760px){.error-panels{grid-template-columns:minmax(0,1fr);gap:16px}.error-panel .panel-header h2{font-size:15px}.error-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:450px){.error-filters{grid-template-columns:1fr}}

@@ -7,12 +7,25 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SnapshotConfigurationError, snapshotInput, unpackSnapshot } from '../tools/dashboard-snapshot.mjs';
+import { SnapshotConfigurationError, readErrorSnapshot, snapshotInput, unpackSnapshot } from '../tools/dashboard-snapshot.mjs';
 
 const value = { data: { snapshotAt: 'synthetic', projects: [{ completed: 1, remaining: 2 }], portfolio: { completed: 1, remaining: 2 } }, graphs: { repositories: [{ id: 'synthetic' }] } };
 const json = JSON.stringify(value);
 const archive = gzipSync(json).toString('base64');
 const digest = createHash('sha256').update(json).digest('hex');
+
+test('the production archive and build input reject a synthetic error snapshot', async () => {
+  const parent = await mkdtemp(join(tmpdir(), 'error-snapshot-test-'));
+  try {
+    const errors = { kind: 'synthetic', version: 1 };
+    const json = JSON.stringify({ ...value, errors });
+    const archive = gzipSync(json).toString('base64');
+    const digest = createHash('sha256').update(json).digest('hex');
+    await writeFile(join(parent, 'errors.json'), JSON.stringify(errors));
+    await assert.rejects(readErrorSnapshot(parent), /Synthetic error snapshots/);
+    await assert.rejects(unpackSnapshot({ archive, digest, parent }), /Private dashboard snapshot/);
+  } finally { await rm(parent, { recursive: true, force: true }); }
+});
 
 test('materializes only the approved private snapshot with private file modes', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'snapshot-test-'));
@@ -44,6 +57,7 @@ test('CLI packs and reassembles multiple secret parts without logging their cont
     const data = { ...value.data, syntheticPadding: randomBytes(60000).toString('hex') };
     await writeFile(join(source, 'data.json'), JSON.stringify(data));
     await writeFile(join(source, 'graphs.json'), JSON.stringify(value.graphs));
+    await writeFile(join(source, 'errors.json'), JSON.stringify({ version: 1, kind: 'reviewed', linear: { state: 'denied', detail: 'synthetic provider detail' } }));
     const output = join(root, 'archive');
     const packed = spawnSync(process.execPath, ['tools/dashboard-snapshot.mjs', 'pack', source, output], { encoding: 'utf8' });
     assert.equal(packed.status, 0, packed.stderr); assert.ok(!packed.stdout.includes(data.syntheticPadding));
@@ -56,6 +70,9 @@ test('CLI packs and reassembles multiple secret parts without logging their cont
     assert.equal(unpacked.status, 0, unpacked.stderr);
     const dir = (await readFile(githubEnv, 'utf8')).trim().slice('DASHBOARD_SNAPSHOT_DIR='.length);
     assert.deepEqual(JSON.parse(await readFile(join(dir, 'data.json'), 'utf8')), data);
+    const errors = JSON.parse(await readFile(join(dir, 'errors.json'), 'utf8'));
+    assert.deepEqual(errors.linear, { state: 'denied', capturedAt: null, scope: null });
+    assert.equal(errors.azure.state, 'missing');
     delete env.MR_SOFTWARE_DASHBOARD_SNAPSHOT_1;
     assert.notEqual(spawnSync(process.execPath, ['tools/dashboard-snapshot.mjs', 'unpack'], { env }).status, 0);
     const unsafe = spawnSync(process.execPath, ['tools/dashboard-snapshot.mjs', 'pack', source, '.local/unsafe-archive'], { encoding: 'utf8' });

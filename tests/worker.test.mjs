@@ -19,7 +19,7 @@ const page = { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' };
 test('Private content requires both the dashboard host and a valid Authy sign-in', async () => {
   const valid = await testToken();
   for (const host of ['mrsoftware.dk', 'mrsoftware.rasmusvm6.workers.dev', 'preview-mrsoftware.rasmusvm6.workers.dev']) {
-    for (const path of ['/_development/', '/_development/data.js', '/_development/graphs.js']) assert.equal((await request(host, path, valid)).status, 404);
+    for (const path of ['/_development/', '/_development/data.js', '/_development/graphs.js', '/_development/errors.html', '/_development/errors.json']) assert.equal((await request(host, path, valid)).status, 404);
   }
   const parts = valid.split('.');
   parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);
@@ -57,6 +57,22 @@ test('Private routes do not list files, accept writes or expose unknown objects'
 
 test('Company pages use the existing public asset binding', async () => {
   assert.equal(await (await request('mrsoftware.dk', '/privacy-policy/')).text(), 'Public homepage');
+});
+
+test('The error overview uses the same dashboard read access and private responses', async () => {
+  const unauthenticated = await visit('/?development=errors', page);
+  assert.equal(unauthenticated.status, 303);
+  assert.equal(unauthenticated.headers.get('Location'), '/auth/sign-in?return=%2F%3Fdevelopment%3Derrors');
+  assert.equal((await visit('/_development/errors.json')).status, 401);
+  const headers = signedIn(await testToken());
+  const response = await visit('/_development/errors.json', headers);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const data = await response.json();
+  assert.equal(data.linear.state, 'missing');
+  assert.equal(data.azure.state, 'missing');
+  assert.equal((await visit('/_development/errors.json', headers, { method: 'POST' })).status, 405);
+  assert.equal(await (await visit('/_development/errors.json', headers, { method: 'HEAD' })).text(), '');
 });
 
 test('Every page on the dashboard host needs an Authy sign-in; other hosts are untouched', async () => {

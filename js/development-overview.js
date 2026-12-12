@@ -16,7 +16,8 @@
     var views = {
       tasks: { label: 'Task progress', source: origin + '/' },
       'mr-saasy': { label: 'MR SAASy', source: origin + '/?view=code' },
-      tradey: { label: 'Tradey', source: origin + '/?view=code&repo=tradey' }
+      tradey: { label: 'Tradey', source: origin + '/?view=code&repo=tradey' },
+      errors: { label: 'Fejloversigt', source: origin + '/errors.html', lang: 'da' }
     };
     var requested = new URL(window.location.href).searchParams.get('development');
     var selected = Object.hasOwn(views, requested) ? requested : 'tasks';
@@ -41,15 +42,19 @@
     var nav = element('nav', '', { id: 'development-views', 'aria-label': 'Development views' });
     Object.entries(views).forEach(function (entry) {
       var link = element('a', entry[1].label, { href: address(entry[0]) });
+      if (entry[1].lang) link.lang = entry[1].lang;
       if (entry[0] === selected) link.setAttribute('aria-current', 'page');
       nav.append(link);
     });
     section.append(nav);
-    section.append(element('p', 'Tasks and code connections across MR Software.', { id: 'development-description', class: 'development-help' }));
+    section.append(element('p', 'Tasks, code connections and production errors across MR Software.', { id: 'development-description', class: 'development-help' }));
     var heading = element('h2', '', { id: 'development-view-title' });
+    if (view.lang) heading.lang = view.lang;
     heading.append(element('a', view.label, { href: address(selected) }));
     section.append(heading);
-    section.append(element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + ' — MR Software overview', 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' }));
+    var frame = element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + (view.lang === 'da' ? ' — MR Software-oversigt' : ' — MR Software overview'), 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' });
+    if (view.lang) frame.lang = view.lang;
+    section.append(frame);
 
     // Keep the existing company information below the overview, with one main heading.
     var companyHeading = main.querySelector('h1');

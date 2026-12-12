@@ -7,15 +7,22 @@ import { dashboardEnv, sessionCookie, testToken, verifyTestAccess } from '../tes
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
-export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot } = {}) {
+export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot, syntheticErrors } = {}) {
   const root = path.resolve(publicRoot ?? fileURLToPath(new URL('../', import.meta.url))) + path.sep;
   const snapshotDir = process.env.DASHBOARD_SNAPSHOT_DIR;
   const data = snapshotDir ? JSON.parse(await readFile(path.join(snapshotDir, 'data.json'), 'utf8')) : sampleData;
   const graphs = snapshotDir ? JSON.parse(await readFile(path.join(snapshotDir, 'graphs.json'), 'utf8')) : sampleGraphs;
-  const files = Object.fromEntries(await Promise.all(['index.html', 'app.js', 'code-graph.js', 'styles.css'].map(async name => [name, await readFile(path.join(root, 'dashboard', name), 'utf8')])));
+  // errors.html and errors.js are optional so an older baseline checkout (e.g. the SEO base) still starts.
+  const optional = new Set(['errors.html', 'errors.js']);
+  const files = Object.fromEntries((await Promise.all(['index.html', 'app.js', 'code-graph.js', 'styles.css', 'errors.html', 'errors.js'].map(async name => {
+    try { return [name, await readFile(path.join(root, 'dashboard', name), 'utf8')]; }
+    catch (error) { if (optional.has(name) && error.code === 'ENOENT') return null; throw error; }
+  }))).filter(Boolean));
   files['data.js'] = 'window.MR_SOFTWARE_DATA = ' + JSON.stringify(data) + ';';
   files['graphs.js'] = 'window.MR_SOFTWARE_GRAPHS = ' + JSON.stringify(graphs) + ';';
-  const handle = createDashboardHandler({ files, verifyAccess: verifyTestAccess });
+  // Synthetic error data is only accepted on a loopback listener; elsewhere it fails closed.
+  const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
+  const handle = createDashboardHandler({ files, verifyAccess: verifyTestAccess, errors: syntheticErrors, allowSyntheticErrors: loopback });
   const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.avif': 'image/avif', '.webp': 'image/webp', '.png': 'image/png', '.mp4': 'video/mp4', '.pdf': 'application/pdf', '.csv': 'text/csv; charset=utf-8', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
   const server = createServer(async (request, response) => {
     let url = new URL('/not-found', 'http://localhost');

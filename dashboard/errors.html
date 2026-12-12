@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Fejloversigt · MR Software</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="errors.js" defer></script>
+</head>
+<body>
+  <main class="error-overview">
+    <div class="page-heading">
+      <div><h1>Fejloversigt</h1><p class="intro">Følg kendte fejl i Linear og nye fejlmønstre i drift.</p></div>
+    </div>
+    <p class="test-notice" id="test-notice" hidden>Syntetiske testdata</p>
+    <div class="error-panels">
+      <section class="panel error-panel" aria-labelledby="linear-heading">
+        <div class="panel-header"><div><h2 id="linear-heading">Bekræftede åbne fejl</h2><p>Linear</p></div></div>
+        <div class="error-count" data-unverified id="linear-count" aria-live="polite">Ikke verificeret</div>
+        <p class="error-coverage" id="linear-coverage">Dækning ukendt. Der er ingen godkendt opgørelse over bekræftede sager.</p>
+        <p class="error-time" id="linear-time">Datakildens tidspunkt er ukendt.</p>
+        <details class="error-issues" id="linear-details" hidden>
+          <summary>Se åbne fejlsager</summary>
+          <ul class="error-list issue-list" id="linear-issues" aria-label="Åbne fejlsager"></ul>
+        </details>
+      </section>
+      <section class="panel error-panel" aria-labelledby="azure-heading">
+        <div class="panel-header"><div><h2 id="azure-heading">Nye fejlmønstre i produktion</h2><p>Azure · The Room og Workslip</p></div></div>
+        <div class="error-count" data-unverified id="azure-count" aria-live="polite">Ikke verificeret</div>
+        <p class="error-coverage" id="azure-coverage">Dækning ukendt. Der er ingen godkendt opgørelse over fejlmønstre.</p>
+        <p class="error-time" id="azure-time">Datakildens tidspunkt er ukendt.</p>
+        <div class="filters error-filters">
+          <label>Periode<select id="error-window"><option value="1">Seneste døgn</option><option value="7">Seneste uge</option></select></label>
+          <label>App<select id="error-app"><option value="all">Begge pilotapps</option><option value="the-room">The Room</option><option value="workslip">Workslip</option></select></label>
+          <label>Sværhedsgrad<select id="error-severity"><option value="all">Alle niveauer</option><option value="warning">Advarsel</option><option value="error">Fejl</option><option value="critical">Kritisk</option></select></label>
+        </div>
+        <ul class="error-list pattern-list" id="azure-patterns" aria-label="Grupperede fejlmønstre" hidden></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

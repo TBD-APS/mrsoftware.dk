@@ -9,7 +9,7 @@ import { withStoredEditorialHome } from './cms/editorial-home.mjs';
 
 if (snapshot.kind !== 'private-snapshot') throw new Error('Prepare the private dashboard snapshot before deployment');
 const verifySignIn = dashboardVerifier();
-const dashboard = createDashboardHandler({ files: snapshot.files, verifyAccess: verifySignIn });
+const dashboard = createDashboardHandler({ files: snapshot.files, verifyAccess: verifySignIn, errors: snapshot.errors });
 const website = withStoredEditorialHome(withWebsiteEntry(dashboard));
 // dashboard.mrsoftware.dk is signed in through Authy before any other route answers.
 export default { fetch: withDashboardSignIn(withAppVersions(withAppVersion(withElevenLabsWebhook(website))), verifySignIn) };

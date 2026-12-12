@@ -10,7 +10,9 @@ test('the audit server serves selected base assets and the real public crawler r
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(root, 'dashboard'));
   await mkdir(path.join(root, 'data'));
-  for (const name of ['index.html', 'app.js', 'code-graph.js', 'styles.css']) await writeFile(path.join(root, 'dashboard', name), 'test-only dashboard');
+  for (const name of ['index.html', 'app.js', 'code-graph.js', 'styles.css', 'errors.html', 'errors.js']) {
+    await writeFile(path.join(root, 'dashboard', name), 'test-only dashboard');
+  }
   await writeFile(path.join(root, 'index.html'), '<h1>Base public assets</h1>');
   await writeFile(path.join(root, 'data/links.json'), JSON.stringify({ places: [{ href: '/' }, { href: '/demos/' }] }));
   const site = await startSite({ publicRoot: root });
