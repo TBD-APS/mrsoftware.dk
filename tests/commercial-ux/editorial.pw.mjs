@@ -363,7 +363,7 @@ test('every homepage field can be edited bilingually and published from the live
   const content = {};
 
   for (const language of ['da', 'en']) {
-    if (language === 'en') await page.getByLabel('Sprog').selectOption('en');
+    if (language === 'en') await page.getByLabel('Sprog', { exact: true }).selectOption('en');
     await expect(frame.locator('html')).toHaveAttribute('data-preview-locale', language);
     await expect(frame.locator('[data-inline-field]').first()).toBeVisible();
     const actualIds = await frame.locator('[data-inline-field]').evaluateAll(nodes =>
