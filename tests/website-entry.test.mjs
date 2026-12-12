@@ -24,6 +24,7 @@ test('company entry redirects keep only valid public product/package context and
   const route = (pathname, host = 'mrsoftware.dk', method = 'GET') => module.publicCommercialEntry(new Request(`https://${host}${pathname}`, { method }));
   for (const [from, to] of [
     ['/demos/', '/'], ['/demos/workslip/', '/workslip/jobs/ws-1042/'], ['/demos/tradey/', '/tradey/offers/offer-1048/'], ['/demos/shippy/', '/shippy/shipments/shp-2048/'],
+    ['/demos/workslip/install/', '/workslip/install/'], ['/demos/tradey/install/', '/tradey/install/'], ['/demos/shippy/install/', '/shippy/install/'],
     ['/pricing/', '/pricing/'], ['/pricing/workslip/', '/pricing/?product=workslip'],
     ['/pricing/?product=workslip&package=workslip-core&return=https://wrong.example.test', '/pricing/?product=workslip&package=workslip-core'],
     ['/pricing/?product=tradey&package=workslip-core', '/pricing/?product=tradey'], ['/pricing/?product=unknown&package=unknown', '/pricing/'],
