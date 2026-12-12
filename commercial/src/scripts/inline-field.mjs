@@ -2,7 +2,7 @@
 // value, written as plain text: the value is the input, so there is no box to
 // type into. Hovering tints the value, editing underlines it, and an empty value
 // shows "-". Cancel and Save appear under the value only while it differs from
-// what is saved. Escape cancels; Enter (or Cmd/Ctrl+Enter in longer text) saves
+// what is saved. Escape cancels a change; Enter (or Cmd/Ctrl+Enter in longer text) saves
 // by submitting the surrounding form, so every caller keeps its own save flow.
 // Dispatch `inline:saved` on the input after a successful save to make the
 // current value (or `event.detail`) the point Cancel returns to.
@@ -22,6 +22,16 @@ export function autoGrow(textarea) {
   textarea.addEventListener('input', fit);
   textarea.addEventListener('focus', fit);
   requestAnimationFrame(fit);
+  // Refit when the textarea is attached, shown or given a new width: a field
+  // drawn while detached or hidden would otherwise keep a one-row height.
+  if (typeof ResizeObserver !== 'undefined') {
+    let width = -1;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === width) return;
+      width = entry.contentRect.width;
+      fit();
+    }).observe(textarea);
+  }
   return textarea;
 }
 
@@ -65,8 +75,9 @@ export function inlineField({ id, name, label, value = '', maxLength, multiline 
   input.name = name ?? id;
   if (lang) input.lang = lang;
   if (maxLength) input.maxLength = maxLength;
-  input.value = value;
-  input.dataset.savedValue = value;
+  const initial = value ?? '';
+  input.value = initial;
+  input.dataset.savedValue = initial;
   if (multiline) input.rows = 1;
   inlineInput(input, { placeholder });
 
@@ -115,7 +126,8 @@ export function inlineField({ id, name, label, value = '', maxLength, multiline 
     input.focus();
   });
   input.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); cancel.click(); }
+    // An unchanged field leaves Escape to the page, such as a dialog that closes on it.
+    if (event.key === 'Escape' && !event.isComposing && field.dataset.dirty === 'true') { event.preventDefault(); cancel.click(); }
     if (event.key === 'Enter' && multiline && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault();
       save.click();
