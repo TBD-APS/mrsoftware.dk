@@ -1,6 +1,7 @@
 import schema from '../vendor/boney/cms-v1/schema.json' with { type: 'json' };
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { object, operations } from './editorial-operations.mjs';
+import { editorialTargetLocales } from './editorial-locale-drafts.mjs';
 
 export const editorialMcpPath = '/mcp/cms';
 export const editorialMcpMetadataPath = '/.well-known/oauth-protected-resource' + editorialMcpPath;
@@ -39,7 +40,10 @@ const tools = Array.from(operations, ([operation, { permission, schema: definiti
         required: base.required.filter(key => key !== 'idempotencyKey'),
         properties: {
           ...base.properties,
-          ...(operation === 'draft' && { content: draftContent }),
+          ...(operation === 'draft' && {
+            content: draftContent,
+            translationLocales: { type: 'array', uniqueItems: true, items: { enum: editorialTargetLocales.map(item => item.locale) } },
+          }),
           confirmationToken: { type: 'string', maxLength: 80 },
         },
       }),

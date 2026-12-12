@@ -143,12 +143,12 @@ export function withDraftMedia(store, subject, idempotencyKey, changes) {
       parentMedia = findEditorialRevision(state, state?.draft)?.media;
       return state;
     },
-    async compareExchange(document, version, next) {
+    async compareExchange(document, version, next, translation) {
       const media = Object.fromEntries(Object.entries({ ...parentMedia, ...changes }).filter(([, value]) => value !== null));
       const draft = findEditorialRevision(next, next.draft);
       if (Object.keys(media).length) draft.media = media;
       if (mediaFingerprint !== null) next.receipts.at(-1).mediaFingerprint = mediaFingerprint;
-      return store.compareExchange(document, version, next);
+      return store.compareExchange(document, version, next, translation);
     },
   };
 }

@@ -32,6 +32,7 @@ import '../../../../styles/backoffice.css';
       <select id="preview-locale" aria-label="Sprog">
         <option value="da">Dansk</option>
         <option value="en">English</option>
+        <optgroup id="preview-language-drafts" label="Oversættelseskladder" hidden></optgroup>
       </select>
       <p id="preview-status" role="status">Henter forhåndsvisning…</p>
       <button id="preview-edit" class="button secondary" type="button" hidden disabled>Redigér</button>
@@ -42,6 +43,17 @@ import '../../../../styles/backoffice.css';
       </div>
       <button id="preview-publish" class="button primary" type="button" hidden disabled>Udgiv</button>
     </header>
+    <details id="preview-languages" class="preview-languages" hidden>
+      <summary id="preview-language-selection">Sprog til denne side</summary>
+      <div class="language-controls">
+        <label for="preview-language-search">Find sprog</label>
+        <input id="preview-language-search" type="search" />
+        <button id="preview-language-all" class="button secondary" type="button">Vælg alle</button>
+        <button id="preview-language-none" class="button secondary" type="button">Fjern alle</button>
+      </div>
+      <div id="preview-language-targets" class="language-targets" role="group" aria-label="Målsprog"></div>
+    </details>
+    <p id="preview-translation-progress" class="translation-progress" role="status" hidden></p>
     <p id="preview-edit-note" hidden>Klik på et markeret felt på siden for at redigere det.</p>
     <p id="preview-error" class="preview-error" role="alert" hidden></p>
     <iframe id="preview-frame" title="Forhåndsvisning af mrsoftware.dk" sandbox="allow-same-origin" hidden></iframe>
@@ -68,6 +80,13 @@ import '../../../../styles/backoffice.css';
   #preview-status { margin-inline-start: auto; font-size: .875rem; color: var(--muted); }
   #preview-edit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   #preview-edit-note { padding: 8px clamp(12px, 3vw, 30px); background: var(--paper-raised); color: var(--muted); font-size: .875rem; }
+  .preview-languages, .translation-progress { padding: 8px clamp(12px, 3vw, 30px); background: var(--paper-raised); border-bottom: 1px solid var(--line); font-size: .875rem; }
+  .preview-languages summary { cursor: pointer; min-height: 34px; padding-block: 4px; }
+  .language-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 4px 12px; }
+  .language-controls input { max-width: 100%; }
+  .language-targets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 4px 14px; max-height: 15rem; overflow: auto; }
+  .language-targets :global(label) { display: flex; align-items: center; gap: 8px; min-height: 34px; cursor: pointer; }
+  .translation-progress { color: var(--muted); }
   @media (max-width: 600px) {
     .preview-toolbar { gap: 6px 8px; }
     .preview-toolbar button { padding-inline: 10px; }

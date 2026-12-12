@@ -7,8 +7,9 @@ import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
 import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
-import { queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
+import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
+import { acceptLocaleDraftReply, dispatchLocaleDrafts, localeDraftOverview, localeQueueHasWork, prepareLocaleDrafts, validatedTargetLocales } from './editorial-locale-drafts.mjs';
 
 export const operations = new Map([
   ['read', { permission: 'read', schema: 'read', description: 'Read the editorial version and history. Use home-page or workslip-page to discover the editable text fields and bundled copy.' }],
@@ -17,7 +18,7 @@ export const operations = new Map([
   ['translation-start', { permission: 'edit', schema: 'translate', queue: true, description: 'Queue an Argos suggestion for the exact document version and client-generated job ID.' }],
   ['translation-status', { permission: 'edit', readOnly: true, queue: true, description: 'Read your queued translation’s status without changing the draft.' }],
   ['translation-collect', { permission: 'edit', queue: true, description: 'Advance pending queue processing and return your suggestion, without editing the draft or publishing.' }],
-  ['draft', { permission: 'edit', schema: 'draft', description: 'Save localized content as an immutable draft. For a fields entry, send the complete list of text overrides per language, including any overrides that should be kept.' }],
+  ['draft', { permission: 'edit', schema: 'draft', description: 'Save localized content as an immutable draft. For a fields entry, send the complete list of text overrides per language. When Argos is enabled, translationLocales selects the additional drafts generated from the Danish text.' }],
   ['approve', { permission: 'publish', schema: 'revisionChange', description: 'Approve the exact current draft revision.' }],
   ['publish', { permission: 'publish', schema: 'revisionChange', description: 'Activate the exact approved revision.' }],
   ['rollback', { permission: 'publish', schema: 'rollback', description: 'Activate an earlier published revision with a reason.' }],
@@ -39,8 +40,8 @@ export const canTranslateEditorial = (env, permissions) =>
   env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') &&
   Boolean(env.CMS_TRANSLATION_ORIGIN && env.CMS_TRANSLATION_TOKEN);
 
-export const canQueueEditorial = (env, permissions) =>
-  env.CMS_AUTHORING_ENABLED === 'true' && permissions.includes('edit') && queueTranslationConfigured(env);
+const queueEnabled = env => env.CMS_AUTHORING_ENABLED === 'true' && queueTranslationConfigured(env);
+export const canQueueEditorial = (env, permissions) => permissions.includes('edit') && queueEnabled(env);
 
 async function translationInput(env, cms, grant, input) {
   const { entry } = input.document ?? {};
@@ -75,21 +76,53 @@ async function suggestTranslation(env, store, cms, grant, input) {
   return { version, locale, fields };
 }
 
-function withDraftFields(store, assets) {
+function withDraftFields(store, env, { subject, key, targets, localized }) {
+  const fingerprint = targets === undefined ? null : JSON.stringify(targets);
   return {
-    read: store.read,
+    async read(document) {
+      const state = await store.read(document);
+      const receipt = state?.receipts.find(item => item.actor === subject && item.key === key);
+      if (receipt && (receipt.localeFingerprint ?? null) !== fingerprint) throw new CmsError('idempotency_key_reused');
+      return state;
+    },
     async compareExchange(document, version, next) {
+      const draft = findEditorialRevision(next, next.draft);
+      let fields = {};
       if (Object.hasOwn(editorialPages, document.entry)) {
-        const { fields } = await readFieldCatalogue(assets, document.entry);
-        const { content } = findEditorialRevision(next, next.draft);
-        for (const [locale, block] of Object.entries(content)) {
+        ({ fields } = await readFieldCatalogue(env.ASSETS, document.entry));
+        for (const [locale, block] of Object.entries(draft.content)) {
           const known = new Set(fields[locale].map(field => field.id));
           if (block?.fields.some(field => !known.has(field.id))) throw new CmsError('invalid_content');
         }
       }
-      return store.compareExchange(document, version, next);
+      if (fingerprint !== null) next.receipts.at(-1).localeFingerprint = fingerprint;
+      const translation = localized && Object.hasOwn(editorialEntries, document.entry)
+        ? await prepareLocaleDrafts(env, document.entry, draft, fields.da, targets) : undefined;
+      return store.compareExchange(document, version, next, translation);
     },
   };
+}
+
+function editorialTranslationJobs(env, store, subject) {
+  return translationJobs(env, { subject,
+    async readVersion(entry) { return (await store.read({ scope: editorialScope, entry }))?.version ?? null; },
+    async validateResult(entry, expectedVersion, locale, fields) {
+      if (!Object.hasOwn(editorialEntries, entry)) return false;
+      const catalogue = Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields : {};
+      return validateEditorialTranslation({ document: { scope: editorialScope, entry }, expectedVersion, sourceLocale: locale, fields }, editorialTextLimits(editorialEntries[entry], catalogue[locale]));
+    },
+    acceptLocaleReply: reply => acceptLocaleDraftReply(env, reply),
+  });
+}
+
+export async function maintainEditorialTranslations(env) {
+  if (!queueEnabled(env) || !await localeQueueHasWork(env)) return;
+  const transport = createArgosQueue(env);
+  const jobs = editorialTranslationJobs(env, createD1EditorialStore(env.EDITORIAL_CMS));
+  for (let count = 0; count < 10; count++) {
+    if (!await jobs.processReply(transport)) break;
+  }
+  await dispatchLocaleDrafts(env, transport);
 }
 
 export function editorialOperations(env, { subject, issuer, audience, origin, permissions }) {
@@ -100,6 +133,13 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
   const cms = createHomeEditorialCms(store, isEnabled);
   const grant = () => ({ subject, scope: editorialScope, permissions });
   const confirmation = createConfirmation(env.CMS_CONFIRMATION_KEY, [origin, issuer, audience, subject]);
+  const localized = canQueueEditorial(env, permissions);
+  const validateTargets = (entry, targets) => {
+    if (targets === undefined) return undefined;
+    if (!localized) throw new CmsError('feature_disabled');
+    if (!Object.hasOwn(editorialEntries, entry)) throw new CmsError('unknown_entry');
+    return validatedTargetLocales(targets);
+  };
 
   return async (transport, action, input) => {
     const operation = operations.get(action);
@@ -107,15 +147,8 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     if (!permissions.includes(operation.permission)) throw new CmsError('forbidden');
     if (!object(input)) throw new CmsError('invalid_request');
     if (operation.queue) {
-      if (!canQueueEditorial(env, permissions)) throw new CmsError('feature_disabled');
-      const jobs = translationJobs(env, { subject,
-        async readVersion(entry) { return (await store.read({ scope: editorialScope, entry }))?.version ?? null; },
-        async validateResult(entry, expectedVersion, locale, fields) {
-          if (!Object.hasOwn(editorialEntries, entry)) return false;
-          const catalogue = Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields : {};
-          return validateEditorialTranslation({ document: { scope: editorialScope, entry }, expectedVersion, sourceLocale: locale, fields }, editorialTextLimits(editorialEntries[entry], catalogue[locale]));
-        },
-      });
+      if (!localized) throw new CmsError('feature_disabled');
+      const jobs = editorialTranslationJobs(env, store, subject);
       const { confirmationToken, ...args } = input;
       if (!validArgosJobId(args.jobId)) throw new CmsError('invalid_request');
       if (action === 'translation-status') {
@@ -143,30 +176,38 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const call = (engine, args) => transport === 'api'
       ? engine.callApi(action, args, grant)
       : engine.callMcp(`cms_v1_${action}`, args, grant, true);
-    const engine = (storage, key, media) => {
+    const engine = (storage, key, media, targets) => {
       const selected = action === 'draft'
-        ? withDraftFields(withDraftMedia(storage, subject, key, media), env.ASSETS)
+        ? withDraftFields(withDraftMedia(storage, subject, key, media), env, { subject, key, targets, localized })
         : storage;
       return createHomeEditorialCms(action === 'publish' ? withLatestDraftPublication(selected) : selected, isEnabled);
     };
     if (operation.permission === 'read') {
       const result = await call(cms, input);
-      if (action === 'read' && Object.hasOwn(editorialPages, input.document.entry)) {
-        return { ...result, page: await readFieldCatalogue(env.ASSETS, input.document.entry) };
+      if (action === 'read') {
+        const { entry } = input.document;
+        if (Object.hasOwn(editorialPages, entry)) result.page = await readFieldCatalogue(env.ASSETS, entry);
+        if (queueEnabled(env) && Object.hasOwn(editorialEntries, entry)) {
+          result.translationDrafts = await localeDraftOverview(env, entry, result.draft);
+        }
       }
       return result;
     }
     if (transport === 'api' && action === 'draft') {
-      const { media, ...args } = input;
+      const { media, translationLocales, ...args } = input;
+      const targets = validateTargets(args.document?.entry, translationLocales);
       const changes = media === undefined ? undefined : await validateDraftMedia(env.EDITORIAL_CMS_MEDIA, args.document?.entry, media);
-      return call(engine(store, args.idempotencyKey, changes), args);
+      return call(engine(store, args.idempotencyKey, changes, targets), args);
     }
 
     const { confirmationToken, idempotencyKey, ...args } = input;
+    const { translationLocales, ...draftArgs } = args;
+    const targets = action === 'draft' ? validateTargets(args.document?.entry, translationLocales) : undefined;
+    const forwarded = action === 'draft' ? draftArgs : args;
     const intent = { transport, action, args };
     if (Object.hasOwn(input, 'confirmationToken')) {
       await confirmation.verify(intent, confirmationToken);
-      return call(engine(store, idempotencyKey), { ...args, idempotencyKey });
+      return call(engine(store, idempotencyKey, undefined, targets), { ...forwarded, idempotencyKey });
     }
 
     // Run the same business transition against a request-local snapshot to inspect it.
@@ -177,8 +218,8 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const inspection = engine({
       async read(document) { before = await store.read(document); return before; },
       async compareExchange(_document, _version, next) { after = next; return true; },
-    }, key);
-    const result = await call(inspection, { ...args, idempotencyKey: key });
+    }, key, undefined, targets);
+    const result = await call(inspection, { ...forwarded, idempotencyKey: key });
     if (!after) return { recorded: result };
     const published = findEditorialRevision(before, before?.published);
     const proposed = action === 'withdraw' ? null : findEditorialRevision(after, result.revision);
@@ -190,6 +231,7 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
         revision: action === 'draft' ? null : result.revision,
         publishedRevision: before?.published ?? null,
         reason: args.reason ?? null,
+        ...(targets && { translationLocales: targets }),
         ...(published?.media || proposed?.media ? { media: { published: published?.media ?? null, proposed: proposed?.media ?? null } } : {}),
         locales: ['da', 'en'].map(locale => ({ locale, published: published?.content[locale] ?? null, proposed: proposed?.content[locale] ?? null })),
       },

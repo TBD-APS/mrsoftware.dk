@@ -8,7 +8,7 @@ const jobsPerWindow = 12;
 const encoder = new TextEncoder();
 const readSql = 'SELECT * FROM ' + table + ' WHERE job_id = ?';
 
-export function translationJobs(env, { subject, readVersion, validateResult, queue = () => createArgosQueue(env), clock = Date.now }) {
+export function translationJobs(env, { subject, readVersion, validateResult, acceptLocaleReply, queue = () => createArgosQueue(env), clock = Date.now }) {
   const db = () => env.EDITORIAL_CMS.withSession('first-primary');
   function owned(row) {
     if (!row || row.actor !== subject) throw new CmsError('translation_job_not_found');
@@ -22,7 +22,33 @@ export function translationJobs(env, { subject, readVersion, validateResult, que
     const result = row.result ? JSON.parse(row.result) : {};
     return { jobId: row.job_id, status: row.state, version: row.expected_version, locale: row.locale, ...result };
   }
+  async function processReply(transport) {
+    const message = await transport.receive();
+    if (!message) return false;
+    const { reply } = message;
+    if (reply && !(await acceptLocaleReply?.(reply))) {
+      const cx = db();
+      const row = await cx.prepare(readSql).bind(reply.jobId).first();
+      if (row && (row.state === 'queued' || row.state === 'submitting') && row.expires_ms > clock() &&
+          await readVersion(row.entry) === row.expected_version) {
+        let result;
+        if (reply.error) result = { error: 'translation_unavailable' };
+        else {
+          const ids = JSON.parse(row.field_ids);
+          const fields = ids.map((id, i) => ({ id, text: reply.translations[i]?.replace(/\s+/gu, ' ').trim() }));
+          result = ids.length === reply.translations.length && await validateResult(row.entry, row.expected_version, row.locale, fields)
+            ? { fields } : { error: 'invalid_translation' };
+        }
+        await cx.prepare("UPDATE " + table + " SET state=?, result=? WHERE job_id=? AND expires_ms>? AND state IN ('submitting','queued')")
+          .bind(result.error ? 'failed' : 'ready', JSON.stringify(result), row.job_id, clock()).run();
+      }
+    }
+    // Both ledgers persist before acknowledgement and leave terminal results intact on replay.
+    await transport.acknowledge(message);
+    return true;
+  }
   return {
+    processReply,
     async submit({ document, jobId, version, locale, fields, sourceLocale }) {
       const fieldIds = JSON.stringify(fields.map(field => field.id));
       const encoded = encodeArgosJob(jobId, { from: sourceLocale, to: locale, texts: fields.map(field => field.text) });
@@ -54,29 +80,7 @@ export function translationJobs(env, { subject, readVersion, validateResult, que
       const requested = owned(await cx.prepare(readSql).bind(jobId).first());
       const initial = await view(requested);
       if (initial.status === 'ready' || initial.status === 'failed') return initial;
-      const transport = queue();
-      const message = await transport.receive();
-      if (message) {
-        const { reply } = message;
-        const row = reply ? await cx.prepare(readSql).bind(reply.jobId).first() : null;
-        if (row && (row.state === 'queued' || row.state === 'submitting') && row.expires_ms > clock() &&
-            await readVersion(row.entry) === row.expected_version) {
-          let result;
-          if (reply.error) result = { error: 'translation_unavailable' };
-          else {
-            const ids = JSON.parse(row.field_ids);
-            const fields = ids.map((id, i) => ({ id, text: reply.translations[i]?.replace(/\s+/gu, ' ').trim() }));
-            result = ids.length === reply.translations.length && await validateResult(row.entry, row.expected_version, row.locale, fields)
-              ? { fields } : { error: 'invalid_translation' };
-          }
-          // The version is checked again on status reads; no job writes a draft.
-          await cx.prepare("UPDATE " + table + " SET state=?, result=? WHERE job_id=? AND expires_ms>? AND state IN ('submitting','queued')")
-            .bind(result.error ? 'failed' : 'ready', JSON.stringify(result), row.job_id, clock()).run();
-        }
-        // Persist first. A failed delete may redeliver the message; terminal
-        // ledger rows are never overwritten by duplicate replies.
-        await transport.acknowledge(message);
-      }
+      await processReply(queue());
       await cx.prepare('DELETE FROM ' + table + ' WHERE job_id IN (SELECT job_id FROM ' + table + ' WHERE expires_ms < ? LIMIT 10)')
         .bind(clock() - retainedMs).run();
       return view(owned(await cx.prepare(readSql).bind(jobId).first()));

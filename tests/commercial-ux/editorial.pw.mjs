@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { productionCommercial, productionOwner } from '../helpers/production-commercial.mjs';
+import { acceptLocaleDraftReply, dispatchLocaleDrafts } from '../../cms/editorial-locale-drafts.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
 const browserOrigin = workerOrigin;
@@ -19,7 +20,8 @@ const salesOnlySubject = '00000000-0000-4000-8000-0000000000d2';
 
 const test = base.extend({
   translation: [false, { option: true }],
-  cms: async ({ context, translation }, use) => {
+  argos: [false, { option: true }],
+  cms: async ({ context, translation, argos }, use) => {
     const cleanup = [];
     let translationUnavailable = false;
     try {
@@ -28,6 +30,7 @@ const test = base.extend({
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: productionOwner, CMS_CONFIRMATION_KEY: '01'.repeat(32),
           ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
+          ...(argos && { CMS_ARGOS_QUEUE_ENABLED: 'true', CMS_ARGOS_CLIENT_ID: editorSubject, CMS_ARGOS_CLIENT_SECRET: 'fixture' }),
         },
         ...(translation && { outbound: async request => {
           expect(request.url).toBe(`${translationOrigin}/v1/translate`);
@@ -132,7 +135,7 @@ test.describe('translation enabled', () => {
     await expect(heading).toHaveText('Overblik over dagens opgaver');
     expect((await cms.read(document)).draft).toBeNull();
     await page.getByRole('button', { name: 'Oversæt og gem', exact: true }).click();
-    await expect(page.getByLabel('Sprog')).toHaveValue('en');
+    await expect(page.getByLabel('Sprog', { exact: true })).toHaveValue('en');
     await expect(heading).toHaveText('An overview of today’s tasks');
     await expect(page.locator('#preview-status')).toHaveText('Kladde');
     const record = await cms.read(document);
@@ -141,6 +144,38 @@ test.describe('translation enabled', () => {
       en: { kind: 'fields', fields: [{ id: 'use-cases-heading', text: 'An overview of today’s tasks' }] },
     });
     expect(record.publishedRevision).toBeNull();
+  });
+});
+
+test.describe('page translation drafts', () => {
+  test.use({ argos: true });
+
+  test('an editor chooses a target, saves Danish and previews the completed draft', async ({ page, cms }) => {
+    await page.goto(browserOrigin + '/backoffice/cms/live/');
+    await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+    await page.getByText('Sprog til denne side', { exact: false }).click();
+    await expect(page.locator('#preview-language-targets input')).toHaveCount(49);
+    await page.getByLabel('Find sprog').fill('tysk');
+    await page.getByRole('checkbox', { name: 'tysk', exact: true }).check();
+    const hero = page.frameLocator('#preview-frame').locator('#hero-heading > span');
+    await hero.fill('Nyt dansk overblik');
+    await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+    await expect.poll(async () => (await cms.read()).translationDrafts.selected).toEqual(['de']);
+    const env = { EDITORIAL_CMS: await cms.mf.getD1Database('EDITORIAL_CMS') };
+    const messages = [];
+    await dispatchLocaleDrafts(env, { async submit(encoded) {
+      messages.push(JSON.parse(Buffer.from(encoded, 'base64')));
+    } });
+    expect(messages).toHaveLength(1);
+    const [job] = messages;
+    expect(job.request.to).toBe('de');
+    expect(job.request.texts[0]).toBe('Nyt dansk overblik');
+    await acceptLocaleDraftReply(env, { jobId: job.jobId, translations: ['Neue Übersicht', 'Lieferkette', 'Demo anfragen'] });
+    await expect(page.locator('#preview-language-drafts option')).toHaveText('tysk');
+    await page.getByLabel('Sprog', { exact: true }).selectOption('draft:de');
+    await expect(hero).toHaveText('Neue Übersicht');
+    await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
+    expect((await cms.read()).publishedRevision).toBeNull();
   });
 });
 
@@ -160,7 +195,7 @@ test('editor changes text and uploads new media on the homepage preview before s
   await preview.getByRole('button', { name: 'Se video', exact: true }).click();
   await expect(preview.locator('#hero-film')).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/video\//);
   expect((await cms.read()).draft).toBeNull();
-  await page.getByLabel('Sprog').selectOption('en');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
   await expect(heading).toHaveText(original.en.heading);
   await heading.fill('A new view for field teams');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
@@ -238,7 +273,7 @@ test('live preview switches to the Workslip case and keeps a partial translation
   await expect(frame.locator('#results-heading')).toHaveText('Ny Workslip-case fra MCP');
   const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
   await expect(publish).toBeDisabled();
-  await page.getByLabel('Sprog').selectOption('en');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
   await expect(frame.locator('#results-heading')).not.toHaveText('Ny Workslip-case fra MCP');
   await expect(page.locator('#preview-status')).toContainText('ét sprog mangler');
   expect((await cms.read(story)).publishedRevision).toBeNull();
@@ -267,7 +302,7 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
   await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await productHeading.fill('Registrér arbejde undervejs');
-  await page.getByLabel('Sprog').selectOption('en');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
   await expect(productHeading).toContainText('Record work on site');
   await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await productHeading.fill('Capture work at the job site');
