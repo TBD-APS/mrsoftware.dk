@@ -1,0 +1,49 @@
+{
+  "note": "Example data for the operations command center model on /demo/operations/. These are not customer figures; the page says so next to the screen.",
+  "view": { "west": -130, "east": 160, "south": -45, "north": 72 },
+  "kpis": [
+    { "id": "in-motion", "label": "Shipments in motion", "value": 1284, "kind": "number" },
+    { "id": "on-time", "label": "On time this week", "value": 94.6, "kind": "percent" },
+    { "id": "exceptions", "label": "Open exceptions", "value": 7, "kind": "number" },
+    { "id": "avg-delay", "label": "Average delay", "value": "3.2 h", "kind": "text" }
+  ],
+  "nodes": [
+    { "id": "aarhus", "name": "Aarhus", "country": "Denmark", "role": "Headquarters", "coordinates": [10.21, 56.15], "label": "n", "shipments": 412, "onTime": 97.8, "status": "optimal", "lastEvent": "Container EXMU 120044 was loaded at 14:32", "trend": 8 },
+    { "id": "rotterdam", "name": "Rotterdam", "country": "Netherlands", "role": "Gateway", "coordinates": [4.48, 51.92], "label": "w", "shipments": 847, "onTime": 91.2, "status": "critical", "lastEvent": "Two containers held for a customs document", "trend": -6 },
+    { "id": "hamburg", "name": "Hamburg", "country": "Germany", "role": "Hub", "coordinates": [9.99, 53.55], "label": "e", "shipments": 365, "onTime": 96.4, "status": "optimal", "lastEvent": "Rail shuttle to Aarhus departed on time", "trend": 3 },
+    { "id": "shanghai", "name": "Shanghai", "country": "China", "role": "Gateway", "coordinates": [121.47, 31.23], "label": "n", "shipments": 968, "onTime": 95.9, "status": "optimal", "lastEvent": "Vessel ATLANTIC MERMAID departed for Singapore", "trend": 5 },
+    { "id": "singapore", "name": "Singapore", "country": "Singapore", "role": "Hub", "coordinates": [103.82, 1.35], "label": "s", "shipments": 733, "onTime": 88.5, "status": "warning", "lastEvent": "Vessel waiting for a berth, new arrival 18:40", "trend": -3 },
+    { "id": "dubai", "name": "Dubai", "country": "United Arab Emirates", "role": "Hub", "coordinates": [55.14, 25.01], "label": "s", "shipments": 289, "onTime": 95.1, "status": "optimal", "lastEvent": "Feeder from Jebel Ali arrived at 06:15", "trend": 2 },
+    { "id": "los-angeles", "name": "Los Angeles", "country": "United States", "role": "Gateway", "coordinates": [-118.26, 33.73], "label": "w", "shipments": 521, "onTime": 93.7, "status": "optimal", "lastEvent": "Train to Chicago left the terminal at 09:50", "trend": 4 },
+    { "id": "new-york", "name": "New York", "country": "United States", "role": "Gateway", "coordinates": [-74.01, 40.68], "label": "e", "shipments": 456, "onTime": 94.9, "status": "optimal", "lastEvent": "Container EXMU 120187 gated in at 13:05", "trend": 1 },
+    { "id": "santos", "name": "Santos", "country": "Brazil", "role": "Gateway", "coordinates": [-46.31, -23.96], "label": "s", "shipments": 198, "onTime": 89.8, "status": "warning", "lastEvent": "Loading paused for weather, resumes at dawn", "trend": -2 },
+    { "id": "durban", "name": "Durban", "country": "South Africa", "role": "Gateway", "coordinates": [31.03, -29.87], "label": "s", "shipments": 142, "onTime": 96.9, "status": "optimal", "lastEvent": "Reefer plugs checked, all within range", "trend": 2 }
+  ],
+  "routes": [
+    { "source": "shanghai", "target": "singapore", "volume": 320 },
+    { "source": "singapore", "target": "rotterdam", "volume": 280 },
+    { "source": "shanghai", "target": "los-angeles", "volume": 240 },
+    { "source": "rotterdam", "target": "aarhus", "volume": 190 },
+    { "source": "hamburg", "target": "new-york", "volume": 150 },
+    { "source": "new-york", "target": "rotterdam", "volume": 170 },
+    { "source": "santos", "target": "rotterdam", "volume": 110 },
+    { "source": "dubai", "target": "singapore", "volume": 130 },
+    { "source": "durban", "target": "rotterdam", "volume": 80 },
+    { "source": "los-angeles", "target": "new-york", "volume": 90 },
+    { "source": "aarhus", "target": "hamburg", "volume": 140 }
+  ],
+  "alerts": [
+    { "severity": "critical", "node": "rotterdam", "title": "Customs hold in Rotterdam", "detail": "Two containers are missing an import document. The broker was notified at 12:10." },
+    { "severity": "warning", "node": "singapore", "title": "Berth congestion in Singapore", "detail": "One vessel is waiting. The connection to Rotterdam moves 14 hours." },
+    { "severity": "warning", "node": "santos", "title": "Weather pause in Santos", "detail": "Loading resumes at dawn. No orders are late yet." }
+  ],
+  "feed": [
+    { "time": "14:32", "text": "Container EXMU 120044 was loaded in Aarhus" },
+    { "time": "13:05", "text": "Container EXMU 120187 gated in at New York" },
+    { "time": "12:10", "text": "Broker notified about the Rotterdam customs hold" },
+    { "time": "09:50", "text": "Train to Chicago left Los Angeles" },
+    { "time": "06:15", "text": "Feeder from Jebel Ali arrived in Dubai" },
+    { "time": "04:40", "text": "Vessel ATLANTIC MERMAID departed Shanghai" },
+    { "time": "02:20", "text": "Reefer plugs checked in Durban, all within range" }
+  ]
+}
