@@ -9,7 +9,11 @@ import englishHome from '../../../../index.html?raw';
 
 // Pictures of each part of the public pages, taken by tools/build-cms-snapshots.mjs.
 const pictures = import.meta.glob('../../assets/cms-snapshots/*.jpg', { eager: true, import: 'default' });
-const picture = name => pictures['../../assets/cms-snapshots/' + name];
+const picture = name => {
+  const found = pictures['../../assets/cms-snapshots/' + name];
+  if (!found) throw new Error(`CMS picture ${name} is missing from src/assets/cms-snapshots. Run node tools/build-cms-snapshots.mjs.`);
+  return found;
+};
 const baseline = { da: editorialBaseline(danishHome), en: editorialBaseline(englishHome) };
 const pages = cmsSnapshotPages.map(config => {
   const { sections } = snapshots.pages.find(page => page.id === config.id);

@@ -6,7 +6,10 @@ export const journeys = [
       { fill: 'English', within: { selector: 'fieldset', hasText: 'Intro text' }, value: 'We build software around the way your team already works.' },
       { click: 'button', name: 'Save draft' },
     ],
-    done: { route: '?page=home&section=who', text: [['h2#cms-section-title', /^The team$/], ['#cms-status', /Draft saved|saved draft that is not published/i]], inView: '#cms-status' },
+    // The English intro differs from the website text after the save and after the gate's reload,
+    // so the typed text was stored as a draft rather than only reported as saved.
+    done: { route: '?page=home&section=who', text: [['h2#cms-section-title', /^The team$/], ['#cms-status', /Draft saved|saved draft that is not published/i],
+      ['fieldset:has-text("Intro text") .field:has([lang="en"]) .cms-original', /^Website text: “/]], inView: '#cms-status' },
   },
   {
     id: 'feature-flags', task: 'See the current website feature flags', start: '', budget: { clicks: 1, fields: 0 },

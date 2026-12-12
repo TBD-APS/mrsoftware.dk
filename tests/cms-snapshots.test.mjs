@@ -69,4 +69,7 @@ test('the CMS start text keeps words apart and refuses a hero or story without i
   const page = await readFile(pageFile('/'), 'utf8');
   assert.throws(() => editorialBaseline(page.replace(/<em [^>]*>your supply chain\.<\/em>/u, '')), /hero or customer story is missing/);
   assert.throws(() => editorialBaseline(page.replace(' id="results-heading"', '')), /hero or customer story is missing/);
+  const blank = page.replace(/(<p class="lead[^"]*"[^>]*>)[\s\S]*?(<\/p>)/gu, '$1 $2');
+  assert.notEqual(blank, page);
+  assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/);
 });

@@ -33,7 +33,9 @@ export function editorialBaseline(source) {
   // The story's text replaces every lead paragraph, as in the live preview.
   const body = children(copy).filter(node => node.tagName === 'p' && hasClass(node, 'lead'));
   const link = children(find(results, node => hasClass(node, 'text-link'))).find(node => node.tagName === 'a');
-  const required = [title, heading, emphasis, cta, results, storyHeading, body[0]];
+  // A lead paragraph only counts when it has text, so a blank story is refused like a missing one.
+  const lead = body.find(node => text(node));
+  const required = [title, heading, emphasis, cta, results, storyHeading, lead];
   if (required.some(node => !node)) throw new Error('The homepage hero or customer story is missing.');
   return {
     'home-hero': {
@@ -45,7 +47,7 @@ export function editorialBaseline(source) {
     'workslip-case': {
       kind: 'story',
       heading: text(storyHeading),
-      body: body.map(text).join(' '),
+      body: body.map(text).filter(Boolean).join(' '),
       ...(link ? { link: { label: text(link), path: attr(link, 'href') } } : {}),
     },
   };

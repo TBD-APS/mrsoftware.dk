@@ -248,6 +248,13 @@ function textField(record, item, locale) {
     showOriginal();
     updateStates();
   });
+  // An emptied page text means "use the website text"; show that text once the editor leaves the field.
+  input.addEventListener('change', () => {
+    if (record.kind === 'fields' && !plain(input.value)) {
+      input.value = valueOf(record, locale, item.field);
+      showOriginal();
+    }
+  });
   showOriginal();
   return el('div', { className: 'field' }, el('label', {}, el('span', {}, locales[locale]), input), original);
 }
@@ -456,6 +463,7 @@ form.addEventListener('submit', event => {
   formError.replaceChildren(...problems.map(problem => el('span', { className: 'form-problem' }, problem, el('br'))));
   if (problems.length) { formError.scrollIntoView({ block: 'nearest' }); return; }
   if (!changed.length) { notice = 'There are no changes to save.'; updateStates(); return; }
+  const section = current.section;
   void run(async () => {
     for (const record of changed) {
       const sent = { content: content(record), changes: { ...record.mediaChanges } };
@@ -471,7 +479,10 @@ form.addEventListener('submit', event => {
       Object.assign(record, { version: result.version, draft: result.revision, published: result.publishedRevision, pendingContent: undefined });
       markSaved(record, JSON.stringify([sent.content, {}]));
     }
-    renderSection(page, current.section);
+    // The editor may have opened another part while the draft saved. The draft is stored; the
+    // reopen after this run renders the part now shown, so only the part saved from is redrawn.
+    if (current.page !== page.id || current.section !== section) return;
+    renderSection(page, section);
     review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
     review.hidden = false;
     notice = 'Draft saved. Readers see the change after it is published.';

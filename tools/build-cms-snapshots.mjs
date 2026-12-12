@@ -100,10 +100,12 @@ async function settle(page) {
 }
 
 export async function buildCmsSnapshots() {
-  const site = await startSite();
-  const browser = await chromium.launch({ channel: 'chrome' });
   const manifest = { width, pages: [] };
+  let site;
+  let browser;
   try {
+    site = await startSite();
+    browser = await chromium.launch({ channel: 'chrome' });
     await rm(imageDir, { recursive: true, force: true });
     await mkdir(imageDir, { recursive: true });
     for (const config of cmsSnapshotPages) {
@@ -136,8 +138,8 @@ export async function buildCmsSnapshots() {
       await context.close();
     }
   } finally {
-    await browser.close();
-    await site.close();
+    await browser?.close();
+    await site?.close();
   }
   await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
   return { manifest, images: await readdir(imageDir) };
