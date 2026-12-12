@@ -479,14 +479,12 @@ form.addEventListener('submit', event => {
       Object.assign(record, { version: result.version, draft: result.revision, published: result.publishedRevision, pendingContent: undefined });
       markSaved(record, JSON.stringify([sent.content, {}]));
     }
-    // The editor may have opened another part while the draft saved. The draft is stored; the
-    // reopen after this run renders the part now shown, so only the part saved from is redrawn.
-    if (current.page !== page.id || current.section !== section) return;
-    renderSection(page, section);
+    const stillEditing = section && current.page === page.id && current.section === section;
+    if (stillEditing) renderSection(page, section);
     review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
     review.hidden = false;
     notice = 'Draft saved. Readers see the change after it is published.';
-    status.scrollIntoView({ block: 'nearest' });
+    if (stillEditing) status.scrollIntoView({ block: 'nearest' });
   });
 });
 

@@ -121,6 +121,9 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await heading.getByLabel('Danish').fill('Spar tid i');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await page.reload();
+  await expect(kicker.getByLabel('Danish')).toHaveValue('Softwarehus i Aarhus');
+  await expect(kicker.locator('.cms-field-state')).toHaveText('');
 
   await page.getByRole('link', { name: 'Workslip product page' }).click();
   await page.getByRole('region', { name: 'Workslip product page' }).getByRole('link', { name: 'Steps on site' }).click();
@@ -133,6 +136,15 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await page.goBack();
   await expect(page).toHaveURL(/\?page=workslip$/);
   await expect(page.locator('[data-section-card="workslip/flow-field"]')).toContainText('1 change from the website');
+  await page.getByRole('link', { name: 'Steps on site' }).click();
+  await checks.getByLabel('English').fill(' ');
+  await checks.getByLabel('English').press('Tab');
+  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await page.reload();
+  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  await expect(checks.locator('.cms-field-state')).toHaveText('');
 });
 
 test('CMS loads a part opened while another page loads and keeps a text changed while its draft saves', async ({ app, page }) => {
@@ -163,4 +175,30 @@ test('CMS loads a part opened while another page loads and keeps a text changed 
   await expect(checks.getByLabel('English')).toHaveValue('Site checks');
   await expect(checks.locator('.cms-field-state')).toHaveText('Not saved');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+});
+
+test('CMS confirms a draft save after leaving the section for its overview', async ({ app, page }) => {
+  await page.goto(app.privateBase + 'backoffice/?page=workslip&section=flow-field');
+  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  await checks.getByLabel('English').fill('Safety checks');
+
+  let releaseSave;
+  const saving = new Promise(resolve => { releaseSave = resolve; });
+  await page.route('**/api/cms/v1/draft', async route => { await saving; await route.continue(); });
+  const sent = page.waitForRequest('**/api/cms/v1/draft');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  try {
+    await sent;
+    await page.getByRole('link', { name: '← All parts of the workslip product page' }).click();
+    await expect(page).toHaveURL(/\?page=workslip$/);
+  } finally {
+    releaseSave();
+  }
+
+  await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await expect(page.locator('#cms-error')).toBeHidden();
+  await page.getByRole('link', { name: 'Steps on site' }).click();
+  await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
+  await expect(page.getByRole('link', { name: 'Review and publish' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=workslip-page');
 });
