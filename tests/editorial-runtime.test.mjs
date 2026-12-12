@@ -9,22 +9,22 @@ import { startEditorialRuntime, backoffice, company, editorialDocument as docume
 async function startWorkers(t, options) { return startEditorialRuntime(t, options); }
 
 test('typed body blocks render through the safe mark and link allowlist', () => {
-  const text = 'Title First Second Read & learn';
+  const text = 'Title First Second Read & learn & share';
   const value = { version: 2, lines: [
     { kind: 'heading', text: 'Title', marks: [], links: [] },
     { kind: 'numbered', text: 'First', marks: [], links: [] },
     { kind: 'numbered', text: 'Second', marks: [], links: [] },
-    { kind: 'paragraph', text: 'Read & learn', marks: [[7, 12, 'strong']], links: [[0, 12, '/contact/']] },
+    { kind: 'paragraph', text: 'Read & learn & share', marks: [[7, 12, 'strong']], links: [[0, 20, '/contact/']] },
   ] };
   assert.equal(validEditorialFormatting(text, value), true);
   assert.equal(validEditorialFormatting(text, value, editorialFormatTypes.description), false);
   assert.equal(validEditorialFormatting('Wrong content', value), false);
-  assert.equal(formattedEditorialHtml(text, value, escapeHtml), '<h3>Title</h3><ol><li>First</li><li>Second</li></ol><p><a href="/contact/">Read &amp; <strong>learn</strong></a></p>');
+  assert.equal(formattedEditorialHtml(text, value, escapeHtml), '<h3>Title</h3><ol><li>First</li><li>Second</li></ol><p><a href="/contact/">Read &amp; <strong>learn</strong> &amp; share</a></p>');
   for (const href of ['javascript:synthetic', 'data:text/plain,synthetic', '//wrong.test', '/\\wrong.test', 'https://name:password@wrong.test/', 'http://wrong.test']) {
     assert.equal(safeEditorialHref(href), false, href);
     const unsafe = structuredClone(value);
     unsafe.lines[3].links[0][2] = href;
-    assert.equal(formattedEditorialHtml(text, unsafe, escapeHtml), text.replace('&', '&amp;'));
+    assert.equal(formattedEditorialHtml(text, unsafe, escapeHtml), 'Title First Second Read &amp; learn &amp; share');
   }
   assert.equal(safeEditorialHref('https://example.test/guide'), true);
   assert.equal(safeEditorialHref('#guide'), true);
