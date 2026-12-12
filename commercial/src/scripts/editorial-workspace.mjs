@@ -35,6 +35,8 @@ let canEdit = false;
 let canUpload = false;
 let available = false;
 let busy = false;
+// A part opened while another load or save runs loads once that one ends.
+let reopen = false;
 let current = { page: null, section: null };
 let notice = null;
 // The text being edited stays marked on the picture. Pointing at a text or a number
@@ -96,9 +98,10 @@ function content(record) {
 }
 
 const signature = record => JSON.stringify([content(record), record.mediaChanges]);
-function markSaved(record) {
-  record.saved = signature(record);
-  record.savedContent = JSON.parse(record.saved)[0];
+// What was sent counts as saved. A text changed while the draft was saving stays unsaved.
+function markSaved(record, saved = signature(record)) {
+  record.saved = saved;
+  record.savedContent = JSON.parse(saved)[0];
 }
 const isDirty = record => signature(record) !== record.saved;
 const valueOf = (record, locale, field) => record.values[locale].get(field) ?? record.defaults[locale].get(field) ?? '';
@@ -405,12 +408,14 @@ async function run(operation) {
     main.dataset.ready = 'true';
     save.removeAttribute('aria-busy');
     updateStates();
+    if (reopen) { reopen = false; void open(); }
   }
 }
 
 async function open({ scroll = false } = {}) {
   const page = render({ scroll });
   if (!available || pageEntries(page).length === page.entries.length) return;
+  if (busy) { reopen = true; return; }
   await run(async () => {
     status.textContent = 'Loading website content…';
     await loadPage(page);
@@ -453,17 +458,18 @@ form.addEventListener('submit', event => {
   if (!changed.length) { notice = 'There are no changes to save.'; updateStates(); return; }
   void run(async () => {
     for (const record of changed) {
-      const next = signature(record);
+      const sent = { content: content(record), changes: { ...record.mediaChanges } };
+      const next = JSON.stringify([sent.content, sent.changes]);
       if (record.pendingContent !== next) Object.assign(record, { pendingContent: next, pendingKey: crypto.randomUUID() });
-      const media = Object.fromEntries(Object.entries(record.mediaChanges).map(([kind, change]) => [kind, change.value]));
+      const media = Object.fromEntries(Object.entries(sent.changes).map(([kind, change]) => [kind, change.value]));
       const result = await cms('draft', {
-        document: record.document, expectedVersion: record.version, idempotencyKey: record.pendingKey, content: content(record),
+        document: record.document, expectedVersion: record.version, idempotencyKey: record.pendingKey, content: sent.content,
         ...(Object.keys(media).length ? { media } : {}),
       });
       Object.assign(record.media, media);
-      record.mediaChanges = {};
+      for (const [kind, change] of Object.entries(sent.changes)) if (record.mediaChanges[kind] === change) delete record.mediaChanges[kind];
       Object.assign(record, { version: result.version, draft: result.revision, published: result.publishedRevision, pendingContent: undefined });
-      markSaved(record);
+      markSaved(record, JSON.stringify([sent.content, {}]));
     }
     renderSection(page, current.section);
     review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);

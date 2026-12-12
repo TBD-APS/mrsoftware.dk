@@ -45,10 +45,13 @@ function measure({ structured, padding: pad }) {
     const box = visible(node);
     if (seen.has(id) && !box) continue;
     if (seen.has(id)) {
-      // A field shown twice keeps its first visible place.
-      const earlier = [...groups.values()].flatMap(group => group.items).find(item => item.field === id);
+      // A field shown twice belongs to its first visible place, in that place's section.
+      const group = [...groups.values()].find(candidate => candidate.items.some(item => item.field === id));
+      const earlier = group.items.find(item => item.field === id);
       if (earlier.box) continue;
-      earlier.box = box;
+      group.items.splice(group.items.indexOf(earlier), 1);
+      if (!group.items.length) groups.delete(group.id);
+      add(node, { entry: null, field: id, box, top: box.y });
       continue;
     }
     seen.add(id);

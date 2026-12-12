@@ -83,8 +83,14 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await expect(section.locator('.cms-mark-box')).toHaveCount(12);
 
   // A number on the picture jumps to its text, and the text marks its place on the picture.
+  // A phone shows the numbers on the boxes instead, because number buttons would cover the small picture.
   if (test.info().project.name === 'desktop') await section.getByRole('button', { name: /^Go to text 6: Intro text$/ }).click();
-  else await section.locator('#cms-field-6 [name="da"]').focus();
+  else {
+    await expect(section.locator('.cms-mark')).toHaveCount(12);
+    for (const mark of await section.locator('.cms-mark').all()) await expect(mark).toBeHidden();
+    await expect(section.locator('.cms-mark-box[data-items="5"]')).toHaveAttribute('data-numbers', '6');
+    await section.locator('#cms-field-6 [name="da"]').focus();
+  }
   await expect(section.locator('#cms-field-6 input[name="da"], #cms-field-6 textarea[name="da"]')).toBeFocused();
   await expect(section.locator('.cms-mark-box.is-active')).toHaveAttribute('data-items', '5');
 
@@ -127,4 +133,34 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await page.goBack();
   await expect(page).toHaveURL(/\?page=workslip$/);
   await expect(page.locator('[data-section-card="workslip/flow-field"]')).toContainText('1 change from the website');
+});
+
+test('CMS loads a part opened while another page loads and keeps a text changed while its draft saves', async ({ app, page }) => {
+  // The texts arrive late, so the Workslip part is opened while the homepage still loads.
+  let openReads;
+  const reads = new Promise(resolve => { openReads = resolve; });
+  await page.route('**/api/cms/v1/read', async route => { await reads; await route.continue(); });
+  await page.goto(app.privateBase + 'backoffice/');
+  await expect(page.locator('#cms-status')).toHaveText('Loading website content…');
+  await page.getByRole('link', { name: 'Workslip product page' }).click();
+  await page.getByRole('region', { name: 'Workslip product page' }).getByRole('link', { name: 'Steps on site' }).click();
+  await expect(page).toHaveURL(/\?page=workslip&section=flow-field$/);
+  openReads();
+  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+
+  // A text changed while the draft saves was not sent, so it stays unsaved.
+  let openSave;
+  const saving = new Promise(resolve => { openSave = resolve; });
+  await page.route('**/api/cms/v1/draft', async route => { await saving; await route.continue(); });
+  await checks.getByLabel('English').fill('Safety checks');
+  const sent = page.waitForRequest('**/api/cms/v1/draft');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await sent;
+  await checks.getByLabel('English').fill('Site checks');
+  openSave();
+  await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await expect(checks.getByLabel('English')).toHaveValue('Site checks');
+  await expect(checks.locator('.cms-field-state')).toHaveText('Not saved');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
 });

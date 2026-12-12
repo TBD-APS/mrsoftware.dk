@@ -25,7 +25,7 @@ test('the CMS pictures show every editable text of each page', async () => {
 test('each CMS picture exists, has a plain name, and keeps its marks inside it', async () => {
   for (const page of manifest.pages) {
     for (const section of page.sections) {
-      assert.ok(sectionTitles[page.id][section.id], `${page.id}/${section.id} needs a plain name in sectionTitles`);
+      assert.ok(sectionTitles[page.id]?.[section.id], `${page.id}/${section.id} needs a plain name in sectionTitles`);
       assert.ok(section.image, `${page.id}/${section.id} has no picture`);
       assert.ok((await stat(new URL('../commercial/src/assets/cms-snapshots/' + section.image, import.meta.url))).size > 1000);
       for (const { box } of section.items) {
@@ -60,4 +60,13 @@ test('the CMS page starts from the hero and customer story of both homepages', a
   assert.match(english['workslip-case'].body, /^Before\. The plumbing business .* After\. Technicians /u);
   assert.deepEqual(danish['workslip-case'].link, { label: 'Læs kundehistorien om VVS og KLS', path: '/da/stories/the-job/' });
   assert.throws(() => editorialBaseline('<main></main>'), /hero or customer story is missing/);
+});
+
+test('the CMS start text keeps words apart and refuses a hero or story without its heading', async () => {
+  const source = (await readFile(pageFile('/'), 'utf8'))
+    .replace('<strong>Before.</strong> The plumbing', '<strong>Before.</strong>The<br>plumbing');
+  assert.match(editorialBaseline(source)['workslip-case'].body, /^Before\.The plumbing business /u);
+  const page = await readFile(pageFile('/'), 'utf8');
+  assert.throws(() => editorialBaseline(page.replace(/<em [^>]*>your supply chain\.<\/em>/u, '')), /hero or customer story is missing/);
+  assert.throws(() => editorialBaseline(page.replace(' id="results-heading"', '')), /hero or customer story is missing/);
 });
