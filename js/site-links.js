@@ -156,6 +156,12 @@ export const graph = {
       "summary": "Orders and documents in a customer portal."
     },
     {
+      "id": "mobility",
+      "title": "Traffic atlas",
+      "href": "/demo/mobility/",
+      "summary": "Explore road reports, traffic counts, flights, trains and ships on the map."
+    },
+    {
       "id": "roady",
       "title": "Roady",
       "href": "/demo/roady/",
@@ -482,6 +488,12 @@ export const graph = {
       {
         "id": "to:the-shipment",
         "toId": "the-shipment"
+      }
+    ],
+    "home-world-map": [
+      {
+        "id": "to:mobility",
+        "toId": "mobility"
       }
     ],
     "home": [

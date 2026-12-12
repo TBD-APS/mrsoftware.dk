@@ -28,6 +28,7 @@ The public demos and the sales workspace are a separate Worker.
 - `/integrations/`
 - `/status/`
 - `/demo/` and the read-only views `/demo/workslip/`, `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
+- `/demo/mobility/` and `/da/demo/mobility/` show the public traffic atlas. Run `npm run dev` for the local site and the same feed handlers used by the Worker.
 - `/research/`
 - `/foodtrader/`, `/privacy-policy/`, `/terms-of-service/`, `/data-deletion/`
 - `/sikkerhed-og-dataprivatliv/` and `/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/`
@@ -39,6 +40,16 @@ The [locale route catalogue](data/locales/pages.json) maps each English page to
 its Danish counterpart. Build-generated report downloads are listed on the
 report page itself. The signed-in dashboard is not part of the public
 page catalogue.
+
+### Traffic atlas
+
+The site fetches Danish road notices from Trafikinfo, historical traffic counts from Copenhagen's WFS, airline observations from adsb.lol and train GPS and vessel AIS observations from Fintraffic. A source ID opens the published observation. Supported airline callsigns also work outside the Danish overview when the provider has a recent fix. Shipment numbers need a carrier feed and a confirmed association with a vehicle.
+
+Open `/da/demo/mobility/?area=gulf` for the Gulf of Finland. The ship layer joins civilian vessel metadata with positions reported in the past 15 minutes. A nine-digit MMSI opens the latest available fix, including an older timestamp when reception has lapsed. Vessel coordinates and times come from the AIS location record. The local cache shares positions for one minute and bulk vessel metadata for ten minutes. [Fintraffic AIS coverage and filtering](https://www.digitraffic.fi/en/marine-traffic/ais/)
+
+Each local API instance shares its feed cache across visitors. Cache intervals are one minute for road notices, one day for counts, five minutes for aircraft and thirty seconds for trains. Provider observation times travel with the records. The anonymous flight API allows 500 requests per IP per day. The local process caps all aircraft requests and reserves capacity for the regional feed. Multiple production instances sharing an egress IP require a shared quota counter to enforce that same cap across instances. [adsb.lol API limits](https://www.adsb.lol/docs/open-data/api)
+
+The geography layer uses the Natural Earth land rings shipped in Boney's `@mrsoftware/maps` 1.2.1. The vendored JSON is the UTF-8 serialization of the package's `land` export, retaining its latitude/longitude order. Leaflet 1.9.4 renders those rings, interactive observations and the street and terrain tiles. Its distribution and BSD license live in `assets/map-libs/leaflet/`. [Boney source](https://github.com/TBD-APS/boney/blob/89796e221a8f9fe50ce6b6296928110d332467a8/web/maps/src/land.ts) · [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)
 
 ## Folders
 

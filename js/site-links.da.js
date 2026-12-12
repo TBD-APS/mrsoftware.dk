@@ -157,6 +157,12 @@ export const graph = {
       "summary": "Ordrer og dokumenter i en kundeportal."
     },
     {
+      "id": "mobility",
+      "title": "Trafikatlas",
+      "href": "/da/demo/mobility/",
+      "summary": "Se vejmeldinger, trafiktællinger, fly, tog og skibe på kortet."
+    },
+    {
       "id": "roady",
       "title": "Roady",
       "href": "/da/demo/roady/",
@@ -483,6 +489,12 @@ export const graph = {
       {
         "id": "to:the-shipment",
         "toId": "the-shipment"
+      }
+    ],
+    "home-world-map": [
+      {
+        "id": "to:mobility",
+        "toId": "mobility"
       }
     ],
     "home": [

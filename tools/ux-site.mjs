@@ -6,6 +6,7 @@ import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { dashboardEnv, sessionCookie, testToken, verifyTestAccess } from '../tests/ux/sign-in-fixture.mjs';
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
+import { mobilityApi } from '../mobility/api.mjs';
 
 export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot } = {}) {
   const root = path.resolve(publicRoot ?? fileURLToPath(new URL('../', import.meta.url))) + path.sep;
@@ -37,7 +38,28 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
         response.end(Buffer.from(await result.arrayBuffer()));
         return;
       }
-      const entry = publicWebsiteEntry(new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method }));
+      const siteRequest = new Request('https://' + (request.headers['x-test-host'] || 'mrsoftware.dk') + url.pathname + url.search, { method: request.method });
+      if (url.pathname.startsWith('/api/mobility/')) {
+        let result;
+        let body;
+        try {
+          result = await mobilityApi(siteRequest);
+          // Read the body before any header is sent, so a failing read is still a clean 500.
+          if (result) body = Buffer.from(await result.arrayBuffer());
+        } catch (error) {
+          // A mobility failure is a server error, not a missing page; keep the cause in the log.
+          console.error('Mobility API failed for %s:', url.pathname, error);
+          response.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+          response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ error: 'mobility_unavailable' }));
+          return;
+        }
+        if (result) {
+          response.writeHead(result.status, Object.fromEntries(result.headers));
+          response.end(body);
+          return;
+        }
+      }
+      const entry = publicWebsiteEntry(siteRequest);
       if (entry) { response.writeHead(entry.status, Object.fromEntries(entry.headers)); response.end(); return; }
       const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');
       const filename = path.resolve(root, relative + (url.pathname.endsWith('/') ? 'index.html' : ''));

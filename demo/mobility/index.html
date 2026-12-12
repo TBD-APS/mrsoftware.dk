@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-mr-theme="white" data-mr-buttons="kinds">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobility map | MR Software</title>
+  <meta name="description" content="Explore road reports, traffic counts and the latest reported positions of flights, trains and ships.">
+  <link rel="canonical" href="https://mrsoftware.dk/demo/mobility/">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MR Software">
+  <meta property="og:title" content="Mobility map | MR Software">
+  <meta property="og:description" content="Explore road reports, traffic counts and the latest reported positions of flights, trains and ships.">
+  <meta property="og:url" content="https://mrsoftware.dk/demo/mobility/">
+  <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MR Software">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mobility map | MR Software">
+  <meta name="twitter:description" content="Explore road reports, traffic counts and the latest reported positions of flights, trains and ships.">
+  <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/assets/map-libs/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/css/mobility.css">
+  <script src="/js/site.js" defer></script>
+  <script src="/assets/map-libs/leaflet/leaflet.js" defer></script>
+  <script src="/js/mobility.js" defer></script>
+  <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/demo/mobility/">
+  <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/demo/mobility/">
+  <link rel="alternate" hreflang="x-default" href="https://mrsoftware.dk/demo/mobility/">
+</head>
+<body class="mobility-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="brand"><a href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
+      <a class="language-switch" href="/da/demo/mobility/" lang="da" hreflang="da">Dansk</a>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <nav class="nav" id="main-nav" aria-label="Main navigation">
+        <a href="/#solutions">Use cases</a><a href="/#results">Results</a>
+        <a href="/sikkerhed-og-dataprivatliv/">Security</a><a href="/contact/">Contact</a>
+        <a class="button button-primary" href="/contact/">Talk to us</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="mobility">
+    <header class="board-title">
+      <div><h1>Mobility map</h1><p>Follow road traffic, flights, trains and ships using public observations.</p></div>
+      <button id="refresh" type="button" data-variant="outline">Refresh data</button>
+    </header>
+    <noscript><p>Enable JavaScript to explore the map and look up observations.</p></noscript>
+    <div class="board">
+      <section class="map-panel" aria-label="Interactive map">
+        <div class="map-toolbar">
+          <label><span>Area</span><select id="area"><option value="dk">Denmark</option><option value="cph">Copenhagen</option><option value="fi">Finland</option><option value="gulf">Gulf of Finland</option><option value="custom" hidden>Custom view</option></select></label>
+          <label><span>Map style</span><select id="map-style"><option value="streets">Streets</option><option value="terrain">Terrain</option><option value="geo">Geography</option></select></label>
+        </div>
+        <div id="map" role="region" aria-label="Transport map"></div>
+        <div class="map-foot"><output id="map-coordinates" aria-live="off"></output><span id="map-notice" role="status"></span></div>
+      </section>
+      <aside class="map-tools" aria-label="Map controls">
+        <section class="tool-section">
+          <h2>Find an observation</h2>
+          <form id="lookup-form">
+            <label for="tracking-id">Ship MMSI, airline callsign or source ID</label>
+            <div class="lookup-box"><input type="search" id="tracking-id" maxlength="160" required autocomplete="off" spellcheck="false"><button type="submit" id="lookup-submit">Find</button></div>
+          </form>
+          <div id="lookup-result" role="status" aria-live="polite"></div>
+          <p class="sample-heading" id="sample-heading" hidden>Try a current ID</p>
+          <div id="sample-ids" aria-labelledby="sample-heading"></div>
+        </section>
+        <section class="tool-section">
+          <h2>Data layers</h2>
+          <div id="layers"></div>
+          <p class="tool-help">Copenhagen counts show historical measurements. The ship layer shows the last 15 minutes. Search by MMSI for the last available report.</p>
+        </section>
+      </aside>
+    </div>
+    <footer class="mobility-sources">
+      <h2>Data sources</h2>
+      <div><a href="https://trafikinfo.dk/">Vejdirektoratet</a><a href="https://www.opendata.dk/city-of-copenhagen/trafiktal">Københavns Kommune</a><span><a href="https://www.adsb.lol/docs/open-data/api">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></span><span>Fintraffic / Digitraffic · <a href="https://www.digitraffic.fi/en/railway-traffic/">Rail</a> · <a href="https://www.digitraffic.fi/en/marine-traffic/ais/">AIS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></div>
+    </footer>
+  </main>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand"><a class="footer-logo" href="/" aria-label="MR Software home"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26" loading="lazy"></a><p>Software for trading, shipping and field service.</p><a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a><div class="footer-social" data-social-links></div></div>
+      <div class="footer-column" data-link-list-from="use-cases" data-link-list-heading="Use cases"><h2>Use cases</h2><a href="/products/tradey/">Tradey</a><a href="/products/shippy/">Shippy</a><a href="/products/roady/">Roady</a><a href="/products/producey/">Producey</a></div>
+      <div class="footer-column"><h2>Resources</h2><a href="/demo/">Product walkthroughs</a><a href="/stories/">Stories</a><a href="/integrations/">Integrations</a><a href="/roadmap/">Roadmap</a><a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">How we validate</a></div>
+      <div class="footer-column" data-link-list-from="company-footer" data-link-list-heading="Company"><h2>Company</h2><a href="/#who">About MR Software</a><a href="/contact/">Contact us</a><a href="/sikkerhed-og-dataprivatliv/">Security</a><a href="/status/">System status</a></div>
+      <nav class="footer-legal" aria-label="Legal"><h2>Legal</h2><a href="/privacy-policy/">Privacy policy</a><a href="/terms-of-service/">Terms</a><a href="/data-deletion/">Data deletion</a></nav>
+    </div>
+    <div class="footer-bottom">
+      <span>MR software I/S · VAT DK46743091 · Aarhus</span>
+      <span>© <span class="year">2026</span> MR Software</span>
+    </div>
+  </footer>
+</body>
+</html>

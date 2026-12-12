@@ -25,6 +25,11 @@
     "da": "/da/demo/"
   },
   {
+    "source": "demo/mobility/index.html",
+    "en": "/demo/mobility/",
+    "da": "/da/demo/mobility/"
+  },
+  {
     "source": "demo/operations/index.html",
     "en": "/demo/operations/",
     "da": "/da/demo/operations/"
