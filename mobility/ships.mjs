@@ -87,9 +87,10 @@ export async function lookupShip(id, fetcher = fetch) {
   if (!isMmsi(id)) return null;
   const vessel = await getJson(fetcher, '/vessels/' + id, true);
   if (vessel === null) return null;
-  if (typeof vessel !== 'object' || Array.isArray(vessel) || !isMmsi(String(vessel.mmsi)) || !Number.isInteger(vessel.shipType)) {
+  if (typeof vessel !== 'object' || Array.isArray(vessel) || !isMmsi(String(vessel.mmsi))) {
     throw new Error('Ugyldige AIS-fartøjsdata.');
   }
+  // A vessel without a ship type is not shown as civil, exactly as in the bulk snapshot.
   if (String(vessel.mmsi) !== id || !civilVessel(vessel)) return null;
   // The default 24-hour query omits vessels that left reception more than a day ago.
   const collection = await getJson(fetcher, '/locations?mmsi=' + id + '&from=0');

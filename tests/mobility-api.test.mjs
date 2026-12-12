@@ -98,3 +98,20 @@ test('aircraft failures keep the aircraft error lifetime for snapshots and looku
   await api(request('flight/SAS51B'));
   assert.equal(calls, 3);
 });
+
+test('caps distinct ship lookups per day while the vessel snapshot stays available', async () => {
+  let lookups = 0;
+  const api = createMobilityApi({ fetcher: async url => {
+    if (url.includes('/vessels/')) { lookups++; return new Response(null, { status: 404 }); }
+    return url.includes('/locations') ? Response.json({ type: 'FeatureCollection', features: [] }) : Response.json([]);
+  } });
+  for (let i = 0; i < 500; i++) {
+    assert.equal((await api(request('ship/' + String(230000000 + i)))).status, 200);
+  }
+  const capped = await api(request('ship/230999999'));
+  assert.equal(capped.status, 429);
+  assert.ok(Number(capped.headers.get('Retry-After')) > 0);
+  assert.equal((await api(request('ship/230000000'))).status, 200);
+  assert.equal((await api(request('ship'))).status, 200);
+  assert.equal(lookups, 500);
+});

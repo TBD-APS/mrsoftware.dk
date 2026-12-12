@@ -103,3 +103,11 @@ test('escaped markup in feed text is stripped rather than revived as HTML', asyn
   assert.equal(roads[0].label, 'Vigtigt & spærret');
   assert.equal(roads[0].detail, 'a b');
 });
+
+test('literal comparison signs in feed text keep the words between them', async () => {
+  const roads = await fetchRoads(async url => collection(url.includes('roadblocks') ? [point({
+    featureId: 'cmp', header: 'Bredde &lt; 3 m &gt; 2 m', description: '<p>Højde < 4 m, vægt > 3 t</p>',
+  })] : []));
+  assert.equal(roads[0].label, 'Bredde < 3 m > 2 m');
+  assert.equal(roads[0].detail, 'Højde < 4 m, vægt > 3 t');
+});

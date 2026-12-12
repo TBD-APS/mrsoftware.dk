@@ -33,8 +33,10 @@ async function fetchPoints(url, fetcher) {
 function plainText(value) {
   if (typeof value !== 'string') return '';
   // Decode escaped angle brackets before stripping tags, so escaped markup such
-  // as &lt;b&gt; cannot survive as literal HTML in a label or detail.
-  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<[^>]*>/g, ' ')
+  // as &lt;b&gt; cannot survive as literal HTML in a label or detail. Only
+  // tag-shaped text (a letter right after < or </) is removed, so ordinary
+  // comparisons such as "bredde < 3 m > 2 m" keep their words.
+  return value.replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<\/?[a-z][^<>]*>/gi, ' ')
     .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
     .replace(/\s+/gu, ' ').trim();
 }

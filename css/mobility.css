@@ -10,7 +10,7 @@
 .map-toolbar label { display: inline-flex; align-items: center; gap: 8px; }
 .map-toolbar label span, .map-foot, .layer-info, .sample-heading, .mobility-sources h2 { font: 400 .73rem/1.35 var(--mono); letter-spacing: .015em; }
 .map-toolbar label span { color: var(--board-subtle); }
-.map-toolbar select { min-height: 34px; min-width: 90px; border: 1px solid var(--board-line); border-radius: 3px; background: white; color: var(--board-ink); padding: 2px 6px; font-size: .88rem; font-weight: 550; }
+.map-toolbar select { min-height: 34px; min-width: 90px; border: 1px solid var(--board-line); border-radius: 3px; background: white; color: var(--board-ink); padding: 2px 6px; font-weight: 550; }
 #map { width: 100%; min-height: clamp(465px, 60vh, 760px); flex: 1; background-color: #c6dce1; }
 #map .leaflet-control-attribution { font-size: .66rem; line-height: 1.35; max-width: min(100%, 500px); white-space: normal; }
 #map .leaflet-bottom.leaflet-right { max-width: 80%; }
@@ -26,7 +26,7 @@
 .tool-section h2 { font: 610 1.13rem/1.25 var(--sans); margin: 0 0 13px; letter-spacing: -.035em; }
 #lookup-form label, .tool-help { font-size: .8rem; color: var(--board-subtle); }
 .lookup-box { display: flex; gap: 6px; margin-top: 4px; }
-.lookup-box input { flex: 1; min-width: 0; height: 40px; padding: 4px 9px; border: 1px solid #88978f; border-radius: 3px; background: #fbfcf9; color: var(--board-ink); font: .9rem var(--mono); }
+.lookup-box input { flex: 1; min-width: 0; height: 40px; padding: 4px 9px; border: 1px solid #88978f; border-radius: 3px; background: #fbfcf9; color: var(--board-ink); font-family: var(--mono); }
 .lookup-box button { min-height: 40px; flex-shrink: 0; }
 #lookup-result { font-size: .82rem; color: var(--board-subtle); line-height: 1.4; overflow-wrap: anywhere; }
 #lookup-result:not(:empty) { margin-top: 10px; padding-inline-start: 9px; border-inline-start: 2px solid #74978b; }
@@ -43,6 +43,7 @@
 .layer-row input { width: 18px; height: 18px; accent-color: #19564f; cursor: pointer; }
 .road-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; padding: 5px 0 7px 21px; border-bottom: 1px solid #e8ece6; color: var(--board-subtle); font-size: .73rem; }
 .road-filter select { min-height: 31px; border-radius: 3px; border: 1px solid var(--board-line); color: var(--board-ink); background: white; }
+/* Every field stays at 16px or more, so iOS Safari does not zoom the page on focus. */
 .mobility input, .mobility select { font-size: max(16px, 1rem); }
 .tool-help { margin: 13px 0 0; line-height: 1.45; }
 .map-popup { display: grid; gap: 5px; font: .84rem/1.4 var(--sans); }

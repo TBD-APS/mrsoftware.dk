@@ -30,6 +30,8 @@ export function createMobilityApi({ fetcher = fetch, now = Date.now } = {}) {
   let aircraftDay = -1;
   let aircraftCount = 0;
   let lookupCount = 0;
+  let shipLookupDay = -1;
+  let shipLookupCount = 0;
   const retryAt = new Map();
 
   async function get(key, ttl, source, read) {
@@ -56,6 +58,19 @@ export function createMobilityApi({ fetcher = fetch, now = Date.now } = {}) {
       }
       aircraftCount++;
       if (lookup) lookupCount++;
+    }
+    // Each distinct MMSI is its own upstream request and cache entry, so lookups get a daily cap too.
+    if (key.startsWith('ship/')) {
+      const currentDay = Math.floor(time / day);
+      if (currentDay !== shipLookupDay) {
+        shipLookupDay = currentDay;
+        shipLookupCount = 0;
+      }
+      if (shipLookupCount >= 500) {
+        const remaining = Math.ceil(((currentDay + 1) * day - time) / second);
+        return { status: 429, body: { error: 'rate_limited' }, headers: { 'Retry-After': String(remaining) } };
+      }
+      shipLookupCount++;
     }
     const work = (async () => {
       let result;

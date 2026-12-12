@@ -62,7 +62,7 @@ test('MMSI lookup preserves older last-known positions and checks the exact vess
     assert.equal(await lookupShip(invalid, assert.fail), null);
   }
   assert.equal(isMmsi(id), true);
-  for (const metadata of [{ ...vessel, shipType: 35 }, { ...vessel, mmsi: mmsi + 1 }]) {
+  for (const metadata of [{ ...vessel, shipType: 35 }, { ...vessel, mmsi: mmsi + 1 }, { mmsi, name: 'NO TYPE' }, { ...vessel, shipType: null }]) {
     assert.equal(await lookupShip(id, async url => {
       assert.ok(url.endsWith('/vessels/' + id));
       return Response.json(metadata);
