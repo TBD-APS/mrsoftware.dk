@@ -5,6 +5,33 @@ import { prepareContext } from './fixtures.mjs';
 import { productContentJourneys } from './product-content-journeys.mjs';
 
 const catalogue = JSON.parse(await readFile(new URL('../../data/links.json', import.meta.url), 'utf8'));
+const priceAmount = /(?:DKK|EUR|USD|kr\.|€|\$)\s?\d|\d\s?(?:DKK|EUR|USD|kr\.|€)/;
+
+async function productContentWithoutApprovedOffer(page, product) {
+  const main = page.locator('main');
+  if (product === 'shippy') {
+    await main.locator('section#supply-chain-offer').evaluate(offer => offer.remove());
+  }
+  return main;
+}
+
+test('the price check covers every part of main outside the approved supply-chain offer', async ({ page }) => {
+  await page.setContent(`
+    <main>
+      <section><p>Contact us to agree a price.</p></section>
+      <section id="supply-chain-offer"><p>From DKK 18,000</p></section>
+    </main>
+  `);
+  await expect(await productContentWithoutApprovedOffer(page, 'workslip')).toContainText(priceAmount);
+  const main = await productContentWithoutApprovedOffer(page, 'shippy');
+  await expect(main).not.toContainText(priceAmount);
+
+  await page.locator('main').evaluate(element => element.insertAdjacentHTML('beforeend', '<aside>DKK 250</aside>'));
+  await expect(main).toContainText(priceAmount);
+
+  await page.locator('main > aside').evaluate(aside => aside.replaceWith('DKK 250'));
+  await expect(main).toContainText(priceAmount);
+});
 
 for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
   for (const language of ['en', 'da']) {
@@ -64,16 +91,15 @@ for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
         const price = page.locator(`[data-related-from="${source}"] a`).filter({ hasText: language === 'da' ? 'Aftales' : 'To be agreed' });
         await expect(price).toHaveCount(1);
         expect(new URL(await price.getAttribute('href'), base).pathname.startsWith(pricing)).toBe(true);
-        const productSections = page.locator('main > section:not(#supply-chain-offer)');
-        for (const section of await productSections.all()) {
-          await expect(section).not.toContainText(/(?:DKK|EUR|USD|kr\.|€|\$)\s?\d|\d\s?(?:DKK|EUR|USD|kr\.|€)/);
-        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
         for (const link of await page.locator('.product-section-links a').all()) {
           const box = await link.boundingBox();
           expect(box.width).toBeGreaterThanOrEqual(24);
           expect(box.height).toBeGreaterThanOrEqual(24);
         }
+        // Finish the browser checks before removing the approved offer from this test page.
+        const main = await productContentWithoutApprovedOffer(page, product);
+        await expect(main).not.toContainText(priceAmount);
       } finally { await app.close(); }
     });
   }
