@@ -21,7 +21,7 @@ const repo = fileURLToPath(new URL('..', import.meta.url));
 const editorial = join(repo, 'assets/hero/editorial');
 export const FPS = 60;
 const NAME = 'home-map';
-export const BUDGET = { mp4: 4_000_000, wide: 240_000, compact: 180_000 };
+export const BUDGET = { mp4: 4_000_000, wide: 240_000, compact: 48_000 };
 export const CRF_VALUES = [18, 20, 22, 24];
 export const POSTER_QUALITIES = [0.96, 0.94, 0.92, 0.9, 0.88];
 
@@ -105,11 +105,14 @@ async function encodeVideo(frames, work) {
   throw new Error(`The film does not fit in ${BUDGET.mp4} bytes.`);
 }
 
-// Writes the new files and points the homepage at them before it removes the
-// old ones, so a run that fails part way never leaves index.html naming a file
-// that is gone. If the homepage cannot be updated, the new files are removed
-// and the old ones stay.
-export async function replaceAssets(files, { directory = editorial, indexPath = join(repo, 'index.html') } = {}) {
+// Writes the new files and points every public consumer at them before removing
+// the old ones. Both HTML updates are computed before either page is written, so
+// an outdated demo centre cannot leave the homepage naming a deleted asset.
+export async function replaceAssets(files, {
+  directory = editorial,
+  indexPath = join(repo, 'index.html'),
+  demoPath = join(repo, 'demo/index.html'),
+} = {}) {
   const pattern = new RegExp(`^${NAME}(?:-wide|-compact)?\\.[a-f0-9]{12}\\.(?:mp4|webp)$`);
   const old = (await readdir(directory)).filter(name => pattern.test(name));
   const written = {};
@@ -119,7 +122,10 @@ export async function replaceAssets(files, { directory = editorial, indexPath = 
       await writeFile(join(directory, name), bytes);
       written[key] = name;
     }
-    await writeFile(indexPath, await pointHomepageAt(await readFile(indexPath, 'utf8'), written));
+    const homepage = await pointHomepageAt(await readFile(indexPath, 'utf8'), written);
+    const demo = demoPath ? await pointDemoAt(await readFile(demoPath, 'utf8'), written) : null;
+    await writeFile(indexPath, homepage);
+    if (demoPath) await writeFile(demoPath, demo);
   } catch (error) {
     for (const name of Object.values(written)) if (!old.includes(name)) await rm(join(directory, name), { force: true });
     throw error;
@@ -147,6 +153,16 @@ export async function pointHomepageAt(html, written) {
   next = swap(next, `${NAME}-compact`, 'webp', written.compact);
   next = resize(next, `${NAME}-wide`, 'wide');
   return resize(next, `${NAME}-compact`, 'compact');
+}
+
+export async function pointDemoAt(html, written) {
+  const base = `${NAME}-compact`;
+  const pattern = new RegExp(`/assets/hero/editorial/${base}\\.[a-f0-9]{12}\\.webp`, 'g');
+  if (!pattern.test(html)) throw new Error(`demo/index.html does not reference ${base}.*.webp`);
+  const next = html.replace(pattern, `/assets/hero/editorial/${written.compact}`);
+  const { viewport, deviceScaleFactor } = VARIANTS.compact;
+  const dimensions = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp" width=")\\d+(" height=")\\d+`);
+  return next.replace(dimensions, `$1${viewport.width * deviceScaleFactor}$2${viewport.height * deviceScaleFactor}`);
 }
 
 async function main() {

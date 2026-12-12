@@ -19,7 +19,7 @@ test('the homepage hero records smooth retina media with gentle compression', ()
   assert.equal(VARIANTS.compact.viewport.height * VARIANTS.compact.deviceScaleFactor, 864);
   assert.ok(BUDGET.mp4 >= 4_000_000);
   assert.ok(BUDGET.wide >= 240_000);
-  assert.ok(BUDGET.compact >= 180_000);
+  assert.ok(BUDGET.compact >= 43_000 && BUDGET.compact <= 48_000);
   assert.ok(CRF_VALUES[0] <= 18);
   assert.ok(POSTER_QUALITIES[0] >= 0.95);
 });

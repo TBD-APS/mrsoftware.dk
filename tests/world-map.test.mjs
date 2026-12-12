@@ -110,44 +110,50 @@ test('the recorder points both homepage posters and the film at the new files', 
   await assert.rejects(pointHomepageAt('<p>no film</p>', {}), /does not reference home-map/);
 });
 
-test('the recorder points the homepage at the new files before it removes the old ones', async () => {
+test('the recorder updates the homepage and demo centre before it removes the old files', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hero-film-'));
   try {
     const indexPath = join(directory, 'index.html');
+    const demoPath = join(directory, 'demo.html');
     const old = ['home-map.000000000000.mp4', 'home-map-compact.111111111111.webp', 'home-map-wide.222222222222.webp'];
     const page = old.map(name => `/assets/hero/editorial/${name}`).join('\n');
+    const demoPage = '<img src="/assets/hero/editorial/home-map-compact.111111111111.webp" width="768" height="576">';
     for (const name of old) await writeFile(join(directory, name), 'old');
     const files = {
       video: { base: 'home-map', extension: 'mp4', bytes: Buffer.from('video') },
       wide: { base: 'home-map-wide', extension: 'webp', bytes: Buffer.from('wide') },
       compact: { base: 'home-map-compact', extension: 'webp', bytes: Buffer.from('compact') },
     };
-    const media = async () => (await readdir(directory)).filter(name => name !== 'index.html').sort();
+    const media = async () => (await readdir(directory)).filter(name => !name.endsWith('.html')).sort();
 
     // A homepage the recorder cannot update keeps its old files, and no new file is left behind.
     await writeFile(indexPath, '<p>no film</p>');
-    await assert.rejects(replaceAssets(files, { directory, indexPath }), /does not reference home-map/);
+    await assert.rejects(replaceAssets(files, { directory, indexPath, demoPath }), /does not reference home-map/);
     assert.deepEqual(await media(), [...old].sort());
     assert.equal(await readFile(indexPath, 'utf8'), '<p>no film</p>');
 
-    // A good run points the homepage at the new files, then removes the old ones.
+    // A good run points both public surfaces at the new files, then removes the old ones.
     await writeFile(indexPath, page);
-    const written = await replaceAssets(files, { directory, indexPath });
+    await writeFile(demoPath, demoPage);
+    const written = await replaceAssets(files, { directory, indexPath, demoPath });
     const after = await readFile(indexPath, 'utf8');
     for (const name of Object.values(written)) assert.ok(after.includes(`/assets/hero/editorial/${name}`), name);
+    const demoAfter = await readFile(demoPath, 'utf8');
+    assert.ok(demoAfter.includes(`/assets/hero/editorial/${written.compact}`));
+    assert.ok(demoAfter.includes('width="1152" height="864"'));
     assert.deepEqual(await media(), Object.values(written).sort());
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test('the homepage plays the recorded film and never loads the drawing tool', async () => {
+test('public home map references resolve and never load the drawing tool', async () => {
   const files = await readdir(new URL('../assets/hero/editorial/', import.meta.url));
-  for (const language of ['', 'da/']) {
-    const page = await readFile(new URL(`../${language}index.html`, import.meta.url), 'utf8');
+  for (const pagePath of ['index.html', 'da/index.html', 'demo/index.html', 'da/demo/index.html']) {
+    const page = await readFile(new URL(`../${pagePath}`, import.meta.url), 'utf8');
     const used = [...page.matchAll(/\/assets\/hero\/editorial\/(home-map[a-z-]*\.[a-f0-9]{12}\.(?:mp4|webp))/g)].map(match => match[1]);
-    assert.equal(new Set(used).size, 3, language || 'en');
-    for (const name of used) assert.ok(files.includes(name), name);
+    assert.equal(new Set(used).size, pagePath.includes('demo/') ? 1 : 3, pagePath);
+    for (const name of used) assert.ok(files.includes(name), `${pagePath}: ${name}`);
     assert.doesNotMatch(page, /deck\.gl|@deck\.gl|world-map-film|react-dom/);
   }
   const ignored = await readFile(new URL('../.assetsignore', import.meta.url), 'utf8');

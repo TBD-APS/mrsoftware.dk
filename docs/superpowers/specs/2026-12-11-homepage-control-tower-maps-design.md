@@ -39,7 +39,7 @@ The hero uses a mildly more cinematic camera angle and slow, periodic camera dri
 
 ## Performance and failure handling
 
-The final quality revision records 720 frames at 60 fps with CRF 18. Desktop media is 1280 × 800 and the compact poster is 1152 × 864. Homepage-specific budgets are 4,000,000 bytes for MP4, 240,000 bytes for the wide poster and 180,000 bytes for the compact poster; other editorial hero media retain their existing tighter budgets. Frame zero remains the wide poster so the poster-to-film swap does not jump. If video loading fails, the existing poster remains visible with no dead control. No new runtime media or third-party requests are allowed.
+The final quality revision records 720 frames at 60 fps with CRF 18. Desktop media is 1280 × 800 and the compact poster is 1152 × 864. Homepage-specific budgets are 4,000,000 bytes for MP4, 240,000 bytes for the wide poster and 48,000 bytes for the compact poster; the compact encoder selects the highest available quality within that mobile LCP budget. Other editorial hero media retain their existing tighter budgets. Frame zero remains the wide poster so the poster-to-film swap does not jump. If video loading fails, the existing poster remains visible with no dead control. No new runtime media or third-party requests are allowed.
 
 ## Verification
 

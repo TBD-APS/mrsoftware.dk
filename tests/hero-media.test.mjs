@@ -19,7 +19,7 @@ test('editorial media is fingerprinted and stays within the poster and film budg
     } else {
       assert.equal(bytes.toString('ascii', 8, 12), 'WEBP', name);
       const budget = highQualityHomeMap
-        ? (name.includes('-compact.') ? 180_000 : 240_000)
+        ? (name.includes('-compact.') ? 48_000 : 240_000)
         : (name.includes('-compact.') ? 45_000 : 75_000);
       assert.ok(bytes.length <= budget, name);
     }

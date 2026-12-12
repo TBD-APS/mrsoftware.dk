@@ -8,7 +8,7 @@
 
 **Tech Stack:** JavaScript, React/deck.gl at recording time, SVG, CSS, Node test runner, Playwright, existing locale and asset build tools.
 
-**Final quality revision:** The completed implementation records 720 frames at 60 fps with CRF 18, producing 1280 × 800 desktop media and a 1152 × 864 compact poster. The homepage-specific budgets are now 4,000,000 bytes for MP4, 240,000 bytes for wide WebP and 180,000 bytes for compact WebP. These values supersede the original capture sizes and budgets below; other editorial hero budgets are unchanged.
+**Final quality revision:** The completed implementation records 720 frames at 60 fps with CRF 18, producing 1280 × 800 desktop media and a 1152 × 864 compact poster. The homepage-specific budgets are now 4,000,000 bytes for MP4, 240,000 bytes for wide WebP and 48,000 bytes for compact WebP, with the compact encoder selecting the highest available quality within the mobile LCP budget. These values supersede the original capture sizes and budgets below; other editorial hero budgets are unchanged.
 
 ## Global Constraints
 
