@@ -130,3 +130,14 @@ button.story-step:active > svg { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
   .story-step > svg { transition: none; }
 }
+
+/* The public homepage uses the light workflow; dark media remains unchanged. */
+.home .supply-chain-story {
+  --story-surface: #ffffff;
+  --story-surface-raised: #ffffff;
+  --story-text: var(--ink);
+  --story-text-muted: var(--muted-on-light);
+  --story-line: var(--hairline-light);
+  --story-accent: var(--accent);
+  border-block: 1px solid var(--hairline-light);
+}
