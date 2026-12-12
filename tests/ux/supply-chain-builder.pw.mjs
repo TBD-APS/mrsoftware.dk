@@ -1,0 +1,101 @@
+import { test, expect } from '@playwright/test';
+import { startSite } from '../../tools/ux-site.mjs';
+import { prepareContext } from './fixtures.mjs';
+
+const locales = [
+  { prefix: '', language: 'en', add: 'Add', remove: 'Remove', quote: 'Get a quote', pilot: 'Shippy to Roady pilot', monthly: 'DKK 18,000', once: 'DKK 95,000', zero: 'DKK 0', excluded: 'Price on request · excluded from subtotal', interest: 'Expression of interest' },
+  { prefix: 'da/', language: 'da', add: 'Tilføj', remove: 'Fjern', quote: 'Få et tilbud', pilot: 'Pilot fra Shippy til Roady', monthly: '18.000 kr.', once: '95.000 kr.', zero: '0 kr.', excluded: 'Efter tilbud · ikke med i subtotal', interest: 'Interessetilkendegivelse' },
+];
+
+for (const locale of locales) {
+  test(`${locale.language}: build a solution and remove priced and unpriced choices`, async ({ page, context }, testInfo) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale.prefix;
+      const address = base + 'products/shippy/#supply-chain-offer';
+      await page.goto(address);
+      const builder = page.locator('[data-supply-builder]');
+      const catalogue = builder.locator('[data-build-catalogue]');
+      const summary = builder.locator('[data-build-summary]');
+      const monthly = summary.locator('[data-build-monthly]');
+      const once = summary.locator('[data-build-once]');
+      const pilot = catalogue.locator('[data-build-card="pilot"]');
+      const line = id => summary.locator(`[data-build-line="${id}"]`);
+      const status = summary.getByRole('status');
+      const writes = [];
+      page.on('request', request => { if (request.method() === 'POST') writes.push(request.url()); });
+
+      await expect(monthly).toHaveText(locale.monthly);
+      await expect(once).toHaveText(locale.zero);
+      if (testInfo.project.name === 'desktop') {
+        await expect(pilot).toHaveAttribute('draggable', 'true');
+        await pilot.dragTo(summary.getByRole('heading'), { sourcePosition: { x: 20, y: 20 } });
+        await expect(once).toHaveText(locale.once);
+        await pilot.dragTo(summary.getByRole('heading'), { sourcePosition: { x: 20, y: 20 } });
+        await expect(line('pilot')).toHaveCount(1);
+        await line('pilot').dragTo(catalogue.getByRole('heading', { level: 3 }), { sourcePosition: { x: 20, y: 15 } });
+        await expect(line('pilot')).toHaveCount(0);
+        await expect(once).toHaveText(locale.zero);
+      }
+
+      const addPilot = pilot.getByRole('button', { name: `${locale.add} ${locale.pilot}`, exact: true });
+      if (testInfo.project.name === 'phone') await addPilot.tap();
+      else {
+        await addPilot.focus();
+        await page.keyboard.press('Enter');
+        await expect(pilot.getByRole('button', { name: `${locale.remove} ${locale.pilot}` })).toBeFocused();
+      }
+      await expect(once).toHaveText(locale.once);
+      await expect(status).toContainText(locale.once);
+      await catalogue.getByRole('button', { name: `${locale.add} Shippy`, exact: true }).click();
+      await expect(line('shippy')).toContainText(locale.excluded);
+      await catalogue.getByRole('button', { name: `${locale.add} Producey` }).click();
+      await expect(line('producey')).toContainText(locale.interest);
+      await expect(line('producey')).toContainText(locale.excluded);
+      await catalogue.getByRole('button', { name: `${locale.add} Rasmus` }).click();
+      await expect(line('rasmus')).toContainText(locale.excluded);
+      await catalogue.getByRole('button', { name: `${locale.add} Mahad` }).click();
+      await expect(line('rasmus')).toHaveCount(0);
+      await expect(line('mahad')).toContainText(locale.excluded);
+      await expect(monthly).toHaveText(locale.monthly);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      const screenshot = testInfo.outputPath(`builder-${locale.language}-${testInfo.project.name}.png`);
+      const preview = testInfo.project.name === 'phone' ? summary : builder;
+      await preview.screenshot({ path: screenshot, style: '.site-header { visibility: hidden; } .builder-summary { position: static; }' });
+      await testInfo.attach('Supply chain builder', { path: screenshot, contentType: 'image/png' });
+
+      await line('pilot').getByRole('button', { name: `${locale.remove} ${locale.pilot}` }).click();
+      await expect(line('pilot')).toHaveCount(0);
+      await expect(line('shippy').getByRole('button')).toBeFocused();
+      await expect(once).toHaveText(locale.zero);
+      await expect(status).toContainText(locale.zero);
+      await expect(line('shippy')).toContainText(locale.excluded);
+      await expect(monthly).toHaveText(locale.monthly);
+      await expect(page).toHaveURL(address);
+      expect(writes).toEqual([]);
+      await summary.getByRole('link', { name: locale.quote }).click();
+      await expect(page).toHaveURL(base + 'contact/#book-demo-shippy');
+      await expect(page.locator('#book-product')).toHaveValue('shippy');
+      await expect(page.locator('#book-message')).toHaveValue('');
+    } finally { await app.close(); }
+  });
+
+  test(`${locale.language}: show line prices and the quote link without JavaScript`, async ({ browser, page }) => {
+    const app = await startSite();
+    const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+    try {
+      await prepareContext(context, app.base);
+      const visitor = await context.newPage();
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale.prefix;
+      await visitor.goto(base + 'products/shippy/#supply-chain-offer');
+      const builder = visitor.locator('[data-supply-builder]');
+      await expect(builder.locator('[data-build-card="pilot"]')).toContainText(locale.once);
+      await expect(builder.locator('[data-build-card="shippy"]')).toContainText(locale.excluded);
+      await expect(builder.getByRole('button')).toHaveCount(0);
+      await expect(builder.locator('[data-build-monthly]')).toBeHidden();
+      await expect(builder.getByRole('link', { name: locale.quote })).toHaveAttribute('href', `/${locale.prefix}contact/#book-demo-shippy`);
+    } finally { await context.close(); await app.close(); }
+  });
+}
