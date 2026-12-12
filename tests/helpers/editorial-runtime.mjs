@@ -173,7 +173,8 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
   const migration = await readFile(new URL('../../cms/migrations/0001_editorial_documents.sql', import.meta.url), 'utf8');
   await db.prepare(migration).run();
   const ledger = await readFile(new URL('../../cms/migrations/0002_editorial_translation_jobs.sql', import.meta.url), 'utf8');
-  for (const statement of ledger.split(';').map(text => text.trim()).filter(Boolean)) await db.prepare(statement).run();
+  const localeDrafts = await readFile(new URL('../../cms/migrations/0003_editorial_locale_drafts.sql', import.meta.url), 'utf8');
+  for (const statement of (ledger + localeDrafts).split(';').map(text => text.trim()).filter(Boolean)) await db.prepare(statement).run();
   const workers = new Map(await Promise.all([...privateNames, ...publicNames].map(async name => [name, await runtime.getWorker(name)])));
   // `name` is a role from `subjects`. `audience` signs for another Authy client.
   const issueJwt = async (name, { audience = editorialClientId, ...claims } = {}) => {
@@ -182,5 +183,5 @@ export async function startEditorialRuntime(t, { translator, queueTransport } = 
     issued.add(token);
     return token;
   };
-  return { workers, issueJwt, authy: authyState };
+  return { workers, issueJwt, db, authy: authyState };
 }

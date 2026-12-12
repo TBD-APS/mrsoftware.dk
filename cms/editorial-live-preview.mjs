@@ -2,7 +2,8 @@ import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { applyEditorialHome, createHomeEditorialCms, editorialEntries, editorialScope, readStoredEditorialBlock } from './editorial-home.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { privateMediaPath } from './editorial-media.mjs';
-import { applyEditorialFields, editorialPages, homePageEntry, livePreviewPath, liveTemplatePrefix } from './editorial-pages.mjs';
+import { applyEditorialFields, editorialPages, homePageEntry, livePreviewPath, liveTemplatePrefix, readFieldCatalogue } from './editorial-pages.mjs';
+import { isEditorialTarget, localeDirection, readLocaleDraft } from './editorial-locale-drafts.mjs';
 
 export { livePreviewPath, liveTemplatePrefix };
 export const liveFramePath = livePreviewPath + 'frame';
@@ -11,7 +12,8 @@ export const liveStylePrefix = livePreviewPath + 'styles/';
 export async function serveEditorialFrame(url, env, actor, permissions) {
   const locale = url.searchParams.get('locale');
   const entry = url.searchParams.get('entry');
-  if (!['da', 'en'].includes(locale) || !Object.hasOwn(editorialEntries, entry)) throw new CmsError('invalid_request');
+  const translation = url.searchParams.get('translation') === '1';
+  if (!(translation ? isEditorialTarget(locale) : ['da', 'en'].includes(locale)) || !Object.hasOwn(editorialEntries, entry)) throw new CmsError('invalid_request');
   const store = createD1EditorialStore(env.EDITORIAL_CMS);
   const cms = createHomeEditorialCms(store);
   const doc = { scope: editorialScope, entry };
@@ -21,21 +23,25 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
   if (version !== url.searchParams.get('version')) throw new CmsError('stale_version');
 
   const pageEntry = Object.hasOwn(editorialPages, entry) ? entry : homePageEntry;
+  const templateLocale = translation ? 'da' : locale;
+  const translated = translation ? await readLocaleDraft(env, entry, record.draft, locale,
+    Object.hasOwn(editorialPages, entry) ? (await readFieldCatalogue(env.ASSETS, entry)).fields.da : undefined) : null;
   const projection = async key => {
     const draft = key === entry ? record.draft : null;
-    if (draft?.content[locale]) return { block: draft.content[locale], media: draft.media };
-    const published = await readStoredEditorialBlock(store, { scope: editorialScope, entry: key }, locale);
+    if (key === entry && translated) return { block: translated, media: draft.media };
+    if (draft?.content[templateLocale]) return { block: draft.content[templateLocale], media: draft.media };
+    const published = await readStoredEditorialBlock(store, { scope: editorialScope, entry: key }, templateLocale);
     return draft ? { block: published?.block, media: draft.media } : published;
   };
   const [page, hero, story, template] = await Promise.all([
     projection(pageEntry),
     pageEntry === homePageEntry ? projection('home-hero') : null,
     pageEntry === homePageEntry ? projection('workslip-case') : null,
-    env.ASSETS?.fetch(new Request(new URL(liveTemplatePrefix + pageEntry + '/' + locale + '.txt', url))),
+    env.ASSETS?.fetch(new Request(new URL(liveTemplatePrefix + pageEntry + '/' + templateLocale + '.txt', url))),
   ]);
   if (!template?.ok) throw new CmsError('store_unavailable');
 
-  const source = 'https://mrsoftware.dk' + editorialPages[pageEntry].paths[locale];
+  const source = 'https://mrsoftware.dk' + editorialPages[pageEntry].paths[templateLocale];
   const html = new Response(template.body, { headers: {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'private, no-store',
@@ -55,12 +61,17 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
       element.setAttribute('data-preview-revision', record.draft?.info.id ?? '');
       element.setAttribute('data-preview-entry', entry);
       element.setAttribute('data-preview-locale', locale);
+      if (translation) {
+        element.setAttribute('data-preview-translation', 'true');
+        element.setAttribute('lang', locale);
+        element.setAttribute('dir', localeDirection(locale));
+      }
     },
   }).on('link[href="/css/site.css"]', {
     element(element) { element.setAttribute('href', new URL(liveStylePrefix + 'site.css', url).href); },
   }).on('script, meta[http-equiv="refresh"], link[rel="preload"][as="font"]', { element(element) { element.remove(); } });
   applyEditorialHome(rewriter, hero?.block, story?.block, {
-    heroMedia: hero?.media, storyMedia: story?.media, locale,
+    heroMedia: hero?.media, storyMedia: story?.media, locale: templateLocale,
     mediaUrl: key => new URL(privateMediaPath + key, url).href,
   });
   return applyEditorialFields(rewriter, page?.block, { preview: true }).transform(html);

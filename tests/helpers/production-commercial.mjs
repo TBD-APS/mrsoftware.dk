@@ -48,7 +48,11 @@ export async function productionCommercial(t, { people = `${productionOwner}=own
   }
   if (editorial) {
     const cms = await mf.getD1Database('EDITORIAL_CMS');
-    await cms.prepare(await readFile(path.join(root, 'cms/migrations/0001_editorial_documents.sql'), 'utf8')).run();
+    const directory = path.join(root, 'cms/migrations');
+    for (const migration of (await readdir(directory)).filter(name => name.endsWith('.sql')).sort()) {
+      const sql = await readFile(path.join(directory, migration), 'utf8');
+      for (const statement of sql.split(';').map(part => part.trim()).filter(Boolean)) await cms.prepare(statement).run();
+    }
   }
   const token = (claims = {}) => {
     const now = Math.floor(Date.now() / 1000);

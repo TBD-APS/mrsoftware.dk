@@ -1,0 +1,395 @@
+{
+  "version": 1,
+  "indexRevision": "ff90de60728f7c1338ff6b75974e4c89b2442d22",
+  "targets": [
+    {
+      "locale": "ar",
+      "code": "ar",
+      "name": "Arabic",
+      "file": "translate-en_ar-1_0.argosmodel",
+      "bytes": 88502631,
+      "sha256": "e2a6e84337f7ebbb55f9dc61dcba3a861c0d786ae5a46fa198fd8d6473f5c775"
+    },
+    {
+      "locale": "az",
+      "code": "az",
+      "name": "Azerbaijani",
+      "file": "translate-en_az-1_5.argosmodel",
+      "bytes": 124622164,
+      "sha256": "04599eef1e4beda939a800735203e2b973cfe44d6452564617dfa1dbcde306fd"
+    },
+    {
+      "locale": "bg",
+      "code": "bg",
+      "name": "Bulgarian",
+      "file": "translate-en_bg-1_9.argosmodel",
+      "bytes": 72324211,
+      "sha256": "28401fbb5f94e1ce8a54e3005beea9d5f08767d67e3e0900940e08722cfc275a"
+    },
+    {
+      "locale": "bn",
+      "code": "bn",
+      "name": "Bengali",
+      "file": "translate-en_bn-1_9.argosmodel",
+      "bytes": 70958134,
+      "sha256": "2b70f590df0170315323442816391552519b6f0d3aa6c2d1184b562a682465a7"
+    },
+    {
+      "locale": "ca",
+      "code": "ca",
+      "name": "Catalan",
+      "file": "translate-en_ca-1_9.argosmodel",
+      "bytes": 72211311,
+      "sha256": "67a1ef9e3bab7e1b39b7a75d30aa18beb251489a895b12d8be61c14eab6fca18"
+    },
+    {
+      "locale": "cs",
+      "code": "cs",
+      "name": "Czech",
+      "file": "translate-en_cs-1_9_6.argosmodel",
+      "bytes": 67275814,
+      "sha256": "f2f5b93fc5a5aa3aa6bece99e0fa9f80487bb9a2ea4e0c3def58d6a4af37c81f"
+    },
+    {
+      "locale": "de",
+      "code": "de",
+      "name": "German",
+      "file": "translate-en_de-1_3.argosmodel",
+      "bytes": 150508297,
+      "sha256": "6cd847f0c06c9c66013e6b0932e07fd54a6d90894659c02bf6c5247b72fb25b1"
+    },
+    {
+      "locale": "el",
+      "code": "el",
+      "name": "Greek",
+      "file": "translate-en_el-1_9.argosmodel",
+      "bytes": 69660890,
+      "sha256": "ac5a359363b14490a2c6614e6c5ae4a58a8bbbc739b17a4cb3616fe46f2c329b"
+    },
+    {
+      "locale": "en",
+      "code": "en",
+      "name": "English"
+    },
+    {
+      "locale": "eo",
+      "code": "eo",
+      "name": "Esperanto",
+      "file": "translate-en_eo-1_5.argosmodel",
+      "bytes": 124626527,
+      "sha256": "b6c13a02fce1fe93fd4a79fdbd68418469e411ed3c82c93365aef6fd222cccc5"
+    },
+    {
+      "locale": "es",
+      "code": "es",
+      "name": "Spanish",
+      "file": "translate-en_es-1_0.argosmodel",
+      "bytes": 87503191,
+      "sha256": "d698d0ef87ad70d5d184b7fa6965905bf4368f09a2bb9ffb165a79bac96af0c4"
+    },
+    {
+      "locale": "et",
+      "code": "et",
+      "name": "Estonian",
+      "file": "translate-en_et-1_9.argosmodel",
+      "bytes": 156422931,
+      "sha256": "a9497b139efb09d59861e11219e7be4b2fc884b878d700945080a038889cda88"
+    },
+    {
+      "locale": "eu",
+      "code": "eu",
+      "name": "Basque",
+      "file": "translate-en_eu-1_9.argosmodel",
+      "bytes": 75768884,
+      "sha256": "f49b7a2586485072766961b75956d32b884099c231d64ae0775d29480080dabb"
+    },
+    {
+      "locale": "fa",
+      "code": "fa",
+      "name": "Persian",
+      "file": "translate-en_fa-1_5.argosmodel",
+      "bytes": 124013736,
+      "sha256": "9960466e7c3ea1732ef8a2260e8f25581498e9b4c3319b442ee1ea8ba0264466"
+    },
+    {
+      "locale": "fi",
+      "code": "fi",
+      "name": "Finnish",
+      "file": "translate-en_fi-1_9.argosmodel",
+      "bytes": 69132412,
+      "sha256": "172c32485b89233983d1bd4d9e73fc22924ec0cb59bae4c97e299fdd4f083e0e"
+    },
+    {
+      "locale": "fr",
+      "code": "fr",
+      "name": "French",
+      "file": "translate-en_fr-1_9.argosmodel",
+      "bytes": 65472327,
+      "sha256": "3a65ed83364f4e7b06e30f9dd823db1934899ed3ce839e63f46dc7b09dc797b4"
+    },
+    {
+      "locale": "ga",
+      "code": "ga",
+      "name": "Irish",
+      "file": "translate-en_ga-1_1.argosmodel",
+      "bytes": 98857193,
+      "sha256": "32dbf8e9b02de42bdbd7c1b1ce550f1a819c28afcbae3ec523aff43cbbd25b37"
+    },
+    {
+      "locale": "gl",
+      "code": "gl",
+      "name": "Galician",
+      "file": "translate-en_gl-1_9.argosmodel",
+      "bytes": 75779528,
+      "sha256": "e920c7c8e9f7a810d08518c8741f871a5647a2a8a8f686957fdc255e27553083"
+    },
+    {
+      "locale": "he",
+      "code": "he",
+      "name": "Hebrew",
+      "file": "translate-en_he-1_5.argosmodel",
+      "bytes": 125594693,
+      "sha256": "f4b75e20bd51ccef54f2e09d684f40b7f70e3682a6f17ae42dc9d496bbce4d17"
+    },
+    {
+      "locale": "hi",
+      "code": "hi",
+      "name": "Hindi",
+      "file": "translate-en_hi-1_1.argosmodel",
+      "bytes": 106752178,
+      "sha256": "60470a003a9c7339db8c060ed8eafc7cf999ba90dfa5dceebd8d0a4f75f1d3f0"
+    },
+    {
+      "locale": "hu",
+      "code": "hu",
+      "name": "Hungarian",
+      "file": "translate-en_hu-1_9.argosmodel",
+      "bytes": 67859271,
+      "sha256": "63cd48e94fce5041fb0b3ef6394900a5f4ea014f90f9509e57bf10d79d8bbb10"
+    },
+    {
+      "locale": "id",
+      "code": "id",
+      "name": "Indonesian",
+      "file": "translate-en_id-1_9.argosmodel",
+      "bytes": 68010209,
+      "sha256": "fe5773201222806cfc802a094c5758ada6c25e10dbdd306d0c46bf200aac25fd"
+    },
+    {
+      "locale": "it",
+      "code": "it",
+      "name": "Italian",
+      "file": "translate-en_it-1_0.argosmodel",
+      "bytes": 87660780,
+      "sha256": "dde2180001a47904ecbbd688a41e35db8a040e4fd5b52e4f29b4bb499516ab32"
+    },
+    {
+      "locale": "ja",
+      "code": "ja",
+      "name": "Japanese",
+      "file": "translate-en_ja-1_1.argosmodel",
+      "bytes": 120470284,
+      "sha256": "16300cc4eaa85320520cabcf433b63d01be40ef6966251de72043a083408f716"
+    },
+    {
+      "locale": "ko",
+      "code": "ko",
+      "name": "Korean",
+      "file": "translate-en_ko-1_1.argosmodel",
+      "bytes": 120789009,
+      "sha256": "e03d8e65e6d44525ec5808c3409fcf8728c76c2c76925372b6d3dc3278de17fc"
+    },
+    {
+      "locale": "ky",
+      "code": "ky",
+      "name": "Kyrgyz",
+      "file": "translate-en_ky-1_4.argosmodel",
+      "bytes": 162834659,
+      "sha256": "0dfcd45f516e86799771a8f5998888b18f267cb18886682ef3e91036ea593d8d"
+    },
+    {
+      "locale": "lt",
+      "code": "lt",
+      "name": "Lithuanian",
+      "file": "translate-en_lt-1_9.argosmodel",
+      "bytes": 67740148,
+      "sha256": "d15e1f3cc1042adcc7907234b3a9e6fd19fee20e9f3de6ff5515a31f0b59bedc"
+    },
+    {
+      "locale": "lv",
+      "code": "lv",
+      "name": "Latvian",
+      "file": "translate-en_lv-1_9.argosmodel",
+      "bytes": 68206333,
+      "sha256": "c95a467af846f67531685c57ff42f10548fc2eaf5e7c59f50c05e95a6e00ce73"
+    },
+    {
+      "locale": "ms",
+      "code": "ms",
+      "name": "Malay",
+      "file": "translate-en_ms-1_9.argosmodel",
+      "bytes": 69068181,
+      "sha256": "c09e2aa67cb1067ca52f71665f38e16a4b4566154a7fe11b18bf77d9dc6d1c7d"
+    },
+    {
+      "locale": "nb",
+      "code": "nb",
+      "name": "Norwegian",
+      "file": "translate-en_nb-1_9.argosmodel",
+      "bytes": 66218935,
+      "sha256": "57968230195e64e07ed44f3becc9222b9c7f23e88b6cebaeba3d4b56d3d140fc"
+    },
+    {
+      "locale": "nl",
+      "code": "nl",
+      "name": "Dutch",
+      "file": "translate-en_nl-1_8.argosmodel",
+      "bytes": 71504559,
+      "sha256": "91406f040619fb519e16af9c304709e9f3195297e626eec6924d62c7c981a33b"
+    },
+    {
+      "locale": "pl",
+      "code": "pl",
+      "name": "Polish",
+      "file": "translate-en_pl-1_9.argosmodel",
+      "bytes": 67294886,
+      "sha256": "85d865369326b6d8220876fbd7bc552fa5ec8b99e81161fab4a26f78187cedbc"
+    },
+    {
+      "locale": "pt",
+      "code": "pt",
+      "name": "Portuguese",
+      "file": "translate-en_pt-1_9.argosmodel",
+      "bytes": 66179184,
+      "sha256": "0c5350a2fa5b923de1346edc0d42e08e38bab2e33cede3a0b9a48eb4281ad8a9"
+    },
+    {
+      "locale": "pt-BR",
+      "code": "pb",
+      "name": "Portuguese (Brazil)",
+      "file": "translate-en_pb-1_9.argosmodel",
+      "bytes": 66179201,
+      "sha256": "1d1cd5e9540c6b38c258bed002a42d3b311b8a189acb74feaa311ef30d175c5b"
+    },
+    {
+      "locale": "ro",
+      "code": "ro",
+      "name": "Romanian",
+      "file": "translate-en_ro-1_9.argosmodel",
+      "bytes": 71049078,
+      "sha256": "bf8909d2b1e734f73ef4e892fd53c68fa4a96853b5b786b16da596a5ed258003"
+    },
+    {
+      "locale": "ru",
+      "code": "ru",
+      "name": "Russian",
+      "file": "translate-en_ru-1_9.argosmodel",
+      "bytes": 195746693,
+      "sha256": "591d743ae103752b88ffc38785c50421320f4eff93c8967e0d3d2e14d4e27811"
+    },
+    {
+      "locale": "sk",
+      "code": "sk",
+      "name": "Slovak",
+      "file": "translate-en_sk-1_9.argosmodel",
+      "bytes": 71114489,
+      "sha256": "937a73ea56435772a60623959b4f3873dbe65c3de7446f3462919a32c62fd788"
+    },
+    {
+      "locale": "sl",
+      "code": "sl",
+      "name": "Slovenian",
+      "file": "translate-en_sl-1_9.argosmodel",
+      "bytes": 69632517,
+      "sha256": "19bd9c6188f5a36722aac4ed1601b4824b10081efa25fff39de50f1879c37f57"
+    },
+    {
+      "locale": "sq",
+      "code": "sq",
+      "name": "Albanian",
+      "file": "translate-en_sq-1_9.argosmodel",
+      "bytes": 69657647,
+      "sha256": "4d58f26f3e223cc0d35e784e00d496a552c355ba74fe4bee45f7e337561ad312"
+    },
+    {
+      "locale": "sv",
+      "code": "sv",
+      "name": "Swedish",
+      "file": "translate-en_sv-1_5.argosmodel",
+      "bytes": 107585048,
+      "sha256": "d697224b443d212a04d24eb2ea0b615cb663eb24d4d21b70979673507b4d1e49"
+    },
+    {
+      "locale": "sw",
+      "code": "sw",
+      "name": "Swahili",
+      "file": "translate-en_sw-1_11.argosmodel",
+      "bytes": 75782172,
+      "sha256": "994bf9e19f00dd1566ad59e95879a7ea24de19f7b4fc89ab0dcce860580353f2"
+    },
+    {
+      "locale": "th",
+      "code": "th",
+      "name": "Thai",
+      "file": "translate-en_th-1_9.argosmodel",
+      "bytes": 66978916,
+      "sha256": "b0fd94eceb04b967b91c2c7d8d1f7b5493c25362e43027a52649242385d0b2a3"
+    },
+    {
+      "locale": "tl",
+      "code": "tl",
+      "name": "Tagalog",
+      "file": "translate-en_tl-1_9.argosmodel",
+      "bytes": 69282709,
+      "sha256": "0915f9e7ae617b085c88bc3ac9213e4915008fd2dbb423fcfcd3724f77c5d86b"
+    },
+    {
+      "locale": "tr",
+      "code": "tr",
+      "name": "Turkish",
+      "file": "translate-en_tr-1_5.argosmodel",
+      "bytes": 124742526,
+      "sha256": "2d553a00880a0c21dea5b1c375535659e6bf18c9bf2ce9847c2a2fd2ff50316a"
+    },
+    {
+      "locale": "uk",
+      "code": "uk",
+      "name": "Ukranian",
+      "file": "translate-en_uk-1_4.argosmodel",
+      "bytes": 119889246,
+      "sha256": "037ebc690c0f7287bff01b09006f76707d7089134205a91ef3d823a3c73811e3"
+    },
+    {
+      "locale": "ur",
+      "code": "ur",
+      "name": "Urdu",
+      "file": "translate-en_ur-1_9.argosmodel",
+      "bytes": 69226461,
+      "sha256": "5ca67bf37de95941e0eb8b6ad07db197023d13290ab5bd61851d3edc31f0a859"
+    },
+    {
+      "locale": "vi",
+      "code": "vi",
+      "name": "Vietnamese",
+      "file": "translate-en_vi-1_9.argosmodel",
+      "bytes": 67770159,
+      "sha256": "86957101aa4099aa9a1a7492e41987d938d3cf0fdaf4fb684c0797a9d567dd16"
+    },
+    {
+      "locale": "zh-Hans",
+      "code": "zh",
+      "name": "Chinese",
+      "file": "translate-en_zh-1_9.argosmodel",
+      "bytes": 70743021,
+      "sha256": "433e7c4f034d87fbe2353161e05f18646d7999452f801a4e1f0378522b9850ab"
+    },
+    {
+      "locale": "zh-Hant",
+      "code": "zt",
+      "name": "Chinese (traditional)",
+      "file": "translate-en_zt-1_9.argosmodel",
+      "bytes": 70743045,
+      "sha256": "b97b6532196c4421240c0788cb711cc1fe5e5ecbde553c937193d13e5c67826c"
+    }
+  ]
+}

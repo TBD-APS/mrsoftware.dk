@@ -604,3 +604,57 @@ test('the private queue tool requires confirmation and previews only the origina
   assert.equal(unchanged.version, version);
   assert.equal(unchanged.publishedRevision, null);
 });
+
+test('one Danish draft creates private locale drafts and stale or duplicate replies cannot replace them', { timeout: 30000 }, async t => {
+  const { acceptLocaleDraftReply, dispatchLocaleDrafts, readLocaleDraft } = await import('../cms/editorial-locale-drafts.mjs');
+  const { workers, issueJwt, db } = await startWorkers(t, { queueTransport: () => assert.fail('Saving a draft persists the outbox') });
+  const worker = workers.get('authoring');
+  const editor = await issueJwt('site-editor');
+  const api = async (action, input = {}, status = 200) => {
+    const response = await worker.fetch(backoffice + '/api/cms/v1/' + action, {
+      method: 'POST', headers: { ...signedIn(editor), 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
+      body: JSON.stringify({ document, ...input }),
+    });
+    const body = await response.json();
+    assert.equal(response.status, status, JSON.stringify(body));
+    return body;
+  };
+  const stage = (heading, expectedVersion, extra = {}) => ({
+    content: withHeading(heading), expectedVersion, idempotencyKey: crypto.randomUUID(), ...extra,
+  });
+  const first = await api('draft', stage('Første danske tekst', null, { translationLocales: ['de', 'pt-BR'] }));
+  const pending = await api('read');
+  assert.equal(pending.translationDrafts.targets.length, 49);
+  assert.deepEqual(pending.translationDrafts.selected, ['de', 'pt-BR']);
+  const product = await api('read', { document: { ...document, entry: 'workslip-page' } });
+  assert.deepEqual(product.translationDrafts.selected, []);
+  assert.equal(pending.translationDrafts.drafts.length, 2);
+  assert.ok(pending.translationDrafts.drafts.every(row => row.status === 'pending'));
+  const env = { EDITORIAL_CMS: db };
+  const sent = [];
+  const queue = { async submit(encoded) { sent.push(JSON.parse(Buffer.from(encoded, 'base64'))); } };
+  await dispatchLocaleDrafts(env, queue);
+  assert.deepEqual(sent.map(job => job.request.to), ['de', 'pt-BR']);
+  assert.ok(sent.every(job => job.request.from === 'da' && job.request.texts[0] === 'Første danske tekst'));
+
+  const second = await api('draft', stage('Ny dansk tekst', first.version));
+  const reply = (job, text) => ({ jobId: job.jobId, translations: job.request.texts.map(() => text) });
+  await acceptLocaleDraftReply(env, reply(sent[0], 'Obsolete result'));
+  await acceptLocaleDraftReply(env, reply(sent[1], 'Obsolete result'));
+  assert.ok((await api('read')).translationDrafts.drafts.every(row => row.status === 'pending'));
+  await dispatchLocaleDrafts(env, queue);
+  assert.equal(sent.length, 4);
+  assert.ok(sent.slice(2).every(job => job.request.texts[0] === 'Ny dansk tekst'));
+  await acceptLocaleDraftReply(env, reply(sent[2], 'Neuer dänischer Text'));
+  await acceptLocaleDraftReply(env, reply(sent[3], 'Novo texto dinamarquês'));
+  await acceptLocaleDraftReply(env, reply(sent[2], 'Duplicate result'));
+  const ready = await api('read');
+  assert.equal(ready.version, second.version);
+  assert.equal(ready.draft.content.da.heading, 'Ny dansk tekst');
+  assert.equal(ready.publishedRevision, null);
+  assert.ok(ready.translationDrafts.drafts.every(row => row.status === 'ready'));
+  assert.equal((await readLocaleDraft(env, document.entry, ready.draft, 'de')).heading, 'Neuer dänischer Text');
+  assert.equal((await readLocaleDraft(env, document.entry, ready.draft, 'pt-BR')).heading, 'Novo texto dinamarquês');
+  await assert.rejects(readLocaleDraft(env, document.entry, pending.draft, 'de'), { code: 'translation_job_not_found' });
+  await api('draft', stage('Ugyldigt målsprog', second.version, { translationLocales: ['kl'] }), 400);
+});

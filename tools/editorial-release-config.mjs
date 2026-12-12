@@ -147,9 +147,16 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
       if (database.uuid !== id || database.name !== databaseName) throw Error(`EDITORIAL_CMS must refer to the dedicated ${databaseName} database`);
       const schema = await read('D1 schema', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_documents_v1'");
       if (queueEnabled) {
-        const ledger = await read('Argos job ledger', `${path}/query`, "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'editorial_translation_jobs_v1'");
-        if (!Array.isArray(ledger) || ledger.length !== 1 || ledger[0]?.success !== true || ledger[0].results?.[0]?.name !== 'editorial_translation_jobs_v1') {
-          throw Error('Apply the approved Argos CMS migration before enabling the queue');
+        const tables = ['editorial_translation_jobs_v1', 'editorial_translation_languages_v1', 'editorial_locale_drafts_v1'];
+        const ledger = await read('Argos job and locale draft tables', `${path}/query`,
+          "SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN ('" + tables.join("', '") + "')");
+        if (!Array.isArray(ledger) || ledger.length !== 1 || ledger[0]?.success !== true ||
+            !tables.every(name => ledger[0].results?.some(row => row.name === name))) {
+          throw Error('Apply the approved Argos CMS migrations before enabling the queue');
+        }
+        const scheduled = await read('Argos draft schedule', `workers/scripts/${commercial}/schedules`);
+        if (!scheduled?.schedules?.some(item => item.cron === '* * * * *')) {
+          throw Error('Configure the commercial Worker minute schedule before enabling Argos locale drafts');
         }
       }
       if (!Array.isArray(schema) || schema.length !== 1 || schema[0]?.success !== true || !Array.isArray(schema[0].results)

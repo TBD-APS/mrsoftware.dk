@@ -98,9 +98,23 @@ When `CMS_ARGOS_QUEUE_ENABLED=true` on the **private commercial Worker**,
 Live preview uses Argos queue jobs for its translation suggestion. The existing
 HTTPS suggestion is unchanged when the queue is off. The queue flow is part of
 the existing website integration; it does not add a queue dependency to Boney CMS.
-No job publishes or writes draft content. Live preview validates the returned
-field IDs, then uses the existing version-checked action to save the bilingual
-draft. MCP callers can inspect suggestions before deciding whether to save them.
+
+In Live preview choose **Redigér**, open **Sprog til denne side**, and select
+any of the 49 target locales. **Gem kladde** records the Danish source and
+queues the selected translations. Ready results appear under **Oversættelseskladder**
+in the language selector. The picker shares its targets across the homepage
+entries and has its own selection for the Workslip page. The preview uses the
+editable fields on the exact Danish draft. Repeated results settle only once.
+Older sources cannot replace the current translation. Approval and publication
+continue through their existing CMS actions.
+
+MCP may include `translationLocales` in the confirmed `cms_v1_draft` call.
+`cms_v1_read` exposes available locales, page selection and draft status.
+
+The bilingual suggestion action returns validated field IDs for the caller to
+apply with the existing version-checked draft operation. Locale draft jobs
+store their results against the Danish text snapshot. Publication remains an
+explicit editor workflow.
 Start and collect require the ordinary signed MCP confirmation; status only reads
 an editor's own job. Queue text is never included in the confirmation preview.
 
@@ -118,10 +132,13 @@ Production sequence:
    as a non-secret commercial deployment variable. The Worker exchanges the
    credential for an Entra token scoped to Azure Storage and only sends that
    token to the fixed Argos queue endpoint.
-3. Apply the additive D1 job migration `0002_editorial_translation_jobs.sql`
+3. Apply `0002_editorial_translation_jobs.sql` and `0003_editorial_locale_drafts.sql`
    through the existing private release path before setting the flag. The
-   release checks the migration and secret binding before staging traffic:
-   it does not create application credentials or grant Azure access.
+   release checks the migrations and secret binding before staging traffic.
+   After the commercial Worker serves the scheduled handler, add the
+   `* * * * *` Cron Trigger on `mrsoftware-commercial`. The handler dispatches
+   bounded batches and collects the translated drafts while the editor is away.
+   [Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)
 4. Verify an authenticated Danish and English draft-to-suggestion round trip
    on the serving private Worker. Check a mismatched editor, a stale draft,
    a repeated job, and unchanged public content. If it fails, release again

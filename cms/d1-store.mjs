@@ -1,4 +1,5 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
+import { localeDraftStatements } from './editorial-locale-drafts.mjs';
 
 const readSql = `SELECT version, state FROM editorial_documents_v1
   WHERE product = ? AND tenant = ? AND site = ? AND entry = ?`;
@@ -31,7 +32,7 @@ export function createD1EditorialStore(database) {
         throw new CmsError('invalid_content');
       }
     },
-    async compareExchange(document, expectedVersion, next) {
+    async compareExchange(document, expectedVersion, next, translation) {
       try {
         // State, public pointer, immutable revisions, audit and receipts commit in one SQL write.
         const keys = address(document);
@@ -39,7 +40,10 @@ export function createD1EditorialStore(database) {
         const statement = expectedVersion === null
           ? database.prepare(insertSql).bind(...keys, ...values)
           : database.prepare(updateSql).bind(...values, ...keys, expectedVersion);
-        const result = await statement.run();
+        const [result, ...queued] = translation
+          ? await database.batch([statement, ...localeDraftStatements(database, keys, next.version, translation)])
+          : [await statement.run()];
+        if (queued.some(item => !item.success)) throw new CmsError('store_unavailable');
         if (result.success && [0, 1].includes(result.meta?.changes)) return result.meta.changes === 1;
       } catch {
         throw new CmsError('store_unavailable');

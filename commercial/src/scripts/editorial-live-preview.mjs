@@ -22,6 +22,12 @@ const translate = byId('translate');
 const discard = byId('discard');
 const editActions = byId('edit-actions');
 const editNote = byId('edit-note');
+const languageDraftOptions = byId('language-drafts');
+const languageSettings = byId('languages');
+const languageSelection = byId('language-selection');
+const languageSearch = byId('language-search');
+const languageTargets = byId('language-targets');
+const languageProgress = byId('translation-progress');
 const canEdit = root.dataset.canEdit === 'true';
 const canUpload = root.dataset.canUpload === 'true';
 const canPublish = root.dataset.canPublish === 'true';
@@ -52,26 +58,87 @@ function showError(element, message = '') {
 function updateControls() {
   const record = reviewed?.record;
   const draft = record?.draft;
-  publish.hidden = !canPublish || Boolean(editor);
+  publish.hidden = !canPublish || Boolean(editor) || Boolean(selection.translation);
   publish.disabled = publishing || opening || !draft?.content.da || !draft.content.en || draft.info.id === record.publishedRevision;
-  edit.hidden = !canEdit || Boolean(editor);
+  edit.hidden = !canEdit || Boolean(editor) || Boolean(selection.translation);
   edit.disabled = !reviewed || publishing || opening;
   editActions.hidden = editNote.hidden = !editor;
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
-  const readyToTranslate = canTranslate && editorialPlan();
-  translate.hidden = !canTranslate || !editor;
+  const selectedTargets = Boolean(editor?.targets.length);
+  const readyToTranslate = canTranslate && !selectedTargets && editorialPlan();
+  translate.hidden = !canTranslate || !editor || selectedTargets;
   translate.disabled = !readyToTranslate || save.disabled;
   save.classList.toggle('primary', !readyToTranslate);
   save.classList.toggle('secondary', Boolean(readyToTranslate));
   discard.disabled = Boolean(editor?.busy);
+  languageSettings.hidden = !editor?.record.translationDrafts;
+  for (const input of languageSettings.querySelectorAll('button, input')) input.disabled = Boolean(editor?.busy);
 }
 
 function frameUrl(target, version) {
   const path = new URL(root.dataset.framePath, location.origin);
-  path.search = new URLSearchParams({ ...target, version });
+  path.search = new URLSearchParams({ entry: target.entry, locale: target.locale, version,
+    ...(target.translation && { translation: '1' }) });
   return path.href;
+}
+
+function renderLanguageDrafts(record) {
+  const value = locale.value;
+  const { targets = [], selected = [], drafts = [] } = record.translationDrafts ?? {};
+  const statuses = new Map(drafts.map(draft => [draft.locale, draft.status]));
+  const ready = targets.filter(target => statuses.get(target.locale) === 'ready');
+  if ([...languageDraftOptions.children].map(option => option.value).join() !== ready.map(target => 'draft:' + target.locale).join()) {
+    languageDraftOptions.replaceChildren(...ready.map(target => new Option(target.label, 'draft:' + target.locale)));
+  }
+  languageDraftOptions.hidden = !ready.length;
+  if ([...locale.options].some(option => option.value === value)) locale.value = value;
+  else {
+    locale.value = 'da';
+    selection = { entry: entry.value, locale: 'da' };
+  }
+  const pending = drafts.filter(draft => draft.status === 'pending').length;
+  const failed = drafts.filter(draft => draft.status === 'failed').length;
+  languageProgress.hidden = !selected.length;
+  const text = `${selected.length} valgte sprog · ${ready.length} kladder klar` +
+    (pending ? ` · ${pending} under oversættelse` : '') + (failed ? ` · ${failed} mislykkedes` : '');
+  if (languageProgress.textContent !== text) languageProgress.textContent = text;
+}
+
+function renderLanguageSelection() {
+  const targets = editor.record.translationDrafts?.targets ?? [];
+  const selected = new Set(editor.targets);
+  const search = languageSearch.value.trim().toLocaleLowerCase('da');
+  languageSelection.textContent = `Sprog til denne side · ${selected.size} valgt`;
+  languageTargets.replaceChildren(...targets.filter(target => target.label.toLocaleLowerCase('da').includes(search)).map(target => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = target.locale;
+    input.checked = selected.has(target.locale);
+    label.append(input, target.label);
+    return label;
+  }));
+}
+
+languageSearch.addEventListener('input', () => { if (editor) renderLanguageSelection(); });
+languageTargets.addEventListener('change', event => {
+  if (!editor || editor.busy || event.target.type !== 'checkbox') return;
+  const targets = new Set(editor.targets);
+  if (event.target.checked) targets.add(event.target.value);
+  else targets.delete(event.target.value);
+  editor.targets = [...targets].sort();
+  languageSelection.textContent = `Sprog til denne side · ${targets.size} valgt`;
+  editChanged();
+});
+for (const [button, all] of [['language-all', true], ['language-none', false]]) {
+  byId(button).addEventListener('click', () => {
+    if (!editor || editor.busy) return;
+    editor.targets = all ? editor.record.translationDrafts.targets.map(target => target.locale).sort() : [];
+    renderLanguageSelection();
+    editChanged();
+  });
 }
 
 function openFrame(target, record) {
@@ -93,7 +160,10 @@ async function refresh() {
   reading = true;
   try {
     const record = await call(target.entry, 'read');
-    if (target === selection && !editor && !opening) openFrame(target, record);
+    if (target === selection && !editor && !opening) {
+      renderLanguageDrafts(record);
+      openFrame(selection, record);
+    }
   } catch (failure) {
     if (target !== selection || editor || opening) return;
     reviewed = undefined;
@@ -113,7 +183,8 @@ frame.addEventListener('load', () => {
   const markers = doc?.documentElement.dataset;
   const revision = current.record.draft?.info.id ?? '';
   if (markers?.previewVersion !== current.version || markers.previewRevision !== revision ||
-      markers.previewEntry !== selection.entry || markers.previewLocale !== selection.locale) {
+      markers.previewEntry !== selection.entry || markers.previewLocale !== selection.locale ||
+      (markers.previewTranslation === 'true') !== Boolean(selection.translation)) {
     loadingFrame = undefined;
     status.textContent = '';
     showError(error, 'Forhåndsvisningen kunne ikke hentes. Vi prøver igen.');
@@ -129,14 +200,16 @@ frame.addEventListener('load', () => {
   if (editor) { mountEditing(); return; }
   const draft = current.record.draft;
   const unpublished = draft && draft.info.id !== current.record.publishedRevision;
-  status.textContent = unpublished
+  status.textContent = selection.translation ? 'Oversættelseskladde' : unpublished
     ? draft.content.da && draft.content.en ? 'Kladde' : 'Kladde · ét sprog mangler'
     : 'Udgivet version';
   updateControls();
 });
 
 function changeSelection() {
-  selection = { entry: entry.value, locale: locale.value };
+  const translation = locale.value.startsWith('draft:');
+  selection = { entry: entry.value, locale: translation ? locale.value.slice(6) : locale.value,
+    ...(translation && { translation: true }) };
   reviewed = undefined;
   updateControls();
   if (editor) openFrame(selection, editor.record);
@@ -146,7 +219,7 @@ entry.addEventListener('change', changeSelection);
 locale.addEventListener('change', changeSelection);
 
 function editChanged() {
-  editor.dirty = JSON.stringify([editor.content, editor.media]) !== editor.original;
+  editor.dirty = JSON.stringify([editor.content, editor.media, editor.targets]) !== editor.original;
   status.textContent = editor.dirty ? 'Ændringer' : 'Redigering';
   updateControls();
 }
@@ -176,7 +249,7 @@ function mountEditing() {
 }
 
 edit.addEventListener('click', async () => {
-  if (!reviewed || opening || publishing) return;
+  if (!reviewed || opening || publishing || selection.translation) return;
   opening = true;
   const { record, target, version } = reviewed;
   showError(error);
@@ -202,8 +275,13 @@ edit.addEventListener('click', async () => {
       }
     }
     const media = structuredClone(record.draft?.media ?? {});
+    const targets = [...(record.translationDrafts?.selected ?? [])].sort();
     editor = { record, content, media, originalContent: structuredClone(content),
-      originalMedia: structuredClone(media), original: JSON.stringify([content, media]), busy: false };
+      originalMedia: structuredClone(media), original: JSON.stringify([content, media, targets]),
+      originalTargets: JSON.stringify(targets), targets, busy: false };
+    languageSettings.open = false;
+    languageSearch.value = '';
+    renderLanguageSelection();
     mountEditing();
   } catch { showError(error, 'Redigeringen kunne ikke åbnes. Hent previewet igen.'); }
   finally { opening = false; updateControls(); }
@@ -258,13 +336,14 @@ async function saveDraft(plan) {
       translating = false;
       status.textContent = 'Gemmer kladde…';
     }
-    const payload = JSON.stringify({ content, changes });
+    const translationLocales = JSON.stringify(editor.targets) !== editor.originalTargets ? editor.targets : undefined;
+    const payload = JSON.stringify({ content, changes, translationLocales });
     if (payload !== editor.savePayload) {
       editor.savePayload = payload;
       editor.idempotencyKey = crypto.randomUUID();
     }
     await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
-      ...(Object.keys(changes).length && { media: changes }) });
+      ...(Object.keys(changes).length && { media: changes }), ...(translationLocales && { translationLocales }) });
     editor = undefined;
     reviewed = undefined;
     if (plan) {

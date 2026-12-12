@@ -403,10 +403,14 @@ test('CMS and Authy coexist without copying either private key into Worker vars'
 test('the private queue cannot get traffic without its Entra binding and D1 ledger', async () => {
   const values = { ...optIn, CMS_ARGOS_QUEUE_ENABLED: 'true', CMS_ARGOS_CLIENT_ID: '22222222-3333-4444-5555-666666666666' };
   const secret = { name: 'CMS_ARGOS_CLIENT_SECRET', type: 'secret_text' };
-  const request = ({ ledger = true, credential = true } = {}) => async (url, opts) => {
+  const request = ({ ledger = true, credential = true, schedule = true } = {}) => async (url, opts) => {
     if (url.endsWith('/query') && JSON.parse(opts.body).sql.includes('editorial_translation_jobs_v1')) {
-      return Response.json({ success: true, result: [{ success: true, results: ledger ? [{ name: 'editorial_translation_jobs_v1' }] : [] }] });
+      const tables = ['editorial_translation_jobs_v1', 'editorial_translation_languages_v1', 'editorial_locale_drafts_v1'];
+      return Response.json({ success: true, result: [{ success: true, results: ledger ? tables.map(name => ({ name })) : [] }] });
     }
+    if (url.endsWith('/workers/scripts/mrsoftware-commercial/schedules')) return Response.json({
+      success: true, result: { schedules: schedule ? [{ cron: '* * * * *' }] : [] },
+    });
     const result = await provider()(url, opts);
     if (!url.endsWith('/workers/scripts/mrsoftware-commercial/settings') || !credential) return result;
     const body = await result.json();
@@ -415,6 +419,7 @@ test('the private queue cannot get traffic without its Entra binding and D1 ledg
   };
   await assert.rejects(configure.private(values, request({ credential: false })), /CMS_ARGOS_CLIENT_SECRET secret binding/);
   await assert.rejects(configure.private(values, request({ ledger: false })), /Argos CMS migration/);
+  await assert.rejects(configure.private(values, request({ schedule: false })), /minute schedule/);
   const privateConfig = await configure.private(values, request());
   assert.equal(privateConfig.vars.CMS_ARGOS_QUEUE_ENABLED, 'true');
   assert.equal(privateConfig.vars.CMS_ARGOS_CLIENT_ID, values.CMS_ARGOS_CLIENT_ID);
