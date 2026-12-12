@@ -15,6 +15,13 @@ Each part has its own address, such as `/backoffice/?page=home&section=who`. The
 shows the active backoffice switches and the current Authy newsletter delivery
 decision.
 
+Every field in the backoffices edits in place. Its name sits above the value,
+and the value reads as plain text, with "-" when it is empty. Click the value
+and type: there is no box, only a line under the text while you edit. When the
+text differs from the saved draft, **Cancel** and **Save** appear under it.
+Escape cancels, and Enter saves a one-line text. The info button next to a
+field's name shows its length limit.
+
 POST the Boney v1 arguments to `/api/cms/v1/{operation}` or call `cms_v1_{operation}` over stateless Streamable HTTP at `/mcp/cms`. Browser API calls use the Authy session cookie and `X-Requested-With: MRSoftware` from the same origin. By default an MCP client can send an Authy access token for the Backoffice client as `Authorization: Bearer`. The Worker verifies the issuer, audience, signature and current access on each request and maps that person's `sub` (their Entra object ID) to explicit CMS roles. The Worker returns private responses with `no-store`. [Backoffice sign-in](operations/backoffice-authy-sign-in.md) · [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Editors can save a draft and use `preview` to inspect the exact revision and its localized diff. Publishers can approve and activate an exact revision, roll back to a previous publication, or withdraw the current one. Publication requires the selected revision to remain the latest draft: saving a newer correction makes an older approval preview-only until the latest draft has been reviewed. Earlier publications remain available through the separately guarded rollback operation. Both roles can read and preview. Each write requires its own idempotency key and expected document version.
@@ -46,7 +53,7 @@ Open **Live preview** and select the homepage hero, the Workslip case on the hom
 
 Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhold**. The screen compares the Danish and English hero with the published CMS revision and shows the changed fields, including the button's destination. It uses the checked-in homepage fallback for comparison before the first CMS publication. **Åbn forsiden** opens the selected language on the live site. With publishing enabled, publishers confirm **Godkend revision** and then **Udgiv revision** separately. If another revision is saved during review, **Hent seneste** loads the newest state for a fresh confirmation. [Webstedets indhold](https://backoffice.mrsoftware.dk/backoffice/cms/)
 
-Editors can choose **Redigér** and type in the marked fields on the page. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
+Editors can choose **Redigér**, click a text with a dotted line under it and type on the page itself. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
 
 `home-page` and `workslip-page` use the shared `fields` block. Call `cms_v1_read` for the entry to find the admitted field IDs and bundled copy in `page.fields`. When drafting, send each desired override as `{ "id": "hero-heading", "text": "…" }` inside the locale's `{ "kind": "fields", "fields": [...] }` block. Include any earlier overrides that should carry forward. An empty list keeps the bundled copy for that language. The existing `home-hero` and `workslip-case` entries own their headline, case body, link labels and selected media.
 

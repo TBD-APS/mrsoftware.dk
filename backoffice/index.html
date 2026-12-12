@@ -7,6 +7,14 @@
   <style>
     body { margin: 0 auto; max-width: 52rem; padding: 24px 16px 64px; font: 16px/1.5 Georgia, serif; }
     h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 8px; }
+    /* Click-to-edit, as in the other backoffices: a quiet label over the value as plain text, never a box. */
+    .link-backoffice label:has(> :is(input:not([type="search"]), textarea)) { display: grid; gap: 2px; color: #6b6560; font-size: .875rem; }
+    .link-backoffice :is(input:not([type="search"]), textarea) { display: block; width: 100%; min-height: 44px; margin: 0; padding: 10px 0; border: 0; border-radius: 4px; background: transparent; color: #181513; font: 16px/1.5 Georgia, serif; cursor: text; transition: background-color .12s ease, box-shadow .12s ease; }
+    .link-backoffice textarea { resize: none; field-sizing: content; }
+    .link-backoffice :is(input:not([type="search"]), textarea)::placeholder { color: #6b6560; opacity: 1; }
+    .link-backoffice :is(input:not([type="search"]), textarea):hover:not(:focus) { background-color: #f5efe6; box-shadow: 0 0 0 6px #f5efe6; }
+    .link-backoffice .link-editor :is(input:not([type="search"]), textarea):focus-visible,
+    .link-backoffice :is(input:not([type="search"]), textarea):focus { outline: none; background-color: transparent; box-shadow: inset 0 -2px 0 #8a1c2c; }
   </style>
 </head>
 <body class="link-backoffice">

@@ -176,7 +176,7 @@ test('CMS loads a part opened while another page loads and keeps a text changed 
   await expect(checks.locator('.cms-field-state')).toHaveText('Not saved');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
 
-  // The compact field cancels to the text that was sent, even when typing continued during save.
+  // The click-to-edit field cancels to the text that was sent, even when typing continued during save.
   await checks.getByLabel('English').press('Escape');
   await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
@@ -194,7 +194,7 @@ test('CMS reads back a bilingual draft and marks whitespace-normalized text as s
   await checks.getByLabel('English').fill(en + '  ');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
-  await expect(checks.locator('.compact-field:has([name="en"])')).toHaveAttribute('data-dirty', 'false');
+  await expect(checks.locator('.inline-field:has([name="en"])')).toHaveAttribute('data-dirty', 'false');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 
   const read = page.waitForResponse(response =>

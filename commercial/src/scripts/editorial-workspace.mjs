@@ -1,6 +1,6 @@
 import { apiJson, ApiError, sessionFetch } from './api.mjs';
 import { el } from './sales/dom.mjs';
-import { compactField } from './compact-field.mjs';
+import { inlineField, inlineInput } from './inline-field.mjs';
 
 // The CMS page: every editable text of the public pages, shown on a picture of the
 // part of the page it belongs to. Changes are saved as drafts of the CMS entries.
@@ -181,14 +181,14 @@ function updateStates() {
     const state = item && itemChanges(item);
     box.querySelector('.cms-field-state').textContent = state?.unsaved ? 'Not saved' : state?.changed ? 'Changed' : '';
     const record = item && entries.get(item.entry);
-    for (const input of box.querySelectorAll('.compact-editor input, .compact-editor textarea')) {
+    for (const input of box.querySelectorAll('.inline-field .inline-input')) {
       if (!record) continue;
       const locale = input.name;
-      input.dispatchEvent(new CustomEvent('compact:saved', {
+      input.dispatchEvent(new CustomEvent('inline:saved', {
         detail: savedValueOf(record, locale, item.field) ?? record.defaults[locale].get(item.field) ?? '',
       }));
     }
-    for (const button of box.querySelectorAll('.compact-save')) button.disabled = save.disabled;
+    for (const button of box.querySelectorAll('.inline-save')) button.disabled = save.disabled;
   }
 }
 
@@ -220,7 +220,8 @@ function renderMarks(section) {
     badge.addEventListener('click', () => {
       const target = fields.querySelector(`[data-item="${indexes[0]}"]`);
       target.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-      target.querySelector('input:not([type="file"]), textarea, button')?.focus({ preventScroll: true });
+      // The value comes first; a field's info button sits before it in the DOM.
+      (target.querySelector('input:not([type="file"]), textarea') ?? target.querySelector('button'))?.focus({ preventScroll: true });
     });
     if (canHover) {
       badge.addEventListener('mouseenter', () => { hovered = indexes[0]; setActive(); });
@@ -232,7 +233,7 @@ function renderMarks(section) {
 
 function textField(record, item, locale, number) {
   const multiline = item.multiline || item.limit > 200 && valueOf(record, locale, item.field).length > 70;
-  const { field, input, cancel, save } = compactField({
+  const { field, input, cancel, save } = inlineField({
     id: `cms-text-${number}-${locale}`,
     name: locale,
     label: locales[locale],
@@ -243,7 +244,6 @@ function textField(record, item, locale, number) {
     hint: `${item.label} · up to ${item.limit} characters`,
     normalizeValue: plain,
   });
-  if (multiline) input.rows = 3;
   if (item.kind === 'path') {
     input.inputMode = 'url';
     input.autocapitalize = 'off';
@@ -308,7 +308,7 @@ function mediaField(record, item) {
     altFields.hidden = kind !== 'image' || !pending();
   };
   const altFields = el('div', { className: 'cms-alt', hidden: true }, ...Object.entries(locales).map(([locale, name]) => {
-    const input = el('input', { name: 'alt-' + locale, maxlength: 180, lang: locale });
+    const input = inlineInput(el('input', { name: 'alt-' + locale, maxlength: 180, lang: locale }));
     input.value = pending()?.value.alt?.[locale] ?? '';
     input.addEventListener('input', () => {
       notice = null;
