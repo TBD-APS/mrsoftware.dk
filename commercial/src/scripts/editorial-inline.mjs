@@ -103,7 +103,8 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
     hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
     cancelLabel: 'Annullér', saveLabel: 'Gem',
     async onSave() {
-      if (await save()) alt.input.dispatchEvent(new Event('compact:saved'));
+      alt.input.value = plain(alt.input.value);
+      if (!editor.dirty || await save()) alt.input.dispatchEvent(new Event('compact:saved'));
     },
   });
   alt.field.hidden = !image;

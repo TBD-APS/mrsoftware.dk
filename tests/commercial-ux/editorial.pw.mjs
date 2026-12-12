@@ -285,6 +285,19 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await alt.press('Escape');
   await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(page.getByRole('button', { name: 'Gem kladde', exact: true })).toBeDisabled();
+  const saves = [];
+  page.on('request', request => { if (request.url().endsWith('/api/cms/v1/draft')) saves.push(request); });
+  await alt.fill('Trailer ved rampen ');
+  await save.click();
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(field).toHaveAttribute('data-dirty', 'false');
+  expect(saves).toHaveLength(0);
+  await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('En ny overskrift');
+  await alt.fill('Trailer ved rampen ');
+  await save.click();
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  expect(saves).toHaveLength(1);
+  expect((await cms.read()).draft.content.da.heading).toBe('En ny overskrift');
   expect(errors).toEqual([]);
 });
 
