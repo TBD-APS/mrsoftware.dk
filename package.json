@@ -15,6 +15,7 @@
     "ux-gate": "npm run build:reports && npm run build:locales && env -u NO_COLOR -u FORCE_COLOR playwright test",
     "seo:lighthouse": "node tools/lighthouse.mjs",
     "build:commercial": "node tools/build-commercial.mjs",
+    "build:cms-snapshots": "node tools/build-cms-snapshots.mjs",
     "ux-gate:commercial": "npm run build:commercial && env -u NO_COLOR -u FORCE_COLOR playwright test --config playwright.commercial.config.mjs",
     "ux-gate:private": "npm run build:commercial && env -u NO_COLOR -u FORCE_COLOR playwright test --config playwright.private.config.mjs",
     "preview:commercial": "npm run build:commercial && env -u NO_COLOR -u FORCE_COLOR node tools/preview-commercial.mjs",

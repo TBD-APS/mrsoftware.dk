@@ -2,7 +2,7 @@ import catalogue from '../vendor/argos-translation/v1/model_catalogue.json' with
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { applyEditorialTranslations, editorialTexts } from '../vendor/boney/cms-v1/translation.js';
 import { encodeArgosJob } from './argos-queue.mjs';
-import { homePageEntry } from './editorial-pages.mjs';
+import { cmsSnapshotPages } from './editorial-config.mjs';
 
 const table = 'editorial_locale_drafts_v1';
 const localesTable = 'editorial_translation_languages_v1';
@@ -18,7 +18,7 @@ export const editorialTargetLocales = catalogue.targets.map(({ locale, name }) =
 })).sort((a, b) => a.label.localeCompare(b.label, 'da'));
 
 const db = env => env.EDITORIAL_CMS.withSession('first-primary');
-export const languagePage = entry => ['home-hero', 'workslip-case'].includes(entry) ? homePageEntry : entry;
+export const languagePage = entry => cmsSnapshotPages.find(page => page.entries.includes(entry))?.entry ?? entry;
 export const isEditorialTarget = locale => targetCodes.has(locale);
 export const localeDirection = locale => rtl.has(locale) ? 'rtl' : 'ltr';
 

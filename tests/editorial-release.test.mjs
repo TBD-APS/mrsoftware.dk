@@ -329,7 +329,7 @@ async function isolatedWorkerSources(t) {
   await Promise.all([
     ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
       'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'vendor/argos-translation/v1',
-      'tools/prepare-dashboard.mjs', 'tools/dashboard-snapshot.mjs', 'migrations/elevenlabs',
+      'tools/prepare-dashboard.mjs', 'tools/dashboard-snapshot.mjs', 'migrations/elevenlabs', 'mobility',
     ].map(source => cp(path.join(root, source), path.join(project, source), { recursive: true })),
     symlink(path.join(root, 'node_modules'), path.join(project, 'node_modules')),
     writeFile(path.join(project, 'index.html'), '<h1>Synthetic company</h1>'),

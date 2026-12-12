@@ -194,6 +194,7 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
               backoffice: env.CMS_BACKOFFICE_ENABLED === 'true',
               authoring: env.CMS_AUTHORING_ENABLED === 'true',
               publishing: env.CMS_PUBLISH_ENABLED === 'true',
+              media: Boolean(env.EDITORIAL_CMS_MEDIA),
               permissions: editorialPermissions(env, actor.sub),
             },
           });

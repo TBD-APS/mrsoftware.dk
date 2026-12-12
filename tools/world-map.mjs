@@ -243,6 +243,7 @@ export function sectionMarkup(data, view, landSource) {
             <p class="eyebrow">Shipment map</p>
             <h2 class="heading" id="world-map-heading">Every shipment, on one map.</h2>
             <p class="lead">Point at a port to see its week. Pick a port to read the latest event and where its routes go.</p>
+            <p data-link-list-from="home-world-map" data-link-list-heading=""><a href="/demo/mobility/">Traffic atlas</a></p>
           </div>
           <p class="world-map-badge">Example data, not customer figures</p>
         </div>

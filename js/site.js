@@ -84,6 +84,7 @@
       stories: 'Historier',
       demo: 'Demo',
       operations: 'Drift',
+      mobility: 'Trafikatlas',
       integrations: 'Integrationer',
       products: 'Produkter',
       roadmap: 'Planer',
