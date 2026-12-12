@@ -138,7 +138,7 @@ function active(value) {
   return value;
 }
 
-export async function readJson(request, { limit = 65536, parse = JSON.parse, oversizeStatus = 400 } = {}) {
+export async function readJson(request, { limit = 65536, parse, oversizeStatus = 400 } = {}) {
   const tooLarge = () => { throw new HttpError(oversizeStatus, 'Request body is too large.'); };
   const declaredLength = request.headers.get('Content-Length');
   if (declaredLength && Number(declaredLength) > limit) tooLarge();
@@ -160,7 +160,8 @@ export async function readJson(request, { limit = 65536, parse = JSON.parse, ove
     const bytes = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    return parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    const source = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return parse ? parse(source, size) : JSON.parse(source);
   } catch (error) {
     if (error instanceof HttpError) throw error;
     invalid('Request body must be valid JSON.');
