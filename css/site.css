@@ -1268,7 +1268,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .make-contact .button { font-family: "Space Grotesk", Arial, sans-serif; }
 
 /* A single quiet surface for evidence, followed by one closing contact band. */
-.home #results { background: var(--paper-raised); }
+.home #results { background: #ffffff; }
 #results .text-link a { display: inline-flex; align-items: center; min-height: 44px; }
 #results .workslip-step { grid-column: 6 / -1; }
 #results figcaption { display: block; }
@@ -1358,4 +1358,23 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .tag-choice { flex-direction: column; align-items: stretch; }
   .tag-choice-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .tag-choice-actions .button { width: 100%; padding-inline: 12px; }
+}
+
+/* Production homepage: white page-owned surfaces; media keeps its own palette. */
+body.home {
+  --mr-bg: #ffffff;
+  --mr-surface: #ffffff;
+  background: #ffffff;
+}
+.home :is(.site-header, .site-header.is-scrolled, .nav, .site-footer, main > section) {
+  background-color: #ffffff;
+}
+.home :is(
+  .commercial-entrypoints .related-link,
+  .note,
+  .use-case-example,
+  .use-case-flow,
+  .time-cost
+) {
+  background-color: #ffffff;
 }

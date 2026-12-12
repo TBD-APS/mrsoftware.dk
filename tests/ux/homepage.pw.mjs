@@ -185,6 +185,12 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
         heroBackground: getComputedStyle(document.querySelector('.hero')).backgroundColor,
         footerBackground: getComputedStyle(document.querySelector('.site-footer')).backgroundColor,
         bodyBackground: getComputedStyle(document.body).backgroundColor,
+        headerBackground: getComputedStyle(document.querySelector('.site-header')).backgroundColor,
+        sectionBackgrounds: [...document.querySelectorAll('main > section')].map(section => ({
+          id: section.id || section.className,
+          background: getComputedStyle(section).backgroundColor,
+        })),
+        themeColor: document.querySelector('meta[name="theme-color"]').content,
         primaryBackground: getComputedStyle(document.querySelector('.button-primary')).backgroundColor,
         heroPrimaryBackground: getComputedStyle(document.querySelector('.hero .button-primary')).backgroundColor,
         integrationsBackground: getComputedStyle(document.querySelector('#integrations')).backgroundColor,
@@ -197,15 +203,48 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
     expect(tokens.paper).toBe('#fcfbfa');
     expect(tokens.accent).toBe('#8a1c2c');
     expect(tokens.radius).toBe('8px');
-    expect(tokens.bodyBackground).toBe('rgb(252, 251, 250)');
+    expect(tokens.bodyBackground).toBe('rgb(255, 255, 255)');
+    expect(tokens.headerBackground).toBe(tokens.bodyBackground);
     expect(tokens.heroBackground).toBe(tokens.bodyBackground);
     expect(tokens.footerBackground).toBe(tokens.bodyBackground);
-    expect(tokens.integrationsBackground).toBe('rgb(243, 240, 239)');
+    expect(tokens.integrationsBackground).toBe(tokens.bodyBackground);
+    expect(tokens.themeColor).toBe('#ffffff');
+    for (const section of tokens.sectionBackgrounds) {
+      expect(section.background, `${section.id} has a white surface`).toBe('rgb(255, 255, 255)');
+    }
     // Shared whitelabel buttons rest in ink and slide to the colour of what they do on hover.
     expect(tokens.primaryBackground).toBe('rgb(33, 29, 30)');
     expect(tokens.heroPrimaryBackground).toBe(tokens.primaryBackground);
     expect(tokens.fontLoaded).toBe(true);
     expect(tokens.overflow).toBeLessThanOrEqual(1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Homepage keeps white surfaces in English and Danish', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    for (const locale of ['', 'da/']) {
+      await page.goto(publicBase(app.base) + locale);
+      const result = await page.evaluate(() => ({
+        sections: [...document.querySelectorAll('main > section')].every(
+          section => getComputedStyle(section).backgroundColor === 'rgb(255, 255, 255)',
+        ),
+        theme: document.querySelector('meta[name="theme-color"]').content,
+        storyText: getComputedStyle(document.querySelector('.story-panel-copy h3')).color,
+        storyPaper: getComputedStyle(document.querySelector('.story-paper')).fill,
+        useCaseSurfaces: [...document.querySelectorAll('.use-case-example, .use-case-flow')].every(
+          surface => getComputedStyle(surface).backgroundColor === 'rgb(255, 255, 255)',
+        ),
+      }));
+      expect(result.sections).toBe(true);
+      expect(result.theme).toBe('#ffffff');
+      expect(result.storyText).toBe('rgb(33, 29, 30)');
+      expect(result.storyPaper).toBe('rgb(255, 255, 255)');
+      expect(result.useCaseSurfaces).toBe(true);
+    }
   } finally {
     await app.close();
   }
