@@ -23,6 +23,8 @@ export const runtimeStrings = ['See also', 'The offer', 'The job', 'The shipment
   'Allow',
   'Only necessary',
   'Privacy policy',
+  'Book a demo',
+  'Dismiss demo prompt',
 ];
 const attributes = node => Object.fromEntries((node.attrs ?? []).map(item => [item.name, item.value]));
 const isMetadata = node => node.tagName === 'meta' && /description|title|image:alt|keywords/.test(attributes(node).name ?? attributes(node).property ?? '');
