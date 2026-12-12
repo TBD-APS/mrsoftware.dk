@@ -23,10 +23,10 @@ const topics = [
       <h2 id="seo-google">Forhåndsvis en anden Google-eksport</h2>
       <p>Åbn <a href="https://search.google.com/search-console">Search Console</a> for mrsoftware.dk. Vælg websøgning og nøjagtig 28 afsluttede dage. Eksportér fanen Sider som engelsk CSV (Pages.csv). Tallene aflæses kun i browseren og gemmes ikke.</p>
       <form class="workspace-form" id="seo-import">
-        <label for="seo-period">Periodens sidste dato (inklusive)</label>
-        <input id="seo-period" type="date" required />
-        <label for="seo-pages">CSV med sider, klik og visninger</label>
-        <input id="seo-pages" type="file" accept=".csv,text/csv" required />
+        <div class="field"><label for="seo-period">Periodens sidste dato (inklusive)</label>
+        <input id="seo-period" type="date" required /></div>
+        <div class="field"><label for="seo-pages">CSV med sider, klik og visninger</label>
+        <input id="seo-pages" type="file" accept=".csv,text/csv" required /></div>
         <button type="submit" class="button primary">Indlæs Google-tal</button>
       </form>
       <p role="status" id="seo-status">Vælg en lokal eksport for at udfylde de prioriterede sider nedenfor.</p>
