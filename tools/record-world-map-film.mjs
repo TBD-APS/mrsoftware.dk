@@ -19,16 +19,17 @@ import { createServer } from 'vite';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const editorial = join(repo, 'assets/hero/editorial');
-const FPS = 30;
+export const FPS = 60;
 const NAME = 'home-map';
-const BUDGET = { mp4: 440_000, wide: 72_000, compact: 43_000 };
+export const BUDGET = { mp4: 4_000_000, wide: 240_000, compact: 180_000 };
+export const CRF_VALUES = [18, 20, 22, 24];
+export const POSTER_QUALITIES = [0.96, 0.94, 0.92, 0.9, 0.88];
 
-// The film is shown at about 600 CSS pixels wide on desktop, so it is drawn at
-// that size and recorded at a higher pixel ratio: labels then read at their
-// real size on the page.
+// The film is shown at about 600 CSS pixels wide on desktop. Retina capture
+// keeps small labels and thin routes crisp; phones get a high-DPR still only.
 export const VARIANTS = {
-  wide: { viewport: { width: 640, height: 400 }, deviceScaleFactor: 1.75 }, // 1120 x 700
-  compact: { viewport: { width: 384, height: 288 }, deviceScaleFactor: 2 }, // 768 x 576
+  wide: { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 }, // 1280 x 800
+  compact: { viewport: { width: 384, height: 288 }, deviceScaleFactor: 3 }, // 1152 x 864
 };
 
 function run(command, args) {
@@ -69,7 +70,7 @@ async function openFilm(browser, url, variant) {
 }
 
 async function toWebp(page, png, budget) {
-  for (const quality of [0.86, 0.8, 0.74, 0.68, 0.6, 0.52]) {
+  for (const quality of POSTER_QUALITIES) {
     const base64 = await page.evaluate(async ({ source, q }) => {
       const blob = await (await fetch(`data:image/png;base64,${source}`)).blob();
       const bitmap = await createImageBitmap(blob);
@@ -90,7 +91,7 @@ async function toWebp(page, png, budget) {
 
 async function encodeVideo(frames, work) {
   const output = join(work, 'film.mp4');
-  for (const crf of [24, 26, 28, 30, 32, 34]) {
+  for (const crf of CRF_VALUES) {
     await run('ffmpeg', [
       '-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(frames, '%04d.png'),
       '-vf', 'scale=out_color_matrix=bt709:out_range=tv:flags=lanczos,format=yuv420p',
@@ -134,9 +135,18 @@ export async function pointHomepageAt(html, written) {
     if (!pattern.test(text)) throw new Error(`index.html does not reference ${base}.*.${extension}`);
     return text.replace(pattern, `/assets/hero/editorial/${name}`);
   };
+  const resize = (text, base, variant) => {
+    const { viewport, deviceScaleFactor } = VARIANTS[variant];
+    const width = viewport.width * deviceScaleFactor;
+    const height = viewport.height * deviceScaleFactor;
+    const pattern = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp" width=")\\d+(" height=")\\d+`);
+    return text.replace(pattern, `$1${width}$2${height}`);
+  };
   let next = swap(html, NAME, 'mp4', written.video);
   next = swap(next, `${NAME}-wide`, 'webp', written.wide);
-  return swap(next, `${NAME}-compact`, 'webp', written.compact);
+  next = swap(next, `${NAME}-compact`, 'webp', written.compact);
+  next = resize(next, `${NAME}-wide`, 'wide');
+  return resize(next, `${NAME}-compact`, 'compact');
 }
 
 async function main() {

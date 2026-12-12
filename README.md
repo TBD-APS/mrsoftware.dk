@@ -76,6 +76,16 @@ Run `npm test` or the focused gate with
 `npx playwright test tests/ux/supply-chain-story.pw.mjs` before opening a website
 release pull request.
 
+## Homepage map media
+
+The hero film and the interactive shipment map share the Control Tower palette.
+After changing `tools/world-map-film/main.js`, run `npm run film:world-map` to
+render the looping film and its wide and compact posters. The command updates
+the hashed media references; run `npm run build:locales` afterwards for Danish.
+After changing the interactive map data, projection or generated land styling,
+run `node tools/build-world-map.mjs && npm run build:locales`. Do not edit the
+generated land SVG, homepage map section or Danish homepage manually.
+
 ## Local development
 
 Use Node.js 22 (CI pins 22.23.5) and an installed Google Chrome for the
