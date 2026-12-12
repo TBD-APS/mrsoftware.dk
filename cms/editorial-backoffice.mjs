@@ -21,6 +21,7 @@ const statuses = new Map([
   ['idempotency_key_reused', 409], ['withdrawn_revision', 409], ['write_conflict', 409], ['store_unavailable', 503],
   ['confirmation_unavailable', 503],
   ['translation_rate_limited', 429], ['translation_unavailable', 503], ['invalid_translation', 422],
+  ['brief_limit_reached', 409],
   ['media_unavailable', 503], ['media_unsupported', 415], ['media_too_large', 413],
 ]);
 

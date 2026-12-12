@@ -367,6 +367,9 @@ async function saveDraft(plan) {
 save.addEventListener('click', () => saveDraft());
 translate.addEventListener('click', () => { if (!translate.disabled) saveDraft(editorialPlan()); });
 
+const differentFormatting = (preview, locale, id) => JSON.stringify(preview.publishedFormatting?.[locale]?.[id] ?? []) !==
+  JSON.stringify(preview.formatting?.[locale]?.[id] ?? []);
+
 function publicationChanges(page, preview) {
   const changes = preview.locales.flatMap(({ locale, published, proposed }) => {
     const fields = block => new Map(block?.fields.map(({ id, text }) => [id, text]));
@@ -375,14 +378,16 @@ function publicationChanges(page, preview) {
     return page.fields[locale].flatMap(({ id, text }) => {
       const oldText = before.get(id) ?? text;
       const newText = after.get(id) ?? text;
-      if (oldText === newText) return [];
+      const formatted = differentFormatting(preview, locale, id);
+      if (oldText === newText && !formatted) return [];
       const item = document.createElement('li');
       item.lang = locale;
-      item.textContent = oldText + ' → ' + newText;
+      item.textContent = oldText === newText ? `Formateringen er ændret i “${newText}”.` :
+        oldText + ' → ' + newText + (formatted ? ' (formatering ændret)' : '');
       return [item];
     });
   });
-  if (!changes.length) return 'Ingen tekstændringer.';
+  if (!changes.length) return 'Ingen ændringer i tekst eller formatering.';
   const list = document.createElement('ul');
   list.append(...changes);
   return list;
@@ -396,10 +401,16 @@ publish.addEventListener('click', async () => {
   updateControls();
   try {
     const confirmation = byId('confirmation');
-    if (record.page) {
+    if (record.page || target.entry === 'workslip-case') {
       const preview = await call(target.entry, 'preview', { revision });
       if (preview.version !== record.version || preview.revision !== revision) throw new ApiError('', 409, 'stale_version');
-      confirmation.replaceChildren(publicationChanges(record.page, preview));
+      if (record.page) confirmation.replaceChildren(publicationChanges(record.page, preview));
+      else confirmation.replaceChildren(...preview.locales.map(({ locale, proposed }) => {
+        const paragraph = document.createElement('p');
+        paragraph.lang = locale;
+        paragraph.textContent = proposed.heading + (differentFormatting(preview, locale, 'body') ? ' (formatering i brødtekst ændret)' : '');
+        return paragraph;
+      }));
     } else {
       confirmation.replaceChildren(...['da', 'en'].map(language => {
         const paragraph = document.createElement('p');

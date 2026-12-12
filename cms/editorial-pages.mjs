@@ -1,5 +1,6 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { escapeHtml } from '../js/linking.js';
+import { formattedEditorialHtml, isRichBodyField } from './editorial-formatting.mjs';
 
 export const livePreviewPath = '/backoffice/cms/live/';
 export const liveTemplatePrefix = livePreviewPath + 'templates/';
@@ -24,18 +25,21 @@ export async function readFieldCatalogue(assets, entry) {
   return response.json();
 }
 
-export function applyEditorialFields(rewriter, block, { preview = false } = {}) {
+export function applyEditorialFields(rewriter, block, { preview = false, formatting } = {}) {
   if (block?.kind !== 'fields' || !block.fields.length) return rewriter;
   const values = new Map(block.fields.map(({ id, text }) => [id, text]));
   return rewriter.on('[data-cms-field]', {
     element(element) {
-      const text = values.get(element.getAttribute('data-cms-field'));
+      const id = element.getAttribute('data-cms-field');
+      const text = values.get(id);
       if (text === undefined) return;
       if (element.hasAttribute('data-cms-words')) {
         // Keep the existing word animation on the product heading. Each word is literal text.
         const words = text.trim().split(/\s+/u).map((word, index) =>
           '<span style="--i:' + index + '">' + escapeHtml(word) + '</span>');
         element.setInnerContent(words.join(' '), { html: true });
+      } else if (element.tagName === 'p' && isRichBodyField(id) && formatting?.[id]?.length) {
+        element.setInnerContent(formattedEditorialHtml(text, formatting[id], escapeHtml), { html: true });
       } else {
         element.setInnerContent(text);
       }

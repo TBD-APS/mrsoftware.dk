@@ -22,6 +22,28 @@ text differs from the saved draft, **Cancel** and **Save** appear under it.
 Escape cancels, and Enter saves a one-line text. The info button next to a
 field's name shows its length limit.
 
+**Rich text** is available on the Workslip case body and the descriptive
+paragraphs marked for formatting in the page catalogue. With keyboard focus
+on that button, press **R** on desktop, or choose the button on a phone.
+Select words, use **Bold** or **Italic**, check the preview and choose **Use
+formatted text**. **Save draft** still saves both languages. The field stores
+its existing plain text plus validated offsets on the immutable draft.
+Only `<strong>` and `<em>` can render, with escaped text and no HTML, links,
+attributes or scripts from editors. Titles, labels and URLs stay plain. An
+ordinary text edit drops the markup for the edited field, while untouched
+fields and locales keep theirs. Live preview renders the draft markup. The
+public page uses the same markup only for an explicitly published revision.
+Additional machine-translated previews use plain text because the saved
+positions belong to the source text.
+
+**Beskriv en større ændring** opens a private request for the current page or
+section. Write a description and choose **Gem til gennemgang**. Signed-in CMS
+editors and publishers can read saved requests, and only CMS editors with
+authoring enabled can add them. Requests use a separate private address in the
+existing D1 store. They do not change content drafts or publications, invoke
+translation or AI, or send the description to another service. The retained
+limit is 64 requests per page. The change adds no D1 schema migration.
+
 POST the Boney v1 arguments to `/api/cms/v1/{operation}` or call `cms_v1_{operation}` over stateless Streamable HTTP at `/mcp/cms`. Browser API calls use the Authy session cookie and `X-Requested-With: MRSoftware` from the same origin. By default an MCP client can send an Authy access token for the Backoffice client as `Authorization: Bearer`. The Worker verifies the issuer, audience, signature and current access on each request and maps that person's `sub` (their Entra object ID) to explicit CMS roles. The Worker returns private responses with `no-store`. [Backoffice sign-in](operations/backoffice-authy-sign-in.md) · [MCP HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
 
 Editors can save a draft and use `preview` to inspect the exact revision and its localized diff. Publishers can approve and activate an exact revision, roll back to a previous publication, or withdraw the current one. Publication requires the selected revision to remain the latest draft: saving a newer correction makes an older approval preview-only until the latest draft has been reviewed. Earlier publications remain available through the separately guarded rollback operation. Both roles can read and preview. Each write requires its own idempotency key and expected document version.

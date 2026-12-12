@@ -130,6 +130,122 @@ const test = base.extend({
   },
 });
 
+test.describe('editor workspace with signed CMS access', () => {
+  test.use({ editorInBackoffice: true });
+
+  test('rich text uses a field-scoped shortcut and survives a bilingual draft and live preview', async ({ page, cms }, info) => {
+    const story = { ...documentKey, entry: 'workslip-case' };
+    await page.goto(browserOrigin + '/backoffice/');
+    await page.getByRole('link', { name: 'Workslip customer story' }).click();
+    const body = page.getByRole('group', { name: /^\d+ Text$/ });
+    const english = body.getByRole('textbox', { name: 'English', exact: true });
+    const danish = body.getByRole('textbox', { name: 'Danish', exact: true });
+    const rich = body.locator('.inline-field').filter({ has: page.getByRole('textbox', { name: 'English', exact: true }) }).getByRole('button', { name: 'Rich text', exact: true });
+    const dialogue = page.getByRole('dialog', { name: 'Rich text' });
+    await expect(rich).toBeVisible();
+    await english.fill('Ordinary ');
+    await english.press('End');
+    await english.press('r');
+    await expect(english).toHaveValue('Ordinary r');
+    await expect(dialogue).toBeHidden();
+    await expect(page.getByRole('group', { name: /^\d+ Heading$/ }).getByRole('button', { name: /Rich text/ })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: /Link goes to/ }).getByRole('button', { name: /Rich text/ })).toHaveCount(0);
+
+    await english.fill('Synthetic formatted story');
+    const daBefore = await danish.inputValue();
+    await rich.focus();
+    await rich.dispatchEvent('keydown', { key: 'r', ctrlKey: true });
+    await rich.dispatchEvent('keydown', { key: 'r', metaKey: true });
+    await expect(dialogue).toBeHidden();
+    await rich.press('r');
+    if (info.project.name === 'phone') {
+      await expect(dialogue).toBeHidden();
+      await rich.tap();
+    }
+    await expect(dialogue).toBeVisible();
+    const text = dialogue.getByRole('textbox', { name: 'Text', exact: true });
+    await text.evaluate(input => { input.setSelectionRange(0, 9); input.dispatchEvent(new Event('select')); });
+    await dialogue.getByRole('button', { name: 'Bold', exact: true }).click();
+    await expect(dialogue.locator('[data-format-preview] strong')).toHaveText('Synthetic');
+    await dialogue.getByRole('button', { name: 'Use formatted text' }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('#cms-status')).toContainText('Draft saved');
+    const saved = await cms.read(story);
+    expect(saved.draft.content.da.body).toBe(daBefore);
+    expect(saved.draft.content.en.body).toBe('Synthetic formatted story');
+    expect(saved.draft.formatting).toEqual({ en: { body: [[0, 9, 'strong']] } });
+    expect(saved.publishedRevision).toBeNull();
+
+    await page.reload();
+    await rich.click();
+    await expect(dialogue.locator('[data-format-preview] strong')).toHaveText('Synthetic');
+    await dialogue.getByRole('button', { name: 'Cancel', exact: true }).click();
+    const live = page.getByRole('link', { name: 'See it on the page' });
+    await expect(live).toHaveAttribute('href', '/backoffice/cms/live/?entry=workslip-case');
+    await live.click();
+    await page.getByRole('combobox', { name: 'Sprog', exact: true }).selectOption('en');
+    const rendered = page.frameLocator('#preview-frame').locator('#results .copy > p.lead').first();
+    await expect(rendered.locator('strong')).toHaveText('Synthetic');
+    await expect(rendered).toHaveText('Synthetic formatted story');
+  });
+
+  test('a section change brief stays private across reload and is reviewable without a content draft', async ({ page, cms }) => {
+    const product = { ...documentKey, entry: 'workslip-page' };
+    const url = browserOrigin + '/backoffice/?page=workslip&section=flow-field';
+    const description = 'Syntetisk forslag om et nyt trin.\nVis en tydelig opsummering.';
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Beskriv en større ændring' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Beskriv en større ændring' });
+    await expect(dialog.locator('[data-brief-context]')).toHaveText('Workslip product page · Steps on site');
+    await dialog.getByLabel('Hvad skal ændres?').fill(description);
+    await dialog.getByRole('button', { name: 'Gem til gennemgang' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Forslaget er gemt til intern gennemgang.');
+    expect((await cms.read(product)).version).toBeNull();
+    await page.reload();
+    await page.getByRole('button', { name: 'Beskriv en større ændring' }).click();
+    await expect(dialog.locator('[data-brief-list]')).toContainText('Syntetisk forslag om et nyt trin.');
+
+    cms.signInAsPublisher();
+    await page.goto(url);
+    await expect(page.getByRole('button', { name: 'Beskriv en større ændring' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ændringsforslag' }).click();
+    const review = page.getByRole('dialog', { name: 'Ændringsforslag' });
+    await expect(review.locator('[data-brief-list]')).toContainText('Vis en tydelig opsummering.');
+    await expect(review.getByRole('button', { name: 'Gem til gennemgang' })).toBeHidden();
+  });
+
+  test('format-only paragraph changes can be saved and cleared without editing the bundled text', async ({ page, cms }) => {
+    const product = { ...documentKey, entry: 'workslip-page' };
+    await page.goto(browserOrigin + '/backoffice/?page=workslip&section=product');
+    const intro = page.getByRole('group', { name: /^\d+ Intro text$/ });
+    const rich = intro.locator('.inline-field').filter({ has: page.getByRole('textbox', { name: 'English', exact: true }) }).getByRole('button', { name: 'Rich text', exact: true });
+    const dialogue = page.getByRole('dialog', { name: 'Rich text' });
+    const field = dialogue.getByRole('textbox', { name: 'Text', exact: true });
+    await rich.click();
+    const original = await field.inputValue();
+    await field.evaluate(input => { input.setSelectionRange(0, 8); input.dispatchEvent(new Event('select')); });
+    await dialogue.getByRole('button', { name: 'Italic', exact: true }).click();
+    await dialogue.getByRole('button', { name: 'Use formatted text' }).click();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('#cms-status')).toContainText('Draft saved');
+    const saved = await cms.read(product);
+    expect(saved.draft.content.en.fields).toContainEqual({ id: 'hero-intro', text: original });
+    expect(saved.draft.formatting).toEqual({ en: { 'hero-intro': [[0, 8, 'em']] } });
+
+    await rich.click();
+    await field.evaluate(input => { input.setSelectionRange(0, 8); input.dispatchEvent(new Event('select')); });
+    await dialogue.getByRole('button', { name: 'Clear formatting', exact: true }).click();
+    await dialogue.getByRole('button', { name: 'Use formatted text' }).click();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+    await expect(page.locator('#cms-status')).toContainText('Draft saved');
+    const cleared = await cms.read(product);
+    expect(cleared.draft.content.en.fields).toEqual([]);
+    expect(cleared.draft.formatting).toBeUndefined();
+    expect(cleared.publishedRevision).toBeNull();
+  });
+});
+
 test.describe('translation enabled', () => {
   test.use({ translation: true });
 

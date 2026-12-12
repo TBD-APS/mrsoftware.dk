@@ -209,7 +209,8 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
   for (const [selector, label, [field, child]] of textFields[entry]) {
     const node = doc.querySelector(selector);
     if (!node || draft[field] == null) continue;
-    node.textContent = child ? draft[field][child] : draft[field];
+    const current = child ? draft[field][child] : draft[field];
+    if (plain(node.textContent) !== current) node.textContent = current;
     editText(node, label, value => {
       if (child) draft[field][child] = value;
       else draft[field] = value;

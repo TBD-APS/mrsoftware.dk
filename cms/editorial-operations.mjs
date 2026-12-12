@@ -7,6 +7,8 @@ import { createConfirmation } from './confirmation.mjs';
 import { findEditorialRevision, validateDraftMedia, withDraftMedia } from './editorial-media.mjs';
 import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
+import { allowsEditorialFormatting, validEditorialRanges } from './editorial-formatting.mjs';
+import { editorialChangeBriefs } from './editorial-change-briefs.mjs';
 import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
 import { acceptLocaleDraftReply, dispatchLocaleDrafts, localeDraftOverview, localeQueueHasWork, prepareLocaleDrafts, validatedTargetLocales } from './editorial-locale-drafts.mjs';
@@ -76,28 +78,54 @@ async function suggestTranslation(env, store, cms, grant, input) {
   return { version, locale, fields };
 }
 
-function withDraftFields(store, env, { subject, key, targets, localized }) {
-  const fingerprint = targets === undefined ? null : JSON.stringify(targets);
+const fieldTexts = block => block?.kind === 'fields' ? new Map(block.fields.map(field => [field.id, field.text]))
+  : new Map(block?.kind === 'story' ? [['body', block.body]] : []);
+
+function withDraftFields(store, env, { subject, key, targets, localized, formatting }) {
+  const localeFingerprint = targets === undefined ? null : JSON.stringify(targets);
+  const formattingFingerprint = formatting === undefined ? null : JSON.stringify(formatting);
+  let previous;
   return {
     async read(document) {
       const state = await store.read(document);
       const receipt = state?.receipts.find(item => item.actor === subject && item.key === key);
-      if (receipt && (receipt.localeFingerprint ?? null) !== fingerprint) throw new CmsError('idempotency_key_reused');
+      if (receipt && ((receipt.localeFingerprint ?? null) !== localeFingerprint ||
+          (receipt.formattingFingerprint ?? null) !== formattingFingerprint)) throw new CmsError('idempotency_key_reused');
+      previous = findEditorialRevision(state, state?.draft ?? state?.published);
       return state;
     },
     async compareExchange(document, version, next) {
       const draft = findEditorialRevision(next, next.draft);
-      let fields = {};
-      if (Object.hasOwn(editorialPages, document.entry)) {
-        ({ fields } = await readFieldCatalogue(env.ASSETS, document.entry));
-        for (const [locale, block] of Object.entries(draft.content)) {
+      const fields = Object.hasOwn(editorialPages, document.entry) ? (await readFieldCatalogue(env.ASSETS, document.entry)).fields : null;
+      if (formatting !== undefined && (!object(formatting) || Object.keys(formatting).some(locale => !['da', 'en'].includes(locale)))) {
+        throw new CmsError('invalid_content');
+      }
+      const saved = {};
+      for (const [locale, block] of Object.entries(draft.content)) {
+        if (fields) {
           const known = new Set(fields[locale].map(field => field.id));
           if (block?.fields.some(field => !known.has(field.id))) throw new CmsError('invalid_content');
         }
+        const texts = fieldTexts(block);
+        const before = fieldTexts(previous?.content[locale]);
+        const source = formatting === undefined ? previous?.formatting?.[locale] ?? {} : formatting[locale] ?? {};
+        if (formatting !== undefined && Object.hasOwn(formatting, locale) && !object(formatting[locale])) throw new CmsError('invalid_content');
+        const marks = Object.entries(source).flatMap(([id, ranges]) => {
+          const text = texts.get(id);
+          if (formatting === undefined && text !== before.get(id)) return [];
+          if (!allowsEditorialFormatting(document.entry, id, fields?.[locale]) || !validEditorialRanges(text, ranges)) {
+            if (formatting !== undefined) throw new CmsError('invalid_content');
+            return [];
+          }
+          return ranges.length ? [[id, ranges]] : [];
+        });
+        if (marks.length) saved[locale] = Object.fromEntries(marks);
       }
-      if (fingerprint !== null) next.receipts.at(-1).localeFingerprint = fingerprint;
+      if (Object.keys(saved).length) draft.formatting = saved;
+      if (localeFingerprint !== null) next.receipts.at(-1).localeFingerprint = localeFingerprint;
+      if (formattingFingerprint !== null) next.receipts.at(-1).formattingFingerprint = formattingFingerprint;
       const translation = localized && Object.hasOwn(editorialEntries, document.entry)
-        ? await prepareLocaleDrafts(env, document.entry, draft, fields.da, targets) : undefined;
+        ? await prepareLocaleDrafts(env, document.entry, draft, fields?.da, targets) : undefined;
       return store.compareExchange(document, version, next, translation);
     },
   };
@@ -142,6 +170,9 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
   };
 
   return async (transport, action, input) => {
+    if (transport === 'api' && (action === 'change-brief' || action === 'change-briefs')) {
+      return editorialChangeBriefs(store, { action, input, subject, permissions, authoring: env.CMS_AUTHORING_ENABLED === 'true' });
+    }
     const operation = operations.get(action);
     if (!operation) throw new CmsError('unknown_operation');
     if (!permissions.includes(operation.permission)) throw new CmsError('forbidden');
@@ -176,9 +207,9 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const call = (engine, args) => transport === 'api'
       ? engine.callApi(action, args, grant)
       : engine.callMcp(`cms_v1_${action}`, args, grant, true);
-    const engine = (storage, key, media, targets) => {
+    const engine = (storage, key, media, targets, formatting) => {
       const selected = action === 'draft'
-        ? withDraftFields(withDraftMedia(storage, subject, key, media), env, { subject, key, targets, localized })
+        ? withDraftFields(withDraftMedia(storage, subject, key, media), env, { subject, key, targets, localized, formatting })
         : storage;
       return createHomeEditorialCms(action === 'publish' ? withLatestDraftPublication(selected) : selected, isEnabled);
     };
@@ -191,13 +222,20 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
           result.translationDrafts = await localeDraftOverview(env, entry, result.draft);
         }
       }
+      if (transport === 'api' && action === 'preview') {
+        const state = await store.read(input.document);
+        if (state?.version !== result.version) throw new CmsError('stale_version');
+        const formatting = findEditorialRevision(state, input.revision)?.formatting;
+        const publishedFormatting = findEditorialRevision(state, state.published)?.formatting;
+        if (formatting || publishedFormatting) return { ...result, formatting: formatting ?? {}, publishedFormatting: publishedFormatting ?? {} };
+      }
       return result;
     }
     if (transport === 'api' && action === 'draft') {
-      const { media, translationLocales, ...args } = input;
+      const { media, translationLocales, formatting, ...args } = input;
       const targets = validateTargets(args.document?.entry, translationLocales);
       const changes = media === undefined ? undefined : await validateDraftMedia(env.EDITORIAL_CMS_MEDIA, args.document?.entry, media);
-      return call(engine(store, args.idempotencyKey, changes, targets), args);
+      return call(engine(store, args.idempotencyKey, changes, targets, formatting), args);
     }
 
     const { confirmationToken, idempotencyKey, ...args } = input;
