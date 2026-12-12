@@ -4,8 +4,13 @@ The public Worker `mrsoftware` renders approved website content on both language
 
 ## Private operations
 
-Backoffice opens on [CMS](https://backoffice.mrsoftware.dk/backoffice/). Editors can
-save and preview localized drafts for the homepage and Workslip product page. The
+Backoffice opens on [CMS](https://backoffice.mrsoftware.dk/backoffice/). It lists
+the parts of the homepage and the Workslip product page as cards with a picture of
+each part. Opening a part shows its picture with a numbered box around every text
+that can change, and the Danish and English fields with the same numbers. Editors
+can save every text, the homepage hero button and customer story link, and the
+homepage pictures and film as drafts, then review and publish them in Live preview.
+Each part has its own address, such as `/backoffice/?page=home&section=who`. The
 [Feature flags](https://backoffice.mrsoftware.dk/backoffice/feature-flags/) page
 shows the active backoffice switches and the current Authy newsletter delivery
 decision.
@@ -44,6 +49,8 @@ Save a `home-hero` draft from CMS, the API or MCP, then open **Webstedets indhol
 Editors can choose **Redigér** and type in the marked fields on the page. For the homepage hero and case, select a replacement image or hero video beside the media. **Gem kladde** saves both languages and the selected files in the same revision. Editing those entries through MCP carries the selected media into the new draft.
 
 `home-page` and `workslip-page` use the shared `fields` block. Call `cms_v1_read` for the entry to find the admitted field IDs and bundled copy in `page.fields`. When drafting, send each desired override as `{ "id": "hero-heading", "text": "…" }` inside the locale's `{ "kind": "fields", "fields": [...] }` block. Include any earlier overrides that should carry forward. An empty list keeps the bundled copy for that language. The existing `home-hero` and `workslip-case` entries own their headline, case body, link labels and selected media.
+
+The CMS pictures come from `npm run build:cms-snapshots`, which opens the English pages in Chrome, photographs each part with editable text and records where each text sits. Run it after adding, moving or removing a `data-cms-field`, and commit `commercial/src/assets/cms-snapshots/` and `commercial/src/data/cms-snapshots.json`. `tests/cms-snapshots.test.mjs` fails until every editable text has its place in a picture.
 
 The public and preview renderers use the same `data-cms-field` IDs on the existing pages. The Backoffice build checks the English and Danish ID sets and generates the private catalogue from those pages. Add a field once to the English template or its generator, then regenerate the Danish pages with `npm run build:locales`. Public delivery uses the exact approved per-page revision and reports it as `X-Cms-Page-Revision`.
 
