@@ -35,6 +35,7 @@ function Words({ link, title, onCommit }) {
         editor.input.dispatchEvent(new Event('compact:saved'));
       },
     });
+    editor.input.dataset.focus = `label:${link.id}`;
     container.replaceChildren(editor.field);
     return () => container.replaceChildren();
   }, [link.id, link.label, title]);
@@ -91,17 +92,19 @@ export function LinkEditor({ graph, fromId, onChange }) {
       h(Words, {
         link,
         title: target.title,
-        onCommit: label => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', ''),
+        onCommit: label => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', `label:${link.id}`),
       }),
       index > 0 ? h('button', {
         type: 'button',
         'data-focus': `up:${link.id}`,
-        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: -1 }, 'Moved up.', `up:${link.id}`),
+        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: -1 }, 'Moved up.',
+          `${index === 1 ? 'down' : 'up'}:${link.id}`),
       }, 'Move up') : null,
       index < items.length - 1 ? h('button', {
         type: 'button',
         'data-focus': `down:${link.id}`,
-        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: 1 }, 'Moved down.', `down:${link.id}`),
+        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: 1 }, 'Moved down.',
+          `${index === items.length - 2 ? 'up' : 'down'}:${link.id}`),
       }, 'Move down') : null,
       h('button', {
         type: 'button',

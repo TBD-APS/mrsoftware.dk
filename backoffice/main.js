@@ -87,7 +87,8 @@ function App() {
         ? { graph: saved, status: 'Saved. Publish the site for readers to see these links.' }
         : current);
     } catch (reason) {
-      setLinks(current => ({ ...current, status: reason.message || 'The links were not saved.' }));
+      const failure = reason.message || 'The links were not saved.';
+      setLinks(current => ({ ...current, status: current.graph === graph ? failure : failure + ' ' + current.status }));
     } finally {
       setBusy(false);
     }

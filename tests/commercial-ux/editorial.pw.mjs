@@ -270,6 +270,7 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await expect(page.getByRole('alert').filter({ hasText: 'Kladden kunne ikke gemmes' })).toBeVisible();
   await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(save).toBeEnabled();
+  await expect(alt).toBeFocused();
   await cancel.click();
   await expect(alt).toHaveValue('');
   expect((await cms.read()).draft).toBeNull();
@@ -289,6 +290,7 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   page.on('request', request => { if (request.url().endsWith('/api/cms/v1/draft')) saves.push(request); });
   await alt.fill('Trailer ved rampen ');
   await save.click();
+  await expect(save).toBeEnabled();
   await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(field).toHaveAttribute('data-dirty', 'false');
   expect(saves).toHaveLength(0);

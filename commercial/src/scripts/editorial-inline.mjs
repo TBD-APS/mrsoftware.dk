@@ -101,7 +101,7 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
     value: image?.alt[locale] ?? '',
     savedValue: image && image.key === original?.key ? original.alt[locale] : '',
     hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
-    cancelLabel: 'Annullér', saveLabel: 'Gem',
+    cancelLabel: 'Annullér', saveLabel: 'Gem', failureLabel: 'Kunne ikke gemme. Prøv igen.',
     async onSave() {
       alt.input.value = plain(alt.input.value);
       if (!editor.dirty || await save()) alt.input.dispatchEvent(new Event('compact:saved'));

@@ -71,6 +71,7 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     await label.fill(longLabel);
     await label.press('Enter');
     await expect(previewTitle).toHaveText(longLabel);
+    await expect(label).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport.width);
     await label.fill('Read the field story');
     const help = labelField.getByRole('button', { name: 'Show field info', exact: true });
@@ -173,6 +174,7 @@ test('a late Save links response preserves the next label until it is saved', as
     await label.fill('  Newer label  ');
     await label.press('Enter');
     await expect(label).toHaveValue('Newer label');
+    await expect(label).toBeFocused();
     const empty = page.getByRole('textbox', { name: 'Words on the link to The shipment', exact: true });
     await empty.fill('   ');
     await empty.press('Enter');
@@ -181,9 +183,71 @@ test('a late Save links response preserves the next label until it is saved', as
     await page.reload();
     await expect(label).toHaveValue('Newer label');
     await expect(preview).toHaveText('Newer label');
+    const fail = Promise.withResolvers();
+    await page.route('**/api/links', async route => {
+      await fail.promise;
+      await route.fulfill({ status: 503, body: 'Storage unavailable.' });
+    }, { times: 1 });
+    await saveLinks.click();
+    try {
+      await expect(saveLinks).toBeDisabled();
+      await label.fill('Last edit');
+      await label.press('Enter');
+      await expect(preview).toHaveText('Last edit');
+    } finally { fail.resolve(); }
+    await expect(page.getByText('Storage unavailable. You have unsaved changes. Select Save links to keep them.')).toBeVisible();
+    await expect(label).toBeFocused();
+    await saveLinks.click();
+    await expect(saved).toBeVisible();
+    expect(await storedLabel()).toBe('Last edit');
   } finally {
     try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
   }
+});
+
+test('moving the link to either end keeps keyboard focus on that link', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'site-links-'));
+  await mkdir(join(root, 'data'));
+  await writeFile(join(root, 'data/links.json'), await readFile(new URL('data/links.json', repo)));
+  const { child, ready } = await start(root);
+  try {
+    await page.goto(await ready + '/?page=the-offer');
+    const rows = page.locator('.link-editor-list > li');
+    const row = rows.filter({ has: page.getByRole('link', { name: 'The shipment', exact: true }) });
+    const up = row.getByRole('button', { name: 'Move up' });
+    const down = row.getByRole('button', { name: 'Move down' });
+    await up.press('Enter');
+    await expect(down).toBeFocused();
+    const count = await rows.count();
+    for (let i = 1; i < count; i++) await down.press('Enter');
+    await expect(up).toBeFocused();
+  } finally {
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
+  }
+});
+
+test('a rejected field save restores focus, explains the failure and allows a retry', async ({ page }) => {
+  const source = await readFile(new URL('commercial/src/scripts/compact-field.mjs', repo), 'utf8');
+  await page.addScriptTag({ type: 'module', content: source + `
+    let first = true;
+    const editor = compactField({
+      id: 'label', label: 'Label',
+      async onSave() {
+        if (first) { first = false; throw new Error('test failure'); }
+        editor.input.dispatchEvent(new Event('compact:saved'));
+      },
+    });
+    document.body.append(editor.field);
+  ` });
+  const input = page.getByLabel('Label');
+  await input.fill('My text');
+  await input.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Could not save. Try again.');
+  await expect(input).toHaveValue('My text');
+  await expect(input).toBeFocused();
+  await input.press('Enter');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(input).toHaveAttribute('data-saved-value', 'My text');
 });
 
 test('homepage content saves, survives reload and rejects an older tab without losing newer edits', async ({ page, context }, info) => {

@@ -6,7 +6,7 @@
 // make the current value the point Cancel returns to.
 export function compactField({
   doc = document, id, name, label, value = '', savedValue = value, maxLength, multiline = false,
-  lang, hint, infoLabel, ariaLabel, placeholder, cancelLabel, saveLabel, onSave, normalizeValue = text => text,
+  lang, hint, infoLabel, ariaLabel, placeholder, cancelLabel, saveLabel, onSave, failureLabel, normalizeValue = text => text,
 }) {
   const field = doc.createElement('div');
   field.className = 'compact-field';
@@ -61,14 +61,22 @@ export function compactField({
   save.className = 'compact-save';
   save.textContent = saveLabel ?? 'Save';
   if (onSave) {
+    const error = doc.createElement('span');
+    error.setAttribute('role', 'alert');
+    error.textContent = failureLabel ?? 'Could not save. Try again.';
+    input.addEventListener('input', () => error.remove());
     save.addEventListener('click', async () => {
       if (save.disabled) return;
+      const restoreFocus = field.contains(doc.activeElement);
+      error.remove();
       input.disabled = cancel.disabled = save.disabled = true;
       field.setAttribute('aria-busy', 'true');
       try { await onSave(input.value); }
+      catch { editor.append(error); }
       finally {
         input.disabled = cancel.disabled = save.disabled = false;
         field.removeAttribute('aria-busy');
+        if (restoreFocus && input.isConnected && doc.activeElement === doc.body) input.focus({ preventScroll: true });
       }
     });
   }
