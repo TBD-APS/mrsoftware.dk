@@ -31,10 +31,18 @@
   background: transparent; color: var(--muted, #565b66); font: italic 600 .8125rem/1 var(--serif, Georgia, serif);
 }
 .compact-editor .compact-info[aria-expanded="true"] { color: var(--accent, #5b8cff); border-color: var(--accent, #5b8cff); }
+/* The LinkEditor keeps 44px targets around the compact controls. */
+.link-editor .compact-info {
+  position: relative; width: 44px; height: 44px; min-height: 44px; border-style: none; border-radius: 0;
+}
+.link-editor .compact-info::before {
+  content: ""; position: absolute; inset: 9px; border: 1px solid; border-color: inherit; border-radius: 50%;
+}
 .compact-editor .compact-cancel { min-height: 44px; padding: 6px 4px; border: 0; background: transparent; color: var(--ink, #17181d); font-size: .9375rem; }
 .compact-editor .compact-cancel:hover { color: var(--accent, #5b8cff); }
 .compact-editor .compact-save { min-height: 36px; padding: 6px 18px; border: 0; border-radius: 999px; background: #26282e; color: #c9ccd4; font-size: .875rem; }
 .compact-editor .compact-save:hover { background: #31343c; color: #fff; }
+.link-editor .compact-save { min-height: 44px; }
 @media (max-width: 600px) {
   .compact-editor .compact-save { min-height: 44px; }
 }

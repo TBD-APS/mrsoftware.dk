@@ -16,9 +16,8 @@ function address(id) {
 }
 
 function App() {
-  const [graph, setGraph] = useState(null);
+  const [{ graph, status }, setLinks] = useState({ graph: null, status: '' });
   const [fromId, setFromId] = useState('');
-  const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [cta, setCta] = useState(null);
@@ -32,7 +31,7 @@ function App() {
       if (!response.ok) throw new Error('The link catalogue could not be loaded.');
       const next = await response.json();
       if (gone) return;
-      setGraph(next);
+      setLinks({ graph: next, status: '' });
       setFromId(pageId(next));
     }).catch(reason => {
       if (!gone) setError(reason.message || 'The link catalogue could not be loaded.');
@@ -73,7 +72,7 @@ function App() {
 
   async function save() {
     setBusy(true);
-    setStatus('Saving.');
+    setLinks({ graph, status: 'Saving.' });
     try {
       const result = await fetch('/api/links', {
         method: 'POST',
@@ -82,10 +81,13 @@ function App() {
       });
       const message = await result.text();
       if (!result.ok) throw new Error(message);
-      setGraph(JSON.parse(message));
-      setStatus('Saved. Publish the site for readers to see these links.');
+      const saved = JSON.parse(message);
+      // Each local edit replaces the graph. Only acknowledge the snapshot we posted.
+      setLinks(current => current.graph === graph
+        ? { graph: saved, status: 'Saved. Publish the site for readers to see these links.' }
+        : current);
     } catch (reason) {
-      setStatus(reason.message || 'The links were not saved.');
+      setLinks(current => ({ ...current, status: reason.message || 'The links were not saved.' }));
     } finally {
       setBusy(false);
     }
@@ -136,7 +138,10 @@ function App() {
       'aria-current': place.id === fromId ? 'page' : undefined,
       onClick: event => openPage(place.id, event),
     }, place.title))),
-    h(LinkEditor, { key: fromId, graph, fromId, onChange: setGraph }),
+    h(LinkEditor, {
+      key: fromId, graph, fromId,
+      onChange: next => setLinks({ graph: next, status: 'You have unsaved changes. Select Save links to keep them.' }),
+    }),
     h('button', { type: 'button', onClick: save, disabled: busy, 'aria-busy': busy ? 'true' : undefined }, 'Save links'),
     h('p', { 'aria-live': 'polite' }, status));
 }

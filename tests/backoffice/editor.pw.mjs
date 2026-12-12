@@ -74,7 +74,13 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport.width);
     await label.fill('Read the field story');
     const help = labelField.getByRole('button', { name: 'Show field info', exact: true });
-    await help.click();
+    for (const control of [help, labelField.getByRole('button', { name: 'Cancel' }), saveLabel]) {
+      const box = await control.boundingBox();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    // The target extends beyond the visible info circle.
+    await help.click({ position: { x: 2, y: 2 } });
     await expect(help).toHaveAttribute('aria-expanded', 'true');
     await expect(labelField.getByText('Words shown on the link to The job.')).toBeVisible();
     await expect(previewTitle).toHaveText(longLabel);
@@ -125,6 +131,50 @@ test('a page link is added, saved, and still there after reload', async ({ page 
 function assertHas(graph, fromId, toId) {
   if (!graph.links[fromId].some(link => link.toId === toId)) throw new Error(`${fromId} does not link to ${toId}`);
 }
+
+test('a late Save links response preserves the next label until it is saved', async ({ page }) => {
+  const root = await mkdtemp(join(tmpdir(), 'site-links-'));
+  const file = join(root, 'data/links.json');
+  await mkdir(join(root, 'data'));
+  await writeFile(file, await readFile(new URL('data/links.json', repo)));
+  const storedLabel = async () => JSON.parse(await readFile(file, 'utf8')).links['the-offer'].find(link => link.id === 'to:the-job').label;
+  const { child, ready } = await start(root);
+  try {
+    const base = await ready;
+    await page.goto(base + '/?page=the-offer');
+    const label = page.getByRole('textbox', { name: 'Words on the link to The job', exact: true });
+    const preview = page.locator('.link-editor-preview a[href="/stories/the-job/"] .related-link-title');
+    const saveLinks = page.getByRole('button', { name: 'Save links' });
+    await label.fill('First label');
+    await label.press('Enter');
+    const release = Promise.withResolvers();
+    await page.route('**/api/links', async route => {
+      const response = await route.fetch();
+      await release.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await saveLinks.click();
+    try {
+      await expect(saveLinks).toBeDisabled();
+      await label.fill('Newer label');
+      await label.press('Enter');
+      await expect(preview).toHaveText('Newer label');
+    } finally { release.resolve(); }
+    await expect(saveLinks).toBeEnabled();
+    await expect(label).toHaveValue('Newer label');
+    await expect(preview).toHaveText('Newer label');
+    await expect(page.getByText('You have unsaved changes. Select Save links to keep them.')).toBeVisible();
+    expect(await storedLabel()).toBe('First label');
+    await saveLinks.click();
+    await expect(page.getByText('Saved. Publish the site for readers to see these links.')).toBeVisible();
+    expect(await storedLabel()).toBe('Newer label');
+    await page.reload();
+    await expect(label).toHaveValue('Newer label');
+    await expect(preview).toHaveText('Newer label');
+  } finally {
+    try { process.kill(-child.pid, 'SIGTERM'); } catch { child.kill('SIGTERM'); }
+  }
+});
 
 test('homepage content saves, survives reload and rejects an older tab without losing newer edits', async ({ page, context }, info) => {
   const root = await mkdtemp(join(tmpdir(), 'site-cta-'));
