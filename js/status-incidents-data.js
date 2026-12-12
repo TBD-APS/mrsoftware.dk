@@ -3,7 +3,8 @@ export const incidentProducts = Object.freeze({
   roady: 'Roady', producey: 'Producey',
 });
 const statuses = new Set(['investigating', 'fixing', 'resolved']);
-const reference = /\b[\w-]+\.[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|#\d+\b|\b[A-Z][A-Z0-9]+-\d+\b|\b[0-9a-fA-F]{7,40}\b/u;
+const hostReference = /[\p{L}\d-]+\.[\p{L}]{2,}|\b(?:\d{1,3}\.){3}\d{1,3}\b/u;
+const issueOrCommitReference = /#\d+\b|\b[A-Z][A-Z0-9]+-\d+\b|\b[0-9a-fA-F]{7,40}\b/;
 
 export function hasOnlyKeys(value, keys) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -13,7 +14,8 @@ export function hasOnlyKeys(value, keys) {
 function plainCopy(text) {
   // Fail closed on common references. Editorial review covers sensitive meaning and names.
   return typeof text === 'string' && text.length > 0 && text.length <= 280 && text === text.trim()
-    && !/[<>@\x60\/\\\p{C}\p{Zl}\p{Zp}]/u.test(text) && !reference.test(text);
+    && !/[<>@\x60\/\\\p{C}\p{Zl}\p{Zp}]/u.test(text)
+    && !hostReference.test(text) && !issueOrCommitReference.test(text);
 }
 
 function bilingualCopy(value) {

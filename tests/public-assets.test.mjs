@@ -22,20 +22,23 @@ test('The deployment asset rules serve public data and exclude private sources, 
   );
   await copyFile(new URL('../.assetsignore', import.meta.url), path.join(root, '.assetsignore'));
   const incidentAsset = await readFile(new URL('../data/public-incidents.json', import.meta.url), 'utf8');
+  const excluded = {
+    'tools/.status-incidents/approved.json': '{"marker":"excluded incident input"}',
+    'tests/.fixtures/status-incidents.mjs': 'export const marker = "excluded incident fixture";',
+    'docs/check.md': 'excluded docs',
+    'docs/superpowers/plans/check.md': 'excluded nested docs',
+    'docs/qa/check.png': 'excluded screenshot',
+    'qa/check.html': 'excluded QA',
+    'qa/check.png': 'excluded QA screenshot',
+    'tradey-legal/src/index.js': 'excluded worker source',
+    'tradey-legal/wrangler.jsonc': 'excluded worker config',
+  };
   const files = {
     'index.html': '<h1>Public homepage</h1>',
     '404.html': '<h1>Not found</h1>',
     'data/links.json': '{"public":true}',
     'data/public-incidents.json': incidentAsset,
-    'tools/.status-incidents/approved.json': 'must not be published',
-    'tests/.fixtures/status-incidents.mjs': 'must not be published',
-    'docs/check.md': 'must not be published',
-    'docs/superpowers/plans/check.md': 'must not be published',
-    'docs/qa/check.png': 'must not be published',
-    'qa/check.html': 'must not be published',
-    'qa/check.png': 'must not be published',
-    'tradey-legal/src/index.js': 'must not be published',
-    'tradey-legal/wrangler.jsonc': 'must not be published',
+    ...excluded,
   };
   for (const [relative, body] of Object.entries(files)) {
     const target = path.join(root, relative);
@@ -61,10 +64,9 @@ test('The deployment asset rules serve public data and exclude private sources, 
   assert.equal(incidents.status, 200);
   assert.equal(await incidents.text(), incidentAsset);
 
-  for (const [file, body] of Object.entries(files)) {
-    if (body !== 'must not be published') continue;
+  for (const [file, body] of Object.entries(excluded)) {
     const response = await get('/' + file);
     assert.equal(response.status, 404, file);
-    assert.doesNotMatch(await response.text(), /must not be published/);
+    assert.ok(!(await response.text()).includes(body), file);
   }
 });

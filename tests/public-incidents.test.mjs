@@ -35,6 +35,8 @@ test('any draft, private or invalid record rejects the entire export without pri
     { updatedAt: '2026-02-30T12:00:00Z' },
     { impact: { en: 'Synthetic copy' } },
     { impact: { da: 'Testeksempel', en: 'See https://example.invalid' } },
+    { impact: { da: 'Tjek EKSEMPEL.INVALID', en: 'Synthetic copy' } },
+    { impact: { da: 'Tjek prøve.ugyldig', en: 'Synthetic copy' } },
     { impact: { da: 'Testeksempel', en: 'Server at 192.0.2.7' } },
     { impact: { da: 'Testeksempel', en: 'Internal reference TEST-123' } },
     { impact: { da: 'Testeksempel', en: '<a>Example</a>' } },
