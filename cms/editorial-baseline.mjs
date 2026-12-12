@@ -32,7 +32,8 @@ export function editorialBaseline(source) {
   const copy = find(results, node => hasClass(node, 'copy'));
   // The story's text replaces every lead paragraph, as in the live preview.
   const body = children(copy).filter(node => node.tagName === 'p' && hasClass(node, 'lead')).map(text).filter(Boolean).join(' ');
-  const link = children(find(results, node => hasClass(node, 'text-link'))).find(node => node.tagName === 'a');
+  const storyAnchor = node => children(node).find(child => child.tagName === 'a');
+  const link = storyAnchor(find(results, node => hasClass(node, 'text-link') && storyAnchor(node)));
   const heroText = { heading: text(heading), emphasis: text(emphasis), cta: { label: text(cta), path: attr(cta, 'href') } };
   const storyTitle = text(storyHeading);
   if (!heroText.heading || !heroText.emphasis || !heroText.cta.label || !storyTitle || !body) {

@@ -93,3 +93,11 @@ test('the CMS start text refuses a blank hero heading, emphasis or button label'
     assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/, value);
   }
 });
+
+test('the CMS finds the story link after an empty link wrapper', async () => {
+  const page = await readFile(pageFile('/'), 'utf8');
+  const marker = '<p class="text-link" data-link-list-from="home-workslip-proof"';
+  const source = page.replace(marker, '<p class="text-link"></p>' + marker);
+  assert.notEqual(source, page);
+  assert.deepEqual(editorialBaseline(source)['workslip-case'].link, editorialBaseline(page)['workslip-case'].link);
+});

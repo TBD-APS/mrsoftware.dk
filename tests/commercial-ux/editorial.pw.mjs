@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { productionCommercial, productionOwner } from '../helpers/production-commercial.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
@@ -429,7 +430,8 @@ test.describe('editor on the backoffice list', () => {
     await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
     const picture = page.getByRole('group', { name: '4 Picture' });
     await expect(picture).toContainText('The picture on the website now.');
-    await picture.locator('input[type="file"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+    const file = fileURLToPath(new URL('../../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
+    await picture.locator('input[type="file"]').setInputFiles(file);
     await expect(picture).toContainText('New picture chosen: home-compact.cc7ae4466ecd.webp. Save the draft to keep it.');
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.locator('#cms-form-error')).toHaveText('Describe the new picture in Danish and English.');
