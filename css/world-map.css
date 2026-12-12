@@ -2,12 +2,15 @@
    card per port. Cards open from their address (#map-<port>) with or without
    JavaScript; js/world-map.js adds the tooltip, motion and number formats. */
 .world-map-section {
-  --map-ok: #2f9e63;
-  --map-ok-edge: var(--ok);
-  --map-warn: #e3a72f;
-  --map-warn-edge: var(--warn);
-  --map-bad: #d2483f;
-  --map-bad-edge: var(--bad);
+  --map-canvas: #121821;
+  --map-label: #f2f0ec;
+  --map-focus: #ffffff;
+  --map-ok: #4fd69b;
+  --map-ok-edge: #9eefca;
+  --map-warn: #ffc154;
+  --map-warn-edge: #ffde9d;
+  --map-bad: #ff6b64;
+  --map-bad-edge: #ffaea5;
 }
 
 .world-map-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--s2) var(--s4); margin-block-end: var(--s4); }
@@ -26,16 +29,17 @@
 .world-map-figure { margin: 0; }
 .world-map-canvas {
   position: relative;
-  border: 1px solid var(--hairline-light);
+  border: 1px solid rgba(242, 240, 236, .14);
   border-radius: var(--radius);
-  background: var(--paper);
+  background: var(--map-canvas);
+  box-shadow: 0 18px 45px rgba(18, 24, 33, .16);
   overflow: hidden;
 }
 .world-map-land, .world-map-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .world-map-svg { overflow: visible; }
 
-.world-map-route { fill: none; stroke: var(--ink); stroke-opacity: .28; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.world-map-pulse { fill: none; stroke: var(--accent); stroke-width: 2.5px; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: .07 1; stroke-dashoffset: .07; opacity: 0; }
+.world-map-route { fill: none; stroke: #d7e0e9; stroke-opacity: .22; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.world-map-pulse { fill: none; stroke: #da4b62; stroke-width: 2.5px; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: .07 1; stroke-dashoffset: .07; opacity: 0; filter: drop-shadow(0 0 2px rgba(218, 75, 98, .65)); }
 
 .world-map-node { cursor: pointer; outline: none; }
 .world-map-mark { transform: scale(var(--node-scale, 1)); }
@@ -49,18 +53,18 @@
 .world-map-node[data-status="warning"] .world-map-ring { stroke: var(--map-warn-edge); }
 .world-map-node[data-status="critical"] .world-map-ring { stroke: var(--map-bad-edge); }
 .world-map-label {
-  fill: var(--ink);
+  fill: var(--map-label);
   font-family: var(--sans);
   font-size: 11px;
   font-weight: 600;
   paint-order: stroke;
-  stroke: var(--paper);
+  stroke: var(--map-canvas);
   stroke-width: 3px;
   stroke-linejoin: round;
   pointer-events: none;
 }
-.world-map-node:hover .world-map-dot, .world-map-node:focus-visible .world-map-dot, .world-map-node.is-selected .world-map-dot { stroke: var(--ink); stroke-width: 2.5px; }
-.world-map-node:focus-visible .world-map-hit { stroke: var(--ink); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 3 2; }
+.world-map-node:hover .world-map-dot, .world-map-node:focus-visible .world-map-dot, .world-map-node.is-selected .world-map-dot { stroke: var(--map-focus); stroke-width: 2.5px; }
+.world-map-node:focus-visible .world-map-hit { stroke: var(--map-focus); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 3 2; }
 .world-map-node.is-selected .world-map-label { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Motion runs only while the map is on screen, motion is allowed and nobody paused it. */
