@@ -663,6 +663,10 @@ code { font-family: var(--mono); font-size: .9em; }
 /* Product, integrations and contact pages */
 .product-hero { padding-block: clamp(48px, 7vw, 96px) var(--section); }
 .product-hero h1 { max-width: 18ch; font-size: var(--fs-display); line-height: 1.02; letter-spacing: -.025em; }
+@media (max-width: 420px) {
+  .product-hero h1 { overflow-wrap: anywhere; }
+  .product-hero h1.blur-in > span { max-width: 100%; }
+}
 .product-hero .status { margin-bottom: var(--s3); }
 .product-hero .breadcrumbs { margin-bottom: var(--s5); }
 .product-hero .hero-actions { margin-top: var(--s4); }

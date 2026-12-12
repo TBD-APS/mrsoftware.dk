@@ -322,6 +322,14 @@
 
     var observable = 'IntersectionObserver' in window;
 
+    var demoProduct = /^\/(?:da\/)?products\/(workslip|tradey|shippy|roady)\/$/.exec(location.pathname);
+    var productFeatures = demoProduct && document.querySelector('main #product-features');
+    if (productFeatures) {
+      import('/js/feature-demo-cta.js').then(function (demo) {
+        return demo.installFeatureDemo(productFeatures, demoProduct[1], translate);
+      }).catch(function () {});
+    }
+
     // Load the homepage gallery as the visitor approaches the story links.
     var storyPosters = document.querySelector('[data-story-posters]');
     if (storyPosters) {
