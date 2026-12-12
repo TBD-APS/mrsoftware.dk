@@ -29,8 +29,9 @@ function Words({ link, title, onCommit }) {
       placeholder: title, maxLength: 80, hint: `Words shown on the link to ${title}.`,
       infoLabel: 'Show field info', cancelLabel: 'Cancel', saveLabel: 'Save',
       onSave(label) {
-        if (!commit.current(label)) return;
-        editor.input.value = label.trim();
+        const normalized = label.trim();
+        if (normalized !== (link.label ?? '') && !commit.current(normalized)) return;
+        editor.input.value = normalized;
         editor.input.dispatchEvent(new Event('compact:saved'));
       },
     });
