@@ -10,7 +10,8 @@ import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './ed
 const apiPrefix = '/api/cms/v1/';
 const uiPath = '/backoffice/cms/';
 const backofficeOrigin = 'https://backoffice.mrsoftware.dk';
-const bodyLimit = 16_384;
+const bodyLimit = 16 * 1024;
+const draftBodyLimit = 64 * 1024;
 const productionAuthy = authyAdapter();
 const verifyAuthy = (request, env, settings = identitySettings(env)) => productionAuthy.verify(request, settings);
 const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' };
@@ -32,8 +33,14 @@ function respond(result, status = 200, extra = {}) {
 
 const refuse = (code, status, headers) => respond({ error: { code } }, status, headers);
 
-function parseEditorialJson(source) {
+function parseEditorialJson(source, isMcp) {
   const value = JSON.parse(source);
+  // MCP multiplexes all operations on one route. Only a draft may carry the
+  // full bilingual field catalogue, so keep the smaller cap for other tools.
+  if (isMcp && !(value?.method === 'tools/call' && value.params?.name === 'cms_v1_draft') &&
+      new TextEncoder().encode(source).byteLength > bodyLimit) {
+    throw new HttpError(413, 'Request body is too large.');
+  }
   // With valid JSON, a string followed by a colon is an object key. Decode it
   // before comparing so escaped spellings of the same member are duplicates.
   const scopes = [];
@@ -160,7 +167,8 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
       if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
       if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);
-      const input = await readJson(request, { limit: bodyLimit, parse: parseEditorialJson, oversizeStatus: 413 });
+      const limit = isMcp || url.pathname === apiPrefix + 'draft' ? draftBodyLimit : bodyLimit;
+      const input = await readJson(request, { limit, parse: source => parseEditorialJson(source, isMcp), oversizeStatus: 413 });
       const { clientId } = oauth ?? identitySettings(env);
       const call = editorialOperations(env, { origin: siteOrigin, issuer: authyIssuer, audience: clientId, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond,
