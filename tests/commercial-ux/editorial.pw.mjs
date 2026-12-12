@@ -19,12 +19,16 @@ const salesOnlySubject = '00000000-0000-4000-8000-0000000000d2';
 
 const test = base.extend({
   translation: [false, { option: true }],
-  cms: async ({ context, translation }, use) => {
+  editorInBackoffice: [false, { option: true }],
+  cms: async ({ context, translation, editorInBackoffice }, use) => {
     const cleanup = [];
     let translationUnavailable = false;
     try {
       const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
-        editorial: true, people: `${productionOwner}=owner@example.test,${salesOnlySubject}=sales-only@example.test`, bindings: {
+        editorial: true, people: [
+          `${productionOwner}=owner@example.test`, `${salesOnlySubject}=sales-only@example.test`,
+          ...(editorInBackoffice ? [`${editorSubject}=editor@example.test`] : []),
+        ].join(','), bindings: {
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: productionOwner, CMS_CONFIRMATION_KEY: '01'.repeat(32),
           ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
@@ -66,6 +70,7 @@ const test = base.extend({
       };
       let viewer = editor;
       let loseReceipt = false;
+      let beforeBrowserDraft;
       const publishRequests = [];
       await context.route('**/*', async route => {
         const request = route.request();
@@ -73,6 +78,11 @@ const test = base.extend({
         if (url.origin !== browserOrigin) return route.abort();
         const method = request.method();
         const body = request.postDataBuffer() ?? undefined;
+        if (method === 'POST' && url.pathname === '/api/cms/v1/draft' && beforeBrowserDraft) {
+          const before = beforeBrowserDraft;
+          beforeBrowserDraft = undefined;
+          await before();
+        }
         const browserHeaders = await request.allHeaders();
         const headers = {};
         for (const name of ['content-type', 'content-length', 'x-requested-with', 'x-upload-length', 'origin']) {
@@ -101,6 +111,7 @@ const test = base.extend({
       await use({
         ...app, editor, publisher, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
+        beforeNextBrowserDraft(callback) { beforeBrowserDraft = callback; },
         loseNextPublicationReceipt() { loseReceipt = true; },
         failNextTranslation() { translationUnavailable = true; },
       });
@@ -409,4 +420,45 @@ test('requires a new review after a concurrent change and preserves the newer dr
   await expect(page.getByRole('status')).toContainText('Revisionen er udgivet.');
   await expect(page.getByRole('article', { name: 'Nuværende' })).toContainText('Nyere kladde');
   expect(await cms.read()).toMatchObject({ publishedRevision: newer.revision, draft: { info: { id: newer.revision } } });
+});
+
+test.describe('editor on the backoffice list', () => {
+  test.use({ editorInBackoffice: true });
+
+  test('CMS page replaces the homepage picture with its descriptions in one draft', async ({ page, cms }) => {
+    await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
+    const picture = page.getByRole('group', { name: '4 Picture' });
+    await expect(picture).toContainText('The picture on the website now.');
+    await picture.locator('input[type="file"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+    await expect(picture).toContainText('New picture chosen: home-compact.cc7ae4466ecd.webp. Save the draft to keep it.');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('#cms-form-error')).toHaveText('Describe the new picture in Danish and English.');
+    await picture.getByLabel('Describe the picture in Danish').fill('Trailer ved rampen');
+    await picture.getByLabel('Describe the picture in English').fill('Trailer at the ramp');
+
+    let releaseSave;
+    const saving = new Promise(resolve => { releaseSave = resolve; });
+    cms.beforeNextBrowserDraft(() => saving);
+    const sent = page.waitForRequest('**/api/cms/v1/draft');
+    try {
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await sent;
+      await picture.getByLabel('Describe the picture in English').fill('Trailer near the ramp');
+    } finally {
+      releaseSave();
+    }
+    await expect(page.locator('#cms-status')).toHaveText('Draft saved. Newer changes are still unsaved.');
+    expect((await cms.read()).draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer at the ramp' });
+    await expect(picture.getByLabel('Describe the picture in English')).toHaveValue('Trailer near the ramp');
+    await expect(picture.locator('.cms-field-state')).toHaveText('Not saved');
+
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('#cms-status')).toHaveText('Draft saved. Readers see the change after it is published.');
+    const { draft, publishedRevision } = await cms.read();
+    expect(draft.media.image.key).toMatch(/^home-hero\/image\//);
+    expect(draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer near the ramp' });
+    expect(draft.content).toEqual(original);
+    expect(publishedRevision).toBeNull();
+    await expect(picture).toContainText('The saved draft has its own picture.');
+  });
 });
