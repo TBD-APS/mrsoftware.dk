@@ -3,7 +3,7 @@
 // Run `npm run build:cms-snapshots` after adding, moving or removing an editable
 // text, then commit the pictures and commercial/src/data/cms-snapshots.json.
 import { chromium } from '@playwright/test';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startSite } from './ux-site.mjs';
@@ -99,15 +99,13 @@ async function settle(page) {
   await page.waitForTimeout(200);
 }
 
-export async function buildCmsSnapshots() {
+async function captureSnapshots(directory) {
   const manifest = { width, pages: [] };
   let site;
   let browser;
   try {
     site = await startSite();
     browser = await chromium.launch({ channel: 'chrome' });
-    await rm(imageDir, { recursive: true, force: true });
-    await mkdir(imageDir, { recursive: true });
     for (const config of cmsSnapshotPages) {
       const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
       const page = await context.newPage();
@@ -124,7 +122,7 @@ export async function buildCmsSnapshots() {
         const image = group.clip ? `${config.id}-${group.id}.jpg` : null;
         if (image) {
           const bytes = await page.screenshot({ type: 'jpeg', quality: 72, fullPage: true, clip: group.clip, animations: 'disabled' });
-          await writeFile(path.join(imageDir, image), bytes);
+          await writeFile(path.join(directory, image), bytes);
         }
         sections.push({
           id: group.id, heading: group.heading, image,
@@ -138,11 +136,59 @@ export async function buildCmsSnapshots() {
       await context.close();
     }
   } finally {
-    await browser?.close();
-    await site?.close();
+    try {
+      await browser?.close();
+    } finally {
+      await site?.close();
+    }
   }
-  await writeFile(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
-  return { manifest, images: await readdir(imageDir) };
+  return manifest;
+}
+
+async function publishSnapshots(staging, images, manifest) {
+  // Serialize the short publish phase so two builds cannot mix their outputs.
+  const lock = path.join(path.dirname(imageDir), '.cms-snapshots-publish');
+  const backup = staging + '-previous-images';
+  await mkdir(lock);
+  try {
+    let hadImages = false;
+    try {
+      await rename(imageDir, backup);
+      hadImages = true;
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+
+    let installedImages = false;
+    try {
+      await rename(images, imageDir);
+      installedImages = true;
+      await rename(manifest, manifestFile);
+    } catch (error) {
+      if (installedImages) await rename(imageDir, images);
+      if (hadImages) await rename(backup, imageDir);
+      throw error;
+    }
+    if (hadImages) await rm(backup, { recursive: true });
+  } finally {
+    await rmdir(lock);
+  }
+}
+
+export async function buildCmsSnapshots() {
+  const staging = await mkdtemp(path.join(path.dirname(imageDir), '.cms-snapshots-'));
+  const images = path.join(staging, 'images');
+  const nextManifest = path.join(staging, 'manifest.json');
+  try {
+    await mkdir(images);
+    const manifest = await captureSnapshots(images);
+    const names = await readdir(images);
+    await writeFile(nextManifest, JSON.stringify(manifest, null, 2) + '\n');
+    await publishSnapshots(staging, images, nextManifest);
+    return { manifest, images: names };
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

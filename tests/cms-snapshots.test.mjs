@@ -33,8 +33,11 @@ test('each CMS picture exists, has a plain name, and keeps its marks inside it',
         const [x, y, w, h] = box;
         assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= section.width && y + h <= section.height, `${page.id}/${section.id} has a mark outside its picture`);
       }
-      // Most texts must be visible: only moving bands and sliders may hide a few.
-      assert.ok(section.items.filter(item => item.box).length >= section.items.length / 2, `${page.id}/${section.id} hides most of its texts`);
+      const visible = section.items.filter(item => item.box).length;
+      // Half of the moving systems band can be outside its crop at any one time.
+      const systemsBand = page.id === 'home' && section.id === 'page' && section.items.every(item => item.field.startsWith('ticker-'));
+      const minimumVisible = systemsBand ? Math.ceil(section.items.length / 2) : Math.floor(section.items.length / 2) + 1;
+      assert.ok(visible >= minimumVisible, `${page.id}/${section.id} has only ${visible} visible texts; expected at least ${minimumVisible}`);
     }
   }
 });
@@ -46,10 +49,18 @@ test('CMS fields read as plain names', () => {
   assert.equal(fieldLabel('ticker-erp', 'ticker'), 'Erp');
   const hero = manifest.pages[0].sections.find(section => section.id === 'hero');
   const items = sectionItems(hero);
+  const ctaPath = hero.items.find(item => item.entry === 'home-hero' && item.field === 'cta.path');
   assert.deepEqual(items.find(item => item.entry === 'home-hero' && item.field === 'cta.path'), {
-    entry: 'home-hero', field: 'cta.path', box: hero.items.find(item => item.field === 'cta.path').box, label: 'Button goes to', limit: 200, kind: 'path',
+    entry: 'home-hero', field: 'cta.path', box: ctaPath.box, label: 'Button goes to', limit: 200, kind: 'path',
   });
   assert.ok(items.every(item => item.label && !('selector' in item)));
+
+  const mixed = sectionItems({ items: [
+    { entry: 'home-hero', field: 'heading' },
+    { entry: 'home-page', field: 'team-intro' },
+    { entry: 'home-hero', field: 'team-note' },
+  ] });
+  assert.deepEqual(mixed.map(item => item.label), ['Heading', 'Intro text', 'Note']);
 });
 
 test('the CMS page starts from the hero and customer story of both homepages', async () => {
@@ -72,4 +83,13 @@ test('the CMS start text keeps words apart and refuses a hero or story without i
   const blank = page.replace(/(<p class="lead[^"]*"[^>]*>)[\s\S]*?(<\/p>)/gu, '$1 $2');
   assert.notEqual(blank, page);
   assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/);
+});
+
+test('the CMS start text refuses a blank hero heading, emphasis or button label', async () => {
+  const page = await readFile(pageFile('/'), 'utf8');
+  for (const value of ['Save time across', 'your supply chain.', 'Request a walkthrough']) {
+    const blank = page.replace(`>${value}<`, '> <');
+    assert.notEqual(blank, page, value);
+    assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/, value);
+  }
 });

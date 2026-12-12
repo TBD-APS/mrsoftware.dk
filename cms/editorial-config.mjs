@@ -57,11 +57,13 @@ export function fieldLabel(id, prefix = '') {
 
 // The labels, limits and kinds of the texts in one part of a page.
 export function sectionItems(section) {
-  const pageItems = section.items.filter(item => !structuredFields.some(field => field.entry === item.entry));
-  const first = pageItems.map(item => item.field.split('-')[0]);
+  const items = section.items.map(item => ({
+    item,
+    structured: structuredFields.find(field => field.entry === item.entry && field.field === item.field),
+  }));
+  const first = items.filter(({ structured }) => !structured).map(({ item }) => item.field.split('-')[0]);
   const prefix = first.length > 1 && first.every(part => part === first[0]) ? first[0] : '';
-  return section.items.map(item => {
-    const structured = structuredFields.find(field => field.entry === item.entry && field.field === item.field);
+  return items.map(({ item, structured }) => {
     if (structured) {
       const { selector, ...rest } = structured;
       return { ...item, ...rest };

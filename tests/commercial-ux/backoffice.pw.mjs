@@ -182,6 +182,34 @@ test('CMS loads a part opened while another page loads and keeps a text changed 
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 });
 
+test('CMS reads back a bilingual draft and marks whitespace-normalized text as saved', async ({ app, page }) => {
+  await page.goto(app.privateBase + 'backoffice/');
+  await page.getByRole('link', { name: 'Workslip product page' }).click();
+  await page.getByRole('link', { name: 'Steps on site' }).click();
+  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  const da = 'Sikkerhedstjek til kladden';
+  const en = 'Safety checks for the draft';
+  await checks.getByLabel('Danish').fill(da);
+  await checks.getByLabel('English').fill(en + '  ');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await expect(checks.locator('.compact-field:has([name="en"])')).toHaveAttribute('data-dirty', 'false');
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+
+  const read = page.waitForResponse(response =>
+    response.url().endsWith('/api/cms/v1/read') && response.request().postDataJSON()?.document?.entry === 'workslip-page');
+  await page.reload();
+  const response = await read;
+  expect(response.ok()).toBe(true);
+  const stored = await response.json();
+  expect(stored.publishedRevision).toBeNull();
+  expect(stored.draft.content.da.fields).toContainEqual({ id: 'workflow-checks-label', text: da });
+  expect(stored.draft.content.en.fields).toContainEqual({ id: 'workflow-checks-label', text: en });
+  await expect(checks.getByLabel('Danish')).toHaveValue(da);
+  await expect(checks.getByLabel('English')).toHaveValue(en);
+});
+
 test('CMS confirms a draft save after leaving the section for its overview', async ({ app, page }) => {
   await page.goto(app.privateBase + 'backoffice/?page=workslip&section=flow-field');
   const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });

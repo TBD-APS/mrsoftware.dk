@@ -241,6 +241,7 @@ function textField(record, item, locale, number) {
     multiline,
     lang: locale,
     hint: `${item.label} · up to ${item.limit} characters`,
+    normalizeValue: plain,
   });
   if (multiline) input.rows = 3;
   if (item.kind === 'path') {
@@ -308,6 +309,7 @@ function mediaField(record, item) {
   };
   const altFields = el('div', { className: 'cms-alt', hidden: true }, ...Object.entries(locales).map(([locale, name]) => {
     const input = el('input', { name: 'alt-' + locale, maxlength: 180, lang: locale });
+    input.value = pending()?.value.alt?.[locale] ?? '';
     input.addEventListener('input', () => {
       notice = null;
       if (pending()) pending().value.alt[locale] = plain(input.value);
@@ -487,7 +489,7 @@ form.addEventListener('submit', event => {
   const section = current.section;
   void run(async () => {
     for (const record of changed) {
-      const sent = { content: content(record), changes: { ...record.mediaChanges } };
+      const sent = { content: content(record), changes: structuredClone(record.mediaChanges) };
       const next = JSON.stringify([sent.content, sent.changes]);
       if (record.pendingContent !== next) Object.assign(record, { pendingContent: next, pendingKey: crypto.randomUUID() });
       const media = Object.fromEntries(Object.entries(sent.changes).map(([kind, change]) => [kind, change.value]));
@@ -496,7 +498,9 @@ form.addEventListener('submit', event => {
         ...(Object.keys(media).length ? { media } : {}),
       });
       Object.assign(record.media, media);
-      for (const [kind, change] of Object.entries(sent.changes)) if (record.mediaChanges[kind] === change) delete record.mediaChanges[kind];
+      for (const [kind, change] of Object.entries(sent.changes)) {
+        if (JSON.stringify(record.mediaChanges[kind]) === JSON.stringify(change)) delete record.mediaChanges[kind];
+      }
       Object.assign(record, { version: result.version, draft: result.revision, published: result.publishedRevision, pendingContent: undefined });
       markSaved(record, JSON.stringify([sent.content, {}]));
     }
@@ -504,7 +508,9 @@ form.addEventListener('submit', event => {
     if (stillEditing) renderSection(page, section);
     review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
     review.hidden = false;
-    notice = 'Draft saved. Readers see the change after it is published.';
+    notice = pageEntries(page).some(isDirty)
+      ? 'Draft saved. Newer changes are still unsaved.'
+      : 'Draft saved. Readers see the change after it is published.';
     if (stillEditing) status.scrollIntoView({ block: 'nearest' });
   });
 });

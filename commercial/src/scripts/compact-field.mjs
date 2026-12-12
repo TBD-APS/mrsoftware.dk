@@ -4,7 +4,7 @@
 // Save submits the surrounding form, so every field keeps the document-level
 // draft flow. Dispatch `compact:saved` on the input after a successful save to
 // make the current value the point Cancel returns to.
-export function compactField({ id, name, label, value = '', maxLength, multiline = false, lang, hint, infoLabel, cancelLabel, saveLabel }) {
+export function compactField({ id, name, label, value = '', maxLength, multiline = false, lang, hint, infoLabel, cancelLabel, saveLabel, normalizeValue = text => text }) {
   const field = document.createElement('div');
   field.className = 'compact-field';
 
@@ -56,7 +56,7 @@ export function compactField({ id, name, label, value = '', maxLength, multiline
   save.className = 'compact-save';
   save.textContent = saveLabel ?? 'Save';
 
-  const sync = () => { field.dataset.dirty = String(input.value !== input.dataset.savedValue); };
+  const sync = () => { field.dataset.dirty = String(normalizeValue(input.value) !== normalizeValue(input.dataset.savedValue)); };
   input.addEventListener('input', sync);
   input.addEventListener('compact:saved', event => {
     input.dataset.savedValue = event.detail ?? input.value;

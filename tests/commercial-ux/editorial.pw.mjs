@@ -70,6 +70,7 @@ const test = base.extend({
       };
       let viewer = editor;
       let loseReceipt = false;
+      let beforeBrowserDraft;
       const publishRequests = [];
       await context.route('**/*', async route => {
         const request = route.request();
@@ -77,6 +78,11 @@ const test = base.extend({
         if (url.origin !== browserOrigin) return route.abort();
         const method = request.method();
         const body = request.postDataBuffer() ?? undefined;
+        if (method === 'POST' && url.pathname === '/api/cms/v1/draft' && beforeBrowserDraft) {
+          const before = beforeBrowserDraft;
+          beforeBrowserDraft = undefined;
+          await before();
+        }
         const browserHeaders = await request.allHeaders();
         const headers = {};
         for (const name of ['content-type', 'content-length', 'x-requested-with', 'x-upload-length', 'origin']) {
@@ -105,6 +111,7 @@ const test = base.extend({
       await use({
         ...app, editor, publisher, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
+        beforeNextBrowserDraft(callback) { beforeBrowserDraft = callback; },
         loseNextPublicationReceipt() { loseReceipt = true; },
         failNextTranslation() { translationUnavailable = true; },
       });
@@ -428,11 +435,28 @@ test.describe('editor on the backoffice list', () => {
     await expect(page.locator('#cms-form-error')).toHaveText('Describe the new picture in Danish and English.');
     await picture.getByLabel('Describe the picture in Danish').fill('Trailer ved rampen');
     await picture.getByLabel('Describe the picture in English').fill('Trailer at the ramp');
+
+    let releaseSave;
+    const saving = new Promise(resolve => { releaseSave = resolve; });
+    cms.beforeNextBrowserDraft(() => saving);
+    const sent = page.waitForRequest('**/api/cms/v1/draft');
+    try {
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await sent;
+      await picture.getByLabel('Describe the picture in English').fill('Trailer near the ramp');
+    } finally {
+      releaseSave();
+    }
+    await expect(page.locator('#cms-status')).toHaveText('Draft saved. Newer changes are still unsaved.');
+    expect((await cms.read()).draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer at the ramp' });
+    await expect(picture.getByLabel('Describe the picture in English')).toHaveValue('Trailer near the ramp');
+    await expect(picture.locator('.cms-field-state')).toHaveText('Not saved');
+
     await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.locator('#cms-status')).toHaveText('Draft saved. Readers see the change after it is published.');
     const { draft, publishedRevision } = await cms.read();
     expect(draft.media.image.key).toMatch(/^home-hero\/image\//);
-    expect(draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer at the ramp' });
+    expect(draft.media.image.alt).toEqual({ da: 'Trailer ved rampen', en: 'Trailer near the ramp' });
     expect(draft.content).toEqual(original);
     expect(publishedRevision).toBeNull();
     await expect(picture).toContainText('The saved draft has its own picture.');

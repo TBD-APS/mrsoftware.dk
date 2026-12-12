@@ -31,23 +31,22 @@ export function editorialBaseline(source) {
   const storyHeading = find(results, node => attr(node, 'id') === 'results-heading');
   const copy = find(results, node => hasClass(node, 'copy'));
   // The story's text replaces every lead paragraph, as in the live preview.
-  const body = children(copy).filter(node => node.tagName === 'p' && hasClass(node, 'lead'));
+  const body = children(copy).filter(node => node.tagName === 'p' && hasClass(node, 'lead')).map(text).filter(Boolean).join(' ');
   const link = children(find(results, node => hasClass(node, 'text-link'))).find(node => node.tagName === 'a');
-  // A lead paragraph only counts when it has text, so a blank story is refused like a missing one.
-  const lead = body.find(node => text(node));
-  const required = [title, heading, emphasis, cta, results, storyHeading, lead];
-  if (required.some(node => !node)) throw new Error('The homepage hero or customer story is missing.');
+  const heroText = { heading: text(heading), emphasis: text(emphasis), cta: { label: text(cta), path: attr(cta, 'href') } };
+  const storyTitle = text(storyHeading);
+  if (!heroText.heading || !heroText.emphasis || !heroText.cta.label || !storyTitle || !body) {
+    throw new Error('The homepage hero or customer story is missing.');
+  }
   return {
     'home-hero': {
       kind: 'hero',
-      heading: text(heading),
-      emphasis: text(emphasis),
-      cta: { label: text(cta), path: attr(cta, 'href') },
+      ...heroText,
     },
     'workslip-case': {
       kind: 'story',
-      heading: text(storyHeading),
-      body: body.map(text).filter(Boolean).join(' '),
+      heading: storyTitle,
+      body,
       ...(link ? { link: { label: text(link), path: attr(link, 'href') } } : {}),
     },
   };
