@@ -60,14 +60,23 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     await expect(page).toHaveURL(/page=the-offer$/);
     await expect(page.locator('.link-editor-preview').getByRole('link', { name: /The job/ })).toHaveAttribute('href', '/stories/the-job/');
     const label = page.getByRole('textbox', { name: 'Words on the link to The job', exact: true });
-    const labelField = page.locator('.compact-field').filter({ has: label });
+    const labelField = page.locator('.inline-field').filter({ has: label });
     const saveLabel = labelField.getByRole('button', { name: 'Save', exact: true });
     const previewTitle = page.locator('.link-editor-preview a[href="/stories/the-job/"] .related-link-title');
     const longLabel = 'x'.repeat(80);
-    await expect(label).toHaveAttribute('placeholder', 'The job');
+    await expect(label).toHaveAttribute('placeholder', '-');
+    await expect(label).toHaveCSS('border-top-width', '0px');
+    await label.click();
+    await expect(label).toBeFocused();
+    await expect(label).toHaveCSS('box-shadow', /inset/);
+    await expect(saveLabel).toBeHidden();
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(label).toHaveCSS('outline-style', 'solid');
+    await page.emulateMedia({ forcedColors: null });
     await label.fill('A temporary label');
     await label.press('Escape');
     await expect(label).toHaveValue('');
+    await expect(saveLabel).toBeHidden();
     await label.fill(longLabel);
     await label.press('Enter');
     await expect(previewTitle).toHaveText(longLabel);
@@ -88,9 +97,9 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     await label.focus();
     expect((await label.boundingBox()).width).toBeLessThanOrEqual(560);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(info.project.use.viewport.width);
-    const focusedScreenshot = info.outputPath('compact-link-label.png');
+    const focusedScreenshot = info.outputPath('inline-link-label.png');
     await labelField.screenshot({ path: focusedScreenshot });
-    await info.attach('Compact LinkEditor label', { path: focusedScreenshot, contentType: 'image/png' });
+    await info.attach('Click-to-edit link label', { path: focusedScreenshot, contentType: 'image/png' });
     await saveLabel.click();
     await expect(page.locator('.link-editor-preview').getByRole('link', { name: /^Read the field story/ })).toBeVisible();
     // Whitespace around an unchanged label must not become the new cancel value.
@@ -227,14 +236,20 @@ test('moving the link to either end keeps keyboard focus on that link', async ({
 });
 
 test('a rejected field save restores focus, explains the failure and allows a retry', async ({ page }) => {
-  const source = await readFile(new URL('commercial/src/scripts/compact-field.mjs', repo), 'utf8');
-  await page.addScriptTag({ type: 'module', content: source + `
+  await page.route('https://fields.example.test/', route => route.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+  for (const file of ['inline-field.mjs', 'inline-save.mjs']) {
+    const body = await readFile(new URL('commercial/src/scripts/' + file, repo), 'utf8');
+    await page.route('https://fields.example.test/' + file, route => route.fulfill({ contentType: 'text/javascript', body }));
+  }
+  await page.goto('https://fields.example.test/');
+  await page.addScriptTag({ type: 'module', content: `
+    import { inlineSaveField } from './inline-save.mjs';
     let first = true;
-    const editor = compactField({
+    const editor = inlineSaveField({
       id: 'label', label: 'Label',
-      async onSave() {
+      async onSave(value) {
         if (first) { first = false; throw new Error('test failure'); }
-        editor.input.dispatchEvent(new Event('compact:saved'));
+        return value;
       },
     });
     document.body.append(editor.field);

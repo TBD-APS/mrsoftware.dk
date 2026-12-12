@@ -1,6 +1,6 @@
 // Source: TBD-APS/boney packages/product-ui/src/links.js @ 70c52d6ec4f6. Keep this copy in step. LinkEditor is the Product UI component.
 import { createElement as h, useLayoutEffect, useRef, useState } from 'react';
-import { compactField } from '../commercial/src/scripts/compact-field.mjs';
+import { inlineSaveField } from '../commercial/src/scripts/inline-save.mjs';
 import { changeLinks, linksOn, searchPlaces } from '../js/linking.js';
 
 /** Public cards. An empty or invalid catalogue renders nothing. The host saves the catalogue. */
@@ -23,23 +23,22 @@ function Words({ link, title, onCommit }) {
   useLayoutEffect(() => { commit.current = onCommit; }, [onCommit]);
   useLayoutEffect(() => {
     const container = host.current;
-    const editor = compactField({
+    const editor = inlineSaveField({
       id: `link-label-${link.id}`, label: 'Words on the link',
       ariaLabel: `Words on the link to ${title}`, value: link.label ?? '',
-      placeholder: title, maxLength: 80, hint: `Words shown on the link to ${title}.`,
+      maxLength: 80, hint: `Words shown on the link to ${title}.`,
       infoLabel: 'Show field info', cancelLabel: 'Cancel', saveLabel: 'Save',
       onSave(label) {
         const normalized = label.trim();
         if (normalized !== (link.label ?? '') && !commit.current(normalized)) return;
-        editor.input.value = normalized;
-        editor.input.dispatchEvent(new Event('compact:saved'));
+        return normalized;
       },
     });
     editor.input.dataset.focus = `label:${link.id}`;
     container.replaceChildren(editor.field);
     return () => container.replaceChildren();
   }, [link.id, link.label, title]);
-  return h('div', { className: 'compact-host', ref: host });
+  return h('div', { className: 'inline-save-host', ref: host });
 }
 
 /**

@@ -1,44 +1,39 @@
 // Compact inline field editor: a dark, content-sized pill with a blue focus
 // glow and its actions (hint, cancel, save) right underneath — instead of a
 // wide box that spans the form. Cancel reverts to the last saved value, and
-// Save submits the surrounding form unless the host supplies an onSave callback.
-// Dispatch `compact:saved` on the input after a successful save to
+// Save submits the surrounding form, so every field keeps the document-level
+// draft flow. Dispatch `compact:saved` on the input after a successful save to
 // make the current value the point Cancel returns to.
-export function compactField({
-  doc = document, id, name, label, value = '', savedValue = value, maxLength, multiline = false,
-  lang, hint, infoLabel, ariaLabel, placeholder, cancelLabel, saveLabel, onSave, failureLabel, normalizeValue = text => text,
-}) {
-  const field = doc.createElement('div');
+export function compactField({ id, name, label, value = '', maxLength, multiline = false, lang, hint, infoLabel, cancelLabel, saveLabel, normalizeValue = text => text }) {
+  const field = document.createElement('div');
   field.className = 'compact-field';
 
-  const labelEl = doc.createElement('label');
+  const labelEl = document.createElement('label');
   labelEl.htmlFor = id;
   labelEl.textContent = label;
 
-  const editor = doc.createElement('span');
+  const editor = document.createElement('span');
   editor.className = 'compact-editor';
 
-  const input = doc.createElement(multiline ? 'textarea' : 'input');
+  const input = document.createElement(multiline ? 'textarea' : 'input');
   if (!multiline) input.type = 'text';
   input.id = id;
   input.name = name ?? id;
-  if (ariaLabel) input.setAttribute('aria-label', ariaLabel);
-  if (placeholder) input.placeholder = placeholder;
   if (lang) input.lang = lang;
   if (maxLength) input.maxLength = maxLength;
   input.value = value;
-  input.dataset.savedValue = savedValue;
+  input.dataset.savedValue = value;
 
-  const actions = doc.createElement('span');
+  const actions = document.createElement('span');
   actions.className = 'compact-actions';
 
-  const info = doc.createElement('button');
+  const info = document.createElement('button');
   info.type = 'button';
   info.className = 'compact-info';
   info.textContent = 'i';
   info.setAttribute('aria-expanded', 'false');
 
-  const hintEl = doc.createElement('span');
+  const hintEl = document.createElement('span');
   hintEl.className = 'compact-hint';
   hintEl.id = id + '-hint';
   hintEl.textContent = hint ?? label;
@@ -51,35 +46,15 @@ export function compactField({
     info.setAttribute('aria-expanded', String(!hintEl.hidden));
   });
 
-  const cancel = doc.createElement('button');
+  const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.className = 'compact-cancel';
   cancel.textContent = cancelLabel ?? 'Cancel';
 
-  const save = doc.createElement('button');
-  save.type = onSave ? 'button' : 'submit';
+  const save = document.createElement('button');
+  save.type = 'submit';
   save.className = 'compact-save';
   save.textContent = saveLabel ?? 'Save';
-  if (onSave) {
-    const error = doc.createElement('span');
-    error.setAttribute('role', 'alert');
-    error.textContent = failureLabel ?? 'Could not save. Try again.';
-    input.addEventListener('input', () => error.remove());
-    save.addEventListener('click', async () => {
-      if (save.disabled) return;
-      const restoreFocus = field.contains(doc.activeElement);
-      error.remove();
-      input.disabled = cancel.disabled = save.disabled = true;
-      field.setAttribute('aria-busy', 'true');
-      try { await onSave(input.value); }
-      catch { editor.append(error); }
-      finally {
-        input.disabled = cancel.disabled = save.disabled = false;
-        field.removeAttribute('aria-busy');
-        if (restoreFocus && input.isConnected && doc.activeElement === doc.body) input.focus({ preventScroll: true });
-      }
-    });
-  }
 
   const sync = () => { field.dataset.dirty = String(normalizeValue(input.value) !== normalizeValue(input.dataset.savedValue)); };
   input.addEventListener('input', sync);
@@ -94,13 +69,12 @@ export function compactField({
   });
   input.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); cancel.click(); }
-    if (event.key === 'Enter' && !event.isComposing && (multiline ? event.metaKey || event.ctrlKey : onSave)) {
+    if (event.key === 'Enter' && multiline && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault();
       save.click();
     }
   });
 
-  for (const button of [info, cancel, save]) button.dataset.mrButton = 'plain';
   actions.append(info, cancel, save);
   editor.append(input, actions, hintEl);
   field.append(labelEl, editor);

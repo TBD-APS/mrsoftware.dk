@@ -249,7 +249,7 @@ test('a pending background read cannot delay or replace the saved preview', asyn
   await expect(preview.getByRole('textbox', { name: 'Overskrift', exact: true })).toHaveText('Den nyeste kladde');
 });
 
-test('alt text uses compact cancel and saves the draft from the field', async ({ page, cms }, testInfo) => {
+test('alt text uses click-to-edit controls and saves the draft from the field', async ({ page, cms }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(browserOrigin + '/backoffice/cms/live/');
@@ -260,13 +260,19 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await preview.locator('input[type="file"][accept*="image/webp"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
   const photo = preview.locator('.hero-media picture img');
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
-  const field = preview.locator('.compact-field');
+  const field = preview.locator('.inline-field');
   const cancel = field.getByRole('button', { name: 'Annullér', exact: true });
   const save = field.getByRole('button', { name: 'Gem', exact: true });
+  await expect(alt).toHaveAttribute('placeholder', '-');
+  await expect(alt).toHaveCSS('border-top-width', '0px');
+  await alt.click();
+  await expect(alt).toBeFocused();
+  await expect(alt).toHaveCSS('box-shadow', /inset/);
+  await expect(save).toBeHidden();
   await alt.fill('Midlertidig beskrivelse');
-  await page.getByLabel('Sprog').selectOption('en');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
   await expect(alt).toHaveValue('');
-  await page.getByLabel('Sprog').selectOption('da');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('da');
   await expect(alt).toHaveValue('Midlertidig beskrivelse');
   await alt.press('Escape');
   await expect(alt).toHaveValue('');
@@ -283,9 +289,9 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await expect(alt).toHaveCSS('outline-style', 'solid');
   await page.emulateMedia({ forcedColors: null });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
-  const screenshot = testInfo.outputPath('compact-alt.png');
+  const screenshot = testInfo.outputPath('inline-alt.png');
   await field.screenshot({ path: screenshot });
-  await testInfo.attach('Compact alt-text editor', { path: screenshot, contentType: 'image/png' });
+  await testInfo.attach('Click-to-edit alt text', { path: screenshot, contentType: 'image/png' });
   const pending = Promise.withResolvers();
   await page.route('**/api/cms/v1/draft', async route => {
     await pending.promise;
@@ -323,7 +329,7 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await save.click();
   await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(field).toHaveAttribute('data-dirty', 'false');
-  await expect(save).toBeEnabled();
+  await expect(save).toBeHidden();
   await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('En ny overskrift');
   await alt.fill('Trailer ved rampen ');
   await save.click();

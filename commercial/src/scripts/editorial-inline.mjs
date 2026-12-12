@@ -1,6 +1,6 @@
-import compactStyles from '../../../css/compact-field.css?inline';
+import inlineStyles from '../../../css/inline-save.css?inline';
 import { ApiError, sessionFetch } from './api.mjs';
-import { compactField } from './compact-field.mjs';
+import { inlineSaveField } from './inline-save.mjs';
 
 const textFields = {
   'home-hero': [
@@ -96,21 +96,25 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
   // Changing locale remounts the iframe. Keep unsaved alt text separate from the cancel value.
   const image = editor.media.image;
   const original = editor.originalMedia.image;
-  const alt = compactField({
-    doc, id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale, maxLength: 180,
+  const { field, input: alt } = inlineSaveField({
+    id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale,
     value: image?.alt[locale] ?? '',
     savedValue: image && image.key === original?.key ? original.alt[locale] : '',
     hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
     cancelLabel: 'Annullér', saveLabel: 'Gem', failureLabel: 'Kunne ikke gemme. Prøv igen.',
-    async onSave() {
-      alt.input.value = plain(alt.input.value);
-      if (!editor.dirty || await save()) alt.input.dispatchEvent(new Event('compact:saved'));
+    async onSave(value) {
+      if (!editor.dirty || await save()) return plain(value);
     },
   });
-  alt.field.hidden = !image;
-  target.after(alt.field);
-  alt.input.addEventListener('input', () => {
-    editor.media.image.alt[locale] = plain(alt.input.value);
+  const altField = doc.createElement('div');
+  altField.className = 'cms-inline-alt';
+  alt.before(altField);
+  alt.maxLength = 180;
+  altField.appendChild(alt);
+  field.hidden = !image;
+  target.after(field);
+  alt.addEventListener('input', () => {
+    editor.media.image.alt[locale] = plain(alt.value);
     target.querySelector('img').alt = editor.media.image.alt[locale];
     changed();
   });
@@ -134,9 +138,9 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
         editor.media[kind] = kind === 'image' ? { key, alt: { da: '', en: '' } } : { key };
         displayMedia(doc, entry, locale, editor.media);
         if (kind === 'image') {
-          alt.field.hidden = false;
-          alt.input.value = '';
-          alt.input.dispatchEvent(new Event('compact:saved'));
+          field.hidden = false;
+          alt.value = '';
+          alt.dispatchEvent(new Event('inline:saved'));
         }
         changed();
       } finally { choose.disabled = false; }
@@ -193,13 +197,16 @@ function mountPageFields(doc, locale, editor, changed) {
 
 export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload, save }) {
   const css = doc.createElement('style');
-  css.textContent = `${compactStyles}
+  css.textContent = `
     [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
     [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
     #hero-heading [data-inline-field]:not(:focus) { outline: none; background: rgb(156 61 77 / 8%); border-radius: 4px; box-decoration-break: clone; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
+    .cms-inline-alt { display: flex; align-items: center; gap: 8px; padding: 8px 0; font: .85rem/1.4 system-ui; }
+    .cms-inline-alt[hidden] { display: none; }
+    .cms-inline-alt input { min-width: 0; flex: 1; min-height: 44px; padding: 8px 10px; border: 1px solid #d5ccc8; border-radius: 6px; background: #fffaf5; color: #281e1c; font: inherit; }
   `;
   doc.head.appendChild(css);
   if (editor.record.page) {
@@ -219,6 +226,7 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
     });
   }
   if (canUpload) {
+    css.append(inlineStyles);
     displayMedia(doc, entry, locale, editor.media);
     addMediaControls(doc, entry, locale, editor, { upload, changed, save });
   }
