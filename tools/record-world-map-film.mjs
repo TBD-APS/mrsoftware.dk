@@ -145,7 +145,8 @@ export async function pointHomepageAt(html, written) {
     const { viewport, deviceScaleFactor } = VARIANTS[variant];
     const width = viewport.width * deviceScaleFactor;
     const height = viewport.height * deviceScaleFactor;
-    const pattern = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp" width=")\\d+(" height=")\\d+`);
+    const pattern = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp"[^>]*?\\swidth=")\\d+(" height=")\\d+`);
+    if (!pattern.test(text)) throw new Error(`index.html has no width and height for ${base}.*.webp`);
     return text.replace(pattern, `$1${width}$2${height}`);
   };
   let next = swap(html, NAME, 'mp4', written.video);
@@ -161,7 +162,8 @@ export async function pointDemoAt(html, written) {
   if (!pattern.test(html)) throw new Error(`demo/index.html does not reference ${base}.*.webp`);
   const next = html.replace(pattern, `/assets/hero/editorial/${written.compact}`);
   const { viewport, deviceScaleFactor } = VARIANTS.compact;
-  const dimensions = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp" width=")\\d+(" height=")\\d+`);
+  const dimensions = new RegExp(`(${base}\\.[a-f0-9]{12}\\.webp"[^>]*?\\swidth=")\\d+(" height=")\\d+`);
+  if (!dimensions.test(next)) throw new Error(`demo/index.html has no width and height for ${base}.*.webp`);
   return next.replace(dimensions, `$1${viewport.width * deviceScaleFactor}$2${viewport.height * deviceScaleFactor}`);
 }
 

@@ -66,6 +66,11 @@ function graticule(step = 15) {
   return lines;
 }
 
+// The grid and land outlines never change with time, so they are built once
+// instead of being handed to deck.gl as fresh arrays on every animation frame.
+const GRATICULE = graticule();
+const LAND_OUTLINES = land.flat();
+
 // Each route is a raised curve: straight in longitude and latitude, lifted by a
 // sine so short hops stay low and long ones arc high.
 function routeCurve(source, target, steps = 72) {
@@ -133,7 +138,7 @@ function layers(time) {
     new PathLayer({
       id: 'graticule',
       parameters: FLAT,
-      data: graticule(),
+      data: GRATICULE,
       getPath: line => line,
       getColor: GRID,
       getWidth: 1,
@@ -150,7 +155,7 @@ function layers(time) {
     new PathLayer({
       id: 'coast',
       parameters: FLAT,
-      data: land.flat(),
+      data: LAND_OUTLINES,
       getPath: ring => ring,
       getColor: LAND_EDGE,
       getWidth: 1,

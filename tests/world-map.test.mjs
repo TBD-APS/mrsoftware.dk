@@ -98,8 +98,8 @@ test('the film land keeps every outline closed and inside one world width', asyn
 test('the recorder points both homepage posters and the film at the new files', async () => {
   const before = [
     'data-hero-loop="/assets/hero/editorial/home-map.000000000000.mp4"',
-    'srcset="/assets/hero/editorial/home-map-compact.111111111111.webp"',
-    'src="/assets/hero/editorial/home-map-wide.222222222222.webp"',
+    'srcset="/assets/hero/editorial/home-map-compact.111111111111.webp" width="768" height="576"',
+    'src="/assets/hero/editorial/home-map-wide.222222222222.webp" width="1120" height="700"',
   ].join('\n');
   const after = await pointHomepageAt(before, {
     video: 'home-map.aaaaaaaaaaaa.mp4', wide: 'home-map-wide.bbbbbbbbbbbb.webp', compact: 'home-map-compact.cccccccccccc.webp',
@@ -116,8 +116,13 @@ test('the recorder updates the homepage and demo centre before it removes the ol
     const indexPath = join(directory, 'index.html');
     const demoPath = join(directory, 'demo.html');
     const old = ['home-map.000000000000.mp4', 'home-map-compact.111111111111.webp', 'home-map-wide.222222222222.webp'];
-    const page = old.map(name => `/assets/hero/editorial/${name}`).join('\n');
-    const demoPage = '<img src="/assets/hero/editorial/home-map-compact.111111111111.webp" width="768" height="576">';
+    const page = [
+      'data-hero-loop="/assets/hero/editorial/home-map.000000000000.mp4"',
+      'srcset="/assets/hero/editorial/home-map-compact.111111111111.webp" width="768" height="576"',
+      'src="/assets/hero/editorial/home-map-wide.222222222222.webp" width="1120" height="700"',
+    ].join('\n');
+    // Mirrors demo/index.html, where alt sits between the file name and the dimensions.
+    const demoPage = '<img src="/assets/hero/editorial/home-map-compact.111111111111.webp" alt="" width="768" height="576">';
     for (const name of old) await writeFile(join(directory, name), 'old');
     const files = {
       video: { base: 'home-map', extension: 'mp4', bytes: Buffer.from('video') },
