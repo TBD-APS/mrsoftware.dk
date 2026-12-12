@@ -25,6 +25,32 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
   } finally { await app.close(); }
 });
 
+test('each field edits in place: Escape reverts, the field Save commits the draft', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    const dansk = page.getByRole('group', { name: 'Dansk' });
+    const overskrift = dansk.getByLabel('Overskrift');
+    const original = await overskrift.inputValue();
+    // Escape reverts the field to its saved value.
+    await overskrift.fill('En midlertidig tekst');
+    await overskrift.press('Escape');
+    await expect(overskrift).toHaveValue(original);
+    // The field's own compact Save commits the whole draft.
+    const field = dansk.locator('.compact-field').first();
+    await overskrift.fill('Forside gemt fra feltet');
+    await field.getByRole('button', { name: 'Gem', exact: true }).click();
+    await expect(page.getByRole('status')).toHaveText('Kladden er gemt. Intet er udgivet.');
+    // The saved value is the new point Escape returns to.
+    await overskrift.fill('Endnu en omskrivning');
+    await overskrift.press('Escape');
+    await expect(overskrift).toHaveValue('Forside gemt fra feltet');
+    expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(1);
+  } finally { await app.close(); }
+});
+
 test('a failed attempt to start a save does not leave the editor busy', async ({ context, page }) => {
   const platform = platformFixture();
   const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
