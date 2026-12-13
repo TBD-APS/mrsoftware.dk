@@ -19,7 +19,7 @@ export async function prepareContext(context, base, { signedIn = true, tagChoice
     // The price script asks the shop. Answer with an empty list here so the
     // request is not aborted into a console error. A test that needs prices
     // registers its own page route, which wins over this one.
-    if (url.hostname === 'shop.mrsoftware.dk' && url.pathname === '/api/shop/mr-software/prices') {
+    if (url.hostname === 'shop.mrsoftware.dk' && (url.pathname === '/api/v1/shop/mr-software/catalog' || url.pathname === '/api/shop/mr-software/prices')) {
       return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: '{}' });
     }
     if (['dashboard.mrsoftware.dk', 'mrsoftware.dk'].includes(url.hostname) && url.port === port) {

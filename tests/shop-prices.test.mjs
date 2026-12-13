@@ -55,3 +55,23 @@ test('the pages do not hardcode a Workslip amount, and Tradey and Shippy stay ou
   const shippy = await readFile('products/shippy/index.html', 'utf8');
   assert.match(shippy, /DKK 95,000 excl\. VAT/);
 });
+
+test('reads v1 catalog items for card-priced packages and skips quote-only items', () => {
+  const catalog = {
+    version: 'v1',
+    currency: 'DKK',
+    priceBasis: 'excluding_vat',
+    vatRateBp: 2500,
+    items: [
+      { id: 'workslip-core', product: 'workslip', name: 'Core', checkoutMode: 'card', netMinor: 89900, vatMinor: 22475, grossMinor: 112375 },
+      { id: 'workslip-drift', product: 'workslip', name: 'Drift', checkoutMode: 'card', netMinor: 189600, vatMinor: 47400, grossMinor: 237000 },
+      { id: 'shippy-track', product: 'shippy', name: 'Track', checkoutMode: 'card', netMinor: 199500, vatMinor: 49875, grossMinor: 249375 },
+      { id: 'tradey-custom', product: 'tradey', name: 'Tradey', checkoutMode: 'quote', netMinor: null, vatMinor: null, grossMinor: null },
+    ],
+  };
+  const prices = readShopPrices(catalog);
+  assert.equal(prices.get('workslip-core'), 89900);
+  assert.equal(prices.get('workslip-drift'), 189600);
+  assert.equal(prices.get('shippy-track'), 199500);
+  assert.equal(prices.has('tradey-custom'), false);
+});

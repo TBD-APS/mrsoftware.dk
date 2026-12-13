@@ -1,8 +1,8 @@
-// The monthly price is read from the shop. The page does not keep its own amount.
-export const SHOP_PRICES_URL = 'https://shop.mrsoftware.dk/api/shop/mr-software/prices';
+// The monthly price is read from the shop catalog. The page does not keep its own amount.
+export const SHOP_PRICES_URL = 'https://shop.mrsoftware.dk/api/v1/shop/mr-software/catalog';
 
 const VAT_RATE_BP = 2500;
-const packageId = /^workslip-[a-z]+$/u;
+const packageId = /^[a-z0-9][a-z0-9-]{1,39}$/u;
 const packageName = /^[\p{L}\p{N} .'-]{1,80}$/u;
 
 export function addedVat(netMinor) {
@@ -19,15 +19,18 @@ export function formatNetMinor(netMinor, locale) {
   return locale === 'da' ? `${amount} kr.` : `DKK ${amount}`;
 }
 
-// A usable list is Danish kroner, excluding VAT, and each Workslip package agrees with its own VAT.
+// A usable catalog is Danish kroner, excluding VAT, and each card-priced package agrees with its own VAT.
 export function readShopPrices(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
   if (payload.currency !== 'DKK' || payload.priceBasis !== 'excluding_vat' || payload.vatRateBp !== VAT_RATE_BP) return null;
-  if (!Array.isArray(payload.packages)) return null;
+  const rows = Array.isArray(payload.items) ? payload.items : Array.isArray(payload.packages) ? payload.packages : null;
+  if (!rows) return null;
   const packages = new Map();
-  for (const item of payload.packages) {
+  for (const item of rows) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    if (item.product !== 'workslip') continue;
+    if (item.checkoutMode === 'quote' || item.netMinor === null) continue;
+    if (item.checkoutMode === undefined && item.product !== 'workslip') continue;
+    if (item.checkoutMode !== undefined && item.checkoutMode !== 'card') return null;
     if (typeof item.id !== 'string' || !packageId.test(item.id)) return null;
     if (typeof item.name !== 'string' || !packageName.test(item.name)) return null;
     if (!Number.isSafeInteger(item.netMinor) || item.netMinor < 0) return null;

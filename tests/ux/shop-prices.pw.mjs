@@ -2,17 +2,17 @@ import { test, expect } from '@playwright/test';
 import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
-const shop = 'https://shop.mrsoftware.dk/api/shop/mr-software/prices';
+const shop = 'https://shop.mrsoftware.dk/api/v1/shop/mr-software/catalog';
 const prices = {
   site: 'mr-software',
   currency: 'DKK',
   vatRateBp: 2500,
   priceBasis: 'excluding_vat',
   featuredId: 'workslip-drift',
-  packages: [
-    { id: 'workslip-core', product: 'workslip', name: 'Core', netMinor: 89900, vatMinor: 22475, grossMinor: 112375 },
-    { id: 'workslip-drift', product: 'workslip', name: 'Drift', netMinor: 189600, vatMinor: 47400, grossMinor: 237000 },
-    { id: 'workslip-complete', product: 'workslip', name: 'Complete', netMinor: 244400, vatMinor: 61100, grossMinor: 305500 },
+  items: [
+    { id: 'workslip-core', product: 'workslip', name: 'Core', checkoutMode: 'card', netMinor: 89900, vatMinor: 22475, grossMinor: 112375 },
+    { id: 'workslip-drift', product: 'workslip', name: 'Drift', checkoutMode: 'card', netMinor: 189600, vatMinor: 47400, grossMinor: 237000 },
+    { id: 'workslip-complete', product: 'workslip', name: 'Complete', checkoutMode: 'card', netMinor: 244400, vatMinor: 61100, grossMinor: 305500 },
   ],
 };
 
@@ -98,7 +98,7 @@ test('the shown amount follows the shop list', async ({ page, context }) => {
   const app = await open(page, context);
   try {
     const changed = structuredClone(prices);
-    changed.packages[1] = { ...changed.packages[1], netMinor: 10000, vatMinor: 2500, grossMinor: 12500 };
+    changed.items[1] = { ...changed.items[1], netMinor: 10000, vatMinor: 2500, grossMinor: 12500 };
     await page.route(shop, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(changed) }));
     const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
     await page.goto(base + 'da/');
