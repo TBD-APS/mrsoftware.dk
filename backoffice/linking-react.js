@@ -1,5 +1,6 @@
 // Source: TBD-APS/boney packages/product-ui/src/links.js @ 70c52d6ec4f6. Keep this copy in step. LinkEditor is the Product UI component.
-import { createElement as h, useEffect, useLayoutEffect, useState } from 'react';
+import { createElement as h, useLayoutEffect, useRef, useState } from 'react';
+import { inlineSaveField } from '../commercial/src/scripts/inline-save.mjs';
 import { changeLinks, linksOn, searchPlaces } from '../js/linking.js';
 
 /** Public cards. An empty or invalid catalogue renders nothing. The host saves the catalogue. */
@@ -17,18 +18,39 @@ export function RelatedLinks({ graph, fromId, heading = 'See also' }) {
 }
 
 function Words({ link, title, onCommit }) {
-  const [value, setValue] = useState(link.label ?? '');
-  useEffect(() => { setValue(link.label ?? ''); }, [link.label, link.id]);
-  return h('label', null, 'Words on the link',
-    h('input', {
-      type: 'text',
-      value,
-      placeholder: title,
-      maxLength: 80,
-      'aria-label': `Words on the link to ${title}`,
-      onChange: event => setValue(event.target.value),
-      onBlur: () => onCommit(value),
-    }));
+  const host = useRef(null);
+  const commit = useRef(onCommit);
+  useLayoutEffect(() => { commit.current = onCommit; }, [onCommit]);
+  useLayoutEffect(() => {
+    const container = host.current;
+    let leftField = false;
+    let pressing = false;
+    const editor = inlineSaveField({
+      id: `link-label-${link.id}`, label: 'Words on the link',
+      ariaLabel: `Words on the link to ${title}`, value: link.label ?? '',
+      placeholder: title, maxLength: 80, hint: `Words shown on the link to ${title}.`,
+      infoLabel: 'Show field info', cancelLabel: 'Cancel', saveLabel: 'Save',
+      onSave(label) {
+        const normalized = label.trim();
+        // Clearing the words is a relabel to '', which removes the label so the link shows the page title again.
+        if (normalized !== (link.label ?? '') && !commit.current(normalized, !leftField)) return;
+        return normalized;
+      },
+    });
+    editor.input.dataset.focus = `label:${link.id}`;
+    // Words typed and then clicked away from are kept, as before. Cancel, Save and the info button are part of the field.
+    editor.field.addEventListener('pointerdown', event => { pressing = Boolean(event.target.closest('.inline-actions, .inline-info')); });
+    editor.field.addEventListener('pointerup', () => setTimeout(() => { pressing = false; }));
+    editor.input.addEventListener('blur', event => {
+      if (pressing || editor.field.contains(event.relatedTarget) || editor.field.dataset.dirty !== 'true') return;
+      leftField = true;
+      editor.save.click();
+      leftField = false;
+    });
+    container.replaceChildren(editor.field);
+    return () => container.replaceChildren();
+  }, [link.id, link.label, title]);
+  return h('div', { className: 'inline-save-host', ref: host });
 }
 
 /**
@@ -64,8 +86,10 @@ export function LinkEditor({ graph, fromId, onChange }) {
       if (action.type === 'add') setQuery('');
       setStatus(message);
       setFocus(nextFocus);
+      return true;
     } catch (error) {
       setStatus(error.message);
+      return false;
     }
   }
 
@@ -74,22 +98,24 @@ export function LinkEditor({ graph, fromId, onChange }) {
     h('h2', { id: titleId }, `Links from ${place.title}`),
     h('p', { className: 'link-editor-address' }, place.href),
     h('ul', { className: 'link-editor-list' }, items.map(({ link, place: target }, index) => h('li', { key: link.id },
-      h('a', { href: target.href }, (link.label ?? target.title).trim()),
+      h('a', { href: target.href, style: { overflowWrap: 'anywhere' } }, (link.label ?? target.title).trim()),
       h('span', { className: 'link-editor-path' }, target.href),
       h(Words, {
         link,
         title: target.title,
-        onCommit: label => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', ''),
+        onCommit: (label, refocus) => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', refocus ? `label:${link.id}` : ''),
       }),
       index > 0 ? h('button', {
         type: 'button',
         'data-focus': `up:${link.id}`,
-        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: -1 }, 'Moved up.', `up:${link.id}`),
+        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: -1 }, 'Moved up.',
+          `${index === 1 ? 'down' : 'up'}:${link.id}`),
       }, 'Move up') : null,
       index < items.length - 1 ? h('button', {
         type: 'button',
         'data-focus': `down:${link.id}`,
-        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: 1 }, 'Moved down.', `down:${link.id}`),
+        onClick: () => apply({ type: 'move', fromId, linkId: link.id, direction: 1 }, 'Moved down.',
+          `${index === items.length - 2 ? 'up' : 'down'}:${link.id}`),
       }, 'Move down') : null,
       h('button', {
         type: 'button',

@@ -1,4 +1,6 @@
+import inlineStyles from '../../../css/inline-save.css?inline';
 import { ApiError, sessionFetch } from './api.mjs';
+import { inlineSaveField } from './inline-save.mjs';
 import { bindRichTextShortcut, renderRichText } from './editorial-rich-text.mjs';
 import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
 
@@ -80,7 +82,7 @@ function displayMedia(doc, entry, locale, media) {
   }
 }
 
-function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
+function addMediaControls(doc, entry, locale, editor, { upload, changed, save }) {
   const hero = entry === 'home-hero';
   const target = doc.querySelector(hero ? '.hero-media-frame' : '#results .workslip-frame');
   if (!target) return;
@@ -95,18 +97,27 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
     controls.appendChild(result);
     return result;
   };
-  const altField = doc.createElement('label');
+  // Changing locale remounts the iframe. Keep unsaved alt text separate from the cancel value.
+  const image = editor.media.image;
+  const original = editor.originalMedia.image;
+  const { field, input: alt } = inlineSaveField({
+    id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale,
+    value: image?.alt[locale] ?? '',
+    savedValue: image && image.key === original?.key ? original.alt[locale] : '',
+    hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
+    cancelLabel: 'Annullér', saveLabel: 'Gem', failureLabel: 'Kunne ikke gemme. Prøv igen.',
+    async onSave(value) {
+      if (!editor.dirty || await save()) return plain(value);
+    },
+  });
+  const altField = doc.createElement('div');
   altField.className = 'cms-inline-alt';
-  altField.textContent = 'Alt-tekst';
-  const alt = doc.createElement('input');
+  alt.before(altField);
   alt.maxLength = 180;
   alt.placeholder = '-';
   altField.appendChild(alt);
-  target.after(altField);
-  const syncAlt = () => {
-    altField.hidden = !editor.media.image;
-    alt.value = editor.media.image?.alt[locale] ?? '';
-  };
+  field.hidden = !image;
+  target.after(field);
   alt.addEventListener('input', () => {
     editor.media.image.alt[locale] = plain(alt.value);
     target.querySelector('img').alt = editor.media.image.alt[locale];
@@ -131,7 +142,11 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
         if (!key) return;
         editor.media[kind] = kind === 'image' ? { key, alt: { da: '', en: '' } } : { key };
         displayMedia(doc, entry, locale, editor.media);
-        syncAlt();
+        if (kind === 'image') {
+          field.hidden = false;
+          alt.value = '';
+          alt.dispatchEvent(new Event('inline:saved'));
+        }
         changed();
       } finally { choose.disabled = false; }
     });
@@ -149,7 +164,6 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed }) {
     video.hidden = false;
     video.play().catch(() => { /* Keep the browser's controls available. */ });
   });
-  syncAlt();
 }
 
 function editText(node, label, update) {
@@ -243,7 +257,7 @@ function mountPageFields(doc, entry, locale, editor, options) {
 }
 
 export function mountInlineEditor(doc, entry, locale, editor, options) {
-  const { canUpload, changed, upload, selectField } = options;
+  const { canUpload, changed, upload, selectField, save } = options;
   const css = doc.createElement('style');
   css.textContent = `
     /* Click a text to edit it in place. No box: a dotted underline marks what can change, hovering tints it, and editing underlines it. */
@@ -295,7 +309,8 @@ export function mountInlineEditor(doc, entry, locale, editor, options) {
     });
   }
   if (canUpload) {
+    css.append(inlineStyles);
     displayMedia(doc, entry, locale, editor.media);
-    addMediaControls(doc, entry, locale, editor, { upload, changed });
+    addMediaControls(doc, entry, locale, editor, { upload, changed, save });
   }
 }
