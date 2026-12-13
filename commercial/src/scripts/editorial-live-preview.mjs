@@ -1,6 +1,9 @@
 import { apiJson, ApiError, sessionFetch } from './api.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
 import { mountInlineEditor, readInlineContent, uploadInlineMedia } from './editorial-inline.mjs';
+import { richTextDialog } from './editorial-rich-text.mjs';
+import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { cmsSnapshotPages, sectionTitles } from '../../../cms/editorial-config.mjs';
 import { applyEditorialTranslations, editorialTranslationPlan } from '../../../vendor/boney/cms-v1/translation.js';
 
 const root = document.querySelector('[data-editorial]');
@@ -17,6 +20,7 @@ const confirm = byId('confirm');
 const cancel = byId('cancel');
 const publicationError = byId('publish-error');
 const edit = byId('edit');
+const richButton = byId('rich-text');
 const save = byId('save');
 const translate = byId('translate');
 const discard = byId('discard');
@@ -44,11 +48,38 @@ let reading = false;
 let publishing = false;
 let opening = false;
 let editor;
+let activeRich;
+let activeSection;
 
 const call = (entry, action, args = {}) => apiJson('/api/cms/v1/' + action, {
   method: 'POST', body: { document: { scope, entry }, ...args },
   ...(action === 'translate' && { timeoutMs: 30_000 }),
 });
+const openRichText = richTextDialog(document.querySelector('#cms-rich-dialog'));
+const briefDialog = document.querySelector('#cms-brief-dialog');
+const previewPage = () => cmsSnapshotPages.find(page => page.entries.includes(selection.entry));
+const showChangeBriefs = mountChangeBriefs((action, body) => apiJson('/api/cms/v1/' + action, { method: 'POST', body }), () => {
+  const page = previewPage();
+  if (!page) return null;
+  const titles = sectionTitles[page.id];
+  const section = activeSection ?? ({ 'home-hero': 'hero', 'workslip-case': 'results' }[selection.entry] ?? null);
+  return { page: page.id, pageTitle: page.title, section, sectionTitle: titles[section],
+    sections: Object.entries(titles).map(([id, title]) => ({ id, title })) };
+});
+showChangeBriefs(canEdit);
+
+function selectField(node, open) {
+  const page = previewPage();
+  const sections = page ? sectionTitles[page.id] : {};
+  activeSection = null;
+  for (let section = node; section; section = section.parentElement) {
+    if (Object.hasOwn(sections, section.id)) { activeSection = section.id; break; }
+  }
+  activeRich = open;
+  updateControls();
+}
+
+richButton.addEventListener('click', () => activeRich?.());
 
 function showError(element, message = '') {
   element.textContent = message;
@@ -67,6 +98,7 @@ function updateControls() {
   locale.disabled = Boolean(editor?.busy) || opening;
   languageDraftOptions.disabled = Boolean(editor);
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
+  richButton.disabled = !editor || Boolean(editor.busy) || !activeRich;
   const selectedTargets = Boolean(editor?.targets.length);
   const readyToTranslate = canTranslate && !selectedTargets && editorialPlan();
   translate.hidden = !canTranslate || !editor || selectedTargets;
@@ -156,7 +188,7 @@ function openFrame(target, record) {
 }
 
 async function refresh() {
-  if (document.hidden || reading || publishing || dialog.open || editor || opening) return;
+  if (document.hidden || reading || publishing || dialog.open || briefDialog.open || editor || opening) return;
   const target = selection;
   reading = true;
   try {
@@ -193,6 +225,7 @@ frame.addEventListener('load', () => {
   }
   doc.addEventListener('click', event => {
     if (event.target.closest?.('a')) event.preventDefault();
+    if (!editor) selectField(event.target);
   });
   if (typeof current.scrollY === 'number') frame.contentWindow.scrollTo(0, current.scrollY);
   else if (selection.entry === 'workslip-case') doc.getElementById('results')?.scrollIntoView();
@@ -212,6 +245,7 @@ function changeSelection() {
   selection = { entry: entry.value, locale: translation ? locale.value.slice(6) : locale.value,
     ...(translation && { translation: true }) };
   reviewed = undefined;
+  activeRich = activeSection = undefined;
   updateControls();
   if (editor) openFrame(selection, editor.record);
   else refresh();
@@ -220,7 +254,7 @@ entry.addEventListener('change', changeSelection);
 locale.addEventListener('change', changeSelection);
 
 function editChanged() {
-  editor.dirty = JSON.stringify([editor.content, editor.media, editor.targets]) !== editor.original;
+  editor.dirty = JSON.stringify([editor.content, editor.media, editor.targets, editor.formatting]) !== editor.original;
   status.textContent = editor.dirty ? 'Ændringer' : 'Redigering';
   updateControls();
 }
@@ -230,8 +264,10 @@ function editorialPlan() {
 }
 
 function mountEditing() {
+  activeRich = undefined;
   mountInlineEditor(frame.contentDocument, selection.entry, selection.locale, editor, {
-    canUpload, changed: editChanged,
+    canUpload, changed: editChanged, selectField,
+    openRich(options) { if (editor && !editor.busy) openRichText(options); },
     async upload(kind, file) {
       editor.busy = true;
       updateControls();
@@ -277,8 +313,12 @@ edit.addEventListener('click', async () => {
     }
     const media = structuredClone(record.draft?.media ?? {});
     const targets = [...(record.translationDrafts?.selected ?? [])].sort();
+    const published = !record.draft && record.publishedRevision ? await call(target.entry, 'preview', { revision: record.publishedRevision }) : null;
+    if (published && published.version !== record.version) throw new ApiError('', 409);
+    const formatting = { da: {}, en: {}, ...structuredClone(record.draft?.formatting ?? published?.formatting ?? {}) };
     editor = { record, content, media, originalContent: structuredClone(content),
-      originalMedia: structuredClone(media), original: JSON.stringify([content, media, targets]),
+      formatting, originalFormatting: JSON.stringify(formatting),
+      originalMedia: structuredClone(media), original: JSON.stringify([content, media, targets, formatting]),
       originalTargets: JSON.stringify(targets), targets, busy: false };
     languageSettings.open = false;
     languageSearch.value = '';
@@ -291,6 +331,7 @@ edit.addEventListener('click', async () => {
 discard.addEventListener('click', () => {
   if (!editor || editor.busy) return;
   editor = undefined;
+  activeRich = undefined;
   loadingFrame = undefined;
   reviewed = undefined;
   updateControls();
@@ -334,18 +375,21 @@ async function saveDraft(plan) {
         throw new ApiError('', 503, 'translation_unavailable');
       }
       applyEditorialTranslations(content[targetLocale], proposed.fields, record.page?.fields[targetLocale]);
+      for (const { id } of proposed.fields) delete editor.formatting[targetLocale][id];
       translating = false;
       status.textContent = 'Gemmer kladde…';
     }
     const translationLocales = JSON.stringify(editor.targets) !== editor.originalTargets ? editor.targets : undefined;
-    const payload = JSON.stringify({ content, changes, translationLocales });
+    const formatting = JSON.stringify(editor.formatting) === editor.originalFormatting ? undefined : editor.formatting;
+    const payload = JSON.stringify({ content, changes, translationLocales, formatting });
     if (payload !== editor.savePayload) {
       editor.savePayload = payload;
       editor.idempotencyKey = crypto.randomUUID();
     }
     await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
-      ...(Object.keys(changes).length && { media: changes }), ...(translationLocales && { translationLocales }) });
+      ...(Object.keys(changes).length && { media: changes }), ...(translationLocales && { translationLocales }), ...(formatting && { formatting }) });
     editor = undefined;
+    activeRich = undefined;
     reviewed = undefined;
     if (plan) {
       locale.value = plan.targetLocale;
@@ -367,6 +411,9 @@ async function saveDraft(plan) {
 save.addEventListener('click', () => saveDraft());
 translate.addEventListener('click', () => { if (!translate.disabled) saveDraft(editorialPlan()); });
 
+const differentFormatting = (preview, locale, id) => JSON.stringify(preview.publishedFormatting?.[locale]?.[id] ?? []) !==
+  JSON.stringify(preview.formatting?.[locale]?.[id] ?? []);
+
 function publicationChanges(page, preview) {
   const changes = preview.locales.flatMap(({ locale, published, proposed }) => {
     const fields = block => new Map(block?.fields.map(({ id, text }) => [id, text]));
@@ -375,14 +422,16 @@ function publicationChanges(page, preview) {
     return page.fields[locale].flatMap(({ id, text }) => {
       const oldText = before.get(id) ?? text;
       const newText = after.get(id) ?? text;
-      if (oldText === newText) return [];
+      const formatted = differentFormatting(preview, locale, id);
+      if (oldText === newText && !formatted) return [];
       const item = document.createElement('li');
       item.lang = locale;
-      item.textContent = oldText + ' → ' + newText;
+      item.textContent = oldText === newText ? `Formateringen er ændret i “${newText}”.` :
+        oldText + ' → ' + newText + (formatted ? ' (formatering ændret)' : '');
       return [item];
     });
   });
-  if (!changes.length) return 'Ingen tekstændringer.';
+  if (!changes.length) return 'Ingen ændringer i tekst eller formatering.';
   const list = document.createElement('ul');
   list.append(...changes);
   return list;
@@ -396,10 +445,16 @@ publish.addEventListener('click', async () => {
   updateControls();
   try {
     const confirmation = byId('confirmation');
-    if (record.page) {
+    if (record.page || target.entry === 'workslip-case') {
       const preview = await call(target.entry, 'preview', { revision });
       if (preview.version !== record.version || preview.revision !== revision) throw new ApiError('', 409, 'stale_version');
-      confirmation.replaceChildren(publicationChanges(record.page, preview));
+      if (record.page) confirmation.replaceChildren(publicationChanges(record.page, preview));
+      else confirmation.replaceChildren(...preview.locales.map(({ locale, proposed }) => {
+        const paragraph = document.createElement('p');
+        paragraph.lang = locale;
+        paragraph.textContent = proposed.heading + (differentFormatting(preview, locale, 'body') ? ' (formatering i brødtekst ændret)' : '');
+        return paragraph;
+      }));
     } else {
       confirmation.replaceChildren(...['da', 'en'].map(language => {
         const paragraph = document.createElement('p');

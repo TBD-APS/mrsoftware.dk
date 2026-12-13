@@ -26,7 +26,10 @@ test('the mobility map switches views, isolates source failures and locates supp
     await prepareContext(context, app.base, { signedIn: false });
     const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
     const endpointCalls = [];
-    const checkedAt = new Date().toISOString();
+    const start = Date.now();
+    let checkedAt = new Date(start).toISOString();
+    let regionalFlights = [];
+    await page.clock.setFixedTime(new Date(start));
     const flight = {
       id: 'SAS432', kind: 'air', label: 'SAS432', detail: 'SAS · ADS-B',
       lat: 51.47, lon: -0.46, observedAt: checkedAt,
@@ -42,7 +45,8 @@ test('the mobility map switches views, isolates source failures and locates supp
       if (key === 'road') return route.fulfill({ status: 503, json: { error: 'source_unavailable' } });
       if (key === 'flight/' + flight.id) return route.fulfill({ json: { item: flight, checkedAt } });
       if (key === 'ship') return route.fulfill({ json: { items: [ship], checkedAt } });
-      if (['air', 'rail', 'count'].includes(key)) {
+      if (key === 'air') return route.fulfill({ json: { items: regionalFlights, checkedAt } });
+      if (['rail', 'count'].includes(key)) {
         return route.fulfill({ json: { items: key === 'count' ? [count] : [], checkedAt } });
       }
       throw new Error('Unexpected mobility request: ' + key);
@@ -110,6 +114,21 @@ test('the mobility map switches views, isolates source failures and locates supp
     await expect(popup).toContainText('ADS-B');
     expect(endpointCalls.filter(key => key.startsWith('flight/'))).toEqual(['flight/' + flight.id]);
     await expect(page.locator('#layers [data-source-status="road"]')).toContainText(/utilgængelig/i);
+
+    // The global callsign lookup must resume once the flight leaves Denmark.
+    checkedAt = new Date(start + 60_000).toISOString();
+    await page.clock.setFixedTime(new Date(checkedAt));
+    regionalFlights = [{ ...flight, lat: 55.62, lon: 12.65, observedAt: checkedAt }];
+    await page.locator('#refresh').click();
+    await expect(result).toContainText('55,62');
+    checkedAt = new Date(start + 6 * 60_000).toISOString();
+    await page.clock.setFixedTime(new Date(checkedAt));
+    regionalFlights = [];
+    flight.lat = 54.23;
+    flight.observedAt = checkedAt;
+    await page.locator('#refresh').click();
+    await expect(result).toContainText('54,23');
+    expect(endpointCalls.filter(key => key.startsWith('flight/'))).toHaveLength(2);
   } finally { await app.close(); }
 });
 
@@ -128,6 +147,7 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
     const unavailableMmsi = '230222222';
     const queried = [];
     let ships = [vessel];
+    let lookupUnavailable = false;
     await page.clock.setFixedTime(observed);
     await stubMapTiles(page, base);
     await page.route('**/api/mobility/**', route => {
@@ -136,7 +156,10 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
         return route.fulfill({ json: { items: key === 'ship' ? ships : [], checkedAt } });
       }
       queried.push(key);
-      if (key === 'ship/' + vessel.id) return route.fulfill({ json: { item: vessel, checkedAt } });
+      if (key === 'ship/' + vessel.id) {
+        if (lookupUnavailable) return route.fulfill({ status: 503, json: { error: 'source_unavailable' } });
+        return route.fulfill({ json: { item: vessel, checkedAt } });
+      }
       if (key === 'ship/' + unknownMmsi) return route.fulfill({ json: { item: null, checkedAt } });
       if (key === 'ship/' + unavailableMmsi) return route.fulfill({ status: 503, json: { error: 'source_unavailable' } });
       throw new Error('Unexpected mobility request: ' + key);
@@ -160,8 +183,30 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
     await expect(result.locator('[data-stale="true"]')).toBeVisible();
     expect(queried).toEqual(['ship/' + vessel.id]);
 
+    // Refreshing the map should not spend a lookup every minute.
+    await input.fill('23011');
+    await page.clock.setFixedTime(new Date(later.getTime() + 4 * 60_000));
+    await page.locator('#refresh').click();
+    await expect(page.locator('#refresh')).toBeEnabled();
+    await expect(input).toHaveValue('23011');
+    await expect(popup).toContainText(/sidst kendte position/i);
+    expect(queried).toEqual(['ship/' + vessel.id]);
+    lookupUnavailable = true;
+    await page.clock.setFixedTime(new Date(later.getTime() + 5 * 60_000));
+    await page.locator('#refresh').click();
+    await expect(page.locator('#refresh')).toBeEnabled();
+    await expect(result).toContainText(/utilgængelig/i);
+    await expect(input).toHaveValue('23011');
+    await page.clock.setFixedTime(new Date(later.getTime() + 6 * 60_000));
+    await page.locator('#refresh').click();
+    await expect(page.locator('#refresh')).toBeEnabled();
+    await expect(result).toContainText(/utilgængelig/i);
+    expect(queried).toEqual(['ship/' + vessel.id, 'ship/' + vessel.id]);
+
+    lookupUnavailable = false;
     await input.fill('MMSI: ' + vessel.id);
     await input.press('Enter');
+    await expect(result).not.toContainText(/utilgængelig/i);
     await expect(popup).toContainText(vessel.id);
     await expect(popup).toContainText(/sidst kendte position/i);
     await expect(result).toContainText(vessel.label);
@@ -176,6 +221,6 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
     await input.press('Enter');
     await expect(result).toContainText(/utilgængelig/i);
     await expect(popup).toBeHidden();
-    expect(queried).toEqual([vessel.id, vessel.id, unknownMmsi, unavailableMmsi].map(id => 'ship/' + id));
+    expect(queried).toEqual([vessel.id, vessel.id, vessel.id, unknownMmsi, unavailableMmsi].map(id => 'ship/' + id));
   } finally { await app.close(); }
 });

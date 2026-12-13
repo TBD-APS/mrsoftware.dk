@@ -1,5 +1,6 @@
 ---
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
+import EditorialDialogs from '../../components/EditorialDialogs.astro';
 import snapshots from '../../data/cms-snapshots.json';
 import { cmsSnapshotPages, sectionItems, sectionTitles } from '../../../../cms/editorial-config.mjs';
 import { editorialBaseline } from '../../../../cms/editorial-baseline.mjs';
@@ -37,7 +38,10 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
       <h1>CMS</h1>
       <p class="muted">Pick a part of the website. Its picture shows where each text sits, and the numbers match the fields you can change.</p>
     </div>
-    <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
+    <div class="cms-page-actions">
+      <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
+      <button id="cms-change-brief" class="button secondary" type="button" aria-haspopup="dialog" hidden>Beskriv en større ændring</button>
+    </div>
   </div>
   <p id="cms-status" role="status">Loading website content…</p>
   <p id="cms-error" class="load-error" role="alert" hidden></p>
@@ -88,12 +92,15 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
       </form>
     </div>
   </section>
+  <EditorialDialogs />
   <script type="application/json" id="cms-config" set:html={JSON.stringify(config).replaceAll('<', '\\u003c')}></script>
   <noscript><p>Enable JavaScript to load website content.</p></noscript>
   <script>import '../../scripts/editorial-workspace.mjs';</script>
 </PrivateLayout>
 
 <style is:global>
+  .cms-page-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cms-rich-trigger { border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; min-height: 44px; padding: 0 6px; }
   .cms-pages { display: flex; flex-wrap: wrap; gap: var(--s1); margin: var(--s2) 0 var(--s3); }
   .cms-pages a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: .875rem; }
   .cms-pages a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }

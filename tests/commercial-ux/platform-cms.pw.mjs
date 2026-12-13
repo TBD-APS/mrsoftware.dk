@@ -73,6 +73,24 @@ test('text typed while the draft saves stays unsaved', async ({ context, page })
   } finally { await app.close(); }
 });
 
+test('a stored draft is the saved point even when its preview fails', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    await page.route('**/api/cms/platform/preview', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'platform_unavailable' } }) }));
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    const dansk = page.getByRole('group', { name: 'Dansk' });
+    const overskrift = dansk.getByLabel('Overskrift');
+    await overskrift.fill('Gemt før forhåndsvisningen');
+    await page.getByRole('button', { name: 'Gem og se kladde' }).click();
+    await expect.poll(() => platform.calls.filter(call => call.operation === 'draft').length).toBe(1);
+    await expect(dansk.locator('.inline-field').first()).toHaveAttribute('data-dirty', 'false');
+    await overskrift.press('Escape');
+    await expect(overskrift).toHaveValue('Gemt før forhåndsvisningen');
+  } finally { await app.close(); }
+});
+
 test('a failed attempt to start a save does not leave the editor busy', async ({ context, page }) => {
   const platform = platformFixture();
   const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
