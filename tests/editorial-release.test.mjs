@@ -35,7 +35,7 @@ const optIn = {
   CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true', CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: publisherSubject,
 };
 const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
-const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
+const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_shop_orders', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 
 function provider({ peer = [editorial], signingSecret = secret, translation = false, oauth = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
   return async (url, options) => {

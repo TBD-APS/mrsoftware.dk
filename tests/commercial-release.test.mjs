@@ -15,7 +15,7 @@ const next = '22222222-2222-4222-8222-222222222222';
 const previous = '11111111-1111-4111-8111-111111111111';
 const releaseEnv = { GITHUB_ACTIONS: 'true', GITHUB_SHA: 'b'.repeat(40), CLOUDFLARE_ACCOUNT_ID: '9dd0c66615faab3122f01b14ebe3bbdd', CLOUDFLARE_API_TOKEN: 'synthetic-token', COMMERCIAL_D1_DATABASE_ID: databaseId, COMMERCIAL_AUTHY_CLIENT_ID: clientId, COMMERCIAL_BACKOFFICE_PEOPLE: `${ownerSubject}=owner@synthetic-company.dk`, COMMERCIAL_RELEASE_MODE: 'initial' };
 const firstMigration = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes'];
-const tables = [...firstMigration, 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
+const tables = [...firstMigration, 'sales_quote_receipts', 'sales_shop_orders', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 const authy = 'https://authy.mrsoftware.dk';
 const discoveryUrl = `${authy}/.well-known/openid-configuration`;
 const authyDiscovery = {
