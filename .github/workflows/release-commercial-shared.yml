@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   prepare:
-    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1
+    # Until the shared release is enabled, run only an explicitly requested rehearsal (docs/operations/commercial-release.md).
+    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && (vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true' || vars.COMMERCIAL_SHARED_RELEASE_REHEARSAL == 'true')
     runs-on: ubuntu-latest
     # Boney build, up to 45 minutes of CI wait, admission, npm ci, asset build and upload.
     timeout-minutes: 75
