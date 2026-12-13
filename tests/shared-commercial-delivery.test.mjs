@@ -55,3 +55,15 @@ test('the shared release waits as long as the Dashboard UX gate may run on main'
   assert(waitSeconds >= gateSeconds + 120, 'The release must outwait the gate and two minutes in the queue');
   assert(prepareSeconds >= waitSeconds + 10 * 60, 'The prepare job needs ten minutes to set up, admit and build after the wait');
 });
+
+test('the shared release runs no job until it is enabled, and a rehearsal never reaches production', async () => {
+  const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
+  const condition = job => source.split(`  ${job}:\n`)[1].match(/^ {4}if: (.+)$/m)[1];
+  const enabled = "vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'";
+  const rehearsal = "vars.COMMERCIAL_SHARED_RELEASE_REHEARSAL == 'true'";
+  assert(condition('prepare').endsWith(` && (${enabled} || ${rehearsal})`));
+  for (const job of ['website-ready', 'release']) {
+    assert(condition(job).endsWith(` && ${enabled}`));
+    assert(!condition(job).includes('REHEARSAL'));
+  }
+});
