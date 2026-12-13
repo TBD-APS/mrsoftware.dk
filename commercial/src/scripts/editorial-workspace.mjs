@@ -18,6 +18,7 @@ const live = document.querySelector('#cms-live');
 const shot = document.querySelector('.cms-shot');
 const shotImage = document.querySelector('#cms-shot-image');
 const marks = document.querySelector('#cms-marks');
+const patches = document.querySelector('#cms-patches');
 const form = document.querySelector('#cms-draft');
 const fields = document.querySelector('#cms-fields');
 const formError = document.querySelector('#cms-form-error');
@@ -25,6 +26,8 @@ const save = document.querySelector('#cms-save');
 const review = document.querySelector('#cms-review');
 
 const locales = { da: 'Danish', en: 'English' };
+// The pictures are taken of the English pages.
+const pictureLocale = 'en';
 const structuredKeys = { hero: ['heading', 'emphasis', 'cta.label', 'cta.path'], story: ['heading', 'body', 'link.label', 'link.path'] };
 const kinds = { 'home-hero': 'hero', 'workslip-case': 'story' };
 const mediaTypes = { image: ['image/jpeg', 'image/png', 'image/webp'], video: ['video/mp4'] };
@@ -215,7 +218,49 @@ function updateStates() {
     }
     for (const button of box.querySelectorAll('.inline-save')) button.disabled = save.disabled;
   }
+  renderPatches();
 }
+
+// The pictures show the texts the website was built with. A text the CMS changes, published,
+// saved or being typed, is drawn over its place, so the picture shows what readers will see.
+function renderPatches() {
+  const section = current.section;
+  if (!section || shot.hidden) { patches.replaceChildren(); return; }
+  const percent = (value, total) => (100 * value / total).toFixed(3) + '%';
+  patches.replaceChildren(...section.items.flatMap((item, index) => {
+    const record = entries.get(item.entry);
+    if (!record || !item.box || ['path', 'image', 'video'].includes(item.kind)) return [];
+    const text = plain(valueOf(record, pictureLocale, item.field));
+    const website = plain(record.defaults[pictureLocale].get(item.field));
+    if (!text || text === website) return [];
+    const [x, y, w, h] = item.box;
+    // Highlighted heading words keep their colour. A long website text is body text, not a heading.
+    const style = item.field === 'emphasis' ? ' is-emphasis' : website.length > 60 ? ' is-body' : '';
+    const patch = el('span', { className: 'cms-patch' + style, 'data-item': index }, el('span', {}, text));
+    Object.assign(patch.style, { left: percent(x, section.width), top: percent(y, section.height), width: percent(w, section.width), height: percent(h, section.height) });
+    return [patch];
+  }));
+  fitPatches();
+}
+
+// Each text takes the largest size that fits its place on the picture.
+function fitPatches() {
+  for (const patch of patches.children) {
+    const height = patch.clientHeight;
+    if (!height) continue;
+    // Measure the text itself: a centred text that overflows spills above the box as well as below it.
+    const text = patch.firstElementChild;
+    const fits = () => text.offsetHeight <= patch.clientHeight + 1 && text.scrollWidth <= patch.clientWidth + 1;
+    let low = 4, high = Math.max(4, height);
+    while (high - low > 0.5) {
+      const size = (low + high) / 2;
+      patch.style.fontSize = size + 'px';
+      if (fits()) low = size; else high = size;
+    }
+    patch.style.fontSize = low + 'px';
+  }
+}
+new ResizeObserver(fitPatches).observe(shot);
 
 function setActive(index) {
   if (index === undefined) index = focused ?? hovered;

@@ -235,3 +235,38 @@ test('CMS confirms a draft save after leaving the section for its overview', asy
   await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
   await expect(page.getByRole('link', { name: 'Review and publish' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=workslip-page');
 });
+
+test('CMS draws an English text that differs from the website on its place in the picture', async ({ app, page }) => {
+  await page.goto(app.privateBase + 'backoffice/?page=home&section=hero');
+  const section = page.getByRole('region', { name: 'Top of the page' });
+  await expect(section.locator('#cms-shot-image')).toBeVisible();
+  await expect(section.locator('.cms-patch')).toHaveCount(0);
+  const heading = section.getByRole('group', { name: '2 Heading' });
+  const kicker = section.getByRole('group', { name: '1 Small label above the heading' });
+
+  // The picture shows English, so a Danish change leaves it alone.
+  await kicker.getByLabel('Danish').fill('Syntetisk etiket');
+  await expect(section.locator('.cms-patch')).toHaveCount(0);
+
+  // Typing redraws the text on its own box, in a size that fits the box.
+  await heading.getByLabel('English').fill('Synthetic picture heading');
+  const patch = section.locator('.cms-patch[data-item="1"]');
+  await expect(patch).toHaveText('Synthetic picture heading');
+  const [patchBox, markBox] = await Promise.all([patch.boundingBox(), section.locator('.cms-mark-box[data-items="1"]').boundingBox()]);
+  for (const key of ['x', 'y', 'width', 'height']) expect(Math.abs(patchBox[key] - markBox[key])).toBeLessThan(3);
+  expect(await patch.evaluate(node => node.firstElementChild.offsetHeight <= node.clientHeight + 1
+    && node.firstElementChild.scrollWidth <= node.clientWidth + 1)).toBe(true);
+
+  // Cancel puts the website text back on the picture.
+  await heading.getByLabel('English').press('Escape');
+  await expect(heading.getByLabel('English')).toHaveValue('Save time across');
+  await expect(section.locator('.cms-patch')).toHaveCount(0);
+
+  // A saved draft is drawn after a reload too.
+  await heading.getByLabel('English').fill('Synthetic picture heading');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
+  await page.reload();
+  await expect(patch).toHaveText('Synthetic picture heading');
+  await expect(section.locator('.cms-patch')).toHaveCount(1);
+});
