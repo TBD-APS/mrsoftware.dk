@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { addedVat, formatNetMinor, readShopPrices } from '../js/shop-prices.js';
+import { EMPTY_SHOP_CATALOG } from './ux/fixtures.mjs';
 
 const list = {
   currency: 'DKK',
@@ -69,6 +70,49 @@ test('the public Workslip links request a quote without exposing the private sho
   }
   const shippy = await readFile('products/shippy/index.html', 'utf8');
   assert.match(shippy, /DKK 95,000 excl\. VAT/);
+});
+
+test('reads v1 catalog items for card-priced packages and skips quote-only items', () => {
+  const catalog = {
+    version: 'v1',
+    currency: 'DKK',
+    priceBasis: 'excluding_vat',
+    vatRateBp: 2500,
+    items: [
+      { id: 'workslip-core', product: 'workslip', name: 'Core', checkoutMode: 'card', netMinor: 89900, vatMinor: 22475, grossMinor: 112375 },
+      { id: 'workslip-drift', product: 'workslip', name: 'Drift', checkoutMode: 'card', netMinor: 189600, vatMinor: 47400, grossMinor: 237000 },
+      { id: 'shippy-track', product: 'shippy', name: 'Track', checkoutMode: 'card', netMinor: 199500, vatMinor: 49875, grossMinor: 249375 },
+      { id: 'tradey-custom', product: 'tradey', name: 'Tradey', checkoutMode: 'quote', netMinor: null, vatMinor: null, grossMinor: null },
+    ],
+  };
+  const prices = readShopPrices(catalog);
+  assert.equal(prices.get('workslip-core'), 89900);
+  assert.equal(prices.get('workslip-drift'), 189600);
+  assert.equal(prices.get('shippy-track'), 199500);
+  assert.equal(prices.has('tradey-custom'), false);
+});
+
+test('one unusable v1 catalog item is left out without blanking the other prices', () => {
+  const catalog = {
+    version: 'v1',
+    currency: 'DKK',
+    priceBasis: 'excluding_vat',
+    vatRateBp: 2500,
+    items: [
+      { id: 'workslip-drift', product: 'workslip', name: 'Drift', checkoutMode: 'card', netMinor: 189600, vatMinor: 47400, grossMinor: 237000 },
+      { id: 'hosting-support', product: 'hosting', name: 'Hosting & Support', checkoutMode: 'card', netMinor: 10000, vatMinor: 2500, grossMinor: 12500 },
+      { id: 'workslip-invoice', product: 'workslip', name: 'Invoice', checkoutMode: 'invoice', netMinor: 10000, vatMinor: 2500, grossMinor: 12500 },
+      { id: 'shippy-track', product: 'shippy', name: 'Track', checkoutMode: 'card', netMinor: 199500, vatMinor: 1, grossMinor: 199501 },
+    ],
+  };
+  const prices = readShopPrices(catalog);
+  assert.deepEqual([...prices], [['workslip-drift', 189600]]);
+});
+
+test('the UX fixture answers with a valid empty catalog', () => {
+  const prices = readShopPrices(JSON.parse(JSON.stringify(EMPTY_SHOP_CATALOG)));
+  assert.ok(prices instanceof Map);
+  assert.equal(prices.size, 0);
 });
 
 test('the forbidden public amounts cover Core and Complete as well as Drift', () => {
