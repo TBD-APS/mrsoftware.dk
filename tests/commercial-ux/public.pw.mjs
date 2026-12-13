@@ -103,3 +103,24 @@ test('using all material clearly ends the stock action and a reset makes it avai
   await expect(page.locator('#quantity-form button')).toBeEnabled();
   await expect(page.locator('#material-quantity')).toHaveText('12');
 });
+
+test('Producey and Roady appear without replacing the existing walkthroughs or touching live APIs', async ({ page, app }) => {
+  await page.goto(app.base);
+  await expect(page.getByText('Ready to try. No sign-in needed.')).toBeVisible();
+  for (const product of ['Workslip', 'Tradey', 'Shippy', 'Producey', 'Roady']) {
+    await expect(page.getByRole('link', { name: 'Try ' + product, exact: true })).toBeVisible();
+  }
+  await page.getByRole('link', { name: 'Try Producey', exact: true }).click();
+  await expect(page).toHaveURL(app.base + 'producey/receipts/rcv-1042/');
+  await page.getByRole('button', { name: 'Post receipt' }).click();
+  await expect(page.locator('#stock-balance')).toHaveText('84 kg');
+  await page.goto(app.base);
+  await page.getByRole('link', { name: 'Try Roady', exact: true }).click();
+  await expect(page).toHaveURL(app.base + 'roady/exceptions/exc-1042/');
+  await page.getByRole('button', { name: 'Acknowledge delay' }).click();
+  await page.getByRole('checkbox', { name: 'Revised pickup confirmed' }).check();
+  await page.getByRole('button', { name: 'Resolve exception' }).click();
+  await expect(page.locator('#scenario-result')).toContainText('15:30 pickup confirmed');
+  expect(await app.count('sales_customers')).toBe(0);
+  expect(await app.count('sales_opportunities')).toBe(0);
+});

@@ -23,7 +23,7 @@ test('each manifest has its own identity, scoped start and real 192/512 PNG icon
       expect(bytes.readUInt32BE(20)).toBe(size);
     }
   }
-  expect(new Set(ids).size).toBe(3);
+  expect(new Set(ids).size).toBe(Object.keys(products).length);
 });
 
 test('offline examples retain actions and never cache APIs or private/other-product routes', async ({ page, context, app }) => {
@@ -38,7 +38,7 @@ test('offline examples retain actions and never cache APIs or private/other-prod
     for (const name of names) entries[name] = (await (await caches.open(name)).keys()).map(request => new URL(request.url).pathname);
     return entries;
   });
-  expect(Object.keys(before).length).toBe(3);
+  expect(Object.keys(before).length).toBe(Object.keys(products).length);
   for (const [name, paths] of Object.entries(before)) {
     const product = Object.keys(products).find(product => name.startsWith(`mrsoftware-${product}-`));
     expect(product).toBeTruthy();
@@ -61,6 +61,14 @@ test('offline examples retain actions and never cache APIs or private/other-prod
   await page.getByLabel('Received by').fill('Alex Jensen');
   await page.getByRole('button', { name: 'Complete delivery', exact: true }).click();
   await expect(page.locator('#scenario-result')).toContainText('Delivered to Alex Jensen');
+  await page.goto(app.base + products.producey.route.slice(1));
+  await page.getByRole('button', { name: 'Post receipt' }).click();
+  await expect(page.locator('#stock-balance')).toHaveText('84 kg');
+  await page.goto(app.base + products.roady.route.slice(1));
+  await page.getByRole('button', { name: 'Acknowledge delay' }).click();
+  await page.getByLabel('Revised pickup confirmed').check();
+  await page.getByRole('button', { name: 'Resolve exception' }).click();
+  await expect(page.locator('#scenario-result')).toContainText('15:30 pickup confirmed');
   const network = await page.evaluate(async () => {
     const result = [];
     for (const path of ['/api/catalog', '/api/backoffice/state', '/backoffice/']) result.push(await fetch(path).then(() => true, () => false));

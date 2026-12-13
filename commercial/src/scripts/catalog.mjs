@@ -37,12 +37,14 @@ function renderDemos() {
   if (!list) return;
   list.querySelectorAll('[data-demo]').forEach(card => {
     const demo = catalog.demos.find(item => item.id === card.dataset.demo);
+    if (card.hasAttribute('data-static-demo')) return;
     card.hidden = !demo?.active;
     if (demo) { card.querySelector('h2 a').textContent = demo.title; card.querySelector(':scope > p').textContent = demo.summary; }
   });
   let empty = list.querySelector('.empty-demos');
-  if (!catalog.demos.some(item => item.active) && !empty) { empty = node('p', 'No walkthroughs are available right now. Please try again later.', 'empty-demos'); list.append(empty); }
-  if (catalog.demos.some(item => item.active)) empty?.remove();
+  const hasVisibleDemo = Boolean(list.querySelector('[data-demo]:not([hidden])'));
+  if (!hasVisibleDemo && !empty) { empty = node('p', 'No walkthroughs are available right now. Please try again later.', 'empty-demos'); list.append(empty); }
+  if (hasVisibleDemo) empty?.remove();
 }
 async function loadCatalog() {
   status.setAttribute('aria-busy', 'true'); retry.hidden = true;

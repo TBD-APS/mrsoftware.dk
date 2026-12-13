@@ -1,15 +1,15 @@
-import { products } from './scenarios.mjs';
+import { products, offlinePilotProducts } from './scenarios.mjs';
 import { sources } from './sources.mjs';
 import { retrieve } from './retrieve.mjs';
 
 const $ = id => document.getElementById(id);
-const byProduct = Object.keys(sources);
+const byProduct = offlinePilotProducts;
 const maxDocs = 8, maxChars = 160_000, maxPages = 40, maxBytes = 10_000_000;
 const nodes = ['app-list', 'workspace-name', 'question', 'answer', 'documents', 'clear', 'file', 'file-status', 'file-form'].map($);
 const [list, workspace, question, answer, docs, clear, file, status, fileForm] = nodes;
 const indexButton = fileForm.querySelector('button');
 const requested = new URLSearchParams(location.search).get('app');
-let app = byProduct.includes(requested) ? requested : 'workslip';
+let app = byProduct.includes(requested) ? requested : byProduct[0];
 let importing = false;
 const key = product => 'mrsoftware-offline-library:v1:' + product;
 const buttons = new Map();

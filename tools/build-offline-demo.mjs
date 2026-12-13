@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, serialize } from 'parse5';
 import { publicDependencies } from './build-commercial.mjs';
-import { products, scenarioVersion } from '../commercial/src/data/scenarios.mjs';
+import { offlinePilotProducts, scenarioVersion } from '../commercial/src/data/scenarios.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const buildDir = path.resolve(root, '.commercial-dist');
@@ -14,7 +14,7 @@ const source = path.resolve(root, 'commercial/offline-demo');
 const output = path.resolve(process.argv[2] || path.join(root, '.local/offline-demo'));
 const work = await mkdtemp(path.join(tmpdir(), 'mr-offline-'));
 const tree = path.join(work, 'public');
-const version = '0.1.0';
+const version = '0.2.0';
 
 async function copy(src, dest) {
   await mkdir(path.dirname(dest), { recursive: true });
@@ -62,11 +62,11 @@ const names = async dir => (await readdir(dir, { recursive: true, withFileTypes:
 
 try {
   await mkdir(tree, { recursive: true });
-  const routes = new Set((await Promise.all(Object.keys(products).map(product => publicDependencies(product, buildDir)))).flat());
-  for (const product of Object.keys(products)) routes.add('/' + product + '/sw.js');
-  const permitted = /^\/(?:workslip|tradey|shippy|assets|_astro)\//;
+  const routes = new Set((await Promise.all(offlinePilotProducts.map(product => publicDependencies(product, buildDir)))).flat());
+  for (const product of offlinePilotProducts) routes.add('/' + product + '/sw.js');
+  const permitted = new Set([...offlinePilotProducts, 'assets', '_astro']);
   for (const route of [...routes].sort()) {
-    if (!permitted.test(route) || route.split('/').includes('..')) throw Error('Unexpected non-scenario asset: ' + route);
+    if (!permitted.has(route.split('/')[1]) || route.split('/').includes('..')) throw Error('Unexpected non-scenario asset: ' + route);
     const file = route.slice(1) + (route.endsWith('/') ? 'index.html' : '');
     const src = path.join(buildDir, file), dest = path.join(tree, file);
     if (!route.endsWith('/')) { await copy(src, dest); continue; }
@@ -83,7 +83,7 @@ try {
     await copy(path.join(pdfRoot, name), path.join(tree, 'offline/pdf', path.basename(name)));
   }
 
-  const metadata = { version, scenarioVersion, productIds: Object.keys(products), provider: 'local-extractive-v1',
+  const metadata = { version, scenarioVersion, productIds: offlinePilotProducts, provider: 'local-extractive-v1',
     pdfjs: JSON.parse(await readFile(path.join(pdfRoot, 'package.json'), 'utf8')).version };
   await writeFile(path.join(tree, 'offline/manifest.json'), JSON.stringify(metadata, null, 2) + '\n');
   zip(tree, path.join(work, 'public.zip'), await names(tree));

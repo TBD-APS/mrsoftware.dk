@@ -34,6 +34,20 @@ if (record) {
       const note = document.querySelector('#order-note');
       if (note) note.textContent = state.approved ? 'Approved example · ready for fulfilment. No real order has been placed.' : 'This is a preview until the offer is approved.';
     }
+    if (product === 'producey') {
+      document.querySelector('#stock-balance').textContent = (24 + state.receivedKg) + ' kg';
+      document.querySelector('#received-kg').disabled = state.receivedKg > 0;
+      const submit = document.querySelector('#receipt-form button');
+      submit.disabled = state.receivedKg > 0;
+      submit.textContent = state.receivedKg > 0 ? 'Receipt posted' : 'Post receipt';
+    }
+    if (product === 'roady') {
+      const ack = document.querySelector('#acknowledge-exception');
+      ack.disabled = state.phase !== 'open';
+      ack.textContent = state.phase === 'open' ? 'Acknowledge delay' : 'Delay acknowledged';
+      document.querySelector('#acknowledge-note').hidden = state.phase === 'resolved';
+      document.querySelector('#resolution-form').hidden = state.phase !== 'acknowledged';
+    }
     if (product === 'shippy') {
       document.querySelector('#receiver').value = state.receivedBy;
       document.querySelector('#delivery-step').textContent = state.delivered ? 'Delivered · proof recorded' : 'Delivery pending';
@@ -73,6 +87,27 @@ if (record) {
     const receivedBy = document.querySelector('#receiver').value.trim();
     if (!receivedBy || receivedBy.length > 100 || state.delivered) return;
     state.receivedBy = receivedBy; state.delivered = true; activity(`Proof of delivery · received by ${receivedBy}`); showResult(`Delivered to ${receivedBy} · proof of delivery recorded`);
+  });
+  document.querySelector('#receipt-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    const kg = Number(document.querySelector('#received-kg').value);
+    if (!Number.isInteger(kg) || kg < 1 || kg > 60 || state.receivedKg > 0) return;
+    state.receivedKg = kg;
+    activity('Received ' + kg + ' kg from LOT-OAT-32');
+    showResult('Receipt posted · ' + (24 + kg) + ' kg in stock');
+  });
+  document.querySelector('#acknowledge-exception')?.addEventListener('click', () => {
+    if (state.phase !== 'open') return;
+    state.phase = 'acknowledged';
+    activity('Dispatch desk acknowledged the delay');
+    showResult('Acknowledged · confirm the revised pickup');
+  });
+  document.querySelector('#resolution-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    if (state.phase !== 'acknowledged' || !document.querySelector('#pickup-confirmed').checked) return;
+    state.phase = 'resolved';
+    activity('15:30 pickup confirmed · exception resolved');
+    showResult('Resolved · 15:30 pickup confirmed');
   });
   document.querySelector('#reset-demo').addEventListener('click', () => { state = initialState(product); document.querySelectorAll('form').forEach(form => form.reset()); showResult('The original example is ready again'); });
   render();

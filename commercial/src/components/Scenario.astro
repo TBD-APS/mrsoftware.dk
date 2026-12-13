@@ -6,13 +6,15 @@ const { product, kind } = Astro.props;
 const item = products[product];
 const material = kind === 'material';
 const order = kind === 'order';
+const stock = product === 'producey';
+const exception = product === 'roady';
 const title = material ? 'Copper pipe 15 mm' : order ? 'Summer produce order' : item.title;
 ---
 <article class="record" data-scenario={kind}>
   <p class="eyebrow">{item.name} / {material ? 'MAT-101 · Material' : order ? 'ORDER-1048 · Order' : `${item.code} · Example`}</p>
   <h1>{title}</h1>
   <p class="lead">{material ? 'Storage A · Shelf 3 · priced per metre' : item.detail}</p>
-  <p id="scenario-result" class="result" role="status" tabindex="-1">{material ? '12 metres available' : order ? 'Example order · approve the offer to create it' : product === 'shippy' ? 'In transit · ready for delivery' : product === 'tradey' ? 'Offer ready for approval' : 'Job ready · complete the checklist'}</p>
+  <p id="scenario-result" class="result" role="status" tabindex="-1">{material ? '12 metres available' : order ? 'Example order · approve the offer to create it' : product === 'shippy' ? 'In transit · ready for delivery' : product === 'tradey' ? 'Offer ready for approval' : stock ? '24 kg in stock' : exception ? 'Open · review the delayed pickup' : 'Job ready · complete the checklist'}</p>
   <DemoNotice />
   {product === 'workslip' && !material && <section class="work-area" aria-labelledby="checklist-title">
     <div><h2 id="checklist-title">Ready before you leave.</h2><p>Check the installation, then record the time spent on the job.</p><div class="checklist"><label><input type="checkbox" data-check="supply" />Water supply checked</label><label><input type="checkbox" data-check="connections" />Connections tested</label></div></div>
@@ -28,7 +30,16 @@ const title = material ? 'Copper pipe 15 mm' : order ? 'Summer produce order' : 
     <section class="section-block"><h2>The last step, kept on record.</h2><dl class="facts"><div><dt>From</dt><dd>Holm & Co · Copenhagen</dd></div><div><dt>To</dt><dd>Nordic Kitchen · Aarhus</dd></div><div><dt>Cargo</dt><dd>2 pallets · 320 kg</dd></div></dl><ol class="delivery-steps"><li>Booked</li><li>In transit</li><li id="delivery-step">Delivery pending</li></ol></section>
     <form id="delivery-form" class="action-form"><label for="receiver">Received by<input id="receiver" name="receiver" maxlength="100" required autocomplete="off" /></label><button type="submit" class="button primary">Complete delivery</button><p class="fine">Records example proof of delivery. Nothing is sent.</p></form>
   </>}
+  {stock && <>
+    <section class="section-block"><h2>Receive the lot into stock.</h2><dl class="facts"><div><dt>Lot</dt><dd>LOT-OAT-32</dd></div><div><dt>Location</dt><dd>Dry store A</dd></div><div><dt>Stock on hand</dt><dd><strong id="stock-balance">24 kg</strong></dd></div></dl></section>
+    <form id="receipt-form" class="action-form"><label for="received-kg">Kilograms received<input required id="received-kg" type="number" min="1" max="60" step="1" value="60" /></label><button type="submit" class="button primary">Post receipt</button><p class="fine">Receives up to 60 kg once. No live stock is changed.</p></form>
+  </>}
+  {exception && <>
+    <section class="section-block"><h2>Put the exception back on track.</h2><dl class="facts"><div><dt>Cause</dt><dd>Loading delay</dd></div><div><dt>Owner</dt><dd>Dispatch desk</dd></div><div><dt>Revised pickup</dt><dd>15:30 local time</dd></div></dl></section>
+    <div class="action-area"><button type="button" class="button primary" id="acknowledge-exception">Acknowledge delay</button><p id="acknowledge-note" class="fine">The next step is to confirm the revised pickup with the dispatcher.</p></div>
+    <form id="resolution-form" class="action-form" hidden><label class="confirmation-check"><input id="pickup-confirmed" type="checkbox" required /> Revised pickup confirmed</label><button type="submit" class="button primary">Resolve exception</button><p class="fine">Only changes the example worklist. It sends nothing.</p></form>
+  </>}
   <History />
-  <div class="record-footer"><button type="button" class="button secondary" id="reset-demo">Start over</button><a href={`/pricing/?product=${product}#enquiry`}>Talk about {item.name}</a><a href={`/${product}/install/`}>Save to your phone</a></div>
+  <div class="record-footer"><button type="button" class="button secondary" id="reset-demo">Start over</button>{!stock && !exception && <a href={`/pricing/?product=${product}#enquiry`}>Talk about {item.name}</a>}<a href={`/${product}/install/`}>Save to your phone</a></div>
 </article>
 <script>import '../scripts/scenario.mjs';</script>

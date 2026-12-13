@@ -59,16 +59,8 @@ test('download: walkthroughs work and indexes only the selected app while discon
     external.length = 0;
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Find the answer.');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
-    await page.getByRole('link', { name: 'Try Workslip workflow' }).click();
-    await page.getByLabel('Water supply checked').check();
-    await page.getByLabel('Minutes worked').fill('45');
-    await page.getByRole('button', { name: 'Save time' }).click();
-    await expect(page.locator('#scenario-result')).toContainText('45 minutes recorded');
-    await page.reload();
-    await expect(page.getByLabel('Water supply checked')).toBeChecked();
-    await page.getByRole('button', { name: 'Start over' }).click();
-    await expect(page.getByLabel('Water supply checked')).not.toBeChecked();
-
+    await expect(page.getByRole('link', { name: 'Try Workslip workflow' })).toHaveCount(0);
+    await expect(page.locator('#app-list article')).toHaveCount(4);
     await page.goto(base);
     await page.getByRole('link', { name: 'Try Tradey workflow' }).click();
     await page.getByRole('button', { name: 'Approve offer' }).click();
@@ -81,9 +73,42 @@ test('download: walkthroughs work and indexes only the selected app while discon
     await expect(page.locator('#scenario-result')).toContainText('Delivered to Example Receiver');
 
     await page.goto(base);
+    await page.getByRole('link', { name: 'Try Producey workflow' }).click();
+    await expect(page.locator('[data-scenario]')).not.toHaveAttribute('inert');
+    await expect(page.locator('#stock-balance')).toHaveText('24 kg');
+    await page.getByLabel('Kilograms received').fill('56');
+    await page.getByRole('button', { name: 'Post receipt' }).click();
+    await expect(page.locator('#stock-balance')).toHaveText('80 kg');
+    await expect(page.getByRole('button', { name: 'Receipt posted' })).toBeDisabled();
+    await page.reload();
+    await expect(page.locator('#stock-balance')).toHaveText('80 kg');
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await expect(page.locator('#stock-balance')).toHaveText('24 kg');
+
+    await page.goto(base);
+    await page.getByRole('link', { name: 'Try Roady workflow' }).click();
+    await expect(page.getByRole('button', { name: 'Resolve exception' })).toBeHidden();
+    await page.getByRole('button', { name: 'Acknowledge delay' }).click();
+    await page.getByRole('button', { name: 'Resolve exception' }).click();
+    await expect(page.locator('#scenario-result')).toContainText('Acknowledged');
+    await page.getByLabel('Revised pickup confirmed').check();
+    await page.getByRole('button', { name: 'Resolve exception' }).click();
+    await expect(page.locator('#scenario-result')).toContainText('15:30 pickup confirmed');
+    await page.reload();
+    await expect(page.locator('#scenario-result')).toContainText('15:30 pickup confirmed');
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await expect(page.getByRole('button', { name: 'Acknowledge delay' })).toBeEnabled();
+
+    await page.goto(base);
     await page.getByRole('button', { name: 'Try an example question' }).click();
-    await expect(page.locator('#answer')).toContainText('WS-1042 Field Guide · page 2');
-    await expect(page.locator('#answer')).toContainText('Storage A, shelf 3');
+    await expect(page.locator('#answer')).toContainText('OFFER-1048 Handoff Guide');
+    await expect(page.locator('#answer')).toContainText('120 kg');
+    await page.getByRole('button', { name: 'Ask Producey documents' }).click();
+    await page.getByRole('button', { name: 'Try an example question' }).click();
+    await expect(page.locator('#answer')).toContainText('Dry store A');
+    await page.getByRole('button', { name: 'Ask Roady documents' }).click();
+    await page.getByRole('button', { name: 'Try an example question' }).click();
+    await expect(page.locator('#answer')).toContainText('15:30 local time');
     const ask = async text => { await page.getByLabel('Your question').fill(text); await page.getByRole('button', { name: 'Find answer' }).click(); };
     await ask('Where is the private moon colony?');
     await expect(page.locator('#answer')).toContainText('No matching passage');
@@ -97,7 +122,7 @@ test('download: walkthroughs work and indexes only the selected app while discon
     await page.getByRole('button', { name: 'Ask Tradey documents' }).click();
     await ask('What is the Nebula inspection code?');
     await expect(page.locator('#answer')).toContainText('No matching passage');
-    await page.getByRole('button', { name: 'Ask Workslip documents' }).click();
+    await page.getByRole('button', { name: 'Ask Roady documents' }).click();
     await app.stop();
     app = await launch(new URL(base).port);
     await page.reload();
@@ -110,7 +135,7 @@ test('download: walkthroughs work and indexes only the selected app while discon
     await expect(page.locator('#documents')).not.toContainText('Nebula Guide.pdf');
     expect(external).toEqual([]);
 
-    for (const route of ['/backoffice/', '/api/', '/pricing/', '/.git/config']) {
+    for (const route of ['/backoffice/', '/api/', '/pricing/', '/.git/config', '/workslip/jobs/ws-1042/']) {
       expect((await request.get(base + route.slice(1))).status()).toBe(404);
     }
     expect((await request.post(base)).status()).toBe(405);

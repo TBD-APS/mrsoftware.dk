@@ -9,7 +9,7 @@ evidence of an independently downloadable or offline-first app.
 
 | Stage | Scope | Gate |
 | --- | --- | --- |
-| Pilot | Workslip / WS-1042, with Tradey / OFFER-1048 and Shippy / SHP-2048 using the same pack | Fresh profile, interactive workflow and reset, offline PDF extraction, exact page citation, isolation and abstention |
+| Pilot | Tradey / OFFER-1048, Shippy / SHP-2048, Producey / RCV-1042 and Roady / EXC-1042. Workslip remains browser-only for this pilot. | Fresh profile, interactive workflow and reset, offline PDF extraction, exact page citation, isolation and abstention |
 | Standardize | Promote the package contract to Boney and use Shoppy as the first new adopter | Rebuild from clean checkout; match the same scenario version online and offline; no customer identity, payments, stock writes or email |
 | Expand | Inventory customer-facing apps and assign one meaningful scenario per owner, one at a time | No catalogue entry without a working browser journey; no download badge without a successful native smoke and release checksum |
 | Local RAG | Add an optional local generation bundle, separate from the small CPU-only core | Pin the exact licensed model, context limit and runtime, state RAM/disk needs, refuse unsupported evidence and never fall back to cloud |
@@ -32,8 +32,7 @@ dependency graph from the public build. It adds a local landing page and local
 PDF.js assets from the pinned npm release. A dependency-free launcher serves
 that asset set on `127.0.0.1:4189`; it provides no API, accepts no uploads, and
 has no cloud provider client. Its native executable runs with no admin rights.
-Changes to the hosted demos and the production release path are out of scope for
-the pilot. Existing hosted walkthrough URLs are unchanged.
+The two new browser examples are built by the existing demo site. They use fictional data and no real product APIs or customer data. Existing hosted URLs, including Workslip, are unchanged. Publishing remains subject to the normal production release path.
 
 The browser extracts pages locally and indexes text per product. The core
 retriever shows an exact excerpt with filename and page, or says no passage
@@ -51,7 +50,7 @@ npm ci
 npm run build:commercial
 node tools/build-offline-demo.mjs .local/offline-demo linux-x64,windows-x64
 (cd .local/offline-demo && sha256sum -c SHA256SUMS.txt)
-unzip .local/offline-demo/mr-offline-0.1.0-linux-x64.zip -d .local/offline-smoke
+unzip .local/offline-demo/mr-offline-0.2.0-linux-x64.zip -d .local/offline-smoke
 OFFLINE_DEMO_BINARY="$PWD/.local/offline-smoke/Start-MR-Offline" \
   npx playwright test -c playwright.offline.config.mjs
 ```
