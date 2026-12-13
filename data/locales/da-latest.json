@@ -1315,5 +1315,10 @@
   "I am interested in Workslip {plan}.": "Jeg er interesseret i Workslip {plan}.",
   "Talk to us about Core": "Tal med os om Core",
   "Talk to us about Drift": "Tal med os om Drift",
-  "Talk to us about Complete": "Tal med os om Complete"
+  "Talk to us about Complete": "Tal med os om Complete",
+  "Explore our supply chain software": "Se vores software til forsyningskæden",
+  "Trade and offers": "Handel og tilbud",
+  "Orders and shipping documents": "Ordrer og fragtdokumenter",
+  "Planned stock and order workflows": "Planlagte lager- og ordreflows",
+  "Transport and handovers": "Transport og overdragelser"
 }

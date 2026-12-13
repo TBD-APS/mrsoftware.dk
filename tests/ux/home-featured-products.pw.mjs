@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import { startSite } from '../../tools/ux-site.mjs';
+import { prepareContext } from './fixtures.mjs';
+
+const products = [
+  ['Tradey', 'tradey'],
+  ['Shippy', 'shippy'],
+  ['Producey', 'producey'],
+  ['Roady', 'roady'],
+];
+
+for (const { locale, label } of [
+  { locale: '', label: 'Explore our supply chain software' },
+  { locale: '/da', label: 'Se vores software til forsyningskæden' },
+]) {
+  test(`${locale || 'en'} front-page products link to the public product pages without a checkout embed`, async ({ page, context }) => {
+    const app = await startSite();
+    const commercialRequests = [];
+    page.on('request', request => {
+      const host = new URL(request.url()).hostname;
+      if (host === 'shop.mrsoftware.dk' || host === 'stripe.com' || host.endsWith('.stripe.com')) commercialRequests.push(host);
+    });
+    try {
+      await prepareContext(context, app.base);
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+      await page.goto(new URL(locale + '/', base).href);
+      const featured = page.getByRole('navigation', { name: label });
+      await expect(featured).toBeVisible();
+      await expect(featured.getByRole('link')).toHaveCount(products.length);
+      for (const [name, slug] of products) {
+        const link = featured.getByRole('link', { name: new RegExp(`^${name} `) });
+        await expect(link).toHaveAttribute('href', `${locale}/products/${slug}/`);
+        const box = await link.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+      }
+      await expect(page.locator('stripe-pricing-table')).toHaveCount(0);
+      await expect(page.locator('script[src*="stripe.com/v3/pricing-table"]')).toHaveCount(0);
+      expect(await featured.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await featured.getByRole('link', { name: /^Roady / }).click();
+      await expect(page).toHaveURL(new URL(locale + '/products/roady/', base).href);
+      expect(commercialRequests).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+}
