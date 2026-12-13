@@ -107,7 +107,7 @@
               <a href="#product-features">Feature overview</a>
             </nav>
             <div class="hero-actions">
-              <a class="button button-primary" href="/contact/#book-demo">Request a walkthrough</a>
+              <a class="button button-primary" data-link-to="contact-shippy" href="/contact/#book-demo-shippy">Request a walkthrough</a>
               <span class="shipment-context-link" data-link-list-from="shippy-demo-entry" data-link-list-heading=""><a href="/demo/shippy/">See a shipment in the demo</a></span>
               <a class="button button-secondary" data-variant="outline" href="/integrations/">See integrations</a>
             </div>
@@ -168,7 +168,10 @@
           <div class="builder-catalogue" data-build-catalogue>
             <h3>Build your supply chain solution</h3>
             <p>Choose modules and services to discuss with us. <span data-build-dynamic hidden>You can also drag cards between the catalogue and the summary.</span></p>
-            <p class="builder-jump" data-build-dynamic hidden><a class="text-link" href="#solution-summary">See your price summary</a></p>
+            <p class="builder-jump" data-build-dynamic hidden>
+              <span><strong data-build-count>0</strong> selected</span>
+              <a class="text-link" href="#solution-summary">See your price summary</a>
+            </p>
             <div class="builder-group">
               <h4>Indicative project price</h4>
               <ul class="product-card-grid" role="list">
@@ -254,27 +257,31 @@
           </div>
           <section class="builder-summary" id="solution-summary" aria-labelledby="solution-summary-heading" data-build-summary>
             <h3 id="solution-summary-heading" tabindex="-1">Your solution</h3>
+            <dl class="builder-totals" data-build-dynamic hidden>
+              <div><dt data-monthly-label>Monthly subtotal excl. VAT</dt><dd><span data-from>From</span> <span data-build-monthly></span></dd></div>
+              <div><dt data-once-label>One-time subtotal excl. VAT</dt><dd><span data-build-once></span></dd></div>
+            </dl>
+            <p class="builder-empty" data-build-empty hidden>Selected items appear here.</p>
+            <ul class="builder-lines" data-build-lines role="list" hidden></ul>
+            <p class="builder-terms">Subtotals cover the displayed prices. Cloud and AI usage are billed separately as agreed.</p>
+            <p class="builder-terms">We agree the scope, availability and final price in a quote. Tell us what you want to explore.</p>
+            <label class="builder-copy" data-build-copy hidden>Your browser cannot transfer your selection. Copy this text into the contact form.
+              <textarea readonly rows="6"></textarea>
+            </label>
+            <div class="contact-actions">
+              <a class="button button-primary" data-build-quote data-link-to="contact-shippy" href="/contact/#book-demo-shippy">Get a quote</a>
+            </div>
             <ul class="builder-lines" role="list">
               <li><strong>Common platform and standard support</strong><span>Included</span></li>
               <li><strong>Managed SaaS</strong><span>From DKK 18,000/month excl. VAT</span></li>
               <li data-build-no-specialist><strong>Specialist support</strong><span>No specialist selected</span></li>
             </ul>
-            <p class="builder-empty" data-build-empty hidden>Selected items appear here.</p>
-            <ul class="builder-lines" data-build-lines role="list" hidden></ul>
-            <dl class="builder-totals" data-build-dynamic hidden>
-              <div><dt data-monthly-label>Monthly subtotal excl. VAT</dt><dd><span data-from>From</span> <span data-build-monthly></span></dd></div>
-              <div><dt data-once-label>One-time subtotal excl. VAT</dt><dd><span data-build-once></span></dd></div>
-            </dl>
-            <p class="builder-terms">Subtotals cover the displayed prices. Cloud and AI usage are billed separately as agreed.</p>
-            <p class="builder-terms">We agree the scope, availability and final price in a quote. Tell us what you want to explore.</p>
-            <div class="contact-actions">
-              <a class="button button-primary" href="/contact/#book-demo-shippy">Get a quote</a>
-            </div>
             <p class="visually-hidden" role="status" data-build-announcement></p>
             <div hidden>
               <span data-build-add>Add</span>
               <span data-build-remove>Remove</span>
               <span data-build-interest-label>Expression of interest</span>
+              <span data-build-quote-label>Quote request</span>
             </div>
           </section>
         </div>
@@ -391,7 +398,7 @@
             
           </div>
         </div>
-        <div class="section-body" data-reveal><div class="faq"><details><summary>Can I use Shippy today?</summary><p>Shippy can be seen as a walkthrough with example records. <a href="/contact/">Ask us for a walkthrough</a>.</p></details><details><summary>Do we have to replace our transport system?</summary><p>No. Shippy is built to sit between the systems you have, not to replace them.</p></details><details><summary>How does it relate to Tradey?</summary><p>Shippy and Tradey share the same transport and tracking parts. The two are separate products with separate data.</p></details><details><summary>What does it cost?</summary><p>To be agreed. Tell us how your shipments run and we explain what Shippy would involve for you.</p></details></div></div>
+        <div class="section-body" data-reveal><div class="faq"><details><summary>Can I use Shippy today?</summary><p>Shippy can be seen as a walkthrough with example records. <a data-link-to="contact-shippy" href="/contact/#book-demo-shippy">Ask us for a walkthrough</a>.</p></details><details><summary>Do we have to replace our transport system?</summary><p>No. Shippy is built to sit between the systems you have, not to replace them.</p></details><details><summary>How does it relate to Tradey?</summary><p>Shippy and Tradey share the same transport and tracking parts. The two are separate products with separate data.</p></details><details><summary>What does it cost?</summary><p>To be agreed. Tell us how your shipments run and we explain what Shippy would involve for you.</p></details></div></div>
       </div>
     </section>
     <section class="section band-night cta-night" aria-labelledby="cta-heading">
@@ -399,7 +406,7 @@
         <p class="eyebrow">Get started</p>
         <h2 class="heading" id="cta-heading">See Shippy with a shipment like yours.</h2>
         <p class="lead">Tell us about a typical shipment: the route, the documents and the systems involved. We show you the walkthrough.</p>
-        <div class="contact-actions"><a class="button button-light" data-variant="outline" href="/contact/#book-demo">Request a walkthrough</a><a class="button button-light" data-variant="outline" href="mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows">Email us <span class="arrow" aria-hidden="true">→</span></a></div>
+        <div class="contact-actions"><a class="button button-light" data-variant="outline" data-link-to="contact-shippy" href="/contact/#book-demo-shippy">Request a walkthrough</a><a class="button button-light" data-variant="outline" href="mailto:wp@mrsoftware.dk?subject=Conversation%20about%20software%20and%20workflows">Email us <span class="arrow" aria-hidden="true">→</span></a></div>
       </div>
     </section>
   </main>

@@ -45,6 +45,59 @@ async function fillForm(page) {
 }
 
 for (const language of ['en', 'da']) {
+  test(`${language}: send the edited quote and keep walkthroughs separate`, async ({ page, context }) => {
+    const app = await startSite();
+    const seen = [];
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + (language === 'da' ? 'da/' : '');
+    const product = page.locator('#book-product');
+    const message = page.locator('#book-message');
+    try {
+      await prepareContext(context, app.base);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockEnquiries(page, async (route, headers, body) => {
+        seen.push(body);
+        await route.fulfill({ status: 201, json: { received: true, reference }, headers });
+      });
+      await page.goto(base + 'products/shippy/');
+      const walkthroughs = page.locator('.hero-actions a[href*="/contact/"], .faq a[href*="/contact/"], .cta-night a[href*="/contact/"]');
+      await expect(walkthroughs).toHaveCount(3);
+      for (const link of await walkthroughs.all()) {
+        await expect(link).toHaveAttribute('href', new URL(base).pathname + 'contact/#book-demo-shippy');
+      }
+      await page.locator('[data-build-card="roady"] button').click();
+      await page.locator('[data-build-summary] a').click();
+      await expect(message).toHaveValue(/Roady/);
+      const edited = await message.inputValue() + '\nThree delivery routes.';
+      await message.fill(edited);
+      await product.selectOption('workslip');
+      await expect(message).toHaveValue('');
+      await product.selectOption('shippy');
+      await expect(message).toHaveValue(edited);
+      await page.locator('#book-company').fill('North Quay');
+      await page.locator('#book-name').fill('Ada Prospect');
+      await page.locator('#book-email').fill('ada@example.test');
+      const form = page.locator('#book-demo-form');
+      await form.getByRole('checkbox').check();
+      expect(seen).toEqual([]);
+      await form.getByRole('button', { name: language === 'da' ? 'Bed om et tilbud' : 'Request a quote' }).click();
+      await expect(page.locator('#book-demo-result')).toHaveText(copy[language].received);
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ product: 'shippy', message: edited });
+      await expect(message).toHaveValue('');
+
+      await page.goBack();
+      await walkthroughs.first().click();
+      await expect(product).toHaveValue('shippy');
+      await expect(message).toHaveValue('');
+      await product.selectOption('workslip');
+      await expect(product).toHaveValue('workslip');
+      await page.goto(base);
+      await page.locator('.workflow-hero .hero-actions a[href$="#book-demo"]').click();
+      await expect(product).toHaveValue('');
+      await expect(message).toHaveValue('');
+    } finally { await app.close(); }
+  });
+
   test(`${language}: homepage stories preselect an editable workspace`, async ({ page, context }) => {
     const app = await startSite();
     const seen = [];
@@ -60,6 +113,9 @@ for (const language of ['en', 'da']) {
       await page.goto(base);
       const hero = page.locator('.workflow-hero');
       await expect(hero.getByRole('link', { name: requestLabel })).toBeInViewport({ ratio: 1 });
+      // Simulate a previous quote request that never reached its form. The
+      // Workslip visit must discard it before the later Shippy story visit.
+      await page.evaluate(() => sessionStorage.setItem('mr-software-shippy-quote', 'Interrupted quote'));
       for (const [story, product] of [['the-job', 'workslip'], ['the-shipment', 'shippy']]) {
         const path = hero.locator(`a[href$="/stories/${story}/"]`);
         await expect(path).toBeInViewport({ ratio: 1 });
@@ -71,6 +127,8 @@ for (const language of ['en', 'da']) {
         await expect(page.locator('#book-demo-heading')).toBeInViewport();
         await expect(page.locator('#book-product')).toHaveValue(product);
         await expect(page.locator('#book-company')).toHaveValue('');
+        await expect(page.locator('#book-message')).toHaveValue('');
+        expect(await page.evaluate(() => sessionStorage.getItem('mr-software-shippy-quote'))).toBeNull();
         await expect(page.locator('#book-demo-form').getByRole('checkbox')).not.toBeChecked();
         if (product === 'shippy') {
           await fillForm(page);

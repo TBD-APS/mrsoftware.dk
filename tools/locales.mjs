@@ -7,6 +7,7 @@ const humanAttributes = new Set(['alt', 'title', 'aria-label', 'aria-description
 humanAttributes.add('data-label-video-error');
 humanAttributes.add('data-label-pause');
 humanAttributes.add('data-label-play');
+humanAttributes.add('data-label-quote');
 for (const label of ['updated', 'unreleased', 'unavailable', 'last-known', 'stale', 'failed', 'website']) humanAttributes.add(`data-version-${label}`);
 for (const label of ['components', 'sign-in', 'contract', 'origin', 'product', 'empty']) humanAttributes.add(`data-graph-${label}`);
 for (const label of ['unreleased', 'unavailable', 'no-notes']) humanAttributes.add(`data-history-${label}`);
