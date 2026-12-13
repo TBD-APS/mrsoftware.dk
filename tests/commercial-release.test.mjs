@@ -391,7 +391,7 @@ test('base-only commercial releases do not access ElevenLabs and never remove an
     { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
     { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' },
   ];
-  const attempt = (existing, active = existing) => preflight(env, { request: async (url, options) => {
+  const attempt = (existing, active = existing, input = {}) => preflight({ ...env, ...input }, { request: async (url, options) => {
     assert.notEqual(new URL(url).hostname, 'api.elevenlabs.io');
     if (url.endsWith('/settings')) return Response.json({ success: true, result: { bindings: existing } });
     if (url.endsWith('/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [{ version_id: previous, percentage: 100 }] }] } });
@@ -405,6 +405,8 @@ test('base-only commercial releases do not access ElevenLabs and never remove an
   await assert.rejects(attempt([...bindings, { name: 'ELEVEN_CREATIVE_API_KEY', type: 'secret_text' }]), /would remove existing YouTube media/);
   await assert.rejects(attempt(bindings, [...bindings, { name: 'YOUTUBE_MEDIA', type: 'r2_bucket' }]), /would remove existing YouTube media/);
   await assert.rejects(attempt(bindings, null), /Cannot verify media bindings/);
+  await assert.rejects(attempt(bindings, [...bindings, { name: 'YOUTUBE_MEDIA', type: 'r2_bucket' }],
+    { COMMERCIAL_MEDIA_MODE: 'configured', COMMERCIAL_YOUTUBE_MEDIA_BUCKET: '' }), /would remove existing YouTube media/);
 });
 
 test('configured media releases still require successful ElevenLabs entitlement checks', async () => {

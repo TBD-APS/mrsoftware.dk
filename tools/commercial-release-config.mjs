@@ -24,7 +24,9 @@ const chatGptClient = '3964e196-8c8c-438b-894f-fa73c6d2da69';
 
 function cmsConnector(env, serving) {
   const mode = env.COMMERCIAL_CMS_MCP_MODE || 'preserve';
-  const configured = env[editorialMcpClientSetting];
+  const configured = (env[editorialMcpClientSetting] ?? '').trim().toLowerCase();
+  if (configured && (!UUID.test(configured) || /^0+-0+-0+-0+-0+$/.test(configured)))
+    throw Error('A valid registered CMS connector ID is required');
   if (!['preserve', 'chatgpt', 'disable'].includes(mode) || (mode !== 'preserve' && env.COMMERCIAL_RELEASE_MODE !== 'update'))
     throw Error('Choose a supported CMS connector mode on a reviewed update');
   const clients = serving.map(bindings => {
@@ -34,8 +36,12 @@ function cmsConnector(env, serving) {
       throw Error('Cannot verify the serving CMS connector');
     return matches[0].text;
   });
-  if (new Set(clients).size > 1) throw Error('Serving versions disagree on the CMS connector');
-  const live = clients[0];
+  // Never expand a partial rollout in preserve mode. Only an explicit owner
+  // choice can resolve a split between this profile and an unconfigured version.
+  const present = new Set(clients.filter(Boolean));
+  if (present.size > 1 || (mode === 'preserve' && present.size && clients.includes(null)))
+    throw Error('Serving versions disagree on the CMS connector');
+  const [live] = present;
   if (mode === 'disable') {
     if (configured || (live && live !== chatGptClient)) throw Error('Cannot disable a separately configured CMS connector');
     return '';
@@ -202,7 +208,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     if (preservePlatform && servingBindings.some(binding => binding.name === 'PLATFORM_CMS_ENABLED' && binding.text !== 'false')) {
       throw Error('The update would remove Platform CMS from a serving commercial version; disable the pilot explicitly or preserve its exact configuration');
     }
-    if (checkMedia && servingBindings.some(({ name }) => isMediaBinding(name))) {
+    if (!settings.mediaBucket && servingBindings.some(({ name }) => isMediaBinding(name))) {
       throw Error('The update would remove existing YouTube media bindings; use a configured media release');
     }
     if (preserveVoice && servingBindings.some(({ name }) => isVoiceBinding(name))) {

@@ -128,6 +128,9 @@ test('only an explicit commercial update can enroll the reviewed ChatGPT profile
   assert.equal((await configure.public(settings, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
   assert.equal((await configure.private(optIn, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
   assert.equal((await configure.private(settings, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
+  const padded = { ...optIn, CMS_MCP_AUTHY_CLIENT_ID: ' ' + chatGptBinding.text.toUpperCase() + ' ' };
+  assert.equal((await configure.private(padded, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
+  await assert.rejects(configure.private({ ...optIn, CMS_MCP_AUTHY_CLIENT_ID: 'bad' }, request), /valid registered CMS/);
   await assert.rejects(configure.private({ ...env, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' }, request), /distinct registered/);
   await assert.rejects(configure.private({ ...settings, COMMERCIAL_CMS_MCP_MODE: 'other' }, request), /supported CMS connector mode/);
   await assert.rejects(configure.private({ ...settings, CMS_MCP_AUTHY_CLIENT_ID: clientId }, request), /conflict/);
@@ -153,13 +156,16 @@ test('follow-up releases preserve the serving ChatGPT binding until explicit rem
   assert.equal(disabled.vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
   assert.throws(() => verifyEditorialUpload(disabled, { resources: { bindings: [chatGptBinding] } }), /expected to be disabled/);
   const split = '54321000-4321-4543-8543-432154321000';
-  await assert.rejects(configure.private(optIn, async (url, options) => {
+  const splitRequest = async (url, options) => {
     if (url.endsWith('/mrsoftware-commercial/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [
       { version_id: previous, percentage: 80 }, { version_id: split, percentage: 20 },
     ] }] } });
     if (url.endsWith('/versions/' + split)) return Response.json({ success: true, result: { id: split, resources: { bindings: [editorial] } } });
     return live(url, options);
-  }), /disagree/);
+  };
+  await assert.rejects(configure.private(optIn, splitRequest), /disagree/);
+  assert.equal((await configure.private(remove, splitRequest)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  assert.equal((await configure.private({ ...optIn, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' }, splitRequest)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
 });
 
 test('only the Backoffice update can stage a dedicated MCP client with live OAuth metadata', async () => {
