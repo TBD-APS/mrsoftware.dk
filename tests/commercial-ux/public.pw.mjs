@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.mjs';
 
 test('example titles and the privacy link are 44px tap targets', async ({ page, app }) => {
   await page.goto(app.base);
-  for (const name of ['Kitchen service', 'Summer produce offer', 'Aarhus delivery']) {
+  for (const name of ['Summer produce offer', 'Aarhus delivery', 'Receive a batch of oats', 'Pickup delayed at North Terminal']) {
     const box = await page.getByRole('link', { name, exact: true }).boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
@@ -15,7 +15,8 @@ test('example titles and the privacy link are 44px tap targets', async ({ page, 
 test('public routes open exact seeded records and actions survive reload', async ({ page, app }) => {
   const response = await page.goto(app.base);
   expect(response.status()).toBe(200);
-  await page.getByRole('link', { name: 'Try Workslip' }).click();
+  await expect(page.getByRole('link', { name: 'Try Workslip' })).toHaveCount(0);
+  await page.goto(app.base + 'workslip/jobs/ws-1042/');
   await expect(page).toHaveURL(app.base + 'workslip/jobs/ws-1042/');
   await page.getByLabel('Water supply checked').check();
   await page.getByLabel('Connections tested').check();
@@ -104,10 +105,10 @@ test('using all material clearly ends the stock action and a reset makes it avai
   await expect(page.locator('#material-quantity')).toHaveText('12');
 });
 
-test('Producey and Roady appear without replacing the existing walkthroughs or touching live APIs', async ({ page, app }) => {
+test('Producey and Roady appear without listing Workslip or touching live APIs', async ({ page, app }) => {
   await page.goto(app.base);
   await expect(page.getByText('Ready to try. No sign-in needed.')).toBeVisible();
-  for (const product of ['Workslip', 'Tradey', 'Shippy', 'Producey', 'Roady']) {
+  for (const product of ['Tradey', 'Shippy', 'Producey', 'Roady']) {
     await expect(page.getByRole('link', { name: 'Try ' + product, exact: true })).toBeVisible();
   }
   await page.getByRole('link', { name: 'Try Producey', exact: true }).click();

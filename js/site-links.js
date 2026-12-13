@@ -168,6 +168,11 @@ export const graph = {
       "summary": "Vehicle transports, saved stops and events labelled with their source. Read-only view."
     },
     {
+      "id": "roady-live",
+      "title": "Try Roady live",
+      "href": "/demo/roady-live/"
+    },
+    {
       "id": "dansk-auto-logik",
       "title": "Dansk Auto Logik",
       "href": "/cases/dansk-auto-logik/",
@@ -207,7 +212,7 @@ export const graph = {
       "id": "demos",
       "title": "Try the products",
       "href": "/demos/",
-      "summary": "Three safe examples, without a sign-in."
+      "summary": "Interactive examples, without a sign-in."
     },
     {
       "id": "prices",
@@ -285,7 +290,7 @@ export const graph = {
       "id": "feature-showcase",
       "title": "See live features",
       "href": "/demo/#try-features",
-      "summary": "Try report exports, a job checklist, offer approval and proof of delivery."
+      "summary": "Try report exports, offer approval, proof of delivery and a Roady delay."
     },
     {
       "id": "feature-reports",
@@ -296,7 +301,7 @@ export const graph = {
     {
       "id": "feature-workslip",
       "title": "Job checklist and time",
-      "href": "/demo/#try-workslip",
+      "href": "/demo/workslip/",
       "summary": "Try recording a job with fictional data."
     },
     {
@@ -331,7 +336,7 @@ export const graph = {
     {
       "id": "mini-workslip",
       "title": "Workslip walkthrough",
-      "href": "/demo/#mini-demo-workslip-2"
+      "href": "/demo/workslip/"
     },
     {
       "id": "mini-tradey",
@@ -515,6 +520,10 @@ export const graph = {
       }
     ],
     "home": [
+      {
+        "id": "to:roady-live",
+        "toId": "roady-live"
+      },
       {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"

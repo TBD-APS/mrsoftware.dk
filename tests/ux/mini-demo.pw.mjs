@@ -7,7 +7,7 @@ const labels = {
   en: { title: 'See a workflow in two steps.', next: 'See what changes', back: 'Back to the task', restart: 'Start again', first: 'Step 1 of 2', second: 'Step 2 of 2' },
   da: { title: 'Se en arbejdsgang i to trin.', next: 'Se, hvad der ændrer sig', back: 'Tilbage til opgaven', restart: 'Start forfra', first: 'Trin 1 af 2', second: 'Trin 2 af 2' },
 };
-const records = { workslip: 'workslip/jobs/ws-1042/', tradey: 'tradey/offers/offer-1048/', shippy: 'shippy/shipments/shp-2048/' };
+const records = { tradey: 'tradey/offers/offer-1048/', shippy: 'shippy/shipments/shp-2048/' };
 
 for (const language of ['en', 'da']) {
   test(`mini-demo journey: home to both screens and each working example (${language})`, async ({ page, context }, info) => {
@@ -29,9 +29,10 @@ for (const language of ['en', 'da']) {
       const viewer = page.locator('[data-mini-demo]');
       await expect(viewer).toHaveAttribute('data-enhanced', '');
       await expect(viewer.locator('#mini-demo-title')).toHaveText(copy.title);
+      await expect(viewer.locator('input[value="workslip"]')).toHaveCount(0);
       await expect(viewer.locator('.mini-demo-notice')).toContainText(language === 'da' ? 'opdigtede data' : 'fictional records');
 
-      for (const product of ['workslip', 'tradey', 'shippy']) {
+      for (const product of ['tradey', 'shippy']) {
         const radio = viewer.locator(`input[value="${product}"]`);
         await radio.check();
         await expect(viewer.locator('[data-mini-status]:visible')).toHaveText(copy.first);
@@ -53,7 +54,7 @@ for (const language of ['en', 'da']) {
       }
       await viewer.getByRole('button', { name: copy.next, exact: true }).click();
       await viewer.getByRole('button', { name: copy.restart, exact: true }).click();
-      await expect(viewer.locator('input[value="workslip"]')).toBeChecked();
+      await expect(viewer.locator('input[value="tradey"]')).toBeChecked();
       await expect(viewer.locator('[data-mini-status]:visible')).toHaveText(copy.first);
       expect(errors).toEqual([]);
       expect(writes).toEqual([]);
@@ -68,8 +69,8 @@ test('mini-demo supports keyboard selection, browser history and a reloaded resu
     await prepareContext(context, app.base);
     await page.goto(base + 'demo/#mini-demo');
     const viewer = page.locator('[data-mini-demo]');
-    await viewer.locator('input[value="workslip"]').focus();
-    await page.keyboard.press('ArrowRight');
+    await viewer.locator('input[value="shippy"]').focus();
+    await page.keyboard.press('ArrowLeft');
     await expect(viewer.locator('input[value="tradey"]')).toBeChecked();
     await viewer.getByRole('button', { name: 'See what changes', exact: true }).click();
     await page.goBack();
@@ -122,7 +123,7 @@ test('mini-demo leaves real example links available without JavaScript', async (
     await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'demo/');
     const viewer = page.locator('[data-mini-demo]');
     await expect(viewer.locator('.mini-demo-controls')).toBeHidden();
-    for (const product of ['workslip', 'tradey', 'shippy']) {
+    for (const product of ['tradey', 'shippy']) {
       await expect(viewer.locator(`[data-related-from="mini-${product}"]`).getByRole('link')).toBeVisible();
     }
   } finally { await context.close(); await app.close(); }

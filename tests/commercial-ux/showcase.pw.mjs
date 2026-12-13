@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { test, expect } from './fixtures.mjs';
 import { startSite } from '../../tools/ux-site.mjs';
 
-test('a visitor reaches the feature showcase from home and follows all four guides to real results', async ({ page, context, app }, info) => {
+test('a visitor reaches the feature showcase and old product demo links still work', async ({ page, context, app }, info) => {
   const company = await startSite();
   const base = company.base.replace('dashboard.mrsoftware.dk', '127.0.0.1');
   const origins = new Set([new URL(base).origin, new URL(app.base).origin]);
@@ -48,8 +48,9 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     const download = await pending;
     expect(createHash('sha256').update(await readFile(await download.path())).digest('hex')).toBe(receipt.files['roadmap.xlsx'].sha256);
 
-    await page.goto(base + 'demo/#try-workslip');
-    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Try the job checklist/ }).click();
+    await page.goto(base + 'demo/#try-features');
+    await expect(page.locator('[data-related-from="feature-workslip"]')).toHaveCount(0);
+    await page.goto(base + 'demos/workslip/');
     await expect(page).toHaveURL(app.base + 'workslip/jobs/ws-1042/');
     await page.getByLabel('Water supply checked').check();
     await page.getByLabel('Connections tested').check();
@@ -76,11 +77,11 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     await page.getByRole('button', { name: 'Start over', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Complete delivery', exact: true })).toBeEnabled();
 
-    await page.goto(base + 'demo/#try-workslip');
-    for (const product of ['workslip', 'tradey', 'shippy']) {
+    await page.goto(base + 'demo/#try-features');
+    for (const product of ['tradey', 'shippy']) {
       await expect(page.locator(`[data-related-from="feature-${product}"]`).getByRole('link', { name: /Install it for offline use/ })).toHaveAttribute('href', `/demos/${product}/install/`);
     }
-    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Install it for offline use/ }).click();
+    await page.goto(base + 'demos/workslip/install/');
     await expect(page).toHaveURL(app.base + 'workslip/install/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Keep the next step');
     expect(errors).toEqual([]);

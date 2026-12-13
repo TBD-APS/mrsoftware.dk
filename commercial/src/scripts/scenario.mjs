@@ -1,4 +1,5 @@
 import { initialState, loadState, saveState, recordRoutes } from '../data/scenarios.mjs';
+import { nextRoadyDemoPhase } from '../../../js/roady-live-state.js';
 
 const product = document.body.dataset.product;
 const record = document.querySelector('[data-scenario]');
@@ -97,15 +98,17 @@ if (record) {
     showResult('Receipt posted · ' + (24 + kg) + ' kg in stock');
   });
   document.querySelector('#acknowledge-exception')?.addEventListener('click', () => {
-    if (state.phase !== 'open') return;
-    state.phase = 'acknowledged';
+    const phase = nextRoadyDemoPhase(state.phase, 'acknowledge');
+    if (phase === state.phase) return;
+    state.phase = phase;
     activity('Dispatch desk acknowledged the delay');
     showResult('Acknowledged · confirm the revised pickup');
   });
   document.querySelector('#resolution-form')?.addEventListener('submit', event => {
     event.preventDefault();
-    if (state.phase !== 'acknowledged' || !document.querySelector('#pickup-confirmed').checked) return;
-    state.phase = 'resolved';
+    const phase = nextRoadyDemoPhase(state.phase, 'resolve', document.querySelector('#pickup-confirmed').checked);
+    if (phase === state.phase) return;
+    state.phase = phase;
     activity('15:30 pickup confirmed · exception resolved');
     showResult('Resolved · 15:30 pickup confirmed');
   });
