@@ -1,14 +1,14 @@
-import { copyFile, mkdir, readdir, lstat } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, lstat, rm } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
-const publicTrees = [
+export const publicTrees = [
   'assets', 'cases', 'contact', 'css', 'da', 'data-deletion', 'demo', 'foodtrader', 'images',
   'integrations', 'js', 'privacy-policy', 'products', 'research', 'roadmap',
   'sikkerhed-og-dataprivatliv', 'status', 'stories', 'terms-of-service',
 ];
-const publicFiles = [
+export const publicFiles = [
   '404.html', 'index.html', 'favicon.ico', 'ping.json', 'data/links.json', 'data/operations-center.json',
   'data/site-content.json', 'data/social-links.json', 'data/world-map.json', 'data/world-scenes.json',
   'data/world-scenes.points.json',
@@ -35,15 +35,21 @@ export async function packageAzurePublic(output, source = sourceRoot) {
         if (!name.startsWith('.') && !['backoffice', 'dashboard', '_development', 'locales'].includes(name))
           await copy(relative + '/' + name);
       }
-    } else if (metadata.isFile() && publicTypes.has(extname(relative))) {
+    } else if (metadata.isFile() && publicTypes.has(extname(relative).toLowerCase())) {
       const to = join(target, relative);
       await mkdir(dirname(to), { recursive: true });
       await copyFile(from, to);
       files += 1;
     }
   }
-  for (const relative of [...publicTrees, ...publicFiles]) await copy(relative);
-  if (!files) throw new Error('Empty website bundle.');
+  try {
+    for (const relative of [...publicTrees, ...publicFiles]) await copy(relative);
+    if (!files) throw new Error('Empty website bundle.');
+  } catch (error) {
+    // The destination was created above, so a failed run removes its partial bundle and a retry can start again.
+    await rm(target, { recursive: true, force: true });
+    throw error;
+  }
   return files;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

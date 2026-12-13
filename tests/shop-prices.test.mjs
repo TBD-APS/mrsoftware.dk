@@ -42,6 +42,14 @@ test('reads Workslip net prices and refuses a list that is not ex VAT', () => {
   withTradey.packages.push({ id: 'tradey-custom', product: 'tradey', name: 'Tradey', netMinor: null });
   assert.equal(readShopPrices(withTradey).get('workslip-drift'), 189600);
   assert.equal(readShopPrices(withTradey).has('tradey-custom'), false);
+  // The old list is checked as a whole: a null-priced Workslip package or an id without
+  // the workslip- prefix makes the whole list unusable.
+  const nullWorkslip = structuredClone(list);
+  nullWorkslip.packages.push({ id: 'workslip-plus', product: 'workslip', name: 'Plus', netMinor: null });
+  assert.equal(readShopPrices(nullWorkslip), null);
+  const oddId = structuredClone(list);
+  oddId.packages[0].id = 'core';
+  assert.equal(readShopPrices(oddId), null);
 });
 
 const workslipAmounts = /1\.896|1,896|1896|2\.370|2,370|2370|\b899\b|1\.123,75|1123,75|1\.123|2\.444|2,444|2444|3\.055|3,055|3055/;
