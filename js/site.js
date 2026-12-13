@@ -323,11 +323,13 @@
 
     var observable = 'IntersectionObserver' in window;
 
+    // Every public page can offer a demo. The four product pages keep their own booking link.
     var demoProduct = /^\/(?:da\/)?products\/(workslip|tradey|shippy|roady)\/$/.exec(location.pathname);
     var productFeatures = demoProduct && document.querySelector('main #product-features');
-    if (productFeatures) {
+    var demoTarget = productFeatures || document.querySelector('main');
+    if (demoTarget) {
       import('/js/feature-demo-cta.js').then(function (demo) {
-        return demo.installFeatureDemo(productFeatures, demoProduct[1], translate);
+        return demo.installFeatureDemo(demoTarget, productFeatures ? demoProduct[1] : '', translate);
       }).catch(function () {});
     }
 

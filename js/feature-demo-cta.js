@@ -49,7 +49,10 @@ export async function installFeatureDemo(features, product, translate) {
     if (document.activeElement?.closest(protectedContent)) return false;
     const middle = document.documentElement.clientHeight / 2;
     const featureBox = features.getBoundingClientRect();
-    if (featureBox.top >= middle || featureBox.bottom <= middle) return false;
+    const onScreen = featureBox.bottom > 0 && featureBox.top < middle * 2;
+    const acrossMiddle = featureBox.top < middle && featureBox.bottom > middle;
+    // A product section must be the thing being read. Any other page is the whole main.
+    if (!(features.matches('main') ? onScreen : acrossMiddle)) return false;
     if ([...document.querySelectorAll(overlays)].some(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden')) return false;
     return ![...document.querySelectorAll(protectedContent)].some(node => {
       const box = node.getBoundingClientRect();
