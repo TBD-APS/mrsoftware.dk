@@ -548,6 +548,74 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   expect((await cms.read(home)).publishedRevision).toBeNull();
 });
 
+test('every homepage field can be edited bilingually and published from the live preview', async ({ page, cms }, testInfo) => {
+  test.setTimeout(300_000);
+  const home = { ...documentKey, entry: 'home-page' };
+  const catalogue = await cms.read(home);
+  expect(catalogue.page.fields.da.length).toBeGreaterThanOrEqual(117);
+  expect(catalogue.page.fields.da.map(({ id }) => id).sort()).toEqual(catalogue.page.fields.en.map(({ id }) => id).sort());
+  await page.goto(browserOrigin + '/backoffice/cms/live/?entry=home-page');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  const frame = page.frameLocator('#preview-frame');
+  const editable = id => frame.locator('[data-cms-field="' + id + '"][data-inline-field]:visible').first();
+  const richEditor = page.getByRole('dialog', { name: 'Rich text', exact: true });
+  const expectedIds = catalogue.page.fields.da.map(({ id }) => id).sort();
+  const content = {};
+
+  for (const language of ['da', 'en']) {
+    if (language === 'en') await page.getByLabel('Sprog', { exact: true }).selectOption('en');
+    await expect(frame.locator('html')).toHaveAttribute('data-preview-locale', language);
+    await expect(frame.locator('[data-inline-field]').first()).toBeVisible();
+    const actualIds = await frame.locator('[data-inline-field]').evaluateAll(nodes =>
+      [...new Set(nodes.map(node => node.dataset.cmsField))].sort());
+    expect(actualIds).toEqual(expectedIds);
+    content[language] = { kind: 'fields', fields: [] };
+    for (const { id, richText, text: original } of catalogue.page.fields[language]) {
+      const text = (language === 'da' ? 'Udkast – ' : 'Draft – ') + original;
+      const field = editable(id);
+      await expect(field).toBeVisible();
+      if (richText) {
+        await field.press('Enter');
+        await richEditor.getByRole('textbox', { name: 'Text', exact: true }).fill(text);
+        await richEditor.getByRole('button', { name: 'Use formatted text' }).click();
+        await expect(richEditor).toBeHidden();
+      } else {
+        await field.fill(text);
+      }
+      content[language].fields.push({ id, text });
+    }
+  }
+
+  await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  const draft = (await cms.read(home)).draft;
+  expect(draft.content).toEqual(content);
+
+  cms.signInAsPublisher();
+  await page.reload();
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
+  for (const locale of ['da', 'en']) {
+    await expect(dialog.locator('li[lang="' + locale + '"]')).toHaveCount(expectedIds.length);
+  }
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.locator('li').first()).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Bekræft udgivelse' })).toBeInViewport();
+  await testInfo.attach('Bilingual homepage review', { body: await page.screenshot(), contentType: 'image/png' });
+  await dialog.locator('li').last().scrollIntoViewIfNeeded();
+  await expect(dialog.locator('li').last()).toBeInViewport();
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  await expect(dialog.locator('li').first()).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read(home)).publishedRevision).toBe(draft.info.id);
+});
+
 test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {
   const copy = withHeading('Overblik for montører');
   const draft = await cms.draft(copy);
