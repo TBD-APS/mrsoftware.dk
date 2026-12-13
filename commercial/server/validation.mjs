@@ -225,6 +225,13 @@ export function validateCatalog(data) {
   return { revision: revision(data.revision), currency: 'DKK', packages, demos };
 }
 
+export function validateShopOrder(data) {
+  object(data, ['sessionId', 'cvr', 'companyName', 'email', 'packageId']);
+  const sessionId = text(data.sessionId, 'Payment session', 200, 8);
+  if (!/^[A-Za-z0-9._-]+$/.test(sessionId)) invalid('Payment session is invalid.');
+  return { sessionId, cvr: cvrNumber(data.cvr), companyName: text(data.companyName, 'Company name', 200, 1), email: email(data.email).toLowerCase(), packageId: packageId(data.packageId) };
+}
+
 export function validateEnquiry(data) {
   const keys = ['requestId', 'company', 'name', 'email', 'product', 'packageId', 'message', 'website'];
   object(data, keys);
