@@ -61,23 +61,30 @@ function prepareShippyQuote(product) {
   }, { once: true });
 }
 
-function prepareWorkslipPlan(product) {
-  // The public plan buttons pass the chosen plan as ?pakke=. Only known Workslip
-  // plans prefill the editable message. packageId stays empty: these plans are
-  // quoted by hand and are not active in the self-service catalogue.
+function workslipPlan() {
+  // The public plan buttons pass the chosen plan as ?pakke=. Own keys only: an
+  // inherited name such as ?pakke=toString must not count as a plan. The
+  // prototype call keeps older browsers without Object.hasOwn working.
   const key = new URLSearchParams(window.location.search).get('pakke');
-  // Own keys only: an inherited name such as ?pakke=toString must not prefill the message.
-  const plan = key && Object.hasOwn(workslipPlans, key) ? workslipPlans[key] : null;
+  return key && Object.prototype.hasOwnProperty.call(workslipPlans, key) ? workslipPlans[key] : null;
+}
+
+function prepareWorkslipPlan(product, plan) {
+  // Only known Workslip plans prefill the editable message. packageId stays
+  // empty: these plans are quoted by hand and are not active in the
+  // self-service catalogue.
   const message = form.elements.message;
   if (product !== 'workslip' || !plan || message.value) return;
   message.value = translate(planInterest).replace('{plan}', () => plan);
 }
 
 if (form && result) {
-  const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1];
+  const plan = workslipPlan();
+  // A known ?pakke= plan selects Workslip even when the link lost its hash.
+  const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1] ?? (plan ? 'workslip' : undefined);
   if (product) form.elements.product.value = product;
   prepareShippyQuote(product);
-  prepareWorkslipPlan(product);
+  prepareWorkslipPlan(product, plan);
 
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.

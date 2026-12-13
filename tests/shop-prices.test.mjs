@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import vm from 'node:vm';
 import { addedVat, formatNetMinor, readShopPrices } from '../js/shop-prices.js';
 
 const list = {
@@ -42,10 +43,13 @@ test('reads Workslip net prices and refuses a list that is not ex VAT', () => {
   assert.equal(readShopPrices(withTradey).has('tradey-custom'), false);
 });
 
+const workslipAmounts = /1\.896|1,896|1896|2\.370|2,370|2370|\b899\b|1\.123,75|1123,75|1\.123|2\.444|2,444|2444|3\.055|3,055|3055/;
+
 test('the public Workslip links request a quote without exposing the private shop', async () => {
   for (const file of ['index.html', 'products/workslip/index.html', 'da/index.html', 'da/products/workslip/index.html']) {
     const html = await readFile(file, 'utf8');
-    assert.doesNotMatch(html, /1\.896|1,896|1896|2\.370|2,370|2370/);
+    // Net and gross amounts for every Workslip plan: Drift, Core and Complete.
+    assert.doesNotMatch(html, workslipAmounts);
     assert.doesNotMatch(html, /shop\.mrsoftware\.dk|shop-prices\.js/);
     const contact = file.startsWith('da/') ? '/da/contact/' : '/contact/';
     // The homepages show the Drift plan twice (hero and pricing teaser); the product pages list all three plans.
@@ -65,4 +69,36 @@ test('the public Workslip links request a quote without exposing the private sho
   }
   const shippy = await readFile('products/shippy/index.html', 'utf8');
   assert.match(shippy, /DKK 95,000 excl\. VAT/);
+});
+
+test('the forbidden public amounts cover Core and Complete as well as Drift', () => {
+  for (const amount of ['1.896 kr.', '2.370', '899 kr.', '1.123,75', '2.444 kr.', '3.055']) assert.match(amount, workslipAmounts);
+});
+
+test('a ?pakke= Workslip link prefills the message without the hash and without Object.hasOwn', async () => {
+  const source = await readFile('js/book-demo.js', 'utf8');
+  const run = ({ search, hash = '', hasOwn = true }) => {
+    const message = { value: '', maxLength: 2000, rows: 5 };
+    const product = { value: '', addEventListener() {}, removeEventListener() {} };
+    const listeners = {};
+    const form = {
+      elements: { message, product },
+      querySelector: () => null,
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+    };
+    const context = vm.createContext({
+      document: { querySelector: selector => selector === '#book-demo-form' ? form : {}, querySelectorAll: () => [], documentElement: { lang: 'en' } },
+      window: { location: { search, hash } },
+      history: { state: null, replaceState() {} },
+      sessionStorage: { getItem: () => null, removeItem() {} },
+      URLSearchParams,
+    });
+    if (!hasOwn) vm.runInContext('delete Object.hasOwn', context);
+    vm.runInContext(source, context);
+    return { message: message.value, product: product.value, submit: typeof listeners.submit };
+  };
+  assert.deepEqual(run({ search: '?pakke=workslip-core' }), { message: 'I am interested in Workslip Core.', product: 'workslip', submit: 'function' });
+  assert.deepEqual(run({ search: '?pakke=workslip-drift', hash: '#book-demo-workslip', hasOwn: false }), { message: 'I am interested in Workslip Drift.', product: 'workslip', submit: 'function' });
+  assert.deepEqual(run({ search: '?pakke=toString' }), { message: '', product: '', submit: 'function' });
+  assert.deepEqual(run({ search: '?pakke=workslip-core', hash: '#book-demo-shippy' }), { message: '', product: 'shippy', submit: 'function' });
 });
