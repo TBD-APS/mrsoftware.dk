@@ -34,7 +34,7 @@ export function createAzurePublicOrigin(bundle) {
         return new Response(null, { status: 308, headers: { Location: pathname + '/' + new URL(request.url).search } });
       }
       if (!file.isFile()) return notFound();
-      const type = mime[extname(filename)];
+      const type = mime[extname(filename).toLowerCase()];
       if (!type) return notFound();
       const bytes = request.method === 'HEAD' ? null : await readFile(filename);
       return new Response(bytes, { headers: { 'Content-Type': type, 'Content-Length': String(file.size) } });
@@ -47,7 +47,9 @@ export function createAzurePublicOrigin(bundle) {
   return createServer(async (req, res) => {
     let result;
     try {
-      if (!req.url?.startsWith('/') || req.url.startsWith('//')) throw new URIError();
+      // A backslash would turn into a slash in the URL parser, so /\admin/x would be read as host
+      // "admin" with path /x and skip the blocked-prefix check below. Refuse it before parsing.
+      if (!req.url?.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\')) throw new URIError();
       const url = new URL(req.url, origin);
       const decoded = decodeURIComponent(url.pathname).toLowerCase();
       const publicPath = decoded.replace(/^\/da(?=\/)/, '');

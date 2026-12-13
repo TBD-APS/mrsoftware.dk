@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { access, mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
-import { packageAzurePublic } from '../tools/package-azure-public.mjs';
+import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
+
+const SHIPPY_PRICING = 'https://demos.mrsoftware.dk/pricing/?product=shippy';
 
 test('a native public candidate serves both homepages without private state or Worker calls', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-'));
@@ -39,12 +42,51 @@ test('a native public candidate serves both homepages without private state or W
   }
   assert.equal((await get('/css/site.css')).headers.get('content-type'), 'text/css; charset=utf-8');
   assert.equal((await get('/da/', { method: 'HEAD' })).status, 200);
-  assert.match(await (await get('/robots.txt')).text(), /Disallow: \//);
+  assert.equal(await (await get('/robots.txt')).text(), 'User-agent: *\nDisallow: /\n');
   assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
-  assert.match((await get('/pricing/shippy/')).headers.get('location'), /^https:\/\/demos\.mrsoftware\.dk\/pricing\/\?product=shippy/);
+  assert.equal((await get('/pricing/shippy/')).headers.get('location'), SHIPPY_PRICING);
   assert.equal((await get('/da/contact/?pakke=workslip-core')).status, 200);
   for (const path of ['/.local/private-dashboard.json', '/_development/graphs.js', '/backoffice/', '/dashboard/', '/commercial/', '/worker.mjs', '/api/elevenlabs/webhook']) {
     assert.equal((await get(path)).status, 404, path);
   }
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
+  // fetch() normalizes a backslash to a slash, so send the raw path.
+  const raw = path => new Promise((resolve, reject) => {
+    request(origin + '/', { path }, response => { response.resume(); resolve(response.statusCode); }).on('error', reject).end();
+  });
+  for (const path of ['/\\admin/x', '/\\api/elevenlabs/webhook', '/css\\site.css']) assert.equal(await raw(path), 400, path);
+});
+
+test('a failed package run removes its partial bundle so a retry can start again', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-fail-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const source = join(temp, 'source');
+  await mkdir(join(source, 'assets'), { recursive: true });
+  await writeFile(join(source, 'assets', 'logo.svg'), '<svg/>');
+  const bundle = join(temp, 'bundle');
+  await assert.rejects(packageAzurePublic(bundle, source), { code: 'ENOENT' });
+  await assert.rejects(access(bundle), { code: 'ENOENT' });
+  await assert.rejects(packageAzurePublic(bundle, source), { code: 'ENOENT' });
+});
+
+test('public files with an uppercase extension are packaged and served with their type', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-case-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const source = join(temp, 'source');
+  for (const tree of publicTrees) await mkdir(join(source, tree), { recursive: true });
+  for (const file of publicFiles) {
+    await mkdir(join(source, file, '..'), { recursive: true });
+    await writeFile(join(source, file), '{}');
+  }
+  await writeFile(join(source, 'assets', 'Overview.HTML'), '<p>Overview</p>');
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, source);
+  await access(join(bundle, 'assets', 'Overview.HTML'));
+  const server = createAzurePublicOrigin(bundle);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/assets/Overview.HTML');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
 });
