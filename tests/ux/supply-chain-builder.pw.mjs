@@ -211,7 +211,29 @@ test('with storage blocked, keep the selection in history and offer a copy for t
   } finally { await app.close(); }
 });
 
-test('a recovered tab keeps removals and drops an interrupted quote before a walkthrough', async ({ page, context }) => {
+test('an interrupted quote never prefills a later walkthrough', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'products/shippy/#supply-chain-offer');
+    await page.locator('[data-build-card="pilot"] button').click();
+    // The first navigation ends before the form script can read the quote.
+    await page.route('**/contact/', route => route.fulfill({ status: 503, contentType: 'text/html', body: 'Unavailable' }), { times: 1 });
+    await page.locator('[data-build-quote]').click();
+    await expect(page.locator('body')).toHaveText('Unavailable');
+    await page.goBack();
+    await expect(page.locator('[data-build-once]')).toHaveText('DKK 95,000');
+    await page.locator('.cta-night [data-link-to="contact-shippy"]').click();
+    await expect(page.locator('#book-product')).toHaveValue('shippy');
+    await expect(page.locator('#book-message')).toHaveValue('');
+    await page.goBack();
+    await page.locator('[data-build-quote]').click();
+    await expect(page.locator('#book-message')).toHaveValue(/95,000/);
+  } finally { await app.close(); }
+});
+
+test('a recovered tab keeps removals and drops a cancelled modified click before a walkthrough', async ({ page, context }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base);
@@ -240,6 +262,7 @@ test('a recovered tab keeps removals and drops an interrupted quote before a wal
       link.addEventListener('click', event => event.preventDefault(), { once: true });
       link.dispatchEvent(new MouseEvent('click', { ctrlKey: true, cancelable: true }));
     });
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem('mr-software-shippy-quote'))).toBeNull();
     await page.locator('.hero-actions [data-link-to="contact-shippy"]').click();
     await expect(page.locator('#book-message')).toHaveValue('');
   } finally { await app.close(); }

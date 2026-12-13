@@ -142,17 +142,18 @@
     if (history.state?.shippyItems) showCopy();
   }
 
-  // Only the quote action hands the displayed selection to the form. Walkthroughs
-  // share its destination, but should start with an empty message.
-  const quoteLink = root.querySelector('[data-build-quote]');
+  // A previous navigation may have stopped before the form read the quote.
+  // Start every Shippy walkthrough fresh, keeping the catalogue selection intact.
   let clearHandoff;
   function handOffQuote(event) {
-    if (event.defaultPrevented) return;
+    const link = event.target.closest?.('a[data-link-to="contact-shippy"]');
+    if (!link || event.defaultPrevented) return;
+    const isQuote = link.hasAttribute('data-build-quote');
     const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
     clearTimeout(clearHandoff);
     try {
       sessionStorage.removeItem(quoteKey);
-      if (!selection.size || event.altKey) return;
+      if (!isQuote || !selection.size || event.altKey) return;
       sessionStorage.setItem(quoteKey, quote);
       // Some browsers copy the opener's tab storage for a new tab. Do not leave
       // that handoff behind for the next ordinary walkthrough in this tab.
@@ -162,17 +163,18 @@
         }
       }, 0);
     } catch {
-      if (selection.size && copy.hidden) {
+      if (isQuote && selection.size && copy.hidden) {
         event.preventDefault();
         showCopy();
         copy.querySelector('textarea').focus();
       }
     }
   }
-  quoteLink.addEventListener('click', handOffQuote);
-  quoteLink.addEventListener('auxclick', event => {
+  // The FAQ and final walkthrough links are parsed after this script.
+  document.addEventListener('click', handOffQuote, true);
+  document.addEventListener('auxclick', event => {
     if (event.button === 1) handOffQuote(event);
-  });
+  }, true);
 
   for (const [id, item] of items) {
     item.card.draggable = true;
