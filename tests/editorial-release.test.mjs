@@ -45,7 +45,8 @@ function provider({ peer = [editorial], signingSecret = secret, translation = fa
       assert.equal(new Headers(options.headers).get('Authorization'), null);
       if (url.endsWith('oauth-authorization-server') && !oauth) return new Response(null, { status: 404 });
       return Response.json({ issuer: authy, authorization_endpoint: `${authy}/authorize`, token_endpoint: `${authy}/token`,
-        jwks_uri: `${authy}/.well-known/jwks.json`, code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'] });
+        jwks_uri: `${authy}/.well-known/jwks.json`, code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'],
+        ...(url.endsWith('oauth-authorization-server') && typeof oauth === 'object' ? oauth : {}) });
     }
     const target = new URL(url);
     assert.equal(target.origin, 'https://api.cloudflare.com');
@@ -106,6 +107,65 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
     assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN|CMS_ARGOS_CLIENT_SECRET/);
   }
+});
+
+const chatGpt = {
+  authorization_response_iss_parameter_supported: true,
+  registration_endpoint: `${authy}/oauth/register/cms-chatgpt`,
+  mrsoftware_cms_client: {
+    client_id: '3964e196-8c8c-438b-894f-fa73c6d2da69', resource: 'https://backoffice.mrsoftware.dk/mcp/cms',
+    redirect_uri: 'https://chatgpt.com/connector_platform_oauth_redirect',
+  },
+};
+const chatGptBinding = { name: 'CMS_MCP_AUTHY_CLIENT_ID', type: 'plain_text', text: chatGpt.mrsoftware_cms_client.client_id };
+
+test('only an explicit commercial update can enroll the reviewed ChatGPT profile', async () => {
+  const workflow = await readFile(path.join(root, '.github/workflows/deploy-commercial.yml'), 'utf8');
+  assert.match(workflow, /cms_mcp_mode:[\s\S]*?default: preserve\s+type: choice\s+options: \[preserve, chatgpt, disable\]/);
+  assert.ok(workflow.includes('COMMERCIAL_CMS_MCP_MODE: ${{ inputs.cms_mcp_mode }}'));
+  const settings = { ...optIn, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' };
+  const request = provider({ oauth: chatGpt });
+  assert.equal((await configure.public(settings, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  assert.equal((await configure.private(optIn, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  assert.equal((await configure.private(settings, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
+  const padded = { ...optIn, CMS_MCP_AUTHY_CLIENT_ID: ' ' + chatGptBinding.text.toUpperCase() + ' ' };
+  assert.equal((await configure.private(padded, request)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
+  await assert.rejects(configure.private({ ...optIn, CMS_MCP_AUTHY_CLIENT_ID: 'bad' }, request), /valid registered CMS/);
+  await assert.rejects(configure.private({ ...env, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' }, request), /distinct registered/);
+  await assert.rejects(configure.private({ ...settings, COMMERCIAL_CMS_MCP_MODE: 'other' }, request), /supported CMS connector mode/);
+  await assert.rejects(configure.private({ ...settings, CMS_MCP_AUTHY_CLIENT_ID: clientId }, request), /conflict/);
+  await assert.rejects(configure.private({ ...settings, COMMERCIAL_AUTHY_CLIENT_ID: chatGptBinding.text }, request), /distinct registered/);
+  for (const oauth of [
+    true, { ...chatGpt, authorization_response_iss_parameter_supported: false },
+    { ...chatGpt, registration_endpoint: 'https://other.example/register' },
+    ...[{ client_id: clientId }, { resource: 'https://other.example/mcp/cms' }, { redirect_uri: 'https://chatgpt.com/connector/oauth/*' }]
+      .map(change => ({ ...chatGpt, mrsoftware_cms_client: { ...chatGpt.mrsoftware_cms_client, ...change } })),
+  ]) await assert.rejects(configure.private(settings, provider({ oauth })), /reviewed ChatGPT/);
+});
+
+test('follow-up releases preserve the serving ChatGPT binding until explicit removal and reject conflicting evidence', async () => {
+  const live = provider({ oauth: chatGpt, peer: [editorial, chatGptBinding] });
+  assert.equal((await configure.private(optIn, live)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
+  await assert.rejects(configure.private(optIn, provider({ peer: [editorial, chatGptBinding] })), /OAuth metadata/);
+  await assert.rejects(configure.private(optIn, provider({ peer: [editorial, chatGptBinding, chatGptBinding] })), /Cannot verify/);
+  const other = { ...chatGptBinding, text: clientId };
+  await assert.rejects(configure.private({ ...optIn, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' }, provider({ peer: [editorial, other] })), /conflict/);
+  const remove = { ...optIn, COMMERCIAL_CMS_MCP_MODE: 'disable' };
+  await assert.rejects(configure.private({ ...remove, CMS_MCP_AUTHY_CLIENT_ID: clientId }, live), /Cannot disable/);
+  const disabled = await configure.private(remove, provider({ peer: [editorial, chatGptBinding] }));
+  assert.equal(disabled.vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  assert.throws(() => verifyEditorialUpload(disabled, { resources: { bindings: [chatGptBinding] } }), /expected to be disabled/);
+  const split = '54321000-4321-4543-8543-432154321000';
+  const splitRequest = async (url, options) => {
+    if (url.endsWith('/mrsoftware-commercial/deployments')) return Response.json({ success: true, result: { deployments: [{ id: 'old', versions: [
+      { version_id: previous, percentage: 80 }, { version_id: split, percentage: 20 },
+    ] }] } });
+    if (url.endsWith('/versions/' + split)) return Response.json({ success: true, result: { id: split, resources: { bindings: [editorial] } } });
+    return live(url, options);
+  };
+  await assert.rejects(configure.private(optIn, splitRequest), /disagree/);
+  assert.equal((await configure.private(remove, splitRequest)).vars.CMS_MCP_AUTHY_CLIENT_ID, undefined);
+  assert.equal((await configure.private({ ...optIn, COMMERCIAL_CMS_MCP_MODE: 'chatgpt' }, splitRequest)).vars.CMS_MCP_AUTHY_CLIENT_ID, chatGptBinding.text);
 });
 
 test('only the Backoffice update can stage a dedicated MCP client with live OAuth metadata', async () => {

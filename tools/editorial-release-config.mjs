@@ -80,7 +80,7 @@ async function verifyPeer(read, worker, id, required, media) {
   }
 }
 
-export async function configureEditorialRelease(config, env, { request = fetch, currentBindings } = {}) {
+export async function configureEditorialRelease(config, env, { request = fetch, currentBindings, mcpClient } = {}) {
   const isPublic = config.name === website;
   if (!isPublic && config.name !== commercial) throw Error('Editorial release requires the website or commercial Worker');
   const vars = isPublic ? { CMS_PUBLIC_ENABLED: flag(env, 'CMS_PUBLIC_ENABLED') } : {
@@ -100,8 +100,9 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   if ((authoring || publishing) && vars.CMS_BACKOFFICE_ENABLED !== 'true') throw Error('CMS write switches require CMS_BACKOFFICE_ENABLED');
   if (authoring && !vars.CMS_EDITOR_SUBJECTS) throw Error('CMS authoring requires CMS_EDITOR_SUBJECTS');
   if (publishing && !vars.CMS_PUBLISHER_SUBJECTS) throw Error('CMS publication requires CMS_PUBLISHER_SUBJECTS');
-  if (!isPublic && env[editorialMcpClientSetting]) {
-    const clientId = editorialMcpClientId({ ...env, AUTHY_CLIENT_ID: config.vars?.AUTHY_CLIENT_ID });
+  const connector = isPublic ? '' : mcpClient ?? env[editorialMcpClientSetting];
+  if (connector) {
+    const clientId = editorialMcpClientId({ [editorialMcpClientSetting]: connector, AUTHY_CLIENT_ID: config.vars?.AUTHY_CLIENT_ID, PLATFORM_CMS_AUTHY_CLIENT_ID: env.PLATFORM_CMS_AUTHY_CLIENT_ID });
     if (!clientId || vars.CMS_BACKOFFICE_ENABLED !== 'true' || env.COMMERCIAL_RELEASE_MODE !== 'update') {
       throw Error('CMS MCP OAuth requires a distinct registered Authy client on a reviewed Backoffice update');
     }
@@ -177,6 +178,8 @@ export function verifyEditorialUpload(config, version) {
   if (!vars.length && !database) return;
   const bindings = version?.resources?.bindings;
   if (!Array.isArray(bindings)) throw Error('Uploaded CMS binding evidence is missing');
+  if (!config.vars?.[editorialMcpClientSetting] && named(bindings, editorialMcpClientSetting).length)
+    throw Error('Uploaded CMS connector was expected to be disabled');
   if (vars.some(([name, value]) => {
     const matches = named(bindings, name);
     return matches.length !== 1 || matches[0].type !== 'plain_text' || matches[0].text !== value;
