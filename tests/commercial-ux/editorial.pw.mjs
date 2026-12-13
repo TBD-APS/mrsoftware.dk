@@ -432,6 +432,124 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
 });
 
+test('a pending background read cannot delay or replace the saved preview', async ({ page, cms }) => {
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const edit = page.getByRole('button', { name: 'Redigér', exact: true });
+  const preview = page.frameLocator('#preview-frame');
+  await expect(edit).toBeEnabled();
+  const stale = await cms.read();
+  const pending = Promise.withResolvers();
+  await page.route('**/api/cms/v1/read', async route => {
+    await pending.promise;
+    await route.fulfill({ json: stale });
+  }, { times: 1 });
+  const started = page.waitForRequest('**/api/cms/v1/read');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const slowRead = await started;
+  try {
+    await edit.click();
+    await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('Den nyeste kladde');
+    await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+    await expect(page.locator('#preview-status')).toHaveText('Kladde');
+    await expect(edit).toBeEnabled();
+  } finally { pending.resolve(); }
+  await (await slowRead.response()).finished();
+  await expect(page.locator('#preview-frame')).not.toHaveAttribute('inert');
+  await edit.click();
+  await expect(preview.getByRole('textbox', { name: 'Overskrift', exact: true })).toHaveText('Den nyeste kladde');
+});
+
+test('alt text uses click-to-edit controls and saves the draft from the field', async ({ page, cms }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const preview = page.frameLocator('#preview-frame');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  const alt = preview.getByLabel('Alt-tekst', { exact: true });
+  await expect(alt).toBeHidden();
+  await preview.locator('input[type="file"][accept*="image/webp"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
+  const photo = preview.locator('.hero-media picture img');
+  await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
+  const field = preview.locator('.inline-field');
+  const cancel = field.getByRole('button', { name: 'Annullér', exact: true });
+  const save = field.getByRole('button', { name: 'Gem', exact: true });
+  await expect(alt).toHaveAttribute('placeholder', '-');
+  await expect(alt).toHaveCSS('border-top-width', '0px');
+  await alt.click();
+  await expect(alt).toBeFocused();
+  await expect(alt).toHaveCSS('box-shadow', /inset/);
+  await expect(save).toBeHidden();
+  await alt.fill('Midlertidig beskrivelse');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
+  await expect(alt).toHaveValue('');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('da');
+  await expect(alt).toHaveValue('Midlertidig beskrivelse');
+  await alt.press('Escape');
+  await expect(alt).toHaveValue('');
+  await expect(photo).toHaveAttribute('alt', '');
+  await alt.fill('x'.repeat(180));
+  expect(await preview.locator('html').evaluate(html => html.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  await alt.fill('Trailer ved rampen');
+  await expect(photo).toHaveAttribute('alt', 'Trailer ved rampen');
+  await expect(cancel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await field.getByRole('button', { name: 'Vis feltinfo' }).click();
+  await expect(field.getByText('Beskriv billedets indhold for skærmlæsere.')).toBeVisible();
+  await alt.focus();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(alt).toHaveCSS('outline-style', 'solid');
+  await page.emulateMedia({ forcedColors: null });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  const screenshot = testInfo.outputPath('inline-alt.png');
+  await field.screenshot({ path: screenshot });
+  await testInfo.attach('Click-to-edit alt text', { path: screenshot, contentType: 'image/png' });
+  const pending = Promise.withResolvers();
+  await page.route('**/api/cms/v1/draft', async route => {
+    await pending.promise;
+    await route.fulfill({ status: 503, json: { error: { code: 'store_unavailable' } } });
+  }, { times: 1 });
+  await save.click();
+  try {
+    await expect(alt).toBeDisabled();
+    await expect(cancel).toBeDisabled();
+    await expect(save).toBeDisabled();
+  } finally { pending.resolve(); }
+  await expect(page.getByRole('alert').filter({ hasText: 'Kladden kunne ikke gemmes' })).toBeVisible();
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(save).toBeEnabled();
+  await expect(alt).toBeFocused();
+  await cancel.click();
+  await expect(alt).toHaveValue('');
+  expect((await cms.read()).draft).toBeNull();
+  await alt.fill('Trailer ved rampen');
+  await alt.press('Enter');
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  const { draft, publishedRevision } = await cms.read();
+  expect(draft.media.image.alt.da).toBe('Trailer ved rampen');
+  expect(publishedRevision).toBeNull();
+  await expect(photo).toHaveAttribute('alt', 'Trailer ved rampen');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  await alt.fill('Ny beskrivelse');
+  await alt.press('Escape');
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(page.getByRole('button', { name: 'Gem kladde', exact: true })).toBeDisabled();
+  const saves = [];
+  page.on('request', request => { if (request.url().endsWith('/api/cms/v1/draft')) saves.push(request); });
+  await alt.fill('Trailer ved rampen ');
+  await expect(field).toHaveAttribute('data-dirty', 'true');
+  await save.click();
+  await expect(alt).toHaveValue('Trailer ved rampen');
+  await expect(field).toHaveAttribute('data-dirty', 'false');
+  await expect(save).toBeHidden();
+  await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('En ny overskrift');
+  await alt.fill('Trailer ved rampen ');
+  await save.click();
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  expect((await cms.read()).draft.content.da.heading).toBe('En ny overskrift');
+  // Observe both actions through the real save and reload. Only the changed heading should reach the API.
+  expect(saves.map(request => request.postDataJSON().content.da.heading)).toEqual(['En ny overskrift']);
+  expect(errors).toEqual([]);
+});
+
 test('live preview updates after an MCP draft and publishes exactly the reviewed revision', async ({ page, cms }, testInfo) => {
   const livePath = '/backoffice/cms/live/';
   expect((await cms.dispatch(livePath)).status).toBe(401);
@@ -546,6 +664,74 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   await expect(dialog).toBeHidden();
   expect((await cms.read(product)).publishedRevision).toBe(draft.info.id);
   expect((await cms.read(home)).publishedRevision).toBeNull();
+});
+
+test('every homepage field can be edited bilingually and published from the live preview', async ({ page, cms }, testInfo) => {
+  test.setTimeout(300_000);
+  const home = { ...documentKey, entry: 'home-page' };
+  const catalogue = await cms.read(home);
+  expect(catalogue.page.fields.da.length).toBeGreaterThanOrEqual(117);
+  expect(catalogue.page.fields.da.map(({ id }) => id).sort()).toEqual(catalogue.page.fields.en.map(({ id }) => id).sort());
+  await page.goto(browserOrigin + '/backoffice/cms/live/?entry=home-page');
+  await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+  const frame = page.frameLocator('#preview-frame');
+  const editable = id => frame.locator('[data-cms-field="' + id + '"][data-inline-field]:visible').first();
+  const richEditor = page.getByRole('dialog', { name: 'Rich text', exact: true });
+  const expectedIds = catalogue.page.fields.da.map(({ id }) => id).sort();
+  const content = {};
+
+  for (const language of ['da', 'en']) {
+    if (language === 'en') await page.getByLabel('Sprog', { exact: true }).selectOption('en');
+    await expect(frame.locator('html')).toHaveAttribute('data-preview-locale', language);
+    await expect(frame.locator('[data-inline-field]').first()).toBeVisible();
+    const actualIds = await frame.locator('[data-inline-field]').evaluateAll(nodes =>
+      [...new Set(nodes.map(node => node.dataset.cmsField))].sort());
+    expect(actualIds).toEqual(expectedIds);
+    content[language] = { kind: 'fields', fields: [] };
+    for (const { id, richText, text: original } of catalogue.page.fields[language]) {
+      const text = (language === 'da' ? 'Udkast – ' : 'Draft – ') + original;
+      const field = editable(id);
+      await expect(field).toBeVisible();
+      if (richText) {
+        await field.press('Enter');
+        await richEditor.getByRole('textbox', { name: 'Text', exact: true }).fill(text);
+        await richEditor.getByRole('button', { name: 'Use formatted text' }).click();
+        await expect(richEditor).toBeHidden();
+      } else {
+        await field.fill(text);
+      }
+      content[language].fields.push({ id, text });
+    }
+  }
+
+  await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
+  await expect(page.locator('#preview-status')).toHaveText('Kladde');
+  const draft = (await cms.read(home)).draft;
+  expect(draft.content).toEqual(content);
+
+  cms.signInAsPublisher();
+  await page.reload();
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
+  for (const locale of ['da', 'en']) {
+    await expect(dialog.locator('li[lang="' + locale + '"]')).toHaveCount(expectedIds.length);
+  }
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.locator('li').first()).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Bekræft udgivelse' })).toBeInViewport();
+  await testInfo.attach('Bilingual homepage review', { body: await page.screenshot(), contentType: 'image/png' });
+  await dialog.locator('li').last().scrollIntoViewIfNeeded();
+  await expect(dialog.locator('li').last()).toBeInViewport();
+  await expect(dialog.getByRole('heading')).toBeInViewport();
+  await expect(dialog.getByRole('button', { name: 'Annullér' })).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
+  await expect(dialog.locator('li').first()).toBeInViewport();
+  await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read(home)).publishedRevision).toBe(draft.info.id);
 });
 
 test('editor compares the MCP draft in Danish and English and the publisher confirms its exact revision', async ({ page, cms }, testInfo) => {

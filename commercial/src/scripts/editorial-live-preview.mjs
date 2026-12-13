@@ -44,7 +44,7 @@ let selection = { entry: entry.value, locale: locale.value };
 let loadingFrame;
 let reviewed;
 let intent;
-let reading = false;
+let readingTarget;
 let publishing = false;
 let opening = false;
 let editor;
@@ -97,6 +97,7 @@ function updateControls() {
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
   languageDraftOptions.disabled = Boolean(editor);
+  frame.inert = !reviewed || Boolean(editor?.busy);
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
   richButton.disabled = !editor || Boolean(editor.busy) || !activeRich;
   const selectedTargets = Boolean(editor?.targets.length);
@@ -188,9 +189,9 @@ function openFrame(target, record) {
 }
 
 async function refresh() {
-  if (document.hidden || reading || publishing || dialog.open || briefDialog.open || editor || opening) return;
+  if (document.hidden || readingTarget === selection || publishing || dialog.open || briefDialog.open || editor || opening) return;
   const target = selection;
-  reading = true;
+  readingTarget = target;
   try {
     const record = await call(target.entry, 'read');
     if (target === selection && !editor && !opening) {
@@ -205,7 +206,7 @@ async function refresh() {
     status.textContent = '';
     showError(error, [401, 403].includes(failure.status) ? 'Log ind igen for at se kladden.' : 'Forhåndsvisningen kunne ikke opdateres. Vi prøver igen.');
   } finally {
-    reading = false;
+    if (readingTarget === target) readingTarget = undefined;
   }
 }
 
@@ -266,7 +267,7 @@ function editorialPlan() {
 function mountEditing() {
   activeRich = undefined;
   mountInlineEditor(frame.contentDocument, selection.entry, selection.locale, editor, {
-    canUpload, changed: editChanged, selectField,
+    canUpload, changed: editChanged, selectField, save: saveDraft,
     openRich(options) { if (editor && !editor.busy) openRichText(options); },
     async upload(kind, file) {
       editor.busy = true;
@@ -389,14 +390,10 @@ async function saveDraft(plan) {
     await call(selection.entry, 'draft', { expectedVersion: record.version, content, idempotencyKey: editor.idempotencyKey,
       ...(Object.keys(changes).length && { media: changes }), ...(translationLocales && { translationLocales }), ...(formatting && { formatting }) });
     editor = undefined;
-    activeRich = undefined;
-    reviewed = undefined;
-    if (plan) {
-      locale.value = plan.targetLocale;
-      selection = { entry: selection.entry, locale: plan.targetLocale };
-    }
-    updateControls();
-    refresh();
+    if (plan) locale.value = plan.targetLocale;
+    // A poll started before editing must neither block nor replace the saved preview.
+    changeSelection();
+    return true;
   } catch (failure) {
     editor.busy = false;
     editChanged();
@@ -469,6 +466,7 @@ publish.addEventListener('click', async () => {
     };
     showError(publicationError);
     dialog.showModal();
+    confirmation.scrollTop = 0;
   } catch (failure) {
     reviewed = undefined;
     loadingFrame = undefined;

@@ -1,0 +1,32 @@
+/* The website preview iframe and the local links tool do not load backoffice.css. */
+.inline-save-host { min-width: min(300px, 100%); max-width: 100%; }
+.inline-save-field {
+  --field-ink: #281e1c; --field-muted: #6b6560; --field-accent: #8a1c2c;
+  display: grid; gap: 2px; min-width: 0; max-width: 560px; margin: 0;
+  color: var(--field-ink); font: 16px/1.5 system-ui, sans-serif;
+}
+.inline-save-field[hidden] { display: none; }
+.inline-save-field .inline-label { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.inline-save-field .inline-label label { color: var(--field-muted); font: 400 .875rem/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+.inline-save-field .cms-inline-alt { min-width: 0; padding: 0; }
+.inline-save-field .inline-input {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 10px 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--field-ink); font: inherit; cursor: text;
+  transition: background-color .12s ease, box-shadow .12s ease;
+}
+.inline-save-field .inline-input::placeholder { color: var(--field-muted); opacity: 1; }
+.inline-save-field .inline-input:hover:not(:focus, :disabled) { background-color: #f5efe6; box-shadow: 0 0 0 6px #f5efe6; }
+.inline-save-field .inline-input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--field-accent); }
+.inline-save-field button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px; border: 0; background: transparent; color: var(--field-muted); font: 500 .875rem/1.4 system-ui, sans-serif; cursor: pointer; }
+.inline-save-field .inline-info { flex: none; width: 44px; padding: 0; border-radius: 0; }
+.inline-save-field .inline-info:hover, .inline-save-field .inline-info[aria-expanded="true"] { color: var(--field-accent); }
+.inline-save-field .inline-hint, .inline-save-field [role="alert"] { margin: 0; font-size: .875rem; color: var(--field-muted); }
+.inline-save-field .inline-actions { display: none; align-items: center; gap: 16px; padding-top: 6px; }
+.inline-save-field[data-dirty="true"] .inline-actions { display: flex; }
+.inline-save-field .inline-cancel:hover { color: var(--field-ink); }
+.inline-save-field .inline-save { padding: 4px 16px; border-radius: 999px; background: var(--field-accent); color: #fff; }
+.inline-save-field .inline-save:hover { background: #691625; }
+.inline-save-field button:disabled { cursor: progress; }
+@media (forced-colors: active) {
+  .inline-save-field .inline-input:focus { outline: 2px solid Highlight !important; outline-offset: 2px; }
+}
