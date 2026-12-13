@@ -144,8 +144,9 @@ changed merger, repository, target branch, member order or commit ancestry is
 refused. The Boney Delivery admission workflow runs the replay when the pin, the
 profile or the replay changes. Unlike the website guard, Boney also admits the
 merged lower part of a stack whose upper PRs are still open. Until the
-`COMMERCIAL_SHARED_RELEASE_ENABLED` variable is `true`, the shared workflow only
-admits and builds; `deploy-commercial.yml` releases the Backoffice.
+`COMMERCIAL_SHARED_RELEASE_ENABLED` variable is `true`, the shared workflow runs
+no job and `deploy-commercial.yml` releases the Backoffice. With
+`COMMERCIAL_SHARED_RELEASE_REHEARSAL` set to `true`, it only admits and builds.
 
 Before merging the first release PR, configure the `mrsoftware-production`
 environment to allow only the `main` branch, and apply the reviewed main-branch
@@ -220,6 +221,19 @@ was behind `main` when it merged, an expired artifact (kept 14 days) and any
 GitHub API error. The deploy job still builds the
 reports and translations for every release. The step summary of each `main` run
 says whether the tests ran or which PR run was reused.
+
+### The newest `main` push wins
+
+A push to `main` cancels the `ux-gate.yml` run that is still testing an older
+`main` commit. The newer commit contains the older one, and the shared
+commercial release refuses a revision that is no longer `main`, so the older run
+could not lead to a release. A re-run keeps its own group, so a new push never
+cancels it. On a PR, a new push cancels the older first attempt as before.
+
+The shared release waits up to 37 minutes for the `ux-gate.yml` run of its
+commit: the gate's 35-minute limit plus time in the queue. Change both numbers
+together; `tests/shared-commercial-delivery.test.mjs` fails when the release
+would give up before the gate can finish.
 
 ### App release versions
 
