@@ -558,6 +558,7 @@ test('every homepage field can be edited bilingually and published from the live
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
   const frame = page.frameLocator('#preview-frame');
   const editable = id => frame.locator('[data-cms-field="' + id + '"][data-inline-field]:visible').first();
+  const richEditor = page.getByRole('dialog', { name: 'Rich text', exact: true });
   const expectedIds = catalogue.page.fields.da.map(({ id }) => id).sort();
   const content = {};
 
@@ -569,10 +570,18 @@ test('every homepage field can be edited bilingually and published from the live
       [...new Set(nodes.map(node => node.dataset.cmsField))].sort());
     expect(actualIds).toEqual(expectedIds);
     content[language] = { kind: 'fields', fields: [] };
-    for (const { id, text: original } of catalogue.page.fields[language]) {
+    for (const { id, richText, text: original } of catalogue.page.fields[language]) {
       const text = (language === 'da' ? 'Udkast – ' : 'Draft – ') + original;
-      await expect(editable(id)).toBeVisible();
-      await editable(id).fill(text);
+      const field = editable(id);
+      await expect(field).toBeVisible();
+      if (richText) {
+        await field.press('Enter');
+        await richEditor.getByRole('textbox', { name: 'Text', exact: true }).fill(text);
+        await richEditor.getByRole('button', { name: 'Use formatted text' }).click();
+        await expect(richEditor).toBeHidden();
+      } else {
+        await field.fill(text);
+      }
       content[language].fields.push({ id, text });
     }
   }
