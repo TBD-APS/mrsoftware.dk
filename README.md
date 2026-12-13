@@ -144,8 +144,9 @@ changed merger, repository, target branch, member order or commit ancestry is
 refused. The Boney Delivery admission workflow runs the replay when the pin, the
 profile or the replay changes. Unlike the website guard, Boney also admits the
 merged lower part of a stack whose upper PRs are still open. Until the
-`COMMERCIAL_SHARED_RELEASE_ENABLED` variable is `true`, the shared workflow only
-admits and builds; `deploy-commercial.yml` releases the Backoffice.
+`COMMERCIAL_SHARED_RELEASE_ENABLED` variable is `true`, the shared workflow runs
+no job and `deploy-commercial.yml` releases the Backoffice. With
+`COMMERCIAL_SHARED_RELEASE_REHEARSAL` set to `true`, it only admits and builds.
 
 Before merging the first release PR, configure the `mrsoftware-production`
 environment to allow only the `main` branch, and apply the reviewed main-branch
