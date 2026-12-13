@@ -180,6 +180,8 @@ for (const locale of locales) {
       const names = await page.locator('[data-build-line] strong').allTextContents();
       await page.locator('[data-build-quote]').click();
       const field = page.locator('#book-message');
+      // The contact page fills the message after it loads, so wait for it before reading.
+      await expect.poll(() => field.inputValue()).toContain(names.at(-1));
       const message = await field.inputValue();
       for (const name of names) expect(message).toContain(name);
       expect(message.length).toBeLessThanOrEqual(await field.evaluate(node => node.maxLength));
