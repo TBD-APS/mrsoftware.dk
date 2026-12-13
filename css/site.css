@@ -1389,3 +1389,23 @@ body.home {
 ) {
   background-color: #ffffff;
 }
+
+#prices { scroll-margin-top: 80px; }
+.shop-offer { display: grid; gap: 8px; justify-items: start; margin-top: var(--s3); max-width: 28rem; }
+.shop-offer-kicker { margin: 0; font-family: var(--mono); font-size: var(--fs-small); line-height: 1.4; }
+.shop-offer-price { margin: 0; color: var(--ink); font-family: "Space Grotesk", Arial, sans-serif; font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 600; letter-spacing: -.04em; line-height: 1.1; }
+.shop-offer-price:not(:has(strong:not(:empty))) { display: none; }
+.shop-offer-price span { display: block; margin-top: 4px; font-family: var(--sans); font-size: .875rem; font-weight: 400; letter-spacing: 0; line-height: 1.4; }
+.shop-offer-note, .shop-offer-status { margin: 0; max-width: 36rem; font-size: .875rem; line-height: 1.5; }
+.shop-offer .button { min-height: 44px; }
+.shop-package-list { display: grid; grid-template-columns: 1fr; gap: var(--s3); margin: var(--s3) 0 0; padding: 0; list-style: none; }
+.shop-package-list li { display: grid; gap: 8px; align-content: start; min-width: 0; padding: var(--s3); border: 1px solid var(--hairline-light); border-radius: var(--radius); background: var(--paper); }
+.shop-package-list h3 { margin: 0; font-size: 1rem; line-height: 1.3; }
+.shop-package-list .shop-offer-price { font-size: clamp(1.5rem, 3vw, 2rem); }
+.shop-package-list .button { width: 100%; min-height: 44px; }
+@media (max-width: 860px) {
+  .shop-offer .button { width: 100%; }
+}
+@media (min-width: 861px) {
+  .shop-package-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
