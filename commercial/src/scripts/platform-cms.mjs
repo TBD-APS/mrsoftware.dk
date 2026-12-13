@@ -99,6 +99,9 @@ form.addEventListener('submit', async event => {
     });
     const mutation = pending.result;
     currentRecord = { ...currentRecord, version: mutation.version, draft: { content } };
+    // The draft is stored, so its text is the saved point even if the preview below fails.
+    // Text typed while it saved stays unsaved.
+    for (const { locale, id, input } of activeInputs) input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
     const result = await request('preview', { context: active, revision: mutation.revision });
     previewValues.replaceChildren();
     for (const diff of result.locales ?? []) {
@@ -114,8 +117,6 @@ form.addEventListener('submit', async event => {
       }
     }
     pending = null;
-    // The saved point is the text that went into the draft, so text typed while it saved stays unsaved.
-    for (const { locale, id, input } of activeInputs) input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
     preview.hidden = false;
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }

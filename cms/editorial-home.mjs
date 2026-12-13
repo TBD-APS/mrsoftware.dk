@@ -4,6 +4,8 @@ import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMed
 import { applyEditorialFields, editorialRoute, homePageEntry } from './editorial-pages.mjs';
 import { choicesEntry, choicesPaths, choicesMedia, withEditorialChoices } from './editorial-choices.mjs';
 import { editorialEntries } from './editorial-config.mjs';
+import { formattedEditorialHtml, usesEditorialBlocks, validEditorialFormatting } from './editorial-formatting.mjs';
+import { escapeHtml } from '../js/linking.js';
 
 export { editorialEntries };
 export const editorialScope = Object.freeze({ product: 'website', tenant: 'mr-software', site: 'company' });
@@ -22,7 +24,7 @@ export function createHomeEditorialCms(store, isEnabled) {
 }
 
 export function applyEditorialHome(rewriter, hero, story, {
-  heroMedia, storyMedia, locale = 'en', mediaUrl = key => publicMediaPath + key,
+  heroMedia, storyMedia, storyFormatting, preview = false, locale = 'en', mediaUrl = key => publicMediaPath + key,
 } = {}) {
   const render = (selector, text, path) => rewriter.on(selector, {
     element(element) {
@@ -40,8 +42,16 @@ export function applyEditorialHome(rewriter, hero, story, {
     let firstParagraph = true;
     rewriter.on('#results .copy > p.lead', {
       element(element) {
-        if (firstParagraph) element.setInnerContent(story.body);
-        else element.remove();
+        if (!firstParagraph) { element.remove(); return; }
+        if (preview) element.setAttribute('data-cms-story-body', story.body);
+        const formatting = storyFormatting?.body;
+        if (validEditorialFormatting(story.body, formatting)) {
+          if (usesEditorialBlocks(formatting)) {
+            element.tagName = 'div';
+            element.setAttribute('data-cms-rich-body', '');
+          }
+          element.setInnerContent(formattedEditorialHtml(story.body, formatting, escapeHtml), { html: true });
+        } else element.setInnerContent(story.body);
         firstParagraph = false;
       },
     });
@@ -89,7 +99,9 @@ export async function readStoredEditorialBlock(store, document, locale) {
   const state = await store.read(document);
   const cms = createHomeEditorialCms({ read: () => state });
   const published = await cms.readPublic(document, locale);
-  return published && { ...published, media: findEditorialRevision(state, published.revision)?.media };
+  if (!published) return published;
+  const stored = findEditorialRevision(state, published.revision);
+  return { ...published, media: stored?.media, formatting: stored?.formatting?.[locale] };
 }
 
 // An opting-in Worker supplies its own CMS store. Read approved blocks only through the shared rules.
@@ -130,8 +142,10 @@ export function withEditorialHome(next, cms) {
     if (page) headers.set('X-Cms-Page-Revision', page.revision);
     const html = new Response(source.body, { status: source.status, headers });
     if (request.method === 'HEAD' || !page && !hero && !story) return html;
-    const rewriter = applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block, { heroMedia: hero?.media, storyMedia: story?.media, locale });
-    return applyEditorialFields(rewriter, page?.block).transform(html);
+    const rewriter = applyEditorialHome(new HTMLRewriter(), hero?.block, story?.block, {
+      heroMedia: hero?.media, storyMedia: story?.media, storyFormatting: story?.formatting, locale,
+    });
+    return applyEditorialFields(rewriter, page?.block, { formatting: page?.formatting }).transform(html);
   };
 }
 

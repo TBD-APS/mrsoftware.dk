@@ -127,7 +127,8 @@ export function inlineField({ id, name, label, value = '', maxLength, multiline 
   });
   input.addEventListener('keydown', event => {
     // An unchanged field leaves Escape to the page, such as a dialog that closes on it.
-    if (event.key === 'Escape' && !event.isComposing && field.dataset.dirty === 'true') { event.preventDefault(); cancel.click(); }
+    // Compare the raw text, so an edit that only normalizes to the saved value still reverts.
+    if (event.key === 'Escape' && !event.isComposing && input.value !== input.dataset.savedValue) { event.preventDefault(); cancel.click(); }
     if (event.key === 'Enter' && multiline && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault();
       save.click();

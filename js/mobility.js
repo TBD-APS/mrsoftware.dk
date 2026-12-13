@@ -20,7 +20,8 @@
   let roadType = 'all';
   const L = window.L;
   let map, tiles, placeLabels, focusMarker;
-  let refreshing = false, lookupVersion = 0, selected = null, lastGlobalCheck = 0;
+  const lookupInterval = 5 * 60_000;
+  let refreshing = false, lookupVersion = 0, selected = null;
   const geometryCredit = '<a href="https://www.naturalearthdata.com/">Natural Earth</a> · Boney';
   const streetCredit = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const terrainCredit = streetCredit + ' · SRTM · <a href="https://opentopomap.org/">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>)';
@@ -205,16 +206,16 @@
     map?.closePopup();
     $('lookup-result').replaceChildren();
   }
-  function selectRecord(item, global, center) {
+  function selectRecord(item, center, lookupAt = null) {
     if (item.kind === 'road' && !matchesRoadType(item)) {
       roadType = 'all';
       $('road-type').value = 'all';
       renderMarkers('road');
       renderSources();
     }
-    selected = { item, global };
+    selected = { item, lookupAt };
     setVisible(item.kind, true);
-    $('tracking-id').value = item.id;
+    if (center) $('tracking-id').value = item.id;
     $('lookup-result').replaceChildren(description(item));
     if (!map) return;
     const popupWasOpen = focusMarker?.isPopupOpen();
@@ -236,7 +237,7 @@
     for (const item of state[kind].items.values()) {
       if (!matchesRoadType(item)) continue;
       const marker = L.circleMarker([item.lat, item.lon], { radius: kind === 'count' ? 4 : 5, color: '#fff', weight: 1.3, fillColor: layerDefs[kind][1], fillOpacity: .92 });
-      marker.on('click', () => { lookupVersion++; selectRecord(item, false, true); });
+      marker.on('click', () => { lookupVersion++; selectRecord(item, true); });
       group.addLayer(marker);
     }
   }
@@ -260,7 +261,7 @@
       chip.dataset.mrButton = 'plain';
       chip.dataset.kind = kind;
       chip.title = layerDefs[kind][0] + ' · ' + item.label;
-      chip.addEventListener('click', () => { lookupVersion++; selectRecord(item, false, true); });
+      chip.addEventListener('click', () => { lookupVersion++; selectRecord(item, true); });
       chips.push(chip);
     }
     $('sample-ids').replaceChildren(...chips);
@@ -304,7 +305,7 @@
   }
   async function findPosition(kind, id, center) {
     const version = ++lookupVersion;
-    lastGlobalCheck = Date.now();
+    const lookupAt = Date.now();
     const ship = kind === 'ship';
     try {
       const data = await json((ship ? 'ship/' : 'flight/') + encodeURIComponent(id));
@@ -315,7 +316,7 @@
         return;
       }
       if (!valid(data.item, kind) || data.item.id !== id) throw new Error();
-      selectRecord(data.item, true, center);
+      selectRecord(data.item, center, lookupAt);
     } catch (error) {
       if (version !== lookupVersion) return;
       const unavailable = ship ? t('Ship source unavailable. Try again later.', 'Skibskilden er utilgængelig. Prøv igen senere.') :
@@ -324,7 +325,7 @@
         t('Flight lookup is busy. Try again later.', 'Flyopslag er optaget. Prøv igen senere.');
       const message = error.status === 429 ? busy : unavailable;
       if (selected?.item.kind === kind && selected.item.id === id) {
-        selectRecord(selected.item, true, false);
+        selectRecord(selected.item, false, lookupAt);
         $('lookup-result').append(node('p', message));
       } else {
         clearSelection();
@@ -340,13 +341,24 @@
     try {
       await Promise.all(Object.keys(state).map(loadSource));
       if (!selected || version !== lookupVersion) return;
-      const { item, global } = selected;
+      const { item, lookupAt } = selected;
       const latest = state[item.kind].items.get(item.id.toUpperCase());
-      if (latest && !(item.kind === 'ship' && Date.parse(latest.observedAt) < Date.parse(item.observedAt))) selectRecord(latest, false, false);
-      else if (item.kind === 'ship') await findPosition('ship', item.id, false);
-      else if (global && Date.now() - lastGlobalCheck >= 300_000) await findPosition(item.kind, item.id, false);
-      else if (global) $('lookup-result').replaceChildren(description(item));
-      else { clearSelection(); $('lookup-result').textContent = missing(state[item.kind]); }
+      if (latest && !(item.kind === 'ship' && Date.parse(latest.observedAt) < Date.parse(item.observedAt))) {
+        // A flight found by callsign can enter and leave the regional feed.
+        selectRecord(latest, false, lookupAt);
+      } else if (item.kind === 'ship' || lookupAt !== null) {
+        // Limit automatic provider calls for this selection. Manual searches still run immediately.
+        if (lookupAt === null || Date.now() - lookupAt >= lookupInterval) {
+          await findPosition(item.kind, item.id, false);
+        } else {
+          // Update the age without dismissing a lookup failure before the next retry.
+          $('lookup-result').querySelector('.map-popup')?.replaceWith(description(item));
+          focusMarker?.setPopupContent(description(item));
+        }
+      } else {
+        clearSelection();
+        $('lookup-result').textContent = missing(state[item.kind]);
+      }
     } finally { refreshing = false; $('refresh').disabled = false; }
   }
   $('lookup-form').addEventListener('submit', event => {
@@ -357,7 +369,7 @@
     clearSelection();
     for (const source of Object.values(state)) {
       const item = source.items.get(query);
-      if (item) { selectRecord(item, false, true); return; }
+      if (item) { selectRecord(item, true); return; }
     }
     if (mmsi) {
       $('lookup-result').textContent = t('Looking up MMSI…', 'Søger efter MMSI…');

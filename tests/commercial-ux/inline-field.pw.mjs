@@ -39,6 +39,18 @@ test('Escape cancels a change, and leaves the key to the page when nothing chang
   await expect(input).toHaveValue('Saved');
 });
 
+test('Escape reverts an edit that only differs from the saved text in a way the field ignores', async ({ page }) => {
+  await load(page);
+  await page.evaluate(() => {
+    const { field } = window.inline.inlineField({ id: 'name', label: 'Name', value: 'Saved', normalizeValue: text => text.trim() });
+    document.querySelector('form').append(field);
+  });
+  const input = page.locator('#name');
+  await input.fill('Saved  ');
+  await input.press('Escape');
+  await expect(input).toHaveValue('Saved');
+});
+
 test('without field-sizing, a long text drawn before it is on the page grows to fit once shown', async ({ page }) => {
   await load(page, { fieldSizing: false });
   const size = await page.evaluate(async () => {

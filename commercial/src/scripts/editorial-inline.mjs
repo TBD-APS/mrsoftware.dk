@@ -1,6 +1,10 @@
 import inlineStyles from '../../../css/inline-save.css?inline';
 import { ApiError, sessionFetch } from './api.mjs';
 import { inlineSaveField } from './inline-save.mjs';
+import { bindRichTextShortcut, renderRichText } from './editorial-rich-text.mjs';
+import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
+
+const storyBody = '#results .copy > :is(p.lead, [data-cms-rich-body], [data-cms-story-body])';
 
 const textFields = {
   'home-hero': [
@@ -10,7 +14,7 @@ const textFields = {
   ],
   'workslip-case': [
     ['#results-heading', 'Overskrift', ['heading']],
-    ['#results .copy > p.lead', 'Brødtekst', ['body']],
+    [storyBody, 'Brødtekst', ['body']],
     ['#results .text-link > a', 'Linktekst', ['link', 'label']],
   ],
 };
@@ -36,7 +40,7 @@ export function readInlineContent(doc, entry, page) {
   };
   return {
     kind: 'story', heading: text(doc, '#results-heading'),
-    body: Array.from(doc.querySelectorAll('#results .copy > p.lead'), node => plain(node.textContent)).join(' '),
+    body: doc.querySelector('[data-cms-story-body]')?.dataset.cmsStoryBody ?? Array.from(doc.querySelectorAll(storyBody), node => plain(node.textContent)).join(' '),
     link: link('#results .text-link > a'),
   };
 }
@@ -173,7 +177,40 @@ function editText(node, label, update) {
   node.addEventListener('input', () => update(plain(node.textContent)));
 }
 
-function mountPageFields(doc, locale, editor, changed) {
+function richContainer(node) {
+  if (node.tagName !== 'P') return node;
+  const container = node.ownerDocument.createElement('div');
+  for (const { name, value } of node.attributes) container.setAttribute(name, value);
+  container.append(...node.childNodes);
+  node.replaceWith(container);
+  return container;
+}
+
+function editRich(node, { label, locale, definition, read, write, openRich, selectField }) {
+  node.dataset.inlineField = '';
+  node.dataset.inlineRich = '';
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.setAttribute('aria-label', label + ' · Rich text');
+  node.setAttribute('aria-haspopup', 'dialog');
+  const open = () => openRich({ ...read(), label, limit: 1200, locale, definition, source: node, onApply: write });
+  const select = () => selectField(node, open);
+  node.addEventListener('focus', select);
+  bindRichTextShortcut(node, event => { event.preventDefault(); select(); open(); });
+  node.addEventListener('keydown', event => {
+    if (event.target !== node || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    node.click();
+  });
+}
+
+function setFormat(editor, locale, id, formatting) {
+  if (hasEditorialFormatting(formatting)) editor.formatting[locale][id] = formatting;
+  else delete editor.formatting[locale][id];
+}
+
+function mountPageFields(doc, entry, locale, editor, options) {
+  const { changed, selectField } = options;
   const draft = editor.content[locale];
   const defaults = new Map(editor.record.page.fields[locale].map(({ id, text }) => [id, text]));
   const values = new Map(draft.fields.map(({ id, text }) => [id, text]));
@@ -181,10 +218,33 @@ function mountPageFields(doc, locale, editor, changed) {
   for (const [id, nodes] of copies) {
     const bundled = defaults.get(id);
     if (bundled === undefined) continue;
+    const definition = editorialFieldFormat(entry, id, editor.record.page.fields[locale]);
+    if (definition) {
+      const containers = nodes.map(richContainer);
+      const read = () => ({ value: values.get(id) ?? bundled, ranges: editor.formatting[locale][id] ?? [] });
+      const render = () => {
+        const { value, ranges } = read();
+        for (const node of containers) renderRichText(node, value, ranges, definition);
+      };
+      const write = ({ text, ranges }) => {
+        setFormat(editor, locale, id, ranges);
+        if (text === bundled && !hasEditorialFormatting(ranges)) values.delete(id);
+        else values.set(id, text);
+        draft.fields = Array.from(values, ([id, text]) => ({ id, text }));
+        render();
+        changed();
+      };
+      render();
+      for (const node of containers) if (!node.closest('[aria-hidden="true"]')) {
+        editRich(node, { ...options, label: bundled.slice(0, 100), locale, definition, read, write });
+      }
+      continue;
+    }
     for (const node of nodes) {
       const current = values.get(id) ?? bundled;
       if (plain(node.textContent) !== plain(current)) node.textContent = current;
       if (node.closest('[aria-hidden="true"]')) continue;
+      node.addEventListener('focus', () => selectField(node));
       editText(node, bundled.slice(0, 100), value => {
         if (value === bundled) values.delete(id);
         else values.set(id, value);
@@ -196,13 +256,15 @@ function mountPageFields(doc, locale, editor, changed) {
   }
 }
 
-export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload, save }) {
+export function mountInlineEditor(doc, entry, locale, editor, options) {
+  const { canUpload, changed, upload, selectField, save } = options;
   const css = doc.createElement('style');
   css.textContent = `
     /* Click a text to edit it in place. No box: a dotted underline marks what can change, hovering tints it, and editing underlines it. */
     [data-inline-field] { cursor: text; border-radius: 4px; text-decoration: underline dotted 1px color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .12s ease; }
     [data-inline-field]:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); }
     [data-inline-field]:focus { outline: none; background-color: rgb(156 61 77 / 8%); text-decoration: underline solid 2px #9c3d4d; }
+    [data-inline-rich] { cursor: pointer; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
@@ -215,15 +277,31 @@ export function mountInlineEditor(doc, entry, locale, editor, { canUpload, chang
   `;
   doc.head.appendChild(css);
   if (editor.record.page) {
-    mountPageFields(doc, locale, editor, changed);
+    mountPageFields(doc, entry, locale, editor, options);
     return;
   }
   const draft = editor.content[locale];
-  if (entry === 'workslip-case') Array.from(doc.querySelectorAll('#results .copy > p.lead')).slice(1).forEach(node => { node.hidden = true; });
+  if (entry === 'workslip-case') Array.from(doc.querySelectorAll(storyBody)).slice(1).forEach(node => { node.hidden = true; });
   for (const [selector, label, [field, child]] of textFields[entry]) {
     const node = doc.querySelector(selector);
     if (!node || draft[field] == null) continue;
-    node.textContent = child ? draft[field][child] : draft[field];
+    const definition = editorialFieldFormat(entry, field);
+    if (definition) {
+      const container = richContainer(node);
+      const read = () => ({ value: draft[field], ranges: editor.formatting[locale][field] ?? [] });
+      const render = () => renderRichText(container, draft[field], editor.formatting[locale][field], definition);
+      editRich(container, { ...options, label, locale, definition, read, write({ text, ranges }) {
+        draft[field] = text;
+        setFormat(editor, locale, field, ranges);
+        render();
+        changed();
+      } });
+      render();
+      continue;
+    }
+    const current = child ? draft[field][child] : draft[field];
+    if (plain(node.textContent) !== current) node.textContent = current;
+    node.addEventListener('focus', () => selectField(node));
     editText(node, label, value => {
       if (child) draft[field][child] = value;
       else draft[field] = value;
