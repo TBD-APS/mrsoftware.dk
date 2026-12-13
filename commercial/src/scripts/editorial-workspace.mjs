@@ -1,6 +1,9 @@
 import { apiJson, ApiError, sessionFetch } from './api.mjs';
 import { el } from './sales/dom.mjs';
 import { inlineField, inlineInput } from './inline-field.mjs';
+import { bindRichTextShortcut, richTextDialog } from './editorial-rich-text.mjs';
+import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
 
 // The CMS page: every editable text of the public pages, shown on a picture of the
 // part of the page it belongs to. Changes are saved as drafts of the CMS entries.
@@ -48,6 +51,12 @@ const canHover = matchMedia('(hover: hover)').matches;
 
 const cms = (operation, body) => apiJson('/api/cms/v1/' + operation, { method: 'POST', body });
 const isAccessError = error => error.status === 401 || error.status === 403 && error.code === 'forbidden';
+const openRichText = richTextDialog(document.querySelector('#cms-rich-dialog'));
+const showChangeBriefs = mountChangeBriefs(cms, () => {
+  const page = config.pages.find(item => item.id === current.page);
+  return page && { page: page.id, pageTitle: page.title, sections: page.sections,
+    section: current.section?.id ?? null, sectionTitle: current.section?.title };
+});
 
 function showError(error) {
   const reason = {
@@ -81,6 +90,8 @@ function entryRecord(entry, record) {
   const result = {
     entry, kind, document: { scope: config.scope, entry }, version: record.version, draft: record.draft?.info.id ?? null,
     published: record.publishedRevision ?? null, values, defaults, media: structuredClone(record.draft?.media ?? {}), mediaChanges: {},
+    catalogue: record.page?.fields,
+    formatting: { da: {}, en: {}, ...structuredClone(record.formatting ?? {}) },
   };
   markSaved(result);
   return result;
@@ -98,24 +109,34 @@ function content(record) {
   }));
 }
 
-const signature = record => JSON.stringify([content(record), record.mediaChanges]);
+const formats = record => Object.fromEntries(Object.entries(record.formatting).flatMap(([locale, fields]) =>
+  Object.keys(fields).length ? [[locale, Object.fromEntries(Object.entries(fields).sort(([a], [b]) => a.localeCompare(b)))]] : []));
+const signature = record => JSON.stringify([content(record), record.mediaChanges, formats(record)]);
 // What was sent counts as saved. A text changed while the draft was saving stays unsaved.
 function markSaved(record, saved = signature(record)) {
   record.saved = saved;
-  record.savedContent = JSON.parse(saved)[0];
+  [record.savedContent, , record.savedFormatting] = JSON.parse(saved);
 }
 const isDirty = record => signature(record) !== record.saved;
 const valueOf = (record, locale, field) => record.values[locale].get(field) ?? record.defaults[locale].get(field) ?? '';
 const savedValueOf = (record, locale, field) => record.kind === 'fields'
   ? record.savedContent[locale].fields.find(item => item.id === field)?.text
   : getPath(record.savedContent[locale], field);
-const isChanged = (record, locale, field) => record.kind === 'fields'
+const formatOf = (record, locale, field) => record.formatting[locale][field] ?? [];
+const savedFormatOf = (record, locale, field) => record.savedFormatting[locale]?.[field] ?? [];
+const formatChanged = (record, locale, field) => JSON.stringify(formatOf(record, locale, field)) !== JSON.stringify(savedFormatOf(record, locale, field));
+const isChanged = (record, locale, field) => hasEditorialFormatting(formatOf(record, locale, field)) || (record.kind === 'fields'
   ? record.values[locale].has(field)
-  : plain(record.values[locale].get(field)) !== plain(record.defaults[locale].get(field));
+  : plain(record.values[locale].get(field)) !== plain(record.defaults[locale].get(field)));
+
+function setFormat(record, locale, field, ranges) {
+  if (hasEditorialFormatting(ranges)) record.formatting[locale][field] = ranges;
+  else delete record.formatting[locale][field];
+}
 
 function setValue(record, locale, field, text) {
   if (record.kind !== 'fields') { record.values[locale].set(field, text); return; }
-  if (!plain(text) || plain(text) === plain(record.defaults[locale].get(field))) record.values[locale].delete(field);
+  if (!plain(text) || plain(text) === plain(record.defaults[locale].get(field)) && !hasEditorialFormatting(formatOf(record, locale, field))) record.values[locale].delete(field);
   else record.values[locale].set(field, text);
 }
 
@@ -123,11 +144,13 @@ async function loadEntry(entry) {
   const document = { scope: config.scope, entry };
   const record = await cms('read', { document });
   let blocks = record.draft?.content;
+  let formatting = record.draft?.formatting;
   if (!blocks && record.publishedRevision) {
     const published = await cms('preview', { document, revision: record.publishedRevision });
     blocks = Object.fromEntries(published.locales.map(locale => [locale.locale, locale.proposed]));
+    formatting = published.formatting;
   }
-  entries.set(entry, entryRecord(entry, { ...record, content: blocks }));
+  entries.set(entry, entryRecord(entry, { ...record, content: blocks, formatting }));
 }
 
 function loadPage(page) {
@@ -158,7 +181,8 @@ function itemChanges(item) {
   }
   return {
     changed: Object.keys(locales).some(locale => isChanged(record, locale, item.field)),
-    unsaved: Object.keys(locales).some(locale => plain(record.values[locale].get(item.field)) !== plain(savedValueOf(record, locale, item.field))),
+    unsaved: Object.keys(locales).some(locale => formatChanged(record, locale, item.field) ||
+      plain(record.values[locale].get(item.field)) !== plain(savedValueOf(record, locale, item.field))),
   };
 }
 
@@ -187,6 +211,7 @@ function updateStates() {
       input.dispatchEvent(new CustomEvent('inline:saved', {
         detail: savedValueOf(record, locale, item.field) ?? record.defaults[locale].get(item.field) ?? '',
       }));
+      if (formatChanged(record, locale, item.field)) input.closest('.inline-field').dataset.dirty = 'true';
     }
     for (const button of box.querySelectorAll('.inline-save')) button.disabled = save.disabled;
   }
@@ -221,8 +246,8 @@ function renderMarks(section) {
       const target = fields.querySelector(`[data-item="${indexes[0]}"]`);
       target.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       // Focus the first visible control in reading order: a text's value, or a picture's
-      // choose button. Skip the info button beside a label and fields that are hidden.
-      const controls = target.querySelectorAll('input:not([type="file"]), textarea, button:not(.inline-info)');
+      // choose button. Skip the auxiliary tools beside the label and hidden fields.
+      const controls = target.querySelectorAll('input:not([type="file"]), textarea, button:not(.inline-info, .cms-rich-trigger)');
       [...controls].find(node => node.checkVisibility?.() ?? node.offsetParent !== null)?.focus({ preventScroll: true });
     });
     if (canHover) {
@@ -234,6 +259,7 @@ function renderMarks(section) {
 }
 
 function textField(record, item, locale, number) {
+  const rich = editorialFieldFormat(record.entry, item.field, record.catalogue?.[locale]);
   const multiline = item.multiline || item.limit > 200 && valueOf(record, locale, item.field).length > 70;
   const { field, input, cancel, save } = inlineField({
     id: `cms-text-${number}-${locale}`,
@@ -253,20 +279,38 @@ function textField(record, item, locale, number) {
   }
   input.readOnly = !canEdit;
   cancel.hidden = save.hidden = !canEdit;
+  const edit = (value, ranges) => {
+    setFormat(record, locale, item.field, ranges);
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { formatting: true } }));
+  };
+  if (canEdit && rich) {
+    const label = field.querySelector('label');
+    label.id = input.id + '-label';
+    const button = el('button', { type: 'button', className: 'cms-rich-trigger', 'aria-describedby': label.id,
+      'aria-haspopup': 'dialog', 'aria-controls': 'cms-rich-dialog' }, 'Rich text');
+    bindRichTextShortcut(button, () => {
+      if (busy) return;
+      openRichText({ value: plain(input.value), ranges: formatOf(record, locale, item.field), label: `${item.label} · ${locales[locale]}`,
+        locale, limit: item.limit, definition: rich, source: button, onApply: ({ text, ranges }) => edit(text, ranges) });
+    });
+    field.querySelector('.inline-label').append(button);
+    cancel.addEventListener('click', () => edit(input.value, savedFormatOf(record, locale, item.field)));
+  }
   const original = el('p', { className: 'cms-original' });
   const showOriginal = () => {
     const changed = isChanged(record, locale, item.field);
     original.replaceChildren(...(changed ? [
       el('span', {}, `Website text: “${record.defaults[locale].get(item.field) ?? ''}”`),
       canEdit ? el('button', { type: 'button', onClick: () => {
-        input.value = record.defaults[locale].get(item.field) ?? '';
-        input.dispatchEvent(new Event('input', { bubbles: true }));
+        edit(record.defaults[locale].get(item.field) ?? '', []);
         input.focus();
       } }, 'Use website text') : null,
     ] : []));
   };
-  input.addEventListener('input', () => {
+  input.addEventListener('input', event => {
     notice = null;
+    if (!event.detail?.formatting && plain(input.value) !== plain(valueOf(record, locale, item.field))) setFormat(record, locale, item.field, []);
     setValue(record, locale, item.field, input.value);
     showOriginal();
     updateStates();
@@ -353,7 +397,11 @@ function renderSection(page, section) {
   sectionTitle.textContent = section.title;
   back.href = '/backoffice/?page=' + encodeURIComponent(page.id);
   back.textContent = '← All parts of the ' + page.title.toLowerCase();
-  live.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(section.items[0].entry);
+  const draftItem = section.items.find(item => {
+    const record = entries.get(item.entry);
+    return record?.draft && record.draft !== record.published && itemChanges(item).changed;
+  });
+  live.href = '/backoffice/cms/live/?entry=' + encodeURIComponent((draftItem ?? section.items[0]).entry);
   const card = document.querySelector(`[data-section-card="${page.id}/${section.id}"] img`);
   shot.hidden = !card;
   if (card) {
@@ -491,20 +539,21 @@ form.addEventListener('submit', event => {
   const section = current.section;
   void run(async () => {
     for (const record of changed) {
-      const sent = { content: content(record), changes: structuredClone(record.mediaChanges) };
-      const next = JSON.stringify([sent.content, sent.changes]);
+      const sent = { content: content(record), changes: structuredClone(record.mediaChanges), formatting: formats(record) };
+      const next = JSON.stringify([sent.content, sent.changes, sent.formatting]);
       if (record.pendingContent !== next) Object.assign(record, { pendingContent: next, pendingKey: crypto.randomUUID() });
       const media = Object.fromEntries(Object.entries(sent.changes).map(([kind, change]) => [kind, change.value]));
       const result = await cms('draft', {
         document: record.document, expectedVersion: record.version, idempotencyKey: record.pendingKey, content: sent.content,
         ...(Object.keys(media).length ? { media } : {}),
+        ...(Object.keys(sent.formatting).length || Object.keys(record.savedFormatting).length ? { formatting: sent.formatting } : {}),
       });
       Object.assign(record.media, media);
       for (const [kind, change] of Object.entries(sent.changes)) {
         if (JSON.stringify(record.mediaChanges[kind]) === JSON.stringify(change)) delete record.mediaChanges[kind];
       }
       Object.assign(record, { version: result.version, draft: result.revision, published: result.publishedRevision, pendingContent: undefined });
-      markSaved(record, JSON.stringify([sent.content, {}]));
+      markSaved(record, JSON.stringify([sent.content, {}, sent.formatting]));
     }
     const stillEditing = section && current.page === page.id && current.section === section;
     if (stillEditing) renderSection(page, section);
@@ -527,6 +576,7 @@ await run(async () => {
   if (!editorial.backoffice) { status.textContent = 'CMS access is off. Check Feature flags for the current setting.'; return; }
   if (!editorial.permissions.includes('read')) { status.textContent = 'Your account does not have a CMS role.'; return; }
   canEdit = editorial.authoring && editorial.permissions.includes('edit');
+  showChangeBriefs(canEdit);
   canUpload = canEdit && editorial.media === true;
   save.hidden = !canEdit;
   available = true;

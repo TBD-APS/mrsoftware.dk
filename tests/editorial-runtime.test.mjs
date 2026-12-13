@@ -1,10 +1,96 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { editorialFormatTypes, formattedEditorialHtml, safeEditorialHref, validEditorialFormatting } from '../cms/editorial-formatting.mjs';
+import { escapeHtml } from '../js/linking.js';
 import { readHeroDom } from './helpers/editorial-hero-dom.mjs';
 import { startEditorialRuntime, backoffice, company, editorialDocument as document, baselineHero as baseline, withHeroHeading as withHeading, signedIn, subjects, editorialMcpClientId } from './helpers/editorial-runtime.mjs';
 
 async function startWorkers(t, options) { return startEditorialRuntime(t, options); }
+
+test('typed body blocks render through the safe mark and link allowlist', () => {
+  const text = 'Title First Second Read & learn & share';
+  const value = { version: 2, lines: [
+    { kind: 'heading', text: 'Title', marks: [], links: [] },
+    { kind: 'numbered', text: 'First', marks: [], links: [] },
+    { kind: 'numbered', text: 'Second', marks: [], links: [] },
+    { kind: 'paragraph', text: 'Read & learn & share', marks: [[7, 12, 'strong']], links: [[0, 20, '/contact/']] },
+  ] };
+  assert.equal(validEditorialFormatting(text, value), true);
+  assert.equal(validEditorialFormatting(text, value, editorialFormatTypes.description), false);
+  assert.equal(validEditorialFormatting('Wrong content', value), false);
+  assert.equal(formattedEditorialHtml(text, value, escapeHtml), '<h3>Title</h3><ol><li>First</li><li>Second</li></ol><p><a href="/contact/">Read &amp; <strong>learn</strong> &amp; share</a></p>');
+  for (const href of ['javascript:synthetic', 'data:text/plain,synthetic', '//wrong.test', '/\\wrong.test', 'https://name:password@wrong.test/', 'http://wrong.test']) {
+    assert.equal(safeEditorialHref(href), false, href);
+    const unsafe = structuredClone(value);
+    unsafe.lines[3].links[0][2] = href;
+    assert.equal(formattedEditorialHtml(text, unsafe, escapeHtml), 'Title First Second Read &amp; learn &amp; share');
+  }
+  assert.equal(safeEditorialHref('https://example.test/guide'), true);
+  assert.equal(safeEditorialHref('#guide'), true);
+  assert.equal(formattedEditorialHtml('Legacy', [[0, 6, 'em']], escapeHtml), '<em>Legacy</em>');
+});
+
+test('formatting and change briefs use private, separately scoped draft writes', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const authoring = workers.get('authoring');
+  const website = workers.get('reader-a');
+  const story = { ...document, entry: 'workslip-case' };
+  const post = (action, body, jwt = editor, headers = {}) => authoring.fetch(backoffice + '/api/cms/v1/' + action, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt), ...headers },
+    body: JSON.stringify(body),
+  });
+  const content = {
+    da: { kind: 'story', heading: 'Syntetisk kladde', body: 'Teksten på dansk' },
+    en: { kind: 'story', heading: 'Synthetic draft', body: 'This is draft copy' },
+  };
+  const args = { document: story, expectedVersion: null, idempotencyKey: 'formatted-example-1', content };
+  assert.equal((await post('draft', { ...args, formatting: { en: { heading: [[0, 4, 'strong']] } } })).status, 400);
+  assert.equal((await post('draft', { ...args, formatting: { en: { body: [[0, 4, 'a']] } } })).status, 400);
+  assert.equal((await post('draft', { ...args, formatting: { en: { body: [[0, 400, 'strong']] } } })).status, 400);
+  const formatting = { en: { body: [[0, 4, 'strong']] }, da: { body: [[0, 7, 'em']] } };
+  const first = await post('draft', { ...args, formatting });
+  assert.equal(first.status, 200);
+  const initial = await first.json();
+  const retry = await post('draft', { ...args, formatting: { da: formatting.da, en: formatting.en } });
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), initial);
+  assert.equal((await post('draft', { ...args, formatting: { en: { body: [[0, 4, 'em']] } } })).status, 409);
+  assert.deepEqual((await (await post('read', { document: story })).json()).draft.formatting, formatting);
+
+  const plainEdit = { ...content, da: { ...content.da, heading: 'Ny titel' } };
+  const edit = await post('draft', { ...args, expectedVersion: initial.version, idempotencyKey: 'formatted-example-2', content: plainEdit });
+  assert.equal(edit.status, 200);
+  assert.deepEqual((await (await post('read', { document: story })).json()).draft.formatting, formatting);
+  const edited = await edit.json();
+  const changedBody = { ...plainEdit, en: { ...plainEdit.en, body: 'Unformatted replacement' } };
+  const replace = await post('draft', { ...args, expectedVersion: edited.version, idempotencyKey: 'formatted-example-3', content: changedBody });
+  assert.equal(replace.status, 200);
+  const storyBeforeBrief = await (await post('read', { document: story })).json();
+  assert.deepEqual(storyBeforeBrief.draft.formatting, { da: formatting.da });
+
+  const brief = { id: '00000000-0000-4000-8000-000000000012', page: 'home', section: 'results', description: 'Private synthetic feature proposal.' };
+  assert.equal((await post('change-brief', brief, null)).status, 401);
+  assert.equal((await post('change-briefs', { page: 'home' }, await issueJwt('sales-only'))).status, 403);
+  assert.equal((await post('change-brief', brief, publisher)).status, 403);
+  assert.equal((await post('change-brief', brief, editor, { 'X-Fixture-Mode': 'draft-off' })).status, 403);
+  assert.equal((await post('change-brief', brief, editor, { 'X-Fixture-Origin': company })).status, 403);
+  assert.equal((await post('change-brief', { ...brief, section: 'no-such-section' })).status, 400);
+  assert.equal((await post('change-brief', { ...brief, organization: 'another-org' })).status, 400);
+  const saved = await post('change-brief', brief);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.headers.get('Cache-Control'), 'private, no-store');
+  const savedBrief = await saved.json();
+  assert.deepEqual(await (await post('change-brief', brief)).json(), savedBrief);
+  assert.equal((await post('change-brief', { ...brief, description: 'Changed' })).status, 409);
+  assert.equal((await post('change-brief', { ...brief, page: 'workslip', section: null })).status, 409);
+  assert.deepEqual(await (await post('change-briefs', { page: 'workslip' })).json(), { briefs: [] });
+  assert.deepEqual(await (await post('change-briefs', { page: 'home' }, publisher)).json(), { briefs: [savedBrief.brief] });
+  assert.equal((await post('read', { document: { scope: { ...document.scope, site: 'private-change-briefs' }, entry: 'change-briefs' } })).status, 403);
+  assert.deepEqual(await (await post('read', { document: story })).json(), storyBeforeBrief);
+  assert.doesNotMatch(await (await website.fetch(company + '/')).text(), /draft copy|Unformatted replacement|Private synthetic feature proposal/u);
+});
 
 test('MCP OAuth discovers and admits only the dedicated CMS resource and registered client', { timeout: 30000 }, async t => {
   const { workers, issueJwt, authy } = await startWorkers(t);

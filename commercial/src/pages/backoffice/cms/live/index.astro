@@ -2,6 +2,7 @@
 import { editorialScope } from '../../../../../../cms/editorial-home.mjs';
 import { liveFramePath } from '../../../../../../cms/editorial-live-preview.mjs';
 import { editorialPages, homePageEntry } from '../../../../../../cms/editorial-pages.mjs';
+import EditorialDialogs from '../../../../components/EditorialDialogs.astro';
 import '../../../../styles/backoffice.css';
 ---
 <!doctype html>
@@ -37,10 +38,12 @@ import '../../../../styles/backoffice.css';
       <p id="preview-status" role="status">Henter forhåndsvisning…</p>
       <button id="preview-edit" class="button secondary" type="button" hidden disabled>Redigér</button>
       <div id="preview-edit-actions" hidden>
+        <button id="preview-rich-text" class="button secondary" type="button" aria-haspopup="dialog" disabled>Rich text</button>
         <button id="preview-discard" class="button secondary" type="button">Annullér</button>
         <button id="preview-save" class="button primary" type="button" disabled>Gem kladde</button>
         <button id="preview-translate" class="button primary" type="button" hidden disabled>Oversæt og gem</button>
       </div>
+      <button id="cms-change-brief" class="button secondary" type="button" aria-haspopup="dialog" hidden>Beskriv en større ændring</button>
       <button id="preview-publish" class="button primary" type="button" hidden disabled>Udgiv</button>
     </header>
     <details id="preview-languages" class="preview-languages" hidden>
@@ -66,6 +69,7 @@ import '../../../../styles/backoffice.css';
         <button id="preview-confirm" class="button primary" type="button">Bekræft udgivelse</button>
       </div>
     </dialog>
+    <EditorialDialogs />
     <noscript><p>Slå JavaScript til for at åbne live preview.</p></noscript>
     <script>import '../../../../scripts/editorial-live-preview.mjs';</script>
   </body>
