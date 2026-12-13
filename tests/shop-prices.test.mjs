@@ -42,11 +42,13 @@ test('reads Workslip net prices and refuses a list that is not ex VAT', () => {
   assert.equal(readShopPrices(withTradey).has('tradey-custom'), false);
 });
 
-test('the pages do not hardcode a Workslip amount, and Tradey and Shippy stay out of the shop', async () => {
+test('the public Workslip links request a quote without exposing the private shop', async () => {
   for (const file of ['index.html', 'products/workslip/index.html', 'da/index.html', 'da/products/workslip/index.html']) {
     const html = await readFile(file, 'utf8');
     assert.doesNotMatch(html, /1\.896|1,896|1896|2\.370|2,370|2370/);
-    assert.match(html, /https:\/\/shop\.mrsoftware\.dk\/shop\/mr-software\/\?pakke=workslip-drift/);
+    assert.doesNotMatch(html, /shop\.mrsoftware\.dk|shop-prices\.js/);
+    const quote = file.startsWith('da/') ? '/da/contact/#book-demo-workslip' : '/contact/#book-demo-workslip';
+    assert.equal(html.split(quote).length - 1, file.endsWith('workslip/index.html') ? 3 : 2);
   }
   for (const file of ['products/tradey/index.html', 'products/shippy/index.html', 'da/products/tradey/index.html', 'da/products/shippy/index.html']) {
     const html = await readFile(file, 'utf8');
