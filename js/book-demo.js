@@ -23,17 +23,19 @@ function prepareShippyQuote() {
   // Consume the handoff once. Reload and Forward can reuse the generated summary
   // on this history entry without saving any of the visitor's form edits.
   const key = 'mr-software-shippy-quote';
+  const message = form.elements.message;
+  const valid = value => typeof value === 'string' && value.length > 0 && value.length <= message.maxLength;
   let quote = history.state?.shippyQuote;
   try {
     const incoming = sessionStorage.getItem(key);
     if (incoming !== null) {
+      // Discard invalid payloads so they cannot leak into subsequent walkthroughs.
+      quote = valid(incoming) ? incoming : null;
+      if (quote) history.replaceState({ ...history.state, shippyQuote: quote }, '');
       sessionStorage.removeItem(key);
-      quote = incoming;
-      history.replaceState({ ...history.state, shippyQuote: quote }, '');
     }
   } catch { /* Storage is optional for a walkthrough. */ }
-  const message = form.elements.message;
-  if (!quote || typeof quote !== 'string' || quote.length > message.maxLength) return;
+  if (!valid(quote)) return;
 
   const labels = [...document.querySelectorAll('#book-demo [data-label-quote]')].map(node => [node, node.textContent]);
   const rows = message.rows;

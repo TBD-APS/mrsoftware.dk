@@ -121,6 +121,7 @@ for (const locale of locales) {
         await expect(summary.locator('[data-build-monthly]')).toBeInViewport({ ratio: 1 });
         await expect(summary.locator('[data-build-once]')).toBeInViewport({ ratio: 1 });
       } else await expect(jump).toBeHidden();
+      await expect(summary.getByRole('link', { name: locale.quote })).toBeInViewport({ ratio: 1 });
 
       const checkSelection = async () => {
         await expect(summary.locator('[data-build-line] strong')).toHaveText([locale.pilot, 'Roady']);
@@ -168,6 +169,22 @@ for (const locale of locales) {
       await expect(builder.getByRole('link', { name: locale.quote })).toHaveAttribute('href', `/${locale.prefix}contact/#book-demo-shippy`);
     } finally { await context.close(); await app.close(); }
   });
+
+  test(`${locale.language}: a complete selection fits the editable enquiry message`, async ({ page, context }) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale.prefix;
+      await page.goto(base + 'products/shippy/#supply-chain-offer');
+      await page.locator('[data-build-toggle]').evaluateAll(buttons => buttons.forEach(button => button.click()));
+      const names = await page.locator('[data-build-line] strong').allTextContents();
+      await page.locator('[data-build-quote]').click();
+      const field = page.locator('#book-message');
+      const message = await field.inputValue();
+      for (const name of names) expect(message).toContain(name);
+      expect(message.length).toBeLessThanOrEqual(await field.evaluate(node => node.maxLength));
+    } finally { await app.close(); }
+  });
 }
 
 test('with storage blocked, keep the selection in history and offer a copy for the form', async ({ page, context }) => {
@@ -191,5 +208,39 @@ test('with storage blocked, keep the selection in history and offer a copy for t
     await expect(page.locator('#book-message')).toBeEditable();
     await page.goBack();
     await expect(page.locator('[data-build-once]')).toHaveText('DKK 95,000');
+  } finally { await app.close(); }
+});
+
+test('a recovered tab keeps removals and drops an interrupted quote before a walkthrough', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'products/shippy/#supply-chain-offer');
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (this !== sessionStorage) return set.call(this, key, value);
+        Storage.prototype.setItem = set;
+        throw new DOMException('Full', 'QuotaExceededError');
+      };
+    });
+    const pilot = page.locator('[data-build-card="pilot"] button');
+    await pilot.click();
+    await expect(page.locator('[data-build-copy]')).toBeVisible();
+    await pilot.click();
+    await page.reload();
+    await expect(page.locator('[data-build-once]')).toHaveText('DKK 0');
+    await expect(page.locator('[data-build-copy]')).toBeHidden();
+
+    await page.locator('[data-build-card="roady"] button').click();
+    await page.evaluate(() => {
+      sessionStorage.setItem('mr-software-shippy-quote', 'Old quote');
+      const link = document.querySelector('[data-build-quote]');
+      link.addEventListener('click', event => event.preventDefault(), { once: true });
+      link.dispatchEvent(new MouseEvent('click', { ctrlKey: true, cancelable: true }));
+    });
+    await page.locator('.hero-actions [data-link-to="contact-shippy"]').click();
+    await expect(page.locator('#book-message')).toHaveValue('');
   } finally { await app.close(); }
 });

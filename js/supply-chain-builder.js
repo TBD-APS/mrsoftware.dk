@@ -29,6 +29,7 @@
   }]));
   const selection = new Set();
   const selectionKey = 'mr-software-shippy-selection';
+  const quoteKey = 'mr-software-shippy-quote';
   let quote;
   let drag;
 
@@ -108,8 +109,10 @@
     if (!setSelected(id, add)) return;
     renderSelection(true);
     try {
+      sessionStorage.removeItem(quoteKey);
       if (selection.size) sessionStorage.setItem(selectionKey, JSON.stringify([...selection]));
       else sessionStorage.removeItem(selectionKey);
+      if (history.state?.shippyItems) history.replaceState({ ...history.state, shippyItems: null }, '');
     } catch { showCopy(); }
   }
 
@@ -141,10 +144,23 @@
 
   // Only the quote action hands the displayed selection to the form. Walkthroughs
   // share its destination, but should start with an empty message.
-  root.querySelector('[data-build-quote]').addEventListener('click', event => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const quoteLink = root.querySelector('[data-build-quote]');
+  let clearHandoff;
+  function handOffQuote(event) {
+    if (event.defaultPrevented) return;
+    const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
+    clearTimeout(clearHandoff);
     try {
-      sessionStorage.setItem('mr-software-shippy-quote', selection.size ? quote : '');
+      sessionStorage.removeItem(quoteKey);
+      if (!selection.size || event.altKey) return;
+      sessionStorage.setItem(quoteKey, quote);
+      // Some browsers copy the opener's tab storage for a new tab. Do not leave
+      // that handoff behind for the next ordinary walkthrough in this tab.
+      clearHandoff = setTimeout(() => {
+        if (newTab || event.defaultPrevented) {
+          try { sessionStorage.removeItem(quoteKey); } catch { /* Storage was disabled. */ }
+        }
+      }, 0);
     } catch {
       if (selection.size && copy.hidden) {
         event.preventDefault();
@@ -152,6 +168,10 @@
         copy.querySelector('textarea').focus();
       }
     }
+  }
+  quoteLink.addEventListener('click', handOffQuote);
+  quoteLink.addEventListener('auxclick', event => {
+    if (event.button === 1) handOffQuote(event);
   });
 
   for (const [id, item] of items) {

@@ -31,9 +31,12 @@ export function renderLinkSlots(source, graph, socialAccounts = []) {
     // Keep an individual CTA's markup and wording, and take its address from the catalogue.
     if (attributes['data-link-to'] !== undefined) {
       const place = graph.places.find(item => item.id === attributes['data-link-to']);
-      const href = node.sourceCodeLocation?.attrs?.href;
-      if (!place || !href) throw new Error(`Invalid link destination: ${attributes['data-link-to']}`);
-      updates.push({ start: href.startOffset, end: href.endOffset, html: `href="${escapeHtml(place.href)}"` });
+      if (!place || node.tagName !== 'a') throw new Error(`Invalid link destination: ${attributes['data-link-to']}`);
+      const { href, 'data-link-to': destination } = node.sourceCodeLocation.attrs;
+      const html = `href="${escapeHtml(place.href)}"`;
+      updates.push(href
+        ? { start: href.startOffset, end: href.endOffset, html }
+        : { start: destination.endOffset, end: destination.endOffset, html: ' ' + html });
     }
     if (attributes['data-social-links'] !== undefined) {
       const { startTag, endTag } = node.sourceCodeLocation ?? {};

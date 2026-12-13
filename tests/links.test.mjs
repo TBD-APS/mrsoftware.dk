@@ -30,6 +30,7 @@ test('prerendering updates nested link content while preserving the rest of the 
 test('a standalone CTA uses the catalogue address and keeps its label and styling', () => {
   const source = '<a class="button" data-link-to="contact-shippy" href="/contact/">Get a quote</a>';
   assert.equal(renderLinkSlots(source, graph), source.replace('/contact/', '/contact/#book-demo-shippy'));
+  assert.equal(renderLinkSlots(source.replace(' href="/contact/"', ''), graph), renderLinkSlots(source, graph));
   assert.throws(() => renderLinkSlots(source.replace('contact-shippy', 'missing'), graph), /Invalid link destination/);
 });
 
