@@ -136,6 +136,17 @@ GitHub records as targeting `main`. It verifies every member's repository,
 Rasmus's merger ID, ordered branch membership and merge-commit ancestry. Missing
 or inconsistent stack evidence is refused. See [GitHub's stack API](https://docs.github.com/en/rest/pulls/stacks).
 
+The Shared Backoffice release (`release-commercial-shared.yml`) admits stacks
+through the pinned Boney Delivery gate in `tools/release/boney`.
+`tests/commercial-release-admission.test.mjs` builds that pin and replays the
+GitHub evidence of stack #290. The complete stack Rasmus merged passes. A
+changed merger, repository, target branch, member order or commit ancestry is
+refused. The Boney Delivery admission workflow runs the replay when the pin, the
+profile or the replay changes. Unlike the website guard, Boney also admits the
+merged lower part of a stack whose upper PRs are still open. Until the
+`COMMERCIAL_SHARED_RELEASE_ENABLED` variable is `true`, the shared workflow only
+admits and builds; `deploy-commercial.yml` releases the Backoffice.
+
 Before merging the first release PR, configure the `mrsoftware-production`
 environment to allow only the `main` branch, and apply the reviewed main-branch
 protections. Put `CLOUDFLARE_API_TOKEN` and the numbered private snapshot parts
