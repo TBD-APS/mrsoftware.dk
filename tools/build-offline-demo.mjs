@@ -23,6 +23,7 @@ async function copy(src, dest) {
 const walk = (node, visit) => { visit(node); for (const child of node.childNodes ?? []) walk(child, visit); };
 function prepareOfflinePage(html, route) {
   const page = parse(html);
+  const drop = [];
   walk(page, node => {
     if (node.attrs?.some(attr => attr.name === 'data-scenario')) node.attrs.push({ name: 'inert', value: '' });
     if (node.tagName !== 'a') return;
@@ -34,10 +35,11 @@ function prepareOfflinePage(html, route) {
       href.value = '/';
       node.childNodes = [{ nodeName: '#text', value: 'Offline library', parentNode: node }];
     } else if (node.parentNode?.tagName === 'footer' && /^https?:/.test(href.value)) {
-      node.attrs = node.attrs.filter(a => a !== href);
-      node.childNodes = [];
+      // Drop the whole link rather than leaving an empty, unlabeled anchor behind.
+      drop.push(node);
     }
   });
+  for (const node of drop) node.parentNode.childNodes = node.parentNode.childNodes.filter(child => child !== node);
   const result = serialize(page);
   if (!result.includes('<main')) throw Error('Expected demo shell at ' + route);
   return result;
