@@ -146,3 +146,28 @@ test('the release still checks Rasmus merged main, then skips only the tests a P
   assert.match(deploy, /run: npm run build:locales\n/);
   assert.doesNotMatch(deploy, /steps\.reuse|actions: read/);
 });
+
+// Evaluates a concurrency expression the way GitHub does for these operands:
+// && and || return an operand, == and != compare strings.
+const concurrency = (source, key, github) => {
+  const expression = source.match(new RegExp(`^ {2}${key}: \\$\\{\\{ (.+) \\}\\}$`, 'm'))[1];
+  const format = (text, ...values) => text.replace(/\{(\d+)\}/g, (_, index) => String(values[index]));
+  return new Function('github', 'format', `return ${expression};`)(github, format);
+};
+
+test('a newer first attempt cancels the older one on a PR and on main, never a re-run', () => {
+  const source = workflow('ux-gate.yml');
+  const pr = attempt => ({ event_name: 'pull_request', run_attempt: attempt, run_id: 70, event: { pull_request: { number: 5 } } });
+  const main = attempt => ({ event_name: 'push', run_attempt: attempt, run_id: 71, event: {} });
+  const cases = [
+    [pr('1'), 'ci-ux-gate-pr-5', true],
+    [main('1'), 'ci-ux-gate-main', true],
+    [pr('2'), 'ci-ux-gate-run-70', false],
+    [main('2'), 'ci-ux-gate-run-71', false],
+  ];
+  for (const [github, group, cancel] of cases) {
+    assert.equal(concurrency(source, 'group', github), group);
+    assert.equal(concurrency(source, 'cancel-in-progress', github), cancel);
+  }
+  assert.match(source, /^on:\n {2}pull_request:\n {2}push:\n {4}branches: \[main\]\n/m, 'Only PRs and main share these groups');
+});

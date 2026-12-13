@@ -230,8 +230,8 @@ commercial release refuses a revision that is no longer `main`, so the older run
 could not lead to a release. A re-run keeps its own group, so a new push never
 cancels it. On a PR, a new push cancels the older first attempt as before.
 
-The shared release waits up to 37 minutes for the `ux-gate.yml` run of its
-commit: the gate's 35-minute limit plus time in the queue. Change both numbers
+The shared release waits up to 45 minutes for the `ux-gate.yml` run of its
+commit: the gate's 35-minute limit plus 10 minutes in the queue. Change both numbers
 together; `tests/shared-commercial-delivery.test.mjs` fails when the release
 would give up before the gate can finish.
 

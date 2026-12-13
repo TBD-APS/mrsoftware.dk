@@ -17,7 +17,8 @@ jobs:
   prepare:
     if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Boney build, up to 45 minutes of CI wait, admission, npm ci, asset build and upload.
+    timeout-minutes: 75
     outputs:
       asset_sha256: ${{ steps.bundle.outputs.sha256 }}
       asset_id: ${{ steps.artifact.outputs.artifact-id }}
@@ -40,7 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          deadline=$((SECONDS + 1320))
+          # The gate may run for 35 minutes (ux-gate.yml timeout-minutes) after up to 10 minutes in the queue.
+          deadline=$((SECONDS + 2700))
           while :; do
             current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
             [[ "$current" == "$GITHUB_SHA" ]] || { echo 'RELEASE_SOURCE_STALE' >&2; exit 1; }
