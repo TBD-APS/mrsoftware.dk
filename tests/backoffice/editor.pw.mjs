@@ -64,7 +64,7 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     const saveLabel = labelField.getByRole('button', { name: 'Save', exact: true });
     const previewTitle = page.locator('.link-editor-preview a[href="/stories/the-job/"] .related-link-title');
     const longLabel = 'x'.repeat(80);
-    await expect(label).toHaveAttribute('placeholder', '-');
+    await expect(label).toHaveAttribute('placeholder', 'The job');
     await expect(label).toHaveCSS('border-top-width', '0px');
     await label.click();
     await expect(label).toBeFocused();
@@ -108,24 +108,40 @@ test('a page link is added, saved, and still there after reload', async ({ page 
     await label.fill('Another change');
     await labelField.getByRole('button', { name: 'Cancel' }).click();
     await expect(label).toHaveValue('Read the field story');
+    // Clearing the words returns the link to the page title and drops the stored label.
+    await label.fill('');
+    await label.press('Enter');
+    await expect(previewTitle).toHaveText('The job');
+    await expect(label).toHaveValue('');
+    // Words typed and then clicked away from are kept.
+    await label.fill('Read the field story');
+    await page.getByRole('searchbox', { name: 'Find a page' }).click();
+    await expect(previewTitle).toHaveText('Read the field story');
+    await expect(label).toHaveValue('Read the field story');
+    await expect(label).not.toBeFocused();
+    // Cancel is not a click away: it reverts instead of keeping the typed words.
+    await label.fill('Typed and cancelled');
+    await labelField.getByRole('button', { name: 'Cancel' }).click();
+    await expect(label).toHaveValue('Read the field story');
+    await expect(previewTitle).toHaveText('Read the field story');
     const pending = JSON.parse(await readFile(join(root, 'data/links.json'), 'utf8'));
     expect(pending.links['the-offer'].find(link => link.id === 'to:the-job').label).toBeUndefined();
     await page.getByRole('searchbox', { name: 'Find a page' }).fill('Roadmap');
     await page.getByRole('button', { name: 'Add Roadmap', exact: true }).click();
     await expect(page.getByText('Added Roadmap.')).toBeVisible();
-    // Saving the catalogue leaves an uncommitted edit in the field only.
+    // Clicking Save links leaves the field, so the typed words are kept and saved with the catalogue.
     await label.fill('Still editing');
     await page.getByRole('button', { name: 'Save links' }).click();
     await expect(page.getByText('Saved. Publish the site for readers to see these links.')).toBeVisible();
     await expect(label).toHaveValue('Still editing');
     await label.press('Escape');
-    await expect(label).toHaveValue('Read the field story');
+    await expect(label).toHaveValue('Still editing');
     await page.reload();
     await expect(page.locator('.link-editor-preview').getByRole('link', { name: /Roadmap/ })).toHaveAttribute('href', '/roadmap/');
     const saved = JSON.parse(await readFile(join(root, 'data/links.json'), 'utf8'));
     assertHas(saved, 'the-offer', 'roadmap');
-    expect(saved.links['the-offer'].find(link => link.id === 'to:the-job').label).toBe('Read the field story');
-    await expect(label).toHaveValue('Read the field story');
+    expect(saved.links['the-offer'].find(link => link.id === 'to:the-job').label).toBe('Still editing');
+    await expect(label).toHaveValue('Still editing');
     expect(saved.sitemapPages).toEqual(JSON.parse(original.toString()).sitemapPages);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     if (info.project.name === 'phone') {
