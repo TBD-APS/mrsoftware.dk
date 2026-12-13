@@ -64,22 +64,31 @@ Every MCP write and every publisher API operation takes two requests. Submit the
 
 ### ChatGPT and Codex sign-in
 
-1. Register a dedicated managed public client in Authy with the exact callback
-   shown by the connector. Apply the Authy resource setting for this client
-   with `https://backoffice.mrsoftware.dk/mcp/cms` as its value, then verify
-   Authy's `/.well-known/oauth-authorization-server` discovery. [Authy configuration](https://github.com/TBD-APS/authy/blob/main/docs/identity-platform.md#oauth-for-a-protected-mcp-resource)
-2. Set `CMS_MCP_AUTHY_CLIENT_ID` in the protected commercial release environment
-   and use the approved **update** release. The connector uses the predefined
-   client ID, the MCP URL above and token authentication method `none`.
+1. Enable the [managed ChatGPT client in Authy](https://github.com/TBD-APS/authy/blob/main/docs/identity-platform.md#chatgpt-and-the-website-cms).
+   The exact resource is `https://backoffice.mrsoftware.dk/mcp/cms`. Check
+   the editor's application access and Backoffice role.
+2. In **Release owner-merged commercial app** choose **update** and
+   **cms_mcp_mode → chatgpt**. The protected release verifies the issuer,
+   registered public ID, resource, exact redirect and issuer identification
+   before staging the Worker. Subsequent releases preserve the profile when
+   all serving versions agree. The public website has no connector setting.
 3. Expect an anonymous MCP call to return `401` with a `resource_metadata`
-   challenge. Complete sign-in with an approved editor and run `cms_v1_read`.
+   challenge. Create a fresh OAuth connection in ChatGPT with the exact
+   resource URL above and dynamic client registration. Leave scopes empty.
+   The discovered authorization and registration URLs must belong to
+   `authy.mrsoftware.dk`. An older Cloudflare connection can retain its original
+   issuer even after a reconnect.
+4. Complete sign-in with an approved editor and run `cms_v1_read`.
    The signed token must name the exact MCP URL in `aud` and the configured ID
    in `client_id`. The Worker checks both claims, current Authy access and the
    existing CMS role. Browser sign-in continues through the Backoffice client.
 
-When this setting is active, clients calling `/mcp/cms` use the resource-bound
-Bearer token. To revert to the previous client configuration, remove the
-setting through the approved commercial update.
+To remove the built-in profile, select **cms_mcp_mode → disable** on an
+approved update. Verify that discovery is off before withdrawing the Authy
+setting. Separately registered public clients still use the protected
+`CMS_MCP_AUTHY_CLIENT_ID` variable, an exact registered callback, PKCE S256
+and token authentication method `none`. A conflicting protected setting
+stops the ChatGPT rollout. Changing that setting requires its own review.
 
 ## Live preview in Backoffice
 

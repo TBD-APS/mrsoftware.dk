@@ -6,6 +6,7 @@ import { SALES_VOICE_PILOT_MAX_MS } from '../commercial/server/sales-voice-contr
 import { parseVoiceBudgetPolicy } from '@mr-software/voice/server';
 import { customerReaderFields, customerReaderSettings } from '../commercial/server/customer-modules.mjs';
 import { configureEditorialRelease } from './editorial-release-config.mjs';
+import { editorialMcpClientSetting, editorialMcpPath } from '../cms/editorial-mcp.mjs';
 import { platformCmsBindings, platformCmsSettings } from '../cms/platform-cms.mjs';
 
 export const commercialWorker = 'mrsoftware-commercial';
@@ -17,6 +18,35 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const tables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 const isMediaBinding = name => ['YOUTUBE_MEDIA', 'ELEVEN_CREATIVE_API_KEY'].includes(name);
 const isVoiceBinding = name => name === 'SALES_ASSISTANT_ACTIONS_ENABLED' || name.startsWith('SALES_VOICE_');
+// Public workforce profile pinned in Authy.Core/CmsChatGpt.cs. Discovery only
+// verifies this choice. It cannot select a client on behalf of the owner.
+const chatGptClient = '3964e196-8c8c-438b-894f-fa73c6d2da69';
+
+function cmsConnector(env, serving) {
+  const mode = env.COMMERCIAL_CMS_MCP_MODE || 'preserve';
+  const configured = env[editorialMcpClientSetting];
+  if (!['preserve', 'chatgpt', 'disable'].includes(mode) || (mode !== 'preserve' && env.COMMERCIAL_RELEASE_MODE !== 'update'))
+    throw Error('Choose a supported CMS connector mode on a reviewed update');
+  const clients = serving.map(bindings => {
+    const matches = bindings.filter(binding => binding.name === editorialMcpClientSetting);
+    if (!matches.length) return null;
+    if (matches.length !== 1 || matches[0].type !== 'plain_text' || !UUID.test(matches[0].text))
+      throw Error('Cannot verify the serving CMS connector');
+    return matches[0].text;
+  });
+  if (new Set(clients).size > 1) throw Error('Serving versions disagree on the CMS connector');
+  const live = clients[0];
+  if (mode === 'disable') {
+    if (configured || (live && live !== chatGptClient)) throw Error('Cannot disable a separately configured CMS connector');
+    return '';
+  }
+  if (mode === 'chatgpt' || live === chatGptClient || configured === chatGptClient) {
+    if ((configured && configured !== chatGptClient) || (live && live !== chatGptClient))
+      throw Error('ChatGPT would conflict with a separately configured CMS connector');
+    return chatGptClient;
+  }
+  return configured;
+}
 
 export function commercialSettings(env) {
   const customerReader = customerReaderSettings(env);
@@ -86,7 +116,7 @@ export async function cloudflareRead(env, endpoint, { request = fetch, query, mi
 
 // Backoffice trusts exactly one issuer. Its published discovery must name it and offer
 // the authorization-code flow with PKCE before a release depends on it.
-export async function verifyAuthyIssuer(request = fetch, { oauth = false } = {}) {
+export async function verifyAuthyIssuer(request = fetch, { oauth = false, clientId } = {}) {
   let discovery;
   try {
     const metadata = oauth ? 'oauth-authorization-server' : 'openid-configuration';
@@ -98,6 +128,15 @@ export async function verifyAuthyIssuer(request = fetch, { oauth = false } = {})
     throw Error(oauth ? 'Authy MCP OAuth metadata is unavailable or does not match the Backoffice contract' : 'Authy sign-in is unavailable or does not match the backoffice contract');
   }
   if (oauth && !discovery.token_endpoint_auth_methods_supported?.includes('none')) throw Error('Authy must accept a public MCP OAuth client');
+  if (oauth && clientId === chatGptClient) {
+    const profile = discovery.mrsoftware_cms_client;
+    if (discovery.authorization_response_iss_parameter_supported !== true ||
+        discovery.registration_endpoint !== `${authyIssuer}/oauth/register/cms-chatgpt` ||
+        profile?.client_id !== chatGptClient || profile.resource !== `https://backoffice.mrsoftware.dk${editorialMcpPath}` ||
+        profile.redirect_uri !== 'https://chatgpt.com/connector_platform_oauth_redirect') {
+      throw Error('Authy did not confirm the reviewed ChatGPT CMS connector');
+    }
+  }
 }
 
 export async function readCommercialDeployments(env, request = fetch) {
@@ -131,15 +170,13 @@ export async function commercialPreflight(env = process.env, { request = fetch }
   }
   const schema = await read(`${base}/d1/database/${settings.databaseId}/query`, { query: `SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN (${requiredTables.map(name => `'${name}'`).join(', ')})` });
   if (!Array.isArray(schema) || schema.length !== 1 || schema[0].success !== true || !Array.isArray(schema[0].results) || requiredTables.some(name => !schema[0].results.some(row => row.name === name))) throw Error('Apply the approved sales migrations (commercial/migrations) before releasing');
-  await Promise.all([
-    verifyAuthyIssuer(request),
-    ...(env.CMS_MCP_AUTHY_CLIENT_ID ? [verifyAuthyIssuer(request, { oauth: true })] : []),
-  ]);
+  await verifyAuthyIssuer(request);
   const existing = await read(`${base}/workers/scripts/${commercialWorker}/settings`, { missingWorker: true });
   const initial = env.COMMERCIAL_RELEASE_MODE === 'initial';
   if (initial && existing) throw Error('The commercial Worker already exists; inspect the collision before changing release mode');
   if (initial && env.CMS_BACKOFFICE_ENABLED === 'true') throw Error('Enable CMS through the versioned update of the existing commercial Worker');
   let previous = null;
+  let serving = [];
   if (!initial) {
     if (existing?.bindings?.some(binding => binding.name === 'PLATFORM_CMS_ENABLED' && binding.text === 'true') && !settings.platformMode)
       throw Error('The update would remove Platform CMS; disable the pilot explicitly or preserve its exact configuration');
@@ -151,28 +188,29 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     const checkMedia = settings.mediaMode === 'base-only';
     const preserveVoice = settings.voiceMode === 'preserve';
     const preservePlatform = !settings.platformMode;
-    if (checkMedia || preserveVoice || preservePlatform) {
-      const active = previous.versions.filter(version => version.percentage > 0);
-      const servingBindings = (await Promise.all(active.map(async ({ version_id: versionId }) => {
-        const version = await read(`${base}/workers/scripts/${commercialWorker}/versions/${versionId}`);
-        if (version.id !== versionId || !Array.isArray(version.resources?.bindings) ||
-            !version.resources.bindings.every(binding => typeof binding?.name === 'string' && binding.name.length > 0)) {
-          const scope = checkMedia ? 'media' : preserveVoice ? 'sales voice' : 'Platform CMS';
-          throw Error(`Cannot verify ${scope} bindings for the serving commercial version`);
-        }
-        return version.resources.bindings;
-      }))).flat();
-      if (preservePlatform && servingBindings.some(binding => binding.name === 'PLATFORM_CMS_ENABLED' && binding.text !== 'false')) {
-        throw Error('The update would remove Platform CMS from a serving commercial version; disable the pilot explicitly or preserve its exact configuration');
+    const active = previous.versions.filter(version => version.percentage > 0);
+    serving = await Promise.all(active.map(async ({ version_id: versionId }) => {
+      const version = await read(`${base}/workers/scripts/${commercialWorker}/versions/${versionId}`);
+      if (version.id !== versionId || !Array.isArray(version.resources?.bindings) ||
+          !version.resources.bindings.every(binding => typeof binding?.name === 'string' && binding.name.length > 0)) {
+        const scope = checkMedia ? 'media' : preserveVoice ? 'sales voice' : preservePlatform ? 'Platform CMS' : 'CMS connector';
+        throw Error(`Cannot verify ${scope} bindings for the serving commercial version`);
       }
-      if (checkMedia && servingBindings.some(({ name }) => isMediaBinding(name))) {
-        throw Error('The update would remove existing YouTube media bindings; use a configured media release');
-      }
-      if (preserveVoice && servingBindings.some(({ name }) => isVoiceBinding(name))) {
-        throw Error('The update would remove sales voice bindings from a serving commercial version. Choose voice_mode=configured to verify the pilot again or voice_mode=disable to remove it explicitly.');
-      }
+      return version.resources.bindings;
+    }));
+    const servingBindings = serving.flat();
+    if (preservePlatform && servingBindings.some(binding => binding.name === 'PLATFORM_CMS_ENABLED' && binding.text !== 'false')) {
+      throw Error('The update would remove Platform CMS from a serving commercial version; disable the pilot explicitly or preserve its exact configuration');
+    }
+    if (checkMedia && servingBindings.some(({ name }) => isMediaBinding(name))) {
+      throw Error('The update would remove existing YouTube media bindings; use a configured media release');
+    }
+    if (preserveVoice && servingBindings.some(({ name }) => isVoiceBinding(name))) {
+      throw Error('The update would remove sales voice bindings from a serving commercial version. Choose voice_mode=configured to verify the pilot again or voice_mode=disable to remove it explicitly.');
     }
   }
+  const mcpClient = cmsConnector(env, serving);
+  if (mcpClient) await verifyAuthyIssuer(request, { oauth: true, clientId: mcpClient });
   config.account_id = commercialAccount;
   config.d1_databases[0].database_id = settings.databaseId;
   config.vars = { DEMO_HOST: 'demos.mrsoftware.dk', BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', AUTHY_CLIENT_ID: settings.clientId, BACKOFFICE_PEOPLE: settings.people };
@@ -190,7 +228,7 @@ export async function commercialPreflight(env = process.env, { request = fetch }
     config.vars = { ...config.vars, ...settings.voiceVars };
     config.durable_objects = { bindings: [{ name: 'SALES_VOICE_BUDGET', class_name: 'SalesVoiceBudget', script_name: salesVoiceLedgerWorker }] };
   }
-  await configureEditorialRelease(config, env, { request, currentBindings: existing?.bindings });
+  await configureEditorialRelease(config, env, { request, currentBindings: existing?.bindings, mcpClient });
   return { config, initial, previous };
 }
 

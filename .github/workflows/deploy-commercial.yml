@@ -20,6 +20,11 @@ on:
         default: preserve
         type: choice
         options: [preserve, configured, disable]
+      cms_mcp_mode:
+        description: Preserve the CMS connector, enable the reviewed ChatGPT profile, or disable that profile
+        default: preserve
+        type: choice
+        options: [preserve, chatgpt, disable]
       provision_voice_ledger:
         description: First deployment only; create the isolated sales voice ledger
         type: boolean
@@ -170,6 +175,7 @@ jobs:
           COMMERCIAL_YOUTUBE_MEDIA_BUCKET: ${{ vars.COMMERCIAL_YOUTUBE_MEDIA_BUCKET }}
           COMMERCIAL_MEDIA_MODE: ${{ inputs.media_mode }}
           COMMERCIAL_VOICE_MODE: ${{ inputs.voice_mode }}
+          COMMERCIAL_CMS_MCP_MODE: ${{ inputs.cms_mcp_mode }}
           EDITORIAL_CMS_D1_DATABASE_ID: ${{ vars.EDITORIAL_CMS_D1_DATABASE_ID }}
           EDITORIAL_CMS_MEDIA_BUCKET: ${{ vars.EDITORIAL_CMS_MEDIA_BUCKET }}
           CMS_BACKOFFICE_ENABLED: ${{ vars.CMS_BACKOFFICE_ENABLED }}
