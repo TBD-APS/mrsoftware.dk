@@ -456,8 +456,8 @@ test('Workslip opens with its step-by-step: six steps on site, the office review
   try {
     await prepareContext(context, app.base);
     await page.goto(publicBase(app.base) + 'products/workslip/');
-    // The first section after the hero is the step-by-step.
-    await expect(page.locator('main > section').nth(1).locator('.flowmap')).toHaveCount(1);
+    // Prices sit between the hero and the step-by-step.
+    await expect(page.locator('#prices + section .flowmap')).toHaveCount(1);
     const flow = page.locator('.flowmap');
     await expect(flow.locator('.flow-group h3')).toHaveText(['The job is recorded in six steps', 'The office reviews the same record', 'Documentation and overview']);
     // The Danish names are Workslip's own: JOB_STEPS and JOB_STATUS_LABELS in the Workslip front end.

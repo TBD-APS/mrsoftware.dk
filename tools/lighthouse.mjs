@@ -78,6 +78,9 @@ const describe = report => report.error
 async function measure(base, label, page, formFactor) {
   const args = [fileURLToPath(new URL('../node_modules/lighthouse/cli/index.js', import.meta.url)), base + page,
     '--quiet', '--output=json', '--output-path=stdout', '--chrome-flags=--headless --no-sandbox',
+    // The shop host is behind access until it is public. Blocking it keeps a
+    // failed price read out of the console audit. The page shows no price.
+    '--blocked-url-patterns=*shop.mrsoftware.dk*',
     '--only-categories=' + Object.keys(budgets).join(',')];
   if (formFactor === 'desktop') args.push('--preset=desktop');
   let measured;

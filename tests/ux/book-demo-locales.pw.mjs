@@ -146,7 +146,7 @@ for (const language of ['en', 'da']) {
       await expect(screenshot).toHaveJSProperty('complete', true);
       expect(await screenshot.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
       expect(await proof.evaluate(section => section.nextElementSibling.id)).toBe('solutions');
-      await proof.getByRole('link').click();
+      await proof.locator('.text-link a').click();
       await expect(page).toHaveURL(base + 'stories/the-job/');
 
       for (const address of ['#book-demo', '?product=unknown#book-demo', '#book-demo-tradey']) {

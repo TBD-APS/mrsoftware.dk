@@ -16,6 +16,12 @@ export async function prepareContext(context, base, { signedIn = true, tagChoice
     if (url.hostname === 'www.googletagmanager.com' && url.pathname === '/gtm.js' && url.searchParams.get('id') === 'GTM-NXM5QX56') {
       return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: '' });
     }
+    // The price script asks the shop. Answer with an empty list here so the
+    // request is not aborted into a console error. A test that needs prices
+    // registers its own page route, which wins over this one.
+    if (url.hostname === 'shop.mrsoftware.dk' && url.pathname === '/api/shop/mr-software/prices') {
+      return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: '{}' });
+    }
     if (['dashboard.mrsoftware.dk', 'mrsoftware.dk'].includes(url.hostname) && url.port === port) {
       // A late request (e.g. the favicon) can still be in flight when a test closes its server.
       const response = await context.request.get(`http://127.0.0.1:${port}${url.pathname}${url.search}`, { maxRedirects: 0, headers: { 'x-test-host': url.hostname, 'x-test-access': signedIn ? 'allow' : 'deny' } }).catch(() => null);
