@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 32 4822 563" role="img" aria-label="MR Software">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 0 4822 600" role="img" aria-label="MR Software">
   <defs>
-    <mask id="mr-ring" maskUnits="userSpaceOnUse" x="70" y="32" width="4822" height="563"><rect x="70" y="32" width="4822" height="563" fill="#fff"/><circle cx="668" cy="110" r="100" fill="#000"/></mask>
+    <mask id="mr-ring" maskUnits="userSpaceOnUse" x="70" y="0" width="4822" height="600"><rect x="70" y="0" width="4822" height="600" fill="#fff"/><circle cx="668" cy="110" r="100" fill="#000"/></mask>
   </defs>
   <g fill="#ffffff">
     <g mask="url(#mr-ring)">
