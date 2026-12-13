@@ -44,3 +44,14 @@ test('the shared release uses exact main CI and preserves the disabled cutover a
   assert.match(source, /needs: \[prepare, website-ready\]/);
   assert(source.indexOf('website-release-proof.mjs >') < source.indexOf('az login'), 'Website proof must precede broker authentication');
 });
+
+test('the shared release waits as long as the Dashboard UX gate may run on main', async () => {
+  const gate = await readFile(new URL('../.github/workflows/ux-gate.yml', import.meta.url), 'utf8');
+  const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
+  const minutes = text => Number(text.match(/^ {4}timeout-minutes: (\d+)$/m)[1]);
+  const gateSeconds = minutes(gate.split('  ux-gate:\n')[1]) * 60;
+  const waitSeconds = Number(source.match(/deadline=\$\(\(SECONDS \+ (\d+)\)\)/)[1]);
+  const prepareSeconds = minutes(source.split('  prepare:\n')[1]) * 60;
+  assert(waitSeconds >= gateSeconds + 120, 'The release must outwait the gate and two minutes in the queue');
+  assert(prepareSeconds >= waitSeconds + 10 * 60, 'The prepare job needs ten minutes to set up, admit and build after the wait');
+});
