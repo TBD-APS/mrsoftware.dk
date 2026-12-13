@@ -306,6 +306,37 @@ test('Mobile navigation opens, closes, and returns focus', async ({ page, contex
   }
 });
 
+test('The Danish homepage heading stays inside its column on phones and beside the map', async ({ page, context }, testInfo) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    const phone = testInfo.project.name === 'phone';
+    await page.setViewportSize({ width: phone ? 320 : 1024, height: phone ? 844 : 900 });
+    await page.goto(publicBase(app.base) + 'da/');
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of phone ? [320, 375, 390] : [1024, 861, 1440]) {
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      const heading = await page.locator('#hero-heading').evaluate(node => {
+        const word = node.querySelector('em');
+        const title = node.getBoundingClientRect();
+        const map = node.closest('.hero-grid').querySelector('.hero-media').getBoundingClientRect();
+        return {
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          overhang: word.getBoundingClientRect().right - title.right,
+          gapRight: map.left - title.right, gapBelow: map.top - title.bottom,
+          mapWidth: map.width,
+          lines: word.getClientRects().length,
+        };
+      });
+      expect(heading.overflow, `${width}px has no horizontal scroll`).toBe(0);
+      expect(heading.overhang, `${width}px keeps the gutter clear`).toBeLessThanOrEqual(1);
+      expect(heading.lines, `${width}px keeps the last word intact`).toBe(1);
+      expect(heading.mapWidth).toBeGreaterThan(0);
+      expect(phone ? heading.gapBelow : heading.gapRight, `${width}px leaves space before the map`).toBeGreaterThan(0);
+    }
+  } finally { await app.close(); }
+});
+
 test('Homepage stays usable across the required viewport matrix', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'matrix runs once');
   const app = await startSite();
