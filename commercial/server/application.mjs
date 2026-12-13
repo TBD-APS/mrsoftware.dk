@@ -5,7 +5,7 @@ import { inspectYouTubeVideo, youtubeRoute } from './youtube.mjs';
 import { AuthyUnavailable, authyAdapter, identitySettings, signedInPerson } from './identity.mjs';
 import { authPrefix, handleAuthRoute, noAccessPage, signInRedirect, wantsSignInPage } from './authy-session.mjs';
 import { createStore } from './store.mjs';
-import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateTodayQuery } from './validation.mjs';
+import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateShopOrder, validateTodayQuery } from './validation.mjs';
 import { cvrClientFromEnv } from './cvr.mjs';
 import { firecrawlClientFromEnv } from './firecrawl.mjs';
 import { runWebsiteCheck } from './website-check.mjs';
@@ -57,6 +57,21 @@ function allowCompanyEnquiry(request, response) {
   try { path = decodeURIComponent(new URL(request.url).pathname); } catch { return response; }
   return path === '/api/enquiries' && request.method === 'POST' && request.headers.get('Origin') === companyOrigin
     ? companyEnquiryCors(response) : response;
+}
+
+const shopQuoteSecretPattern = /^[A-Za-z0-9_-]{16,200}$/;
+const shopQuoteConfigured = env => typeof env.SHOP_QUOTE_SECRET === 'string' && shopQuoteSecretPattern.test(env.SHOP_QUOTE_SECRET);
+
+async function shopQuoteAuthorized(request, secret) {
+  const provided = request.headers.get('X-Shop-Quote-Secret');
+  if (typeof provided !== 'string' || !shopQuoteSecretPattern.test(provided)) return false;
+  const digest = value => crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  const [actual, expected] = await Promise.all([digest(provided), digest(secret)]);
+  const left = new Uint8Array(actual);
+  const right = new Uint8Array(expected);
+  let diff = 0;
+  for (let index = 0; index < left.length; index += 1) diff |= left[index] ^ right[index];
+  return diff === 0;
 }
 
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -398,6 +413,20 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
           if (kind === 'opportunities') return json({ item: await store().createOpportunity(validateOpportunity(input), actor) }, 201);
           const quote = await store().createQuote(validateQuote(input), actor);
           return json({ item: quote.item }, quote.created ? 201 : 200);
+        }
+
+        // The shop calls this after a paid order. It is not a backoffice route:
+        // Shoppy cannot pass Cloudflare Access, and the private host does not serve it.
+        if (path === '/api/shop/quotes') {
+          if (!onDemoHost) notFound();
+          if (request.method !== 'POST') methodNotAllowed();
+          if (!shopQuoteConfigured(env)) throw new HttpError(503, 'The shop quote is not connected yet.');
+          if (!(await shopQuoteAuthorized(request, env.SHOP_QUOTE_SECRET))) throw new HttpError(401, 'The shop quote request was not recognized.');
+          const contentType = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+          if (contentType !== 'application/json') throw new HttpError(400, 'Use a JSON request.');
+          const order = validateShopOrder(await readJson(request));
+          const saved = await createStore(env.DB).createShopOrder(order, clock());
+          return json({ quoteId: saved.quoteId, created: saved.created }, saved.created ? 201 : 200);
         }
 
         if (/^\/api(?:\/|$)/i.test(path)) notFound();

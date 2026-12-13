@@ -349,5 +349,90 @@ export function createStore(db) {
     return check;
   }
 
-  return { catalog, state, today, get, createCustomer, createOpportunity, setAssistantFollowUp, update, updateCatalog, createQuote, createEnquiry, customersByCvr, recordLeadSearch, saveLead, exportRows, recordExport, reserveCredits, addCredits, creditsUsed, websiteChecks, saveWebsiteCheck };
+  // A paid shop order drafts one setup quote. The same payment session can be sent again.
+  // A different body for that session is refused. The setup amount stays empty.
+  async function createShopOrder(input, now = new Date()) {
+    const fingerprint = await digest(JSON.stringify([input.cvr, input.companyName, input.email, input.packageId]));
+    const readSession = () => db.prepare('SELECT fingerprint, quote_id FROM sales_shop_orders WHERE session_id = ?').bind(input.sessionId);
+    const replay = row => {
+      if (row.fingerprint !== fingerprint) throw new HttpError(409, 'This payment was already saved with different details.');
+      return { created: false, quoteId: row.quote_id };
+    };
+    const existing = await readSession().first();
+    if (existing) return replay(existing);
+
+    const current = await catalog();
+    const pkg = current.packages.find(item => item.id === input.packageId && item.product === 'workslip' && Number.isSafeInteger(item.monthlyMinor));
+    if (!pkg) throw new HttpError(400, 'Select an available Workslip package.');
+
+    const stamp = now.toISOString();
+    const validOn = new Date(now.getTime());
+    validOn.setUTCDate(validOn.getUTCDate() + 30);
+    const validUntil = validOn.toISOString().slice(0, 10);
+    const actor = { type: 'shop-payment' };
+    const found = parseRow(await db.prepare("SELECT document FROM sales_customers WHERE json_extract(document, '$.cvr') = ? ORDER BY created_at ASC, id ASC LIMIT 1").bind(input.cvr).first());
+    const statements = [];
+    let customerId;
+    if (!found) {
+      const customer = record({ name: input.companyName, cvr: input.cvr, contacts: [{ name: '', email: input.email, phone: '' }], notes: '' }, stamp);
+      customerId = customer.id;
+      const ownsCustomer = 'WHERE EXISTS (SELECT 1 FROM sales_customers WHERE id = ?)';
+      statements.push(insertCustomer(db, customer, "WHERE NOT EXISTS (SELECT 1 FROM sales_customers WHERE json_extract(document, '$.cvr') = ?)", [input.cvr]));
+      statements.push(insertEvent(db, event(actor, 'customer', customer.id, 'created', stamp), ownsCustomer, [customer.id]));
+    } else {
+      customerId = found.id;
+      const contacts = Array.isArray(found.contacts) ? found.contacts : [];
+      const known = contacts.some(contact => typeof contact?.email === 'string' && contact.email.toLowerCase() === input.email);
+      if (!known) {
+        const next = [...contacts, { name: '', email: input.email, phone: '' }];
+        statements.push(db.prepare(`UPDATE sales_customers SET revision = revision + 1, updated_at = ?1,
+          document = json_set(document, '$.contacts', json(?2), '$.revision', revision + 1, '$.updatedAt', ?1)
+          WHERE id = ?3 AND json_extract(document, '$.cvr') = ?4`).bind(stamp, JSON.stringify(next), customerId, input.cvr));
+        statements.push(insertEvent(db, event(actor, 'customer', customerId, 'updated', stamp), 'WHERE changes() = 1'));
+      }
+    }
+
+    const opportunity = record({ customerId, title: `Workslip ${pkg.name} setup`.slice(0, 200), product: 'workslip', stage: 'quote', nextFollowUp: null, notes: '' }, stamp);
+    const customerReady = 'WHERE EXISTS (SELECT 1 FROM sales_customers WHERE id = ? AND json_extract(document, \'$.cvr\') = ?)';
+    statements.push(insertOpportunity(db, opportunity, customerReady, [customerId, input.cvr]));
+    statements.push(insertEvent(db, event(actor, 'opportunity', opportunity.id, 'created', stamp), 'WHERE EXISTS (SELECT 1 FROM sales_opportunities WHERE id = ?)', [opportunity.id]));
+
+    const quote = record({ customerId, opportunityId: opportunity.id, packageId: input.packageId, monthlyMinor: null, setupMinor: null, validUntil, notes: '', currency: 'DKK', status: 'draft', snapshot: null }, stamp);
+    statements.push(db.prepare(`WITH current_catalog AS (SELECT coalesce((SELECT document FROM sales_catalog WHERE id = 'catalog'), ?) AS document),
+      selected_package AS (
+        SELECT p.value AS document, c.document AS catalog
+        FROM current_catalog c, json_each(c.document, '$.packages') p
+        WHERE json_extract(p.value, '$.id') = ?
+          AND json_extract(p.value, '$.product') = 'workslip'
+          AND json_extract(p.value, '$.monthlyMinor') IS NOT NULL
+          AND CAST(json_extract(p.value, '$.monthlyMinor') AS INTEGER) = json_extract(p.value, '$.monthlyMinor')
+      )
+      INSERT INTO sales_quotes (id, customer_id, opportunity_id, revision, created_at, updated_at, document)
+      SELECT ?, c.id, ?, 1, ?, ?, json_set(?, '$.monthlyMinor', json_extract(p.document, '$.monthlyMinor'), '$.snapshot',
+        json_object('customer', json(c.document), 'package', json(p.document), 'catalogRevision', json_extract(p.catalog, '$.revision')))
+      FROM sales_customers c CROSS JOIN selected_package p
+      WHERE c.id = ? AND json_extract(c.document, '$.cvr') = ?
+        AND EXISTS (SELECT 1 FROM sales_opportunities o WHERE o.id = ? AND o.customer_id = c.id)
+      RETURNING document`).bind(initialJson, input.packageId, quote.id, opportunity.id, quote.createdAt, quote.updatedAt, JSON.stringify(quote), customerId, input.cvr, opportunity.id));
+    statements.push(insertEvent(db, event(actor, 'quote', quote.id, 'created', stamp), 'WHERE EXISTS (SELECT 1 FROM sales_quotes WHERE id = ?)', [quote.id]));
+    statements.push(db.prepare(`INSERT INTO sales_shop_orders (session_id, fingerprint, quote_id, created_at)
+      SELECT ?, ?, id, ? FROM sales_quotes WHERE id = ?`).bind(input.sessionId, fingerprint, stamp, quote.id));
+    statements.push(readSession());
+
+    let results;
+    try {
+      results = await db.batch(statements);
+    } catch {
+      const raced = await readSession().first();
+      if (raced) return replay(raced);
+      throw new HttpError(503, 'The setup quote could not be saved. Please try again later.');
+    }
+    const saved = results.at(-1).results[0];
+    if (saved?.quote_id === quote.id) return { created: true, quoteId: quote.id };
+    const raced = await readSession().first();
+    if (raced) return replay(raced);
+    throw new HttpError(503, 'The setup quote could not be saved. Please try again later.');
+  }
+
+  return { catalog, state, today, get, createCustomer, createOpportunity, setAssistantFollowUp, update, updateCatalog, createQuote, createEnquiry, createShopOrder, customersByCvr, recordLeadSearch, saveLead, exportRows, recordExport, reserveCredits, addCredits, creditsUsed, websiteChecks, saveWebsiteCheck };
 }
