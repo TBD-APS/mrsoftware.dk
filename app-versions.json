@@ -1,18 +1,21 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-12T06:54:52Z",
+  "checkedAt": "2026-12-13T06:44:26Z",
   "apps": {
     "authy": {
       "status": "released",
-      "version": "1.1.1",
-      "publishedAt": "2026-12-11T09:15:12Z"
+      "version": "1.3.1",
+      "publishedAt": "2026-12-13T02:16:54Z"
     },
     "boney": {
       "status": "released",
-      "version": "1.4.2",
-      "publishedAt": "2026-12-10T16:51:23Z"
+      "version": "1.6.0",
+      "publishedAt": "2026-12-12T19:36:25Z"
     },
     "donor-trust-network": {
+      "status": "unreleased"
+    },
+    "drawy": {
       "status": "unreleased"
     },
     "filey": {
@@ -26,7 +29,13 @@
       "version": "0.1.1",
       "publishedAt": "2026-12-04T12:27:50Z"
     },
+    "mappy": {
+      "status": "unreleased"
+    },
     "platform": {
+      "status": "unavailable"
+    },
+    "platformy": {
       "status": "unreleased"
     },
     "producey": {
@@ -34,8 +43,8 @@
     },
     "roady": {
       "status": "released",
-      "version": "1.7.11",
-      "publishedAt": "2026-12-10T21:46:23Z"
+      "version": "1.7.14",
+      "publishedAt": "2026-12-13T02:54:08Z"
     },
     "saley": {
       "status": "unreleased"
@@ -61,8 +70,8 @@
     },
     "website": {
       "status": "released",
-      "version": "1.28.1",
-      "publishedAt": "2026-12-11T12:02:50Z"
+      "version": "1.33.6",
+      "publishedAt": "2026-12-13T05:26:00Z"
     },
     "workslip": {
       "status": "unreleased"
@@ -73,6 +82,36 @@
   },
   "history": {
     "authy": [
+      {
+        "version": "1.3.1",
+        "publishedAt": "2026-12-13T02:16:54Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.3.0",
+        "publishedAt": "2026-12-13T01:16:04Z",
+        "notes": {
+          "da": [
+            "Organisationer kan oprette deres egen Authy-udsteder til login.",
+            "ChatGPT kan forbinde til det administrerede CMS via Authy."
+          ],
+          "en": [
+            "Organizations can set up their own Authy sign-in issuer.",
+            "ChatGPT can connect to the managed CMS through Authy."
+          ]
+        }
+      },
+      {
+        "version": "1.2.0",
+        "publishedAt": "2026-12-12T12:22:26Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.1.1",
         "publishedAt": "2026-12-11T09:15:12Z",
@@ -137,6 +176,30 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.6.0",
+        "publishedAt": "2026-12-12T19:36:25Z",
+        "notes": {
+          "da": [
+            "Boney kan levere notifikationer inde i apps via en fælles funktion."
+          ],
+          "en": [
+            "Boney adds shared delivery for in-app notifications."
+          ]
+        }
+      },
+      {
+        "version": "1.5.0",
+        "publishedAt": "2026-12-12T10:59:42Z",
+        "notes": {
+          "da": [
+            "Boney understøtter en disponentrolle i organisationer."
+          ],
+          "en": [
+            "Boney supports a dispatcher role within organizations."
+          ]
+        }
+      },
       {
         "version": "1.4.2",
         "publishedAt": "2026-12-10T16:51:23Z",
@@ -263,6 +326,38 @@
       }
     ],
     "roady": [
+      {
+        "version": "1.7.14",
+        "publishedAt": "2026-12-13T02:54:08Z",
+        "notes": {
+          "da": [
+            "MR Softwares ikon vises på hvid baggrund i Roady."
+          ],
+          "en": [
+            "The MR Software icon appears on a white background in Roady."
+          ]
+        }
+      },
+      {
+        "version": "1.7.13",
+        "publishedAt": "2026-12-12T22:29:09Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.12",
+        "publishedAt": "2026-12-12T19:45:07Z",
+        "notes": {
+          "da": [
+            "Rettede login i Roadys browserudgave."
+          ],
+          "en": [
+            "Fixed sign-in in Roady's browser app."
+          ]
+        }
+      },
       {
         "version": "1.7.11",
         "publishedAt": "2026-12-10T21:46:23Z",
@@ -699,6 +794,210 @@
       }
     ],
     "website": [
+      {
+        "version": "1.33.6",
+        "publishedAt": "2026-12-13T05:26:00Z",
+        "notes": {
+          "da": [
+            "Webstedet viser prisen på Workslip."
+          ],
+          "en": [
+            "The website shows the price of Workslip."
+          ]
+        }
+      },
+      {
+        "version": "1.33.5",
+        "publishedAt": "2026-12-13T04:03:36Z",
+        "notes": {
+          "da": [
+            "Valg i Shippy bevares i tilbud og bruges til at forudvælge indholdet i en gennemgang.",
+            "En betalt Workslip-måned kan danne grundlag for et tilbud på opsætning."
+          ],
+          "en": [
+            "Shippy selections carry over to quotes and preselect what to cover in a walkthrough.",
+            "A paid Workslip month can be used to draft a setup quote."
+          ]
+        }
+      },
+      {
+        "version": "1.33.4",
+        "publishedAt": "2026-12-13T02:57:38Z",
+        "notes": {
+          "da": [
+            "Billedvisningen i CMS'et viser ændringer i den engelske tekst."
+          ],
+          "en": [
+            "The CMS visual preview shows changes to the English text."
+          ]
+        }
+      },
+      {
+        "version": "1.33.3",
+        "publishedAt": "2026-12-13T02:23:56Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.33.2",
+        "publishedAt": "2026-12-13T02:01:13Z",
+        "notes": {
+          "da": [
+            "Redaktører kan ændre billedbeskrivelser og linktekster direkte på siden.",
+            "Redaktører kan gemme og gennemgå tosprogede kladder til forsiden."
+          ],
+          "en": [
+            "Editors can update image descriptions and link labels in place.",
+            "Editors can save and review bilingual homepage drafts."
+          ]
+        }
+      },
+      {
+        "version": "1.33.1",
+        "publishedAt": "2026-12-13T01:06:31Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.33.0",
+        "publishedAt": "2026-12-13T00:56:48Z",
+        "notes": {
+          "da": [
+            "CMS'et understøtter formateret tekst og private beskrivelser af ændringer.",
+            "Demosiden linker til demoer, der kan installeres til offlinebrug.",
+            "Fly- og skibssporingen forbliver korrekt, når kortet opdateres.",
+            "Den danske overskrift får plads ved siden af kortet på forsiden."
+          ],
+          "en": [
+            "The CMS supports formatted text and private change briefs.",
+            "The demo page links to demos that can be installed for offline use.",
+            "Flight and vessel tracking stays accurate when the map refreshes.",
+            "The Danish homepage heading fits beside the map."
+          ]
+        }
+      },
+      {
+        "version": "1.32.2",
+        "publishedAt": "2026-12-12T23:14:28Z",
+        "notes": {
+          "da": [
+            "Redaktører kan redigere alle felter direkte i Backoffice.",
+            "Redaktører kan oprette oversættelseskladder til valgte sprog og stadig redigere originalen."
+          ],
+          "en": [
+            "Editors can edit every Backoffice field in place.",
+            "Editors can create translation drafts for selected languages while continuing to edit the original."
+          ]
+        }
+      },
+      {
+        "version": "1.32.1",
+        "publishedAt": "2026-12-12T22:23:10Z",
+        "notes": {
+          "da": [
+            "Publicering af en CMS-version kan genoptages efter en afbrydelse."
+          ],
+          "en": [
+            "Publishing a CMS snapshot can recover after an interruption."
+          ]
+        }
+      },
+      {
+        "version": "1.32.0",
+        "publishedAt": "2026-12-12T21:54:14Z",
+        "notes": {
+          "da": [
+            "Webstedet har fået et offentligt eksempel på Storagey.",
+            "Et nyt trafikatlas viser fly- og skibssporing.",
+            "Backoffice viser hver del af webstedet som et billede."
+          ],
+          "en": [
+            "The website adds a public Storagey example.",
+            "A new traffic atlas shows flight and vessel tracking.",
+            "Backoffice shows each part of the website as an image."
+          ]
+        }
+      },
+      {
+        "version": "1.31.0",
+        "publishedAt": "2026-12-12T20:36:39Z",
+        "notes": {
+          "da": [
+            "Statussiden viser kundehændelser, der er gennemgået til offentliggørelse.",
+            "Besøgende kan sammensætte en forsyningskædeløsning og se vejledende priser.",
+            "CMS'et kræver den seneste kladde, når en redaktør publicerer."
+          ],
+          "en": [
+            "The status page shows customer incidents that have been reviewed for publication.",
+            "Visitors can configure a supply chain solution and see indicative prices.",
+            "The CMS requires the latest draft when an editor publishes."
+          ]
+        }
+      },
+      {
+        "version": "1.30.1",
+        "publishedAt": "2026-12-12T18:50:36Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.30.0",
+        "publishedAt": "2026-12-12T15:04:05Z",
+        "notes": {
+          "da": [
+            "Kortene i forsidens kontroltårn er opdateret.",
+            "Links på demoens driftssider vises med den tilsigtede styling."
+          ],
+          "en": [
+            "The homepage control tower has updated maps.",
+            "Links on the operations demo pages display with the intended styling."
+          ]
+        }
+      },
+      {
+        "version": "1.29.2",
+        "publishedAt": "2026-12-12T14:12:08Z",
+        "notes": {
+          "da": [
+            "Webstedets links til Platform er opdateret."
+          ],
+          "en": [
+            "The website's links to Platform have been updated."
+          ]
+        }
+      },
+      {
+        "version": "1.29.1",
+        "publishedAt": "2026-12-12T13:08:51Z",
+        "notes": {
+          "da": [
+            "Webstedet gendanner den rigtige rulleposition ved navigation til en sektion."
+          ],
+          "en": [
+            "The website restores the correct scroll position when navigating to a section."
+          ]
+        }
+      },
+      {
+        "version": "1.29.0",
+        "publishedAt": "2026-12-12T12:05:21Z",
+        "notes": {
+          "da": [
+            "Besøgende kan prøve demoen af et globalt driftscenter.",
+            "Login via Authy virker igen for CMS-integrationen."
+          ],
+          "en": [
+            "Visitors can try the global operations command center demo.",
+            "Sign-in through Authy works again for the CMS integration."
+          ]
+        }
+      },
       {
         "version": "1.28.1",
         "publishedAt": "2026-12-11T12:02:50Z",
