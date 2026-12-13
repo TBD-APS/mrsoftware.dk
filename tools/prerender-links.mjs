@@ -28,6 +28,13 @@ export function renderLinkSlots(source, graph, socialAccounts = []) {
   const updates = [];
   function visit(node) {
     const attributes = Object.fromEntries((node.attrs ?? []).map(({ name, value }) => [name, value]));
+    // Keep an individual CTA's markup and wording, and take its address from the catalogue.
+    if (attributes['data-link-to'] !== undefined) {
+      const place = graph.places.find(item => item.id === attributes['data-link-to']);
+      const href = node.sourceCodeLocation?.attrs?.href;
+      if (!place || !href) throw new Error(`Invalid link destination: ${attributes['data-link-to']}`);
+      updates.push({ start: href.startOffset, end: href.endOffset, html: `href="${escapeHtml(place.href)}"` });
+    }
     if (attributes['data-social-links'] !== undefined) {
       const { startTag, endTag } = node.sourceCodeLocation ?? {};
       if (!startTag || !endTag) throw new Error('Social link slot needs a closing tag');

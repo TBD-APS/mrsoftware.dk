@@ -78,7 +78,77 @@ for (const locale of locales) {
       await summary.getByRole('link', { name: locale.quote }).click();
       await expect(page).toHaveURL(base + 'contact/#book-demo-shippy');
       await expect(page.locator('#book-product')).toHaveValue('shippy');
-      await expect(page.locator('#book-message')).toHaveValue('');
+      const request = await page.locator('#book-message').inputValue();
+      expect(request).toContain('Shippy');
+      expect(request).toContain('Producey');
+      expect(request).toContain(locale.interest);
+      expect(request).toContain('Mahad');
+      expect(request).not.toContain('Rasmus');
+      expect(request).not.toContain(locale.pilot);
+    } finally { await app.close(); }
+  });
+
+  test(`${locale.language}: keep the pilot and Roady through a quote, Back and reload`, async ({ page, context }, testInfo) => {
+    const app = await startSite();
+    try {
+      await prepareContext(context, app.base);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + locale.prefix;
+      const address = base + 'products/shippy/#supply-chain-offer';
+      const phone = testInfo.project.name === 'phone';
+      await page.goto(address);
+      const catalogue = page.locator('[data-build-catalogue]');
+      const summary = page.locator('[data-build-summary]');
+      const jump = catalogue.getByRole('link', { name: /price summary|prisoversigt/i });
+      const toggle = async (id, count) => {
+        const button = catalogue.locator(`[data-build-card="${id}"] button`);
+        if (phone) {
+          await button.tap();
+          await expect(jump).toBeInViewport({ ratio: 1 });
+          await expect(catalogue.locator('[data-build-count]')).toHaveText(String(count));
+          expect((await jump.boundingBox()).height).toBeGreaterThanOrEqual(44);
+          await button.tap({ trial: true });
+        } else await button.click();
+      };
+      await toggle('pilot', 1);
+      await toggle('roady', 2);
+      await toggle('roady', 1);
+      await toggle('roady', 2);
+      if (phone) {
+        await testInfo.attach('Roady selected', { body: await page.screenshot(), contentType: 'image/png' });
+        await jump.tap();
+        await expect(summary.getByRole('heading')).toBeInViewport();
+        await expect(summary.locator('[data-build-monthly]')).toBeInViewport({ ratio: 1 });
+        await expect(summary.locator('[data-build-once]')).toBeInViewport({ ratio: 1 });
+      } else await expect(jump).toBeHidden();
+
+      const checkSelection = async () => {
+        await expect(summary.locator('[data-build-line] strong')).toHaveText([locale.pilot, 'Roady']);
+        await expect(summary.locator('[data-build-line="roady"]')).toContainText(locale.excluded);
+        await expect(summary.locator('[data-build-once]')).toHaveText(locale.once);
+        await expect(summary.locator('[data-build-monthly]')).toHaveText(locale.monthly);
+      };
+      await checkSelection();
+      await summary.getByRole('link', { name: locale.quote }).click();
+      await expect(page).toHaveURL(base + 'contact/#book-demo-shippy');
+      await expect(page.locator('#book-product')).toHaveValue('shippy');
+      const message = page.locator('#book-message');
+      await expect(message).toBeEditable();
+      const request = (await message.inputValue()).replaceAll('\u00a0', ' ');
+      expect(request).toContain(locale.pilot);
+      expect(request).toContain(`Roady — ${locale.excluded}`);
+      expect(request).toContain(locale.once);
+      expect(request).toContain(locale.monthly);
+      await page.reload();
+      await expect(message).toHaveValue(/Roady/);
+      await page.goBack();
+      await checkSelection();
+      await page.reload();
+      await checkSelection();
+      await summary.locator('[data-build-line="pilot"] button').click();
+      await page.reload();
+      await expect(summary.locator('[data-build-line] strong')).toHaveText(['Roady']);
+      await expect(summary.locator('[data-build-once]')).toHaveText(locale.zero);
     } finally { await app.close(); }
   });
 
@@ -99,3 +169,27 @@ for (const locale of locales) {
     } finally { await context.close(); await app.close(); }
   });
 }
+
+test('with storage blocked, keep the selection in history and offer a copy for the form', async ({ page, context }) => {
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base);
+    await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', {
+      get() { throw new DOMException('Storage blocked', 'SecurityError'); },
+    }));
+    await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'products/shippy/#supply-chain-offer');
+    await page.locator('[data-build-card="pilot"] button').click();
+    const jump = page.locator('.builder-jump a');
+    if (await jump.isVisible()) await jump.tap();
+    await page.reload();
+    await expect(page.locator('[data-build-once]')).toHaveText('DKK 95,000');
+    const copy = page.locator('[data-build-copy] textarea');
+    await expect(copy).toBeVisible();
+    await expect(copy).toHaveValue(/Shippy to Roady pilot/);
+    await page.locator('[data-build-quote]').click();
+    await expect(page.locator('#book-product')).toHaveValue('shippy');
+    await expect(page.locator('#book-message')).toBeEditable();
+    await page.goBack();
+    await expect(page.locator('[data-build-once]')).toHaveText('DKK 95,000');
+  } finally { await app.close(); }
+});

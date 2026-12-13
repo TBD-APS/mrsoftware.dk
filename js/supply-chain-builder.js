@@ -7,6 +7,8 @@
   const noSpecialist = root.querySelector('[data-build-no-specialist]');
   const monthlyOutput = root.querySelector('[data-build-monthly]');
   const onceOutput = root.querySelector('[data-build-once]');
+  const count = root.querySelector('[data-build-count]');
+  const copy = root.querySelector('[data-build-copy]');
   const announcement = root.querySelector('[data-build-announcement]');
   const label = selector => root.querySelector(selector).textContent.trim();
   const addLabel = label('[data-build-add]');
@@ -26,6 +28,8 @@
     interest: card.hasAttribute('data-interest'),
   }]));
   const selection = new Set();
+  const selectionKey = 'mr-software-shippy-selection';
+  let quote;
   let drag;
 
   function renderSelection(announce) {
@@ -33,6 +37,7 @@
     let once = 0;
     let specialist = false;
     const rows = [];
+    const choices = [];
 
     for (const [id, item] of items) {
       const selected = selection.has(id);
@@ -45,6 +50,7 @@
       monthly += item.monthly;
       once += item.once;
       specialist ||= item.group === 'specialist';
+      choices.push(`• ${item.name}${item.interest ? ' · ' + interestLabel : ''} — ${item.price}`);
       const row = document.createElement('li');
       row.dataset.buildLine = id;
       row.draggable = true;
@@ -70,6 +76,7 @@
     }
 
     lines.replaceChildren(...rows);
+    count.textContent = String(selection.size);
     lines.hidden = rows.length === 0;
     empty.hidden = rows.length > 0;
     noSpecialist.hidden = specialist;
@@ -77,19 +84,75 @@
     const onceText = money.format(once);
     monthlyOutput.textContent = monthlyText;
     onceOutput.textContent = onceText;
-    if (announce) announcement.textContent = `${label('[data-monthly-label]')}. ${label('[data-from]')} ${monthlyText}. ${label('[data-once-label]')}. ${onceText}.`;
+    const totals = [
+      `${label('[data-monthly-label]')} · ${label('[data-from]')} ${monthlyText}`,
+      `${label('[data-once-label]')} · ${onceText}`,
+    ];
+    if (announce) announcement.textContent = `${count.parentElement.textContent.trim()}. ${totals.join('. ')}.`;
+    quote = [label('[data-build-quote-label]'), ...choices, '', ...totals].join('\n');
+    copy.hidden = true;
   }
 
-  function changeSelection(id, add) {
+  function setSelected(id, add) {
     const item = items.get(id);
-    if (!item || selection.has(id) === add) return;
+    if (!item || selection.has(id) === add) return false;
     if (add && item.group) {
       for (const chosen of selection) if (items.get(chosen).group === item.group) selection.delete(chosen);
     }
     if (add) selection.add(id);
     else selection.delete(id);
-    renderSelection(true);
+    return true;
   }
+
+  function changeSelection(id, add) {
+    if (!setSelected(id, add)) return;
+    renderSelection(true);
+    try {
+      if (selection.size) sessionStorage.setItem(selectionKey, JSON.stringify([...selection]));
+      else sessionStorage.removeItem(selectionKey);
+    } catch { showCopy(); }
+  }
+
+  function rememberInHistory() {
+    history.replaceState({ ...history.state, shippyItems: [...selection] }, '');
+  }
+
+  function showCopy() {
+    rememberInHistory();
+    copy.hidden = !selection.size;
+    copy.querySelector('textarea').value = quote;
+  }
+
+  // The summary shortcut creates a separate history entry with no state.
+  window.addEventListener('hashchange', () => {
+    if (!copy.hidden) rememberInHistory();
+  });
+
+  // Restore only known IDs. Names, exclusive groups and prices come from this page's catalogue.
+  function restoreSelection() {
+    let ids = history.state?.shippyItems;
+    try { ids ??= JSON.parse(sessionStorage.getItem(selectionKey) ?? '[]'); }
+    catch { ids = []; }
+    selection.clear();
+    if (Array.isArray(ids)) for (const id of ids) setSelected(id, true);
+    renderSelection(false);
+    if (history.state?.shippyItems) showCopy();
+  }
+
+  // Only the quote action hands the displayed selection to the form. Walkthroughs
+  // share its destination, but should start with an empty message.
+  root.querySelector('[data-build-quote]').addEventListener('click', event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    try {
+      sessionStorage.setItem('mr-software-shippy-quote', selection.size ? quote : '');
+    } catch {
+      if (selection.size && copy.hidden) {
+        event.preventDefault();
+        showCopy();
+        copy.querySelector('textarea').focus();
+      }
+    }
+  });
 
   for (const [id, item] of items) {
     item.card.draggable = true;
@@ -135,6 +198,9 @@
   }
   root.addEventListener('dragend', clearDrag);
 
-  renderSelection(false);
+  restoreSelection();
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) restoreSelection();
+  });
   for (const element of root.querySelectorAll('[data-build-dynamic]')) element.hidden = false;
 })();

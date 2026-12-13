@@ -19,9 +19,47 @@ function newRequestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+function prepareShippyQuote() {
+  // Consume the handoff once. Reload and Forward can reuse the generated summary
+  // on this history entry without saving any of the visitor's form edits.
+  const key = 'mr-software-shippy-quote';
+  let quote = history.state?.shippyQuote;
+  try {
+    const incoming = sessionStorage.getItem(key);
+    if (incoming !== null) {
+      sessionStorage.removeItem(key);
+      quote = incoming;
+      history.replaceState({ ...history.state, shippyQuote: quote }, '');
+    }
+  } catch { /* Storage is optional for a walkthrough. */ }
+  const message = form.elements.message;
+  if (!quote || typeof quote !== 'string' || quote.length > message.maxLength) return;
+
+  const labels = [...document.querySelectorAll('#book-demo [data-label-quote]')].map(node => [node, node.textContent]);
+  const rows = message.rows;
+  let active = false;
+  let otherMessage = quote;
+  function showQuote(enabled) {
+    if (active === enabled) return;
+    active = enabled;
+    for (const [node, original] of labels) node.textContent = active ? node.dataset.labelQuote : original;
+    message.rows = active ? 10 : rows;
+    [message.value, otherMessage] = [otherMessage, message.value];
+  }
+  const updateProduct = () => showQuote(form.elements.product.value === 'shippy');
+  updateProduct();
+  form.elements.product.addEventListener('change', updateProduct);
+  form.addEventListener('reset', () => {
+    form.elements.product.removeEventListener('change', updateProduct);
+    showQuote(false);
+    history.replaceState({ ...history.state, shippyQuote: null }, '');
+  }, { once: true });
+}
+
 if (form && result) {
   const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1];
   if (product) form.elements.product.value = product;
+  if (product === 'shippy') prepareShippyQuote();
 
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.
