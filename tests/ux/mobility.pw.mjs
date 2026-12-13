@@ -20,7 +20,7 @@ async function stubMapTiles(page, base) {
   });
 }
 
-test('the mobility map switches views, isolates source failures and locates supported observations', async ({ context, page }) => {
+test('the mobility map switches views, isolates source failures and locates supported observations', async ({ context, page, hasTouch }) => {
   const app = await startSite();
   try {
     await prepareContext(context, app.base, { signedIn: false });
@@ -61,9 +61,28 @@ test('the mobility map switches views, isolates source failures and locates supp
     const countSwitch = page.locator('#layers input[data-kind="count"]');
     const input = page.locator('#tracking-id');
     const result = page.locator('#lookup-result');
+    const sources = page.locator('.atlas-sources summary');
+    const roadStatus = page.locator('#source-status [data-source-status="road"]');
+    const sample = page.locator('#sample-ids button[data-kind="count"]');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Trafikatlas');
     await expect(map).toBeVisible();
-    await expect(page.locator('#layers [data-source-status="road"]')).toHaveAttribute('data-failed', 'true');
-    await expect(page.locator('#sample-ids button[data-kind="count"]')).toBeVisible();
+    await expect(style).toHaveValue('atlas');
+    await expect(roadStatus).toHaveAttribute('data-failed', 'true');
+    await expect(roadStatus).toBeHidden();
+    await expect(sources).toContainText('Datakilder');
+    if (hasTouch) await sources.tap();
+    else await sources.click();
+    await expect(roadStatus).toBeVisible();
+    await expect(roadStatus).toContainText(/utilgængelig/i);
+    await expect(page.locator('.source-panel')).toContainText('Fintraffic');
+    await page.keyboard.press('Escape');
+    await expect(roadStatus).toBeHidden();
+    await expect(sources).toBeFocused();
+    await expect(sample).toBeHidden();
+    await input.click();
+    await expect(sample).toBeVisible();
+    await input.press('Escape');
+    await expect(sample).toBeHidden();
 
     await style.selectOption('terrain');
     await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
@@ -84,14 +103,21 @@ test('the mobility map switches views, isolates source failures and locates supp
     await expect(popup).toContainText(count.label);
     await expect(popup).toContainText('47.900');
     await expect(popup).toContainText('2022');
+    // The accessible result stays in the live region, with one visible card on the map.
+    await expect(popup).toBeVisible();
+    await expect(result).toContainText(count.label);
+    await expect(result).toBeHidden();
     await countSwitch.uncheck();
     await expect(popup).toBeHidden();
     await countSwitch.check();
-    await page.locator('#sample-ids button[data-kind="count"]').click();
+    await input.clear();
+    await sample.click();
+    await expect(sample).toBeHidden();
     await expect(popup).toContainText(count.id);
     await expect(input).toHaveValue(count.id);
 
     const shipSwitch = page.locator('#layers input[data-kind="ship"]');
+    await input.clear();
     await page.locator('#sample-ids button[data-kind="ship"]').click();
     await expect(shipSwitch).toBeChecked();
     await expect(popup).toContainText(ship.id);
@@ -113,7 +139,7 @@ test('the mobility map switches views, isolates source failures and locates supp
     await expect(popup).toContainText(flight.id);
     await expect(popup).toContainText('ADS-B');
     expect(endpointCalls.filter(key => key.startsWith('flight/'))).toEqual(['flight/' + flight.id]);
-    await expect(page.locator('#layers [data-source-status="road"]')).toContainText(/utilgængelig/i);
+    await expect(roadStatus).toContainText(/utilgængelig/i);
 
     // The global callsign lookup must resume once the flight leaves Denmark.
     checkedAt = new Date(start + 60_000).toISOString();
@@ -129,6 +155,57 @@ test('the mobility map switches views, isolates source failures and locates supp
     await page.locator('#refresh').click();
     await expect(result).toContainText('54,23');
     expect(endpointCalls.filter(key => key.startsWith('flight/'))).toHaveLength(2);
+  } finally { await app.close(); }
+});
+
+test('the atlas previews layers on hover or focus and observations on hover', async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'Pointer and keyboard hints');
+  const app = await startSite();
+  try {
+    await prepareContext(context, app.base, { signedIn: false });
+    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+    const checkedAt = new Date().toISOString();
+    await stubMapTiles(page, base);
+    await page.route('**/api/mobility/**', route => {
+      const items = route.request().url().endsWith('/count') ? [count] : [];
+      return route.fulfill({ json: { items, checkedAt } });
+    });
+    await page.goto(base + 'da/demo/mobility/');
+
+    const counts = page.locator('#layers input[data-kind="count"]');
+    const hint = page.locator('.mr-hint');
+    await expect(counts).toHaveAttribute('data-hint', /Københavns Kommune/);
+    await counts.hover();
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('Historiske trafiktællinger');
+    await page.mouse.move(0, 0);
+    await expect(hint).toBeHidden();
+    await counts.press('Shift+Tab');
+    await expect(page.locator('#layers input[data-kind="ship"]')).toBeFocused();
+    await expect(hint).toContainText('Fintraffic');
+    await page.keyboard.press('Escape');
+    await expect(hint).toBeHidden();
+
+    // Choosing an example centres its canvas marker. Close the pinned card before previewing it.
+    const map = page.locator('#map');
+    const preview = page.locator('#map-preview');
+    await page.locator('#tracking-id').click();
+    await page.locator('#sample-ids button[data-kind="count"]').click();
+    await expect(map.locator('.map-popup')).toContainText(count.id);
+    await map.locator('.leaflet-popup-close-button').click();
+    await expect(map.locator('.map-popup')).toBeHidden();
+    await map.hover();
+    await expect(preview).toBeVisible();
+    await expect(preview).toContainText(count.label);
+    await expect(preview).toContainText('47.900');
+    await expect(preview).toContainText('2022');
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    await page.mouse.move(0, 0);
+    await map.hover();
+    await expect(preview).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(preview).toBeHidden();
   } finally { await app.close(); }
 });
 
@@ -169,6 +246,7 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
     const input = page.locator('#tracking-id');
     const result = page.locator('#lookup-result');
     const popup = page.locator('#map .map-popup').last();
+    await input.click();
     await page.locator('#sample-ids button[data-kind="ship"]').click();
     await expect(popup).toContainText(vessel.id);
     await expect(result.locator('[data-stale="true"]')).toHaveCount(0);
@@ -180,7 +258,8 @@ test('a ship leaving the overview remains searchable by MMSI with its last obser
     ships = [];
     await page.locator('#refresh').click();
     await expect(page.locator('[data-source-status="ship"]')).toContainText('0 poster');
-    await expect(result.locator('[data-stale="true"]')).toBeVisible();
+    await expect(popup.locator('[data-stale="true"]')).toBeVisible();
+    await expect(result).toContainText(/sidst kendte position/i);
     expect(queried).toEqual(['ship/' + vessel.id]);
 
     // Refreshing the map should not spend a lookup every minute.
