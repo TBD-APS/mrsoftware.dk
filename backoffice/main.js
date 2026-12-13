@@ -2,7 +2,7 @@ import { createElement as h, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LinkEditor } from './linking-react.js';
 import '../css/linking.css';
-import '../css/compact-field.css';
+import '../css/inline-field.css';
 
 function pageId(graph) {
   const requested = new URLSearchParams(location.search).get('page');

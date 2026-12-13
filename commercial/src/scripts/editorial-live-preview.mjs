@@ -66,6 +66,7 @@ function updateControls() {
   entry.disabled = Boolean(editor) || opening;
   locale.disabled = Boolean(editor?.busy) || opening;
   frame.inert = !reviewed || Boolean(editor?.busy);
+  languageDraftOptions.disabled = Boolean(editor);
   save.disabled = !reviewed || !editor?.dirty || Boolean(editor.busy);
   const selectedTargets = Boolean(editor?.targets.length);
   const readyToTranslate = canTranslate && !selectedTargets && editorialPlan();

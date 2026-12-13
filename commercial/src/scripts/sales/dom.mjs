@@ -1,3 +1,5 @@
+import { inlineInput } from '../inline-field.mjs';
+
 // All API text enters the page as text, including saved customer/quote content.
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -42,6 +44,7 @@ export function formField(name, label, value = '', options = {}) {
     : type === 'select' ? el('select', { id, name, ...attrs }, choices.map(([value, label]) => el('option', { value }, label)))
     : el('input', { id, name, type, value, ...attrs });
   if (type === 'select') input.value = value;
+  inlineInput(input);
   const wrapper = el('div', { className: 'field' }, el('label', { for: id }, label), input);
   if (help) { input.setAttribute('aria-describedby', id + '-help'); wrapper.append(el('p', { id: id + '-help', className: 'field-help' }, help)); }
   return { wrapper, input };

@@ -1,6 +1,6 @@
 // Source: TBD-APS/boney packages/product-ui/src/links.js @ 70c52d6ec4f6. Keep this copy in step. LinkEditor is the Product UI component.
 import { createElement as h, useLayoutEffect, useRef, useState } from 'react';
-import { compactField } from '../commercial/src/scripts/compact-field.mjs';
+import { inlineField } from '../commercial/src/scripts/inline-field.mjs';
 import { changeLinks, linksOn, searchPlaces } from '../js/linking.js';
 
 /** Public cards. An empty or invalid catalogue renders nothing. The host saves the catalogue. */
@@ -23,23 +23,35 @@ function Words({ link, title, onCommit }) {
   useLayoutEffect(() => { commit.current = onCommit; }, [onCommit]);
   useLayoutEffect(() => {
     const container = host.current;
-    const editor = compactField({
+    let leftField = false;
+    let pressing = false;
+    const editor = inlineField({
       id: `link-label-${link.id}`, label: 'Words on the link',
       ariaLabel: `Words on the link to ${title}`, value: link.label ?? '',
       placeholder: title, maxLength: 80, hint: `Words shown on the link to ${title}.`,
       infoLabel: 'Show field info', cancelLabel: 'Cancel', saveLabel: 'Save',
       onSave(label) {
         const normalized = label.trim();
-        if (normalized !== (link.label ?? '') && !commit.current(normalized)) return;
+        // Clearing the words is a relabel to '', which removes the label so the link shows the page title again.
+        if (normalized !== (link.label ?? '') && !commit.current(normalized, !leftField)) return;
         editor.input.value = normalized;
-        editor.input.dispatchEvent(new Event('compact:saved'));
+        editor.input.dispatchEvent(new Event('inline:saved'));
       },
     });
     editor.input.dataset.focus = `label:${link.id}`;
+    // Words typed and then clicked away from are kept, as before. Cancel, Save and the info button are part of the field.
+    editor.field.addEventListener('pointerdown', event => { pressing = Boolean(event.target.closest('.inline-actions, .inline-info')); });
+    editor.field.addEventListener('pointerup', () => setTimeout(() => { pressing = false; }));
+    editor.input.addEventListener('blur', event => {
+      if (pressing || editor.field.contains(event.relatedTarget) || editor.field.dataset.dirty !== 'true') return;
+      leftField = true;
+      editor.save.click();
+      leftField = false;
+    });
     container.replaceChildren(editor.field);
     return () => container.replaceChildren();
   }, [link.id, link.label, title]);
-  return h('div', { className: 'compact-host', ref: host });
+  return h('div', { ref: host });
 }
 
 /**
@@ -92,7 +104,7 @@ export function LinkEditor({ graph, fromId, onChange }) {
       h(Words, {
         link,
         title: target.title,
-        onCommit: label => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', `label:${link.id}`),
+        onCommit: (label, refocus) => apply({ type: 'relabel', fromId, linkId: link.id, label }, 'Updated the words.', refocus ? `label:${link.id}` : ''),
       }),
       index > 0 ? h('button', {
         type: 'button',

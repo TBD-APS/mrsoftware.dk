@@ -1,6 +1,6 @@
-import compactStyles from '../../../css/compact-field.css?inline';
+import inlineStyles from '../../../css/inline-field.css?inline';
 import { ApiError, sessionFetch } from './api.mjs';
-import { compactField } from './compact-field.mjs';
+import { inlineField } from './inline-field.mjs';
 
 const textFields = {
   'home-hero': [
@@ -96,17 +96,18 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
   // Changing locale remounts the iframe. Keep unsaved alt text separate from the cancel value.
   const image = editor.media.image;
   const original = editor.originalMedia.image;
-  const alt = compactField({
-    doc, id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale, maxLength: 180,
+  const alt = inlineField({
+    doc, id: `cms-alt-${locale}`, label: 'Alt-tekst', lang: locale, maxLength: 180, placeholder: '-',
     value: image?.alt[locale] ?? '',
     savedValue: image && image.key === original?.key ? original.alt[locale] : '',
     hint: 'Beskriv billedets indhold for skærmlæsere.', infoLabel: 'Vis feltinfo',
     cancelLabel: 'Annullér', saveLabel: 'Gem', failureLabel: 'Kunne ikke gemme. Prøv igen.',
     async onSave() {
       alt.input.value = plain(alt.input.value);
-      if (!editor.dirty || await save()) alt.input.dispatchEvent(new Event('compact:saved'));
+      if (!editor.dirty || await save()) alt.input.dispatchEvent(new Event('inline:saved'));
     },
   });
+  alt.field.classList.add('cms-inline-alt');
   alt.field.hidden = !image;
   target.after(alt.field);
   alt.input.addEventListener('input', () => {
@@ -136,7 +137,7 @@ function addMediaControls(doc, entry, locale, editor, { upload, changed, save })
         if (kind === 'image') {
           alt.field.hidden = false;
           alt.input.value = '';
-          alt.input.dispatchEvent(new Event('compact:saved'));
+          alt.input.dispatchEvent(new Event('inline:saved'));
         }
         changed();
       } finally { choose.disabled = false; }
@@ -193,13 +194,19 @@ function mountPageFields(doc, locale, editor, changed) {
 
 export function mountInlineEditor(doc, entry, locale, editor, { canUpload, changed, upload, save }) {
   const css = doc.createElement('style');
-  css.textContent = `${compactStyles}
-    [data-inline-field] { outline: 1px dashed #9c3d4d; outline-offset: 4px; cursor: text; }
-    [data-inline-field]:focus { outline: 2px solid #9c3d4d; }
-    #hero-heading [data-inline-field]:not(:focus) { outline: none; background: rgb(156 61 77 / 8%); border-radius: 4px; box-decoration-break: clone; }
+  css.textContent = `${inlineStyles}
+    /* Click a text to edit it in place. No box: a dotted underline marks what can change, hovering tints it, and editing underlines it. */
+    [data-inline-field] { cursor: text; border-radius: 4px; text-decoration: underline dotted 1px color-mix(in srgb, currentColor 55%, transparent); text-underline-offset: .2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .12s ease; }
+    [data-inline-field]:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); }
+    [data-inline-field]:focus { outline: none; background-color: rgb(156 61 77 / 8%); text-decoration: underline solid 2px #9c3d4d; }
     .cms-inline-media { position: absolute; z-index: 3; inset: 10px 10px auto auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     .hero-media-frame:has(.cms-inline-media), .workslip-frame:has(.cms-inline-media) { position: relative; }
     .cms-inline-media button { border: 1px solid #d5ccc8; border-radius: 6px; min-height: 44px; padding: 6px 12px; background: #fffaf5; color: #281e1c; font: 600 .85rem/1.2 system-ui; cursor: pointer; }
+    .cms-inline-alt { padding: 8px 0; font: .85rem/1.4 system-ui; color: #281e1c; --muted: #6b6560; --accent: #9c3d4d; --ink: #281e1c; --paper: #fffaf5; }
+    .cms-inline-alt .inline-input { min-width: 0; width: 100%; min-height: 44px; padding: 8px 0; border: 0; border-radius: 4px; background: transparent; color: #281e1c; font: inherit; cursor: text; }
+    .cms-inline-alt .inline-input::placeholder { color: #6b6560; opacity: 1; }
+    .cms-inline-alt .inline-input:hover:not(:focus) { background-color: rgb(156 61 77 / 8%); box-shadow: 0 0 0 6px rgb(156 61 77 / 8%); }
+    .cms-inline-alt .inline-input:focus { outline: none; box-shadow: inset 0 -2px 0 #9c3d4d; }
   `;
   doc.head.appendChild(css);
   if (editor.record.page) {

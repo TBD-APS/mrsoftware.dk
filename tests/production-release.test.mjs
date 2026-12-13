@@ -70,10 +70,17 @@ test('missing credentials or private input prevents any upload', async () => {
   }
 });
 
-test('bakes the release identity into the uploaded version and verifies that identity live', async () => {
+test('passes the website observability settings to Wrangler and verifies the uploaded release identity', async () => {
   let uploaded, expected;
   const f = await fixture({
     run: async args => {
+      const config = JSON.parse(await readFile(args[args.indexOf('--config') + 1], 'utf8'));
+      assert.equal(config.name, 'mrsoftware');
+      assert.deepEqual(config.observability, {
+        enabled: true,
+        logs: { enabled: true, head_sampling_rate: 1, invocation_logs: false },
+        traces: { enabled: true, head_sampling_rate: 0.01 },
+      });
       if (args[1] === 'upload') { uploaded = args; return [{ type: 'version-upload', worker_name: 'mrsoftware', version_id: next }]; }
       return [{ type: 'version-deploy', worker_name: 'mrsoftware', deployment_id: 'new-deployment' }];
     },

@@ -38,8 +38,8 @@ test('each field edits in place: Escape reverts, the field Save commits the draf
     await overskrift.fill('En midlertidig tekst');
     await overskrift.press('Escape');
     await expect(overskrift).toHaveValue(original);
-    // The field's own compact Save commits the whole draft.
-    const field = dansk.locator('.compact-field').first();
+    // The field's own Save, shown once its text changes, commits the whole draft.
+    const field = dansk.locator('.inline-field').first();
     await overskrift.fill('Forside gemt fra feltet');
     await field.getByRole('button', { name: 'Gem', exact: true }).click();
     await expect(page.getByRole('status')).toHaveText('Kladden er gemt. Intet er udgivet.');
@@ -48,6 +48,28 @@ test('each field edits in place: Escape reverts, the field Save commits the draf
     await overskrift.press('Escape');
     await expect(overskrift).toHaveValue('Forside gemt fra feltet');
     expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(1);
+  } finally { await app.close(); }
+});
+
+test('text typed while the draft saves stays unsaved', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/cms/platform/draft', async route => { await held; await route.continue(); });
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    const dansk = page.getByRole('group', { name: 'Dansk' });
+    const overskrift = dansk.getByLabel('Overskrift');
+    await overskrift.fill('Gemt tekst');
+    await page.getByRole('button', { name: 'Gem og se kladde' }).click();
+    await overskrift.fill('Skrevet under gemningen');
+    release();
+    await expect(page.getByRole('status')).toHaveText('Kladden er gemt. Intet er udgivet.');
+    await expect(dansk.locator('.inline-field').first()).toHaveAttribute('data-dirty', 'true');
+    await overskrift.press('Escape');
+    await expect(overskrift).toHaveValue('Gemt tekst');
   } finally { await app.close(); }
 });
 

@@ -173,19 +173,30 @@ test.describe('page translation drafts', () => {
     await hero.fill('Nyt dansk overblik');
     await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
     await expect.poll(async () => (await cms.read()).translationDrafts.selected).toEqual(['de']);
+    await cms.draft({
+      da: { kind: 'story', heading: 'Kundehistorien', body: 'Sådan bruger vi Workslip.' },
+      en: { kind: 'story', heading: 'Customer story', body: 'This is how we use Workslip.' },
+    }, null, { ...documentKey, entry: 'workslip-case' });
     const env = { EDITORIAL_CMS: await cms.mf.getD1Database('EDITORIAL_CMS') };
     const messages = [];
     await dispatchLocaleDrafts(env, { async submit(encoded) {
       messages.push(JSON.parse(Buffer.from(encoded, 'base64')));
     } });
-    expect(messages).toHaveLength(1);
-    const [job] = messages;
+    expect(messages).toHaveLength(2);
+    const job = messages.find(message => message.request.texts[0] === 'Nyt dansk overblik');
+    const story = messages.find(message => message.request.texts[0] === 'Kundehistorien');
     expect(job.request.to).toBe('de');
-    expect(job.request.texts[0]).toBe('Nyt dansk overblik');
+    expect(story.request.to).toBe('de');
     await acceptLocaleDraftReply(env, { jobId: job.jobId, translations: ['Neue Übersicht', 'Lieferkette', 'Demo anfragen'] });
+    await acceptLocaleDraftReply(env, { jobId: story.jobId, translations: ['Kundengeschichte', 'So verwenden wir Workslip.'] });
     await expect(page.locator('#preview-language-drafts option')).toHaveText('tysk');
+    await page.getByRole('button', { name: 'Redigér', exact: true }).click();
+    await expect(page.locator('#preview-language-drafts')).toHaveAttribute('disabled', '');
+    await page.getByRole('button', { name: 'Annullér', exact: true }).click();
+    await expect(page.locator('#preview-language-drafts')).not.toHaveAttribute('disabled', '');
     await page.getByLabel('Sprog', { exact: true }).selectOption('draft:de');
     await expect(hero).toHaveText('Neue Übersicht');
+    await expect(page.frameLocator('#preview-frame').locator('#results-heading')).toHaveText('Kundengeschichte');
     await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
     expect((await cms.read()).publishedRevision).toBeNull();
   });
@@ -222,7 +233,7 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
 });
 
-test('alt text uses compact cancel and saves the draft from the field', async ({ page, cms }, testInfo) => {
+test('alt text uses inline cancel and saves the draft from the field', async ({ page, cms }, testInfo) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(browserOrigin + '/backoffice/cms/live/');
@@ -233,13 +244,13 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await preview.locator('input[type="file"][accept*="image/webp"]').setInputFiles('assets/hero/editorial/home-compact.cc7ae4466ecd.webp');
   const photo = preview.locator('.hero-media picture img');
   await expect(photo).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/image\//);
-  const field = preview.locator('.compact-field');
+  const field = preview.locator('.inline-field');
   const cancel = field.getByRole('button', { name: 'Annullér', exact: true });
   const save = field.getByRole('button', { name: 'Gem', exact: true });
   await alt.fill('Midlertidig beskrivelse');
-  await page.getByLabel('Sprog').selectOption('en');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('en');
   await expect(alt).toHaveValue('');
-  await page.getByLabel('Sprog').selectOption('da');
+  await page.getByLabel('Sprog', { exact: true }).selectOption('da');
   await expect(alt).toHaveValue('Midlertidig beskrivelse');
   await alt.press('Escape');
   await expect(alt).toHaveValue('');
@@ -253,9 +264,9 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   await expect(field.getByText('Beskriv billedets indhold for skærmlæsere.')).toBeVisible();
   await alt.focus();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
-  const screenshot = testInfo.outputPath('compact-alt.png');
+  const screenshot = testInfo.outputPath('inline-alt.png');
   await field.screenshot({ path: screenshot });
-  await testInfo.attach('Compact alt-text editor', { path: screenshot, contentType: 'image/png' });
+  await testInfo.attach('Inline alt-text editor', { path: screenshot, contentType: 'image/png' });
   const pending = Promise.withResolvers();
   await page.route('**/api/cms/v1/draft', async route => {
     await pending.promise;
@@ -263,7 +274,7 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   }, { times: 1 });
   await save.click();
   try {
-    await expect(alt).toBeDisabled();
+    await expect(alt).toHaveAttribute('readonly', '');
     await expect(cancel).toBeDisabled();
     await expect(save).toBeDisabled();
   } finally { pending.resolve(); }
@@ -290,9 +301,9 @@ test('alt text uses compact cancel and saves the draft from the field', async ({
   page.on('request', request => { if (request.url().endsWith('/api/cms/v1/draft')) saves.push(request); });
   await alt.fill('Trailer ved rampen ');
   await save.click();
-  await expect(save).toBeEnabled();
-  await expect(alt).toHaveValue('Trailer ved rampen');
   await expect(field).toHaveAttribute('data-dirty', 'false');
+  await expect(save).toBeHidden();
+  await expect(alt).toHaveValue('Trailer ved rampen');
   expect(saves).toHaveLength(0);
   await preview.getByRole('textbox', { name: 'Overskrift', exact: true }).fill('En ny overskrift');
   await alt.fill('Trailer ved rampen ');
@@ -433,7 +444,7 @@ test('every homepage field can be edited bilingually and published from the live
   const content = {};
 
   for (const language of ['da', 'en']) {
-    if (language === 'en') await page.getByLabel('Sprog').selectOption('en');
+    if (language === 'en') await page.getByLabel('Sprog', { exact: true }).selectOption('en');
     await expect(frame.locator('html')).toHaveAttribute('data-preview-locale', language);
     await expect(frame.locator('[data-inline-field]').first()).toBeVisible();
     const actualIds = await frame.locator('[data-inline-field]').evaluateAll(nodes =>
@@ -604,6 +615,11 @@ test.describe('editor on the backoffice list', () => {
   test('CMS page replaces the homepage picture with its descriptions in one draft', async ({ page, cms }) => {
     await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
     const picture = page.getByRole('group', { name: '4 Picture' });
+    if (test.info().project.name === 'desktop') {
+      // The picture's number focuses its choose button, not a hidden description field.
+      await page.getByRole('button', { name: /^Go to text 4[: ]/ }).click();
+      await expect(picture.getByRole('button', { name: 'Choose a new picture' })).toBeFocused();
+    }
     await expect(picture).toContainText('The picture on the website now.');
     const file = fileURLToPath(new URL('../../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
     await picture.locator('input[type="file"]').setInputFiles(file);

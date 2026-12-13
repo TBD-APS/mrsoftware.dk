@@ -1,4 +1,4 @@
-import { compactField } from './compact-field.mjs';
+import { inlineField } from './inline-field.mjs';
 
 const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
@@ -55,11 +55,12 @@ function showForm(info) {
   }
   for (const [locale, language] of Object.entries(languages)) {
     const group = document.createElement('fieldset');
+    group.className = 'inline-group';
     const legend = document.createElement('legend');
     legend.textContent = language;
     group.append(legend);
     for (const spec of specs) {
-      const { field, input } = compactField({
+      const { field, input } = inlineField({
         id: locale + '-' + spec.id,
         label: spec.label || spec.id,
         lang: locale,
@@ -113,7 +114,8 @@ form.addEventListener('submit', async event => {
       }
     }
     pending = null;
-    for (const { input } of activeInputs) input.dispatchEvent(new Event('compact:saved'));
+    // The saved point is the text that went into the draft, so text typed while it saved stays unsaved.
+    for (const { locale, id, input } of activeInputs) input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
     preview.hidden = false;
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }
