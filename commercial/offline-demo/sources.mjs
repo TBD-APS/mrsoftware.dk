@@ -4,7 +4,7 @@ export const sources = {
     question: 'Where is material MAT-101 stored?',
     documents: [{ id: 'seed', name: 'WS-1042 Field Guide', pages: [
       'Before saving time for WS-1042, shut off the supply and check the connections. Record the minutes you spent on the job.',
-      'Material MAT-101 is stored in van shelf B3. Scan the MAT-101 label to open its material record and adjust stock.',
+      'Material MAT-101 is stored in Storage A, shelf 3. Scan the MAT-101 label to open its material record and adjust stock.',
     ] }],
   },
   tradey: {

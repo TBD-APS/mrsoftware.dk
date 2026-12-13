@@ -44,7 +44,7 @@ No OCR or protected PDFs in v0.1.
 
 ## Build and verification
 
-On a Linux build host with pinned CI Node, a verified Go toolchain and Info-ZIP:
+On Linux with pinned CI Node, a verified Go toolchain and Info-ZIP:
 
 ```sh
 npm ci
@@ -55,6 +55,9 @@ unzip .local/offline-demo/mr-offline-0.1.0-linux-x64.zip -d .local/offline-smoke
 OFFLINE_DEMO_BINARY="$PWD/.local/offline-smoke/Start-MR-Offline" \
   npx playwright test -c playwright.offline.config.mjs
 ```
+
+On Windows, the packager uses the built-in tar.exe to create the ZIP. A native
+smoke can run against the .exe with Edge set as UX_CHROME.
 
 Omit the target list to compile macOS arm64/x64 too. Cross-compiling is not
 native smoke. Until the Windows and macOS binaries are signed/notarized and

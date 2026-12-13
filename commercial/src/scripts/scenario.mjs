@@ -76,4 +76,5 @@ if (record) {
   });
   document.querySelector('#reset-demo').addEventListener('click', () => { state = initialState(product); document.querySelectorAll('form').forEach(form => form.reset()); showResult('The original example is ready again'); });
   render();
+  record.removeAttribute('inert');
 }

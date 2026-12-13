@@ -75,6 +75,7 @@ test('download: walkthroughs work and indexes only the selected app while discon
     await expect(page.locator('#scenario-result')).toContainText('Order created');
     await page.goto(base);
     await page.getByRole('link', { name: 'Try Shippy workflow' }).click();
+    await expect(page.locator('[data-scenario]')).not.toHaveAttribute('inert');
     await page.getByLabel('Received by').fill('Example Receiver');
     await page.getByRole('button', { name: 'Complete delivery' }).click();
     await expect(page.locator('#scenario-result')).toContainText('Delivered to Example Receiver');
@@ -82,7 +83,7 @@ test('download: walkthroughs work and indexes only the selected app while discon
     await page.goto(base);
     await page.getByRole('button', { name: 'Try an example question' }).click();
     await expect(page.locator('#answer')).toContainText('WS-1042 Field Guide · page 2');
-    await expect(page.locator('#answer')).toContainText('van shelf B3');
+    await expect(page.locator('#answer')).toContainText('Storage A, shelf 3');
     const ask = async text => { await page.getByLabel('Your question').fill(text); await page.getByRole('button', { name: 'Find answer' }).click(); };
     await ask('Where is the private moon colony?');
     await expect(page.locator('#answer')).toContainText('No matching passage');

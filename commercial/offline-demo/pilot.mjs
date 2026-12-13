@@ -100,17 +100,46 @@ clear.addEventListener('click', () => {
 });
 
 async function pdfPages(bytes) {
-  // Parsing occurs in an isolated worker with no network except this loopback origin.
-  const worker = new Worker('/offline/parse-pdf.mjs', { type: 'module' });
+  const { getDocument, PDFWorker } = await import('/offline/pdf/pdf.mjs');
+  const port = new Worker('/offline/pdf/pdf.worker.mjs', { type: 'module' });
+  const absolute = pathname => new URL(pathname, location.origin).href;
+  let task, timer;
   try {
-    return await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('PDF extraction timed out.')), 20_000);
-      const finish = (fn, value) => { clearTimeout(timer); fn(value); };
-      worker.onmessage = ({ data }) => data.pages ? finish(resolve, data.pages) : finish(reject, new Error(data.error));
-      worker.onerror = () => finish(reject, new Error('The local PDF parser could not start.'));
-      worker.postMessage({ bytes, maxPages, maxChars }, [bytes]);
+    task = getDocument({
+      data: new Uint8Array(bytes), worker: new PDFWorker({ port }),
+      isEvalSupported: false, useWasm: false, disableFontFace: true,
+      useSystemFonts: false, cMapUrl: absolute('/offline/pdf/cmaps/'), cMapPacked: true,
+      standardFontDataUrl: absolute('/offline/pdf/standard_fonts/'), stopAtErrors: true,
     });
-  } finally { worker.terminate(); }
+    const bounded = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('PDF extraction timed out.')), 20_000);
+      port.onerror = () => reject(new Error('The local PDF parser could not start.'));
+      task.onPassword = () => reject(new Error('Password-protected PDFs are not supported.'));
+    });
+    const extract = async () => {
+      const pdf = await task.promise;
+      if (pdf.numPages > maxPages) throw new RangeError('This PDF has more than 40 pages.');
+      const pages = [];
+      let total = 0;
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        try {
+          const { items } = await page.getTextContent();
+          const text = items.map(item => 'str' in item ? item.str : '').join(' ').replace(/\s+/gu, ' ').trim();
+          total += text.length;
+          if (total > maxChars) throw new RangeError('The extracted text is too large for this pilot.');
+          pages.push(text);
+        } finally { page.cleanup(); }
+      }
+      if (!total) throw new RangeError('No selectable text found. Run OCR before importing scanned pages.');
+      return pages;
+    };
+    return await Promise.race([extract(), bounded]);
+  } finally {
+    clearTimeout(timer);
+    if (task) void task.destroy().catch(() => {});
+    port.terminate();
+  }
 }
 fileForm.addEventListener('submit', async event => {
   event.preventDefault();

@@ -24,6 +24,7 @@ const walk = (node, visit) => { visit(node); for (const child of node.childNodes
 function prepareOfflinePage(html, route) {
   const page = parse(html);
   walk(page, node => {
+    if (node.attrs?.some(attr => attr.name === 'data-scenario')) node.attrs.push({ name: 'inert', value: '' });
     if (node.tagName !== 'a') return;
     const href = node.attrs.find(a => a.name === 'href');
     if (!href) return;
@@ -49,9 +50,15 @@ const triplets = {
 };
 const targets = process.argv[3] ? process.argv[3].split(',') : Object.keys(triplets);
 if (!targets.length || new Set(targets).size !== targets.length || targets.some(target => !Object.hasOwn(triplets, target))) throw Error('Unknown or repeated build target');
-const zip = (directory, target, args) => execFileSync(process.env.ZIP || 'zip', ['-q', '-X', target, ...args], { cwd: directory });
+const zip = (directory, target, files) => {
+  if (process.platform === 'win32') {
+    execFileSync('tar.exe', ['--format', 'zip', '-cf', target, ...files], { cwd: directory });
+  } else {
+    execFileSync(process.env.ZIP || 'zip', ['-q', '-X', target, ...files], { cwd: directory });
+  }
+};
 const names = async dir => (await readdir(dir, { recursive: true, withFileTypes: true }))
-  .filter(entry => entry.isFile()).map(entry => path.relative(dir, path.join(entry.parentPath, entry.name))).sort();
+  .filter(entry => entry.isFile()).map(entry => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')).sort();
 
 try {
   await mkdir(tree, { recursive: true });
@@ -67,7 +74,7 @@ try {
     await writeFile(dest, prepareOfflinePage(await readFile(src, 'utf8'), route));
   }
   await copy(path.join(source, 'index.html'), path.join(tree, 'index.html'));
-  for (const name of ['pilot.css', 'pilot.mjs', 'sources.mjs', 'retrieve.mjs', 'parse-pdf.mjs']) {
+  for (const name of ['pilot.css', 'pilot.mjs', 'sources.mjs', 'retrieve.mjs']) {
     await copy(path.join(source, name), path.join(tree, 'offline', name));
   }
   await copy(path.join(root, 'commercial/src/data/scenarios.mjs'), path.join(tree, 'offline/scenarios.mjs'));
