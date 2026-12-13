@@ -1,3 +1,6 @@
+// A valid v1 catalog with no items: the price script reads it as an empty price list.
+export const EMPTY_SHOP_CATALOG = Object.freeze({ version: 'v1', currency: 'DKK', priceBasis: 'excluding_vat', vatRateBp: 2500, items: [] });
+
 // Isolated contexts use real dashboard code and synthetic Authy sign-ins on
 // loopback. Production credentials and ChatGPT sessions are never used.
 export async function prepareContext(context, base, { signedIn = true, tagChoice = 'necessary' } = {}) {
@@ -20,7 +23,7 @@ export async function prepareContext(context, base, { signedIn = true, tagChoice
     // request is not aborted into a console error. A test that needs prices
     // registers its own page route, which wins over this one.
     if (url.hostname === 'shop.mrsoftware.dk' && (url.pathname === '/api/v1/shop/mr-software/catalog' || url.pathname === '/api/shop/mr-software/prices')) {
-      return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: '{}' });
+      return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(EMPTY_SHOP_CATALOG) });
     }
     if (['dashboard.mrsoftware.dk', 'mrsoftware.dk'].includes(url.hostname) && url.port === port) {
       // A late request (e.g. the favicon) can still be in flight when a test closes its server.

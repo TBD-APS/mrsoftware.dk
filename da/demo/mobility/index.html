@@ -6,7 +6,7 @@
   <title>Trafikatlas | MR Software</title>
   <meta name="description" content="Se vejmeldinger, trafiktællinger og de senest rapporterede positioner for fly, tog og skibe.">
   <link rel="canonical" href="https://mrsoftware.dk/da/demo/mobility/">
-  <meta name="theme-color" content="#f6f7f3">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="Trafikatlas | MR Software">
@@ -20,6 +20,7 @@
   <meta name="twitter:title" content="Trafikatlas | MR Software">
   <meta name="twitter:description" content="Se vejmeldinger, trafiktællinger og de senest rapporterede positioner for fly, tog og skibe.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/assets/map-libs/leaflet/leaflet.css">
@@ -27,7 +28,7 @@
   <script src="/js/site-locale.da.js" defer></script>
   <script src="/js/site.js" defer></script>
   <script src="/assets/map-libs/leaflet/leaflet.js" defer></script>
-  <script src="/js/mobility.js" defer></script>
+  <script src="/js/mobility.js" type="module"></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/demo/mobility/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/demo/mobility/">
@@ -42,49 +43,80 @@
       <a class="language-switch" href="/demo/mobility/" lang="en" hreflang="en">English</a>
       <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Hovednavigation">
-        <a href="/da/#solutions">Løsninger</a><a href="/da/#results">Resultater</a>
+        <a href="/da/#solutions">Løsninger</a>
+        <a href="/da/roadmap/">Planer</a>
+        <a href="/da/#stories">Historier</a>
+        <a href="/da/#results">Resultater</a>
         <a href="/da/sikkerhed-og-dataprivatliv/">Sikkerhed</a><a href="/da/contact/">Kontakt</a>
         <a class="button button-primary" href="/da/contact/">Tal med os</a>
       </nav>
     </div>
   </header>
-  <main id="main" class="mobility">
-    <header class="board-title">
-      <div><h1>Trafikatlas</h1><p>Følg vejtrafik, fly, tog og skibe med observationer fra offentlige kilder.</p></div>
-      <button id="refresh" type="button" data-variant="outline">Opdater data</button>
+  <main id="main" class="mobility page-width">
+    <header class="atlas-toolbar">
+      <h1 class="heading">Trafikatlas</h1>
+      <label class="atlas-select">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <select id="area" aria-label="Område" data-hint="" title="Flyt kortet til et område">
+          <option value="dk">Danmark</option><option value="cph">København</option><option value="fi">Finland</option><option value="gulf">Den Finske Bugt</option><option value="custom" hidden>Eget udsnit</option>
+        </select>
+      </label>
+      <label class="atlas-select">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+        <select id="map-style" aria-label="Korttype" data-hint="" title="Skift mellem atlas, vejkort, terræn og geografi">
+          <option value="atlas">Atlas</option><option value="streets">Vejkort</option><option value="terrain">Terræn</option><option value="geo">Geografi</option>
+        </select>
+      </label>
+      <button id="refresh" type="button" class="atlas-icon" data-variant="outline" aria-label="Opdater data">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
+      </button>
     </header>
     <noscript>Aktivér JavaScript for at bruge kortet og søge efter observationer.</noscript>
-    <div class="board">
-      <section class="map-panel" aria-label="Interaktivt kort">
-        <div class="map-toolbar">
-          <label><span>Område</span><select id="area"><option value="dk">Danmark</option><option value="cph">København</option><option value="fi">Finland</option><option value="gulf">Den Finske Bugt</option><option value="custom" hidden>Eget udsnit</option></select></label>
-          <label><span>Korttype</span><select id="map-style"><option value="streets">Vejkort</option><option value="terrain">Terræn</option><option value="geo">Geografi</option></select></label>
+    <section class="atlas-canvas" aria-label="Interaktivt kort">
+      <svg class="atlas-palette" width="0" height="0" aria-hidden="true">
+        <filter id="atlas-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+          <!-- Separate blue water from land, then use inverted luminance for roads and labels. -->
+          <feColorMatrix values="6 0 -6 0 .90   -.3 -.6 -.1 0 1   0 0 0 0 0   0 0 0 1 0"/>
+          <feComponentTransfer><feFuncG type="gamma" amplitude="1.25" exponent="1.55" offset="0"/></feComponentTransfer>
+          <feColorMatrix values=".13 .92 0 0 .035   .15 .93 0 0 .06   .17 .94 0 0 .10   0 0 0 1 0"/>
+        </filter>
+      </svg>
+      <div class="atlas-search">
+        <form id="lookup-form" role="search">
+          <input type="search" id="tracking-id" aria-label="Skibets MMSI, flyets kaldesignal eller kilde-id" placeholder="MMSI, kaldesignal eller ID" maxlength="160" required autocomplete="off" spellcheck="false" aria-controls="sample-ids" data-hint="" title="Vælg et eksempel fra kortet eller indtast et ID">
+          <button type="submit" id="lookup-submit" class="atlas-icon" aria-label="Find en observation">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          </button>
+        </form>
+        <div id="examples" hidden>
+          <p class="label" id="sample-heading">Prøv et id fra kortet</p>
+          <div id="sample-ids" role="group" aria-labelledby="sample-heading"></div>
         </div>
-        <div id="map" role="region" aria-label="Trafikkort"></div>
-        <div class="map-foot"><output id="map-coordinates" aria-live="off"></output><span id="map-notice" role="status"></span></div>
-      </section>
-      <aside class="map-tools" aria-label="Kortindstillinger">
-        <section class="tool-section">
-          <h2>Find en observation</h2>
-          <form id="lookup-form">
-            <label for="tracking-id">Skibets MMSI, flyets kaldesignal eller kilde-id</label>
-            <div class="lookup-box"><input type="search" id="tracking-id" maxlength="160" required autocomplete="off" spellcheck="false"><button type="submit" id="lookup-submit">Find</button></div>
-          </form>
-          <div id="lookup-result" role="status" aria-live="polite"></div>
-          <p class="sample-heading" id="sample-heading" hidden>Prøv et id fra kortet</p>
-          <div id="sample-ids" aria-labelledby="sample-heading"></div>
-        </section>
-        <section class="tool-section">
-          <h2>Kortlag</h2>
-          <div id="layers"></div>
-          <p class="tool-help">Trafiktællinger i København viser historiske målinger. Skibslaget viser meldinger fra de seneste 15 minutter. Søg på MMSI for at se skibets seneste positionsmelding.</p>
-        </section>
-      </aside>
+        <div id="lookup-result" role="status" aria-live="polite"></div>
+      </div>
+      <div id="map" role="region" aria-label="Trafikkort"></div>
+      <div id="map-preview" role="tooltip" hidden></div>
+      <div id="map-notice" role="status"></div>
+    </section>
+    <div class="atlas-legend">
+      <div id="layers" role="group" aria-label="Kortlag"></div>
+      <details class="atlas-sources">
+        <summary data-hint="" title="Se dækning, kilder og opdateringstidspunkter">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+          <span>Datakilder</span>
+        </summary>
+        <div class="source-panel">
+          <div id="source-status"></div>
+          <p>Trafiktællinger i København viser historiske målinger. Skibslaget viser meldinger fra de seneste 15 minutter. Søg på MMSI for at se skibets seneste positionsmelding.</p>
+          <div class="source-links">
+            <a href="https://trafikinfo.dk/">Vejdirektoratet</a><a href="https://www.opendata.dk/city-of-copenhagen/trafiktal">Københavns Kommune</a>
+            <span><a href="https://www.adsb.lol/docs/open-data/api">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></span>
+            <span>Fintraffic / Digitraffic · <a href="https://www.digitraffic.fi/en/railway-traffic/">Tog</a> · <a href="https://www.digitraffic.fi/en/marine-traffic/ais/">AIS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+          </div>
+          <output id="map-coordinates" aria-live="off"></output>
+        </div>
+      </details>
     </div>
-    <footer class="mobility-sources">
-      <h2>Datakilder</h2>
-      <div><a href="https://trafikinfo.dk/">Vejdirektoratet</a><a href="https://www.opendata.dk/city-of-copenhagen/trafiktal">Københavns Kommune</a><span><a href="https://www.adsb.lol/docs/open-data/api">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></span><span>Fintraffic / Digitraffic · <a href="https://www.digitraffic.fi/en/railway-traffic/">Tog</a> · <a href="https://www.digitraffic.fi/en/marine-traffic/ais/">AIS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></div>
-    </footer>
   </main>
   <footer class="site-footer">
     <div class="footer-inner">

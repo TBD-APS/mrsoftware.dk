@@ -6,7 +6,7 @@
   <title>Mobility map | MR Software</title>
   <meta name="description" content="Explore road reports, traffic counts and the latest reported positions of flights, trains and ships.">
   <link rel="canonical" href="https://mrsoftware.dk/demo/mobility/">
-  <meta name="theme-color" content="#f6f7f3">
+  <meta name="theme-color" content="#ffffff">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="Mobility map | MR Software">
@@ -20,13 +20,14 @@
   <meta name="twitter:title" content="Mobility map | MR Software">
   <meta name="twitter:description" content="Explore road reports, traffic counts and the latest reported positions of flights, trains and ships.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/css/brand-tokens.css" as="style">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/assets/map-libs/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/mobility.css">
   <script src="/js/site.js" defer></script>
   <script src="/assets/map-libs/leaflet/leaflet.js" defer></script>
-  <script src="/js/mobility.js" defer></script>
+  <script src="/js/mobility.js" type="module"></script>
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/demo/mobility/">
   <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/demo/mobility/">
@@ -40,49 +41,80 @@
       <a class="language-switch" href="/da/demo/mobility/" lang="da" hreflang="da">Dansk</a>
       <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Open menu" data-label-open="Open menu" data-label-close="Close menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
       <nav class="nav" id="main-nav" aria-label="Main navigation">
-        <a href="/#solutions">Use cases</a><a href="/#results">Results</a>
+        <a href="/#solutions">Use cases</a>
+        <a href="/roadmap/">Roadmap</a>
+        <a href="/#stories">Stories</a>
+        <a href="/#results">Results</a>
         <a href="/sikkerhed-og-dataprivatliv/">Security</a><a href="/contact/">Contact</a>
         <a class="button button-primary" href="/contact/">Talk to us</a>
       </nav>
     </div>
   </header>
-  <main id="main" class="mobility">
-    <header class="board-title">
-      <div><h1>Mobility map</h1><p>Follow road traffic, flights, trains and ships using public observations.</p></div>
-      <button id="refresh" type="button" data-variant="outline">Refresh data</button>
+  <main id="main" class="mobility page-width">
+    <header class="atlas-toolbar">
+      <h1 class="heading">Traffic atlas</h1>
+      <label class="atlas-select">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <select id="area" aria-label="Area" data-hint="" title="Move the map to a region">
+          <option value="dk">Denmark</option><option value="cph">Copenhagen</option><option value="fi">Finland</option><option value="gulf">Gulf of Finland</option><option value="custom" hidden>Custom view</option>
+        </select>
+      </label>
+      <label class="atlas-select">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+        <select id="map-style" aria-label="Map style" data-hint="" title="Switch between the atlas, streets, terrain and geography">
+          <option value="atlas">Atlas</option><option value="streets">Streets</option><option value="terrain">Terrain</option><option value="geo">Geography</option>
+        </select>
+      </label>
+      <button id="refresh" type="button" class="atlas-icon" data-variant="outline" aria-label="Refresh data">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
+      </button>
     </header>
     <noscript><p>Enable JavaScript to explore the map and look up observations.</p></noscript>
-    <div class="board">
-      <section class="map-panel" aria-label="Interactive map">
-        <div class="map-toolbar">
-          <label><span>Area</span><select id="area"><option value="dk">Denmark</option><option value="cph">Copenhagen</option><option value="fi">Finland</option><option value="gulf">Gulf of Finland</option><option value="custom" hidden>Custom view</option></select></label>
-          <label><span>Map style</span><select id="map-style"><option value="streets">Streets</option><option value="terrain">Terrain</option><option value="geo">Geography</option></select></label>
+    <section class="atlas-canvas" aria-label="Interactive map">
+      <svg class="atlas-palette" width="0" height="0" aria-hidden="true">
+        <filter id="atlas-ink" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+          <!-- Separate blue water from land, then use inverted luminance for roads and labels. -->
+          <feColorMatrix values="6 0 -6 0 .90   -.3 -.6 -.1 0 1   0 0 0 0 0   0 0 0 1 0"/>
+          <feComponentTransfer><feFuncG type="gamma" amplitude="1.25" exponent="1.55" offset="0"/></feComponentTransfer>
+          <feColorMatrix values=".13 .92 0 0 .035   .15 .93 0 0 .06   .17 .94 0 0 .10   0 0 0 1 0"/>
+        </filter>
+      </svg>
+      <div class="atlas-search">
+        <form id="lookup-form" role="search">
+          <input type="search" id="tracking-id" aria-label="Ship MMSI, airline callsign or source ID" placeholder="MMSI, callsign or ID" maxlength="160" required autocomplete="off" spellcheck="false" aria-controls="sample-ids" data-hint="" title="Choose a current example or enter an ID">
+          <button type="submit" id="lookup-submit" class="atlas-icon" aria-label="Find an observation">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+          </button>
+        </form>
+        <div id="examples" hidden>
+          <p class="label" id="sample-heading">Try a current ID</p>
+          <div id="sample-ids" role="group" aria-labelledby="sample-heading"></div>
         </div>
-        <div id="map" role="region" aria-label="Transport map"></div>
-        <div class="map-foot"><output id="map-coordinates" aria-live="off"></output><span id="map-notice" role="status"></span></div>
-      </section>
-      <aside class="map-tools" aria-label="Map controls">
-        <section class="tool-section">
-          <h2>Find an observation</h2>
-          <form id="lookup-form">
-            <label for="tracking-id">Ship MMSI, airline callsign or source ID</label>
-            <div class="lookup-box"><input type="search" id="tracking-id" maxlength="160" required autocomplete="off" spellcheck="false"><button type="submit" id="lookup-submit">Find</button></div>
-          </form>
-          <div id="lookup-result" role="status" aria-live="polite"></div>
-          <p class="sample-heading" id="sample-heading" hidden>Try a current ID</p>
-          <div id="sample-ids" aria-labelledby="sample-heading"></div>
-        </section>
-        <section class="tool-section">
-          <h2>Data layers</h2>
-          <div id="layers"></div>
-          <p class="tool-help">Copenhagen counts show historical measurements. The ship layer shows the last 15 minutes. Search by MMSI for the last available report.</p>
-        </section>
-      </aside>
+        <div id="lookup-result" role="status" aria-live="polite"></div>
+      </div>
+      <div id="map" role="region" aria-label="Transport map"></div>
+      <div id="map-preview" role="tooltip" hidden></div>
+      <div id="map-notice" role="status"></div>
+    </section>
+    <div class="atlas-legend">
+      <div id="layers" role="group" aria-label="Data layers"></div>
+      <details class="atlas-sources">
+        <summary data-hint="" title="See coverage, sources and update times">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg>
+          <span>Data sources</span>
+        </summary>
+        <div class="source-panel">
+          <div id="source-status"></div>
+          <p>Copenhagen counts show historical measurements. The ship layer shows the last 15 minutes. Search by MMSI for the last available report.</p>
+          <div class="source-links">
+            <a href="https://trafikinfo.dk/">Vejdirektoratet</a><a href="https://www.opendata.dk/city-of-copenhagen/trafiktal">Københavns Kommune</a>
+            <span><a href="https://www.adsb.lol/docs/open-data/api">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></span>
+            <span>Fintraffic / Digitraffic · <a href="https://www.digitraffic.fi/en/railway-traffic/">Rail</a> · <a href="https://www.digitraffic.fi/en/marine-traffic/ais/">AIS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+          </div>
+          <output id="map-coordinates" aria-live="off"></output>
+        </div>
+      </details>
     </div>
-    <footer class="mobility-sources">
-      <h2>Data sources</h2>
-      <div><a href="https://trafikinfo.dk/">Vejdirektoratet</a><a href="https://www.opendata.dk/city-of-copenhagen/trafiktal">Københavns Kommune</a><span><a href="https://www.adsb.lol/docs/open-data/api">adsb.lol</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></span><span>Fintraffic / Digitraffic · <a href="https://www.digitraffic.fi/en/railway-traffic/">Rail</a> · <a href="https://www.digitraffic.fi/en/marine-traffic/ais/">AIS</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></div>
-    </footer>
   </main>
   <footer class="site-footer">
     <div class="footer-inner">

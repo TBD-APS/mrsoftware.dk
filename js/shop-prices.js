@@ -19,6 +19,14 @@ export function formatNetMinor(netMinor, locale) {
   return locale === 'da' ? `${amount} kr.` : `DKK ${amount}`;
 }
 
+function validPackage(item) {
+  if (typeof item.id !== 'string' || !packageId.test(item.id)) return false;
+  if (typeof item.name !== 'string' || !packageName.test(item.name)) return false;
+  if (!Number.isSafeInteger(item.netMinor) || item.netMinor < 0) return false;
+  const vat = addedVat(item.netMinor);
+  return item.vatMinor === vat && item.grossMinor === item.netMinor + vat;
+}
+
 // A usable catalog is Danish kroner, excluding VAT, and each card-priced package agrees with its own VAT.
 export function readShopPrices(payload) {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
@@ -29,13 +37,18 @@ export function readShopPrices(payload) {
   for (const item of rows) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
     if (item.checkoutMode === 'quote' || item.netMinor === null) continue;
-    if (item.checkoutMode === undefined && item.product !== 'workslip') continue;
-    if (item.checkoutMode !== undefined && item.checkoutMode !== 'card') return null;
-    if (typeof item.id !== 'string' || !packageId.test(item.id)) return null;
-    if (typeof item.name !== 'string' || !packageName.test(item.name)) return null;
-    if (!Number.isSafeInteger(item.netMinor) || item.netMinor < 0) return null;
-    const vat = addedVat(item.netMinor);
-    if (item.vatMinor !== vat || item.grossMinor !== item.netMinor + vat) return null;
+    // The old /prices list only held Workslip packages and is checked as a whole.
+    if (item.checkoutMode === undefined) {
+      if (item.product !== 'workslip') continue;
+      if (!validPackage(item) || packages.has(item.id)) return null;
+      packages.set(item.id, item.netMinor);
+      continue;
+    }
+    // The v1 catalog covers every product. One unusable item (an unknown checkout mode,
+    // an unexpected id or name, or an amount that disagrees with its VAT) is left out on
+    // its own, so it cannot blank the prices of other products. A page that names it in
+    // data-shop-amount then shows the missing-price status for that block only.
+    if (item.checkoutMode !== 'card' || !validPackage(item)) continue;
     if (packages.has(item.id)) return null;
     packages.set(item.id, item.netMinor);
   }

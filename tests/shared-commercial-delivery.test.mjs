@@ -44,3 +44,53 @@ test('the shared release uses exact main CI and preserves the disabled cutover a
   assert.match(source, /needs: \[prepare, website-ready\]/);
   assert(source.indexOf('website-release-proof.mjs >') < source.indexOf('az login'), 'Website proof must precede broker authentication');
 });
+
+// The lines of one job only, so a job without its own key never borrows the next job's value.
+export const jobBlock = (source, job) => {
+  const lines = source.split('\n');
+  const start = lines.indexOf(`  ${job}:`);
+  assert(start >= 0, `Missing job ${job}`);
+  const end = lines.findIndex((line, index) => index > start && /^ {0,2}\S/.test(line));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join('\n');
+};
+
+test('the shared release waits as long as the Dashboard UX gate may run on main', async () => {
+  const gate = await readFile(new URL('../.github/workflows/ux-gate.yml', import.meta.url), 'utf8');
+  const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
+  const proof = await readFile(new URL('../tools/release/website-release-proof.mjs', import.meta.url), 'utf8');
+  const minutes = (text, job) => {
+    const match = jobBlock(text, job).match(/^ {4}timeout-minutes: (\d+)$/m);
+    assert(match, `${job} must set its own timeout-minutes`);
+    return Number(match[1]);
+  };
+  const gateSeconds = minutes(gate, 'ux-gate') * 60;
+  const waitSeconds = Number(jobBlock(source, 'prepare').match(/deadline=\$\(\(SECONDS \+ (\d+)\)\)/)[1]);
+  const prepareSeconds = minutes(source, 'prepare') * 60;
+  assert(waitSeconds >= gateSeconds + 10 * 60, 'The release must outwait the gate and ten minutes in the queue');
+  assert(prepareSeconds >= waitSeconds + 20 * 60, 'The prepare job needs twenty minutes to build, admit and upload around the wait');
+  const proofSeconds = Number(proof.match(/waitMs: args\.length \? (\d+) : 0/)[1]) / 1000;
+  assert(minutes(source, 'website-ready') * 60 >= proofSeconds + 2 * 60, 'website-ready must outlast its own --wait deadline and setup');
+});
+
+test('the job block helper ignores a later job\'s keys', () => {
+  const sample = 'jobs:\n  first:\n    runs-on: x\n  second:\n    timeout-minutes: 9\n';
+  assert.doesNotMatch(jobBlock(sample, 'first'), /timeout-minutes/);
+  assert.match(jobBlock(sample, 'second'), /timeout-minutes: 9/);
+});
+
+test('the shared release runs no job until it is enabled, and a rehearsal never reaches production', async () => {
+  const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
+  const condition = job => {
+    const match = jobBlock(source, job).match(/^ {4}if: (.+)$/m);
+    assert(match, `${job} must have its own if:`);
+    return match[1];
+  };
+  const enabled = "vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'";
+  const rehearsal = "vars.COMMERCIAL_SHARED_RELEASE_REHEARSAL == 'true'";
+  assert(condition('prepare').endsWith(` && (${enabled} || ${rehearsal})`));
+  for (const job of ['website-ready', 'release']) {
+    assert(condition(job).endsWith(` && ${enabled}`));
+    // No rehearsal signal under any name or case, and no job output that could carry one.
+    assert.doesNotMatch(condition(job), /rehearsal|needs\.|inputs\.|env\./i);
+  }
+});

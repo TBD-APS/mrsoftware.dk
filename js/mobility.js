@@ -1,3 +1,5 @@
+import { placeTooltip } from './world-map.js';
+
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -9,11 +11,11 @@
   const number = new Intl.NumberFormat(locale);
   const coordinate = new Intl.NumberFormat(locale, { maximumFractionDigits: 5 });
   const layerDefs = {
-    road: [t('Road reports · Denmark', 'Vejmeldinger · Danmark'), '#ae4a20', 'Vejdirektoratet'],
-    air: [t('Flights · Denmark area', 'Fly · Omkring Danmark'), '#1367a2', 'adsb.lol'],
-    rail: [t('Trains · Finland', 'Tog · Finland'), '#564395', 'Fintraffic / Digitraffic'],
-    ship: [t('Ships · Finland', 'Skibe · Finland'), '#006d78', 'Fintraffic / Digitraffic'],
-    count: [t('Traffic counts · Copenhagen', 'Trafiktællinger · København'), '#146851', 'Københavns Kommune'],
+    road: { name: t('Roads', 'Veje'), color: '#ff806f', provider: 'Vejdirektoratet', coverage: t('Road reports in Denmark', 'Vejmeldinger i Danmark') },
+    air: { name: t('Flights', 'Fly'), color: '#7fc9ff', provider: 'adsb.lol', coverage: t('Flights around Denmark', 'Fly omkring Danmark') },
+    rail: { name: t('Trains', 'Tog'), color: '#ffc154', provider: 'Fintraffic / Digitraffic', coverage: t('Train positions in Finland', 'Togpositioner i Finland') },
+    ship: { name: t('Ships', 'Skibe'), color: '#4fd69b', provider: 'Fintraffic / Digitraffic', coverage: t('Finland · AIS in the last 15 minutes', 'Finland · AIS de seneste 15 minutter') },
+    count: { name: t('Counts', 'Tællinger'), color: '#c4a0f4', provider: 'Københavns Kommune', coverage: t('Historical traffic counts in Copenhagen', 'Historiske trafiktællinger i København') },
   };
   const state = {};
   const mapGroups = {};
@@ -59,7 +61,7 @@
     else if (label !== item.id) box.append(node('code', item.id));
     if (item.detail) box.append(node('span', item.detail));
     box.append(node('small', t('Latitude', 'Breddegrad') + ' ' + coordinate.format(item.lat) + ' · ' + t('Longitude', 'Længdegrad') + ' ' + coordinate.format(item.lon)));
-    box.append(node('small', dateText(item)), node('small', t('Source', 'Kilde') + ' · ' + layerDefs[item.kind][2]));
+    box.append(node('small', dateText(item)), node('small', t('Source', 'Kilde') + ' · ' + layerDefs[item.kind].provider));
     if (item.kind === 'ship' && Date.now() - Date.parse(item.observedAt) > 15 * 60_000) {
       const notice = node('span', t('Last known position · over 15 minutes old', 'Sidst kendte position · over 15 minutter gammel'), 'position-age-notice');
       notice.dataset.stale = 'true';
@@ -69,11 +71,12 @@
   }
   function showRegion(code) {
     if (!map || !areas[code]) return;
-    map.fitBounds(areas[code], { padding: [10, 10], animate: false });
+    map.fitBounds(areas[code], { padding: [16, 16], animate: false });
     $('area').value = code;
   }
   function baseStyle(code) {
     if (!map) return;
+    $('map').dataset.style = code;
     if (tiles) map.removeLayer(tiles);
     tiles = null;
     $('map-notice').textContent = '';
@@ -110,7 +113,27 @@
       $('map-notice').textContent = t('Map unavailable. The ID lookup is still available.', 'Kortet er utilgængeligt. Du kan stadig søge efter et ID.');
       return;
     }
-    map = L.map('map', { preferCanvas: true, minZoom: 2, maxZoom: 19, scrollWheelZoom: false });
+    map = L.map('map', {
+      preferCanvas: true, minZoom: 2, maxZoom: 19, scrollWheelZoom: false,
+      zoomControl: false, zoomSnap: .25, trackResize: false,
+    });
+    const zoom = L.control.zoom({
+      position: 'topright', zoomInTitle: t('Zoom in', 'Zoom ind'), zoomOutTitle: t('Zoom out', 'Zoom ud'),
+    }).addTo(map);
+    new ResizeObserver(() => {
+      const region = $('area').value;
+      map.invalidateSize();
+      const position = map.getSize().x < 400 ? 'bottomright' : 'topright';
+      if (zoom.getPosition() !== position) zoom.setPosition(position);
+      for (const control of zoom.getContainer().querySelectorAll('a')) control.dataset.hint = control.title;
+      showRegion(region);
+      if (focusMarker?.isPopupOpen()) focusMarker.getPopup().update();
+    }).observe($('map'));
+    map.on('popupopen', ({ popup }) => {
+      const close = popup.getElement().querySelector('.leaflet-popup-close-button');
+      close.setAttribute('aria-label', t('Close details', 'Luk detaljer'));
+      close.dataset.hint = close.getAttribute('aria-label');
+    });
     map.attributionControl.setPrefix(false);
     L.control.scale({ imperial: false }).addTo(map);
     const landPane = map.createPane('baseLand');
@@ -132,11 +155,12 @@
       if (!response.ok) throw new Error();
       return response.json();
     }).then(rings => {
-      L.polygon(rings.map(ring => [ring]), { pane: 'baseLand', interactive: false, color: '#91aaa2', weight: 1, fillColor: '#f0f0df', fillOpacity: 1, attribution: geometryCredit }).addTo(map);
+      L.polygon(rings.map(ring => [ring]), { pane: 'baseLand', interactive: false, color: '#647386', weight: 1, fillColor: '#35404d', fillOpacity: 1, attribution: geometryCredit }).addTo(map);
     }).catch(() => {
       $('map-notice').textContent = t('Geography layer unavailable.', 'Geografikortet er utilgængeligt.');
     });
     for (const kind of Object.keys(layerDefs)) mapGroups[kind] = L.layerGroup();
+    map.on('movestart', hidePreview);
     map.on('moveend', () => {
       const { lat, lng } = map.getCenter().wrap();
       $('map-coordinates').textContent = Math.abs(lat).toFixed(2) + '°' + (lat >= 0 ? 'N' : 'S') + '  ' + Math.abs(lng).toFixed(2) + '°' + (lng >= 0 ? 'E' : 'W');
@@ -156,25 +180,29 @@
     if (!visible && selected?.item.kind === kind) clearSelection();
   }
   function initLayers() {
-    for (const [kind, [label, color]] of Object.entries(layerDefs)) {
+    for (const [kind, { name, color, coverage }] of Object.entries(layerDefs)) {
       const row = node('label', undefined, 'layer-row');
       row.style.setProperty('--layer-color', color);
-      const words = node('span');
       const info = node('span', t('Loading…', 'Henter…'), 'layer-info');
+      info.id = 'status-' + kind;
       info.dataset.sourceStatus = kind;
+      const status = node('div');
+      status.append(node('strong', coverage), info);
+      $('source-status').append(status);
       const input = node('input');
       input.type = 'checkbox';
       input.dataset.kind = kind;
-      input.setAttribute('aria-label', label);
+      input.setAttribute('aria-label', name);
+      input.setAttribute('aria-describedby', info.id);
+      input.dataset.hint = coverage;
       input.addEventListener('change', () => setVisible(kind, input.checked));
-      words.append(node('strong', label), info);
-      row.append(node('span', undefined, 'layer-dot'), words, input);
-      $('layers').append(row);
+      row.append(node('span', undefined, 'layer-dot'), name, input);
       if (kind === 'road') {
+        const roadControls = node('div', undefined, 'road-controls');
         const filter = node('label', undefined, 'road-filter');
-        filter.append(node('span', t('Report type', 'Meldingstype')));
         const select = node('select');
         select.id = 'road-type';
+        select.setAttribute('aria-label', t('Report type', 'Meldingstype'));
         for (const [value, name] of [
           ['all', t('All reports', 'Alle meldinger')], ['closure', t('Closures', 'Vejspærringer')],
           ['works', t('Roadworks', 'Vejarbejde')], ['queue', t('Queues', 'Kø')],
@@ -192,8 +220,9 @@
           renderSources();
         });
         filter.append(select);
-        $('layers').append(filter);
-      }
+        roadControls.append(row, filter);
+        $('layers').append(roadControls);
+      } else $('layers').append(row);
       state[kind] = { items: new Map(), info, input, visible: false, checkedAt: null, status: 'loading' };
       setVisible(kind, kind !== 'count');
     }
@@ -207,6 +236,7 @@
     $('lookup-result').replaceChildren();
   }
   function selectRecord(item, center, lookupAt = null) {
+    hidePreview();
     if (item.kind === 'road' && !matchesRoadType(item)) {
       roadType = 'all';
       $('road-type').value = 'all';
@@ -215,14 +245,20 @@
     }
     selected = { item, lookupAt };
     setVisible(item.kind, true);
-    if (center) $('tracking-id').value = item.id;
+    if (center) {
+      $('tracking-id').value = item.id;
+      $('examples').hidden = true;
+    }
     $('lookup-result').replaceChildren(description(item));
     if (!map) return;
     const popupWasOpen = focusMarker?.isPopupOpen();
     focusMarker?.remove();
     const at = [item.lat, item.lon];
-    focusMarker = L.circleMarker(at, { radius: 9, color: '#172b28', weight: 3, fillColor: layerDefs[item.kind][1], fillOpacity: .88 }).addTo(map);
-    focusMarker.bindPopup(description(item), { autoPan: center, maxWidth: 300 });
+    focusMarker = L.circleMarker(at, { radius: 9, color: '#fff', weight: 3, fillColor: layerDefs[item.kind].color, fillOpacity: 1 }).addTo(map);
+    enablePreview(focusMarker, item);
+    focusMarker.bindPopup(description(item), {
+      autoPan: center, maxWidth: 300, autoPanPaddingTopLeft: [12, 82], autoPanPaddingBottomRight: [12, 40],
+    });
     if (center) {
       map.setView(at, item.kind === 'road' || item.kind === 'count' ? 13 : 9, { animate: false });
     }
@@ -231,17 +267,39 @@
   function matchesRoadType(item) {
     return item.kind !== 'road' || roadType === 'all' || (item.roadType || 'other') === roadType;
   }
+  const preview = $('map-preview');
+  function hidePreview() {
+    preview.hidden = true;
+  }
+  function enablePreview(marker, item) {
+    marker.on('mouseover', event => {
+      if (event.originalEvent?.pointerType === 'touch' || marker.isPopupOpen()) return;
+      preview.replaceChildren(description(item));
+      preview.hidden = false;
+      const point = map.latLngToContainerPoint(marker.getLatLng());
+      const bounds = $('map').getBoundingClientRect();
+      const position = placeTooltip(point, preview.getBoundingClientRect(), bounds);
+      preview.style.left = position.left + 'px';
+      preview.style.top = position.top + 'px';
+    });
+    marker.on('mouseout click remove', hidePreview);
+  }
   function renderMarkers(kind) {
     if (!map) return;
     const group = mapGroups[kind].clearLayers();
     for (const item of state[kind].items.values()) {
       if (!matchesRoadType(item)) continue;
-      const marker = L.circleMarker([item.lat, item.lon], { radius: kind === 'count' ? 4 : 5, color: '#fff', weight: 1.3, fillColor: layerDefs[kind][1], fillOpacity: .92 });
+      const marker = L.circleMarker([item.lat, item.lon], {
+        radius: kind === 'count' ? 4 : 5, color: '#121821', weight: 1.2, fillColor: layerDefs[kind].color, fillOpacity: 1,
+      });
+      enablePreview(marker, item);
       marker.on('click', () => { lookupVersion++; selectRecord(item, true); });
       group.addLayer(marker);
     }
   }
   function renderSources() {
+    const filter = $('road-type');
+    filter.dataset.hint = t('Filter road reports', 'Filtrér vejmeldinger') + ' · ' + filter.selectedOptions[0].textContent;
     const chips = [];
     for (const [kind, source] of Object.entries(state)) {
       const filtered = kind === 'road' && roadType !== 'all';
@@ -254,18 +312,22 @@
         source.info.textContent = count + t(' records · checked ', ' poster · tjekket ') + age(source.checkedAt);
         source.info.title = clock.format(new Date(source.checkedAt));
       }
+      const layer = layerDefs[kind];
+      source.input.parentElement.dataset.failed = source.info.dataset.failed;
+      source.input.dataset.hint = [layer.coverage, source.info.textContent, layer.provider].join(' · ');
       const item = filtered ? available[0] : source.items.values().next().value;
       if (!item) continue;
-      const chip = node('button', item.id, 'id-chip');
+      const chip = node('button', undefined, 'id-chip');
       chip.type = 'button';
       chip.dataset.mrButton = 'plain';
       chip.dataset.kind = kind;
-      chip.title = layerDefs[kind][0] + ' · ' + item.label;
+      chip.style.setProperty('--layer-color', layer.color);
+      chip.append(node('span', undefined, 'layer-dot'), node('strong', layer.name), node('code', item.id));
+      chip.dataset.hint = item.label + ' · ' + dateText(item);
       chip.addEventListener('click', () => { lookupVersion++; selectRecord(item, true); });
       chips.push(chip);
     }
-    $('sample-ids').replaceChildren(...chips);
-    $('sample-heading').hidden = !chips.length;
+    if (!$('sample-ids').contains(document.activeElement)) $('sample-ids').replaceChildren(...chips);
   }
   async function json(path) {
     const response = await fetch('/api/mobility/' + path, { signal: AbortSignal.timeout(25_000) });
@@ -363,6 +425,8 @@
   }
   $('lookup-form').addEventListener('submit', event => {
     event.preventDefault();
+    $('examples').hidden = true;
+    $('tracking-id').blur();
     const raw = $('tracking-id').value.trim().toUpperCase();
     const mmsi = /^(?:MMSI(?:\s*:\s*|\s+))?(\d{9})$/.exec(raw)?.[1];
     const query = mmsi || raw;
@@ -385,6 +449,32 @@
     const kind = query.startsWith('VD-') ? 'road' : query.startsWith('KK-') ? 'count' : query.startsWith('FI:') ? 'rail' : null;
     $('lookup-result').textContent = kind ? missing(state[kind]) :
       t('Unknown ID. Try a current source ID, an airline callsign or a nine-digit MMSI. Parcel numbers belong with the carrier.', 'Ukendt ID. Prøv et aktuelt kilde-ID, et kaldesignal eller et ni-cifret MMSI. Pakkenumre slås op hos transportøren.');
+  });
+  const search = document.querySelector('.atlas-search');
+  const sources = document.querySelector('.atlas-sources');
+  function showExamples() {
+    $('examples').hidden = !!$('tracking-id').value.trim();
+  }
+  $('tracking-id').addEventListener('focus', showExamples);
+  $('tracking-id').addEventListener('click', showExamples);
+  $('tracking-id').addEventListener('input', showExamples);
+  function closeOutside(event) {
+    if (!search.contains(event.target)) $('examples').hidden = true;
+    if (!sources.contains(event.target)) sources.open = false;
+  }
+  document.addEventListener('pointerdown', closeOutside);
+  document.addEventListener('focusin', closeOutside);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    hidePreview();
+    if (sources.open) {
+      sources.open = false;
+      sources.querySelector('summary').focus();
+    }
+    if (!$('examples').hidden) {
+      $('tracking-id').focus();
+      $('examples').hidden = true;
+    }
   });
   $('area').addEventListener('change', event => {
     const code = event.target.value;
