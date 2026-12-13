@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fetchShips, isMmsi, lookupShip } from '../mobility/ships.mjs';
+import { fetchShips, isMmsi, lookupShip, vesselName } from '../mobility/ships.mjs';
 
 const mmsi = 230123456;
 const id = String(mmsi);
@@ -86,4 +86,16 @@ test('distinguishes missing metadata or positions from an unavailable or malform
   };
   await assert.rejects(fetchShips(recovering), /503/);
   assert.deepEqual(await fetchShips(recovering), []);
+});
+
+test('vessel names lose trailing AIS padding in linear time', () => {
+  assert.equal(vesselName('FERRY TEST@@'), 'FERRY TEST');
+  assert.equal(vesselName('A @@  '), 'A');
+  assert.equal(vesselName('A@@ @@'), 'A@@');
+  assert.equal(vesselName('@@@'), '');
+  assert.equal(vesselName(null), '');
+  const long = '@'.repeat(200_000) + 'x';
+  const started = performance.now();
+  assert.equal(vesselName(long), long);
+  assert.ok(performance.now() - started < 200);
 });
