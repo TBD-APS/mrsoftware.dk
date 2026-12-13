@@ -13,7 +13,8 @@ for (const language of ['da', 'en']) {
       await prepareContext(context, app.base);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + (language === 'da' ? 'da/' : '');
-      const quoteUrl = new URL('contact/#book-demo-workslip', base);
+      const quoteHref = plan => new URL(`contact/?pakke=workslip-${plan.toLowerCase()}#book-demo-workslip`, base);
+      const interest = plan => (language === 'da' ? 'Jeg er interesseret i Workslip ' : 'I am interested in Workslip ') + plan + '.';
       const label = language === 'da' ? 'Tal med os om ' : 'Talk to us about ';
       const note = language === 'da'
         ? 'Kontakt os for månedsprisen. Opsætning aftales særskilt.'
@@ -23,7 +24,7 @@ for (const language of ['da', 'en']) {
       await page.goto(base);
       await expect(quoteButton('Drift')).toHaveCount(2);
       for (const link of await quoteButton('Drift').all()) {
-        await expect(link).toHaveAttribute('href', quoteUrl.pathname + quoteUrl.hash);
+        await expect(link).toHaveAttribute('href', quoteHref('Drift').pathname + quoteHref('Drift').search + quoteHref('Drift').hash);
       }
       await expect(page.locator('.hero .shop-offer-note')).toHaveText(note);
 
@@ -33,13 +34,20 @@ for (const language of ['da', 'en']) {
       await expect(plans.locator('[data-shop-amount]')).toHaveCount(0);
       for (const plan of ['Core', 'Drift', 'Complete']) {
         const link = quoteButton(plan);
-        await expect(link).toHaveAttribute('href', quoteUrl.pathname + quoteUrl.hash);
-        if (testInfo.project.name === 'phone') expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        const href = quoteHref(plan);
+        await expect(link).toHaveAttribute('href', href.pathname + href.search + href.hash);
+        if (testInfo.project.name === 'phone') {
+          await expect(link).toBeVisible();
+          const box = await link.boundingBox();
+          expect(box, `${plan} button has no box on phone`).not.toBeNull();
+          expect(box.height).toBeGreaterThanOrEqual(44);
+        }
       }
-      await quoteButton('Drift').click();
-      await expect(page).toHaveURL(quoteUrl.href);
+      await quoteButton('Complete').click();
+      await expect(page).toHaveURL(quoteHref('Complete').href);
       await expect(page.locator('#book-demo-form')).toBeVisible();
       await expect(page.locator('#book-product')).toHaveValue('workslip');
+      await expect(page.locator('#book-message')).toHaveValue(interest('Complete'));
 
       await page.goto(base + 'products/shippy/');
       await expect(page.locator('a[href*="shop.mrsoftware.dk"]')).toHaveCount(0);

@@ -47,8 +47,10 @@ test('the public Workslip links request a quote without exposing the private sho
     const html = await readFile(file, 'utf8');
     assert.doesNotMatch(html, /1\.896|1,896|1896|2\.370|2,370|2370/);
     assert.doesNotMatch(html, /shop\.mrsoftware\.dk|shop-prices\.js/);
-    const quote = file.startsWith('da/') ? '/da/contact/#book-demo-workslip' : '/contact/#book-demo-workslip';
-    assert.equal(html.split(quote).length - 1, file.endsWith('workslip/index.html') ? 3 : 2);
+    const contact = file.startsWith('da/') ? '/da/contact/' : '/contact/';
+    const plans = file.endsWith('workslip/index.html') ? ['core', 'drift', 'complete'] : ['drift', 'drift'];
+    const links = [...html.matchAll(/href="([^"]*#book-demo-workslip)"/g)].map(match => match[1]);
+    assert.deepEqual(links, plans.map(plan => `${contact}?pakke=workslip-${plan}#book-demo-workslip`));
   }
   for (const file of ['products/tradey/index.html', 'products/shippy/index.html', 'da/products/tradey/index.html', 'da/products/shippy/index.html']) {
     const html = await readFile(file, 'utf8');

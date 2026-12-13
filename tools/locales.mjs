@@ -19,6 +19,7 @@ export const runtimeStrings = ['See also', 'The offer', 'The job', 'The shipment
   'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.',
   'We could not confirm your request. Please try again, or email us.',
   'Request received. Reference {reference}. We will reply by email.',
+  'I am interested in Workslip {plan}.',
   'Google tags',
   'Google tags stay off until you allow them.',
   'Allow',

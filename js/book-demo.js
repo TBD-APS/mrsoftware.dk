@@ -9,6 +9,8 @@ const rateLimited = 'Too many requests have been sent from this network. Please 
 const retry = 'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.';
 const unconfirmed = 'We could not confirm your request. Please try again, or email us.';
 const received = 'Request received. Reference {reference}. We will reply by email.';
+const planInterest = 'I am interested in Workslip {plan}.';
+const workslipPlans = { 'workslip-core': 'Core', 'workslip-drift': 'Drift', 'workslip-complete': 'Complete' };
 
 function newRequestId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -59,10 +61,21 @@ function prepareShippyQuote(product) {
   }, { once: true });
 }
 
+function prepareWorkslipPlan(product) {
+  // The public plan buttons pass the chosen plan as ?pakke=. Only known Workslip
+  // plans prefill the editable message. packageId stays empty: these plans are
+  // quoted by hand and are not active in the self-service catalogue.
+  const plan = workslipPlans[new URLSearchParams(window.location.search).get('pakke')];
+  const message = form.elements.message;
+  if (product !== 'workslip' || !plan || message.value) return;
+  message.value = translate(planInterest).replace('{plan}', () => plan);
+}
+
 if (form && result) {
   const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1];
   if (product) form.elements.product.value = product;
   prepareShippyQuote(product);
+  prepareWorkslipPlan(product);
 
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.
