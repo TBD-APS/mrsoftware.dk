@@ -37,6 +37,7 @@
     "lighthouse": "13.6.0",
     "miniflare": "5.20261023.0-beta",
     "parse5": "8.1.1",
+    "pdfjs-dist": "5.4.624",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "vite": "8.3.8",
@@ -47,13 +48,13 @@
     "@elevenlabs/react": "1.23.1",
     "@huggingface/transformers": "4.3.2",
     "@mr-software/elevenlabs": "file:vendor/boney/mr-software-elevenlabs-0.1.0.tgz",
+    "@mr-software/feature-flags": "file:vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz",
     "@mr-software/voice": "file:vendor/boney/mr-software-voice-0.2.0.tgz",
     "@mr-software/whitelabel": "file:vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz",
     "astro": "7.4.7",
     "jose": "6.2.13",
     "jsqr": "1.4.0",
-    "qrcode": "1.5.4",
-    "@mr-software/feature-flags": "file:vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz"
+    "qrcode": "1.5.4"
   },
   "overrides": {
     "css-what": "8.1.0"
