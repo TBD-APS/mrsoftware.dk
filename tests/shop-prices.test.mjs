@@ -48,7 +48,14 @@ test('the public Workslip links request a quote without exposing the private sho
     assert.doesNotMatch(html, /1\.896|1,896|1896|2\.370|2,370|2370/);
     assert.doesNotMatch(html, /shop\.mrsoftware\.dk|shop-prices\.js/);
     const contact = file.startsWith('da/') ? '/da/contact/' : '/contact/';
-    const plans = file.endsWith('workslip/index.html') ? ['core', 'drift', 'complete'] : ['drift', 'drift'];
+    // The homepages show the Drift plan twice (hero and pricing teaser); the product pages list all three plans.
+    const expectedPlans = {
+      'index.html': ['drift', 'drift'],
+      'da/index.html': ['drift', 'drift'],
+      'products/workslip/index.html': ['core', 'drift', 'complete'],
+      'da/products/workslip/index.html': ['core', 'drift', 'complete'],
+    };
+    const plans = expectedPlans[file];
     const links = [...html.matchAll(/href="([^"]*#book-demo-workslip)"/g)].map(match => match[1]);
     assert.deepEqual(links, plans.map(plan => `${contact}?pakke=workslip-${plan}#book-demo-workslip`));
   }

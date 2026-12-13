@@ -7,7 +7,7 @@ for (const language of ['da', 'en']) {
     const app = await startSite();
     const shopRequests = [];
     page.on('request', request => {
-      if (new URL(request.url()).hostname === 'shop.mrsoftware.dk') shopRequests.push(request.url());
+      if (/^shop\./.test(new URL(request.url()).hostname)) shopRequests.push(request.url());
     });
     try {
       await prepareContext(context, app.base);
@@ -19,6 +19,7 @@ for (const language of ['da', 'en']) {
       const note = language === 'da'
         ? 'Kontakt os for månedsprisen. Opsætning aftales særskilt.'
         : 'Contact us for the monthly price. Setup is quoted separately.';
+      const shopLinks = 'a[href*="shop.mrsoftware.dk"], a[href*="//shop."]';
       const quoteButton = plan => page.getByRole('link', { name: label + plan, exact: true });
 
       await page.goto(base);
@@ -27,11 +28,13 @@ for (const language of ['da', 'en']) {
         await expect(link).toHaveAttribute('href', quoteHref('Drift').pathname + quoteHref('Drift').search + quoteHref('Drift').hash);
       }
       await expect(page.locator('.hero .shop-offer-note')).toHaveText(note);
+      await expect(page.locator(shopLinks)).toHaveCount(0);
 
       await page.goto(base + 'products/workslip/#prices');
       const plans = page.locator('#prices');
       await expect(plans.locator('.shop-offer-note')).toHaveText(note);
       await expect(plans.locator('[data-shop-amount]')).toHaveCount(0);
+      await expect(plans.locator(shopLinks)).toHaveCount(0);
       for (const plan of ['Core', 'Drift', 'Complete']) {
         const link = quoteButton(plan);
         const href = quoteHref(plan);
@@ -49,8 +52,15 @@ for (const language of ['da', 'en']) {
       await expect(page.locator('#book-product')).toHaveValue('workslip');
       await expect(page.locator('#book-message')).toHaveValue(interest('Complete'));
 
+      // Inherited property names are not plans and must not prefill the message.
+      await page.goto(new URL('contact/?pakke=toString#book-demo-workslip', base).href);
+      await expect(page.locator('#book-product')).toHaveValue('workslip');
+      await expect(page.locator('#book-message')).toHaveValue('');
+
       await page.goto(base + 'products/shippy/');
-      await expect(page.locator('a[href*="shop.mrsoftware.dk"]')).toHaveCount(0);
+      await expect(page.locator(shopLinks)).toHaveCount(0);
+      // Let late requests (timers, lazy scripts) dispatch before asserting none went to the shop.
+      await page.waitForLoadState('networkidle');
       expect(shopRequests).toEqual([]);
     } finally {
       await app.close();

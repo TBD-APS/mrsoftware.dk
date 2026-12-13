@@ -65,7 +65,9 @@ function prepareWorkslipPlan(product) {
   // The public plan buttons pass the chosen plan as ?pakke=. Only known Workslip
   // plans prefill the editable message. packageId stays empty: these plans are
   // quoted by hand and are not active in the self-service catalogue.
-  const plan = workslipPlans[new URLSearchParams(window.location.search).get('pakke')];
+  const key = new URLSearchParams(window.location.search).get('pakke');
+  // Own keys only: an inherited name such as ?pakke=toString must not prefill the message.
+  const plan = key && Object.hasOwn(workslipPlans, key) ? workslipPlans[key] : null;
   const message = form.elements.message;
   if (product !== 'workslip' || !plan || message.value) return;
   message.value = translate(planInterest).replace('{plan}', () => plan);
