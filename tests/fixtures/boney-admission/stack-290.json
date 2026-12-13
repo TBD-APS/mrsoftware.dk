@@ -1,0 +1,199 @@
+{
+  "source": "Read-only GitHub API responses for stack #290 (PR #288 then #289), trimmed to the fields Boney reads. Captured 2026-12-12.",
+  "release": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+  "responses": {
+    "/repos/TBD-APS/mrsoftware.dk/git/ref/heads/main": {
+      "ref": "refs/heads/main",
+      "object": {
+        "sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+        "type": "commit"
+      }
+    },
+    "/repos/TBD-APS/mrsoftware.dk/commits/4929bcc6c3bc757d758af277adadeabd0f7cceac/pulls?per_page=100": [
+      {
+        "number": 289
+      }
+    ],
+    "/repos/TBD-APS/mrsoftware.dk/commits/9e3f6c15cecd9dac127034089322825a813e00bf/pulls?per_page=100": [
+      {
+        "number": 288
+      }
+    ],
+    "/repos/TBD-APS/mrsoftware.dk/pulls/288": {
+      "number": 288,
+      "state": "closed",
+      "merged": true,
+      "merged_at": "2026-12-12T21:30:49Z",
+      "merge_commit_sha": "9e3f6c15cecd9dac127034089322825a813e00bf",
+      "merged_by": {
+        "id": 31623093
+      },
+      "base": {
+        "ref": "main",
+        "sha": "2ee7ba8afefb5b182c6c920ecd04575e1e67c678",
+        "repo": {
+          "id": 1367464772,
+          "full_name": "TBD-APS/mrsoftware.dk"
+        }
+      },
+      "head": {
+        "ref": "cms-pictures-tests-document-picture-cms",
+        "sha": "345d3b9aff7c3a437bbf7236cb4930938c8bd328",
+        "repo": {
+          "id": 1367464772,
+          "full_name": "TBD-APS/mrsoftware.dk"
+        }
+      },
+      "stack": {
+        "base": {
+          "ref": "main",
+          "sha": null
+        },
+        "id": 5073703,
+        "number": 290,
+        "position": 1,
+        "size": 2
+      }
+    },
+    "/repos/TBD-APS/mrsoftware.dk/pulls/289": {
+      "number": 289,
+      "state": "closed",
+      "merged": true,
+      "merged_at": "2026-12-12T21:30:50Z",
+      "merge_commit_sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+      "merged_by": {
+        "id": 31623093
+      },
+      "base": {
+        "ref": "cms-pictures-tests-document-picture-cms",
+        "sha": "345d3b9aff7c3a437bbf7236cb4930938c8bd328",
+        "repo": {
+          "id": 1367464772,
+          "full_name": "TBD-APS/mrsoftware.dk"
+        }
+      },
+      "head": {
+        "ref": "cms-pictures-code-section-pictures",
+        "sha": "44b85dc227fbe49d7d6a402965638e086d4fe216",
+        "repo": {
+          "id": 1367464772,
+          "full_name": "TBD-APS/mrsoftware.dk"
+        }
+      },
+      "stack": {
+        "base": {
+          "ref": "main",
+          "sha": null
+        },
+        "id": 5073703,
+        "number": 290,
+        "position": 2,
+        "size": 2
+      }
+    },
+    "/repos/TBD-APS/mrsoftware.dk/stacks/290": {
+      "id": 5073703,
+      "number": 290,
+      "open": false,
+      "base": {
+        "ref": "main"
+      },
+      "pull_requests": [
+        {
+          "number": 288,
+          "state": "closed",
+          "base": {
+            "ref": "main",
+            "sha": "2ee7ba8afefb5b182c6c920ecd04575e1e67c678",
+            "repo": {
+              "id": 1367464772
+            }
+          },
+          "head": {
+            "ref": "cms-pictures-tests-document-picture-cms",
+            "sha": "345d3b9aff7c3a437bbf7236cb4930938c8bd328",
+            "repo": {
+              "id": 1367464772
+            }
+          }
+        },
+        {
+          "number": 289,
+          "state": "closed",
+          "base": {
+            "ref": "cms-pictures-tests-document-picture-cms",
+            "sha": "345d3b9aff7c3a437bbf7236cb4930938c8bd328",
+            "repo": {
+              "id": 1367464772
+            }
+          },
+          "head": {
+            "ref": "cms-pictures-code-section-pictures",
+            "sha": "44b85dc227fbe49d7d6a402965638e086d4fe216",
+            "repo": {
+              "id": 1367464772
+            }
+          }
+        }
+      ]
+    },
+    "/repos/TBD-APS/mrsoftware.dk/git/commits/9e3f6c15cecd9dac127034089322825a813e00bf": {
+      "sha": "9e3f6c15cecd9dac127034089322825a813e00bf",
+      "parents": [
+        {
+          "sha": "5c5fb41e139c498bae34dbf65650ab7324471fdc"
+        }
+      ]
+    },
+    "/repos/TBD-APS/mrsoftware.dk/git/commits/4929bcc6c3bc757d758af277adadeabd0f7cceac": {
+      "sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+      "parents": [
+        {
+          "sha": "9e3f6c15cecd9dac127034089322825a813e00bf"
+        }
+      ]
+    },
+    "/repos/TBD-APS/mrsoftware.dk/actions/workflows/ux-gate.yml/runs?branch=main&head_sha=4929bcc6c3bc757d758af277adadeabd0f7cceac&per_page=20": {
+      "total_count": 1,
+      "workflow_runs": [
+        {
+          "id": 49028755840,
+          "run_attempt": 1,
+          "head_sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+          "head_branch": "main",
+          "event": "push",
+          "path": ".github/workflows/ux-gate.yml",
+          "status": "completed",
+          "conclusion": "success",
+          "html_url": "https://github.com/TBD-APS/mrsoftware.dk/actions/runs/49028755840"
+        }
+      ]
+    },
+    "/repos/TBD-APS/mrsoftware.dk/actions/runs/49028755840": {
+      "id": 49028755840,
+      "run_attempt": 1,
+      "head_sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+      "head_branch": "main",
+      "event": "push",
+      "path": ".github/workflows/ux-gate.yml",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/TBD-APS/mrsoftware.dk/actions/runs/49028755840"
+    },
+    "/repos/TBD-APS/mrsoftware.dk/actions/runs/49028755840/attempts/1/jobs?per_page=100&page=1": {
+      "total_count": 1,
+      "jobs": [
+        {
+          "id": 150807460917,
+          "run_id": 49028755840,
+          "run_attempt": 1,
+          "head_sha": "4929bcc6c3bc757d758af277adadeabd0f7cceac",
+          "name": "ux-gate",
+          "status": "completed",
+          "conclusion": "success",
+          "html_url": "https://github.com/TBD-APS/mrsoftware.dk/actions/runs/49028755840/job/150807460917"
+        }
+      ]
+    }
+  }
+}
