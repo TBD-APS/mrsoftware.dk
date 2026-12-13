@@ -41,9 +41,9 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
         }
       }
     }
-    if (draft?.content[templateLocale]) return { block: draft.content[templateLocale], media: draft.media };
+    if (draft?.content[templateLocale]) return { block: draft.content[templateLocale], media: draft.media, formatting: draft.formatting?.[templateLocale] };
     const published = await readStoredEditorialBlock(store, document, templateLocale);
-    return draft ? { block: published?.block, media: draft.media } : published;
+    return draft ? { block: published?.block, media: draft.media, formatting: published?.formatting } : published;
   };
   const [page, hero, story, template] = await Promise.all([
     projection(pageEntry),
@@ -83,8 +83,8 @@ export async function serveEditorialFrame(url, env, actor, permissions) {
     element(element) { element.setAttribute('href', new URL(liveStylePrefix + 'site.css', url).href); },
   }).on('script, meta[http-equiv="refresh"], link[rel="preload"][as="font"]', { element(element) { element.remove(); } });
   applyEditorialHome(rewriter, hero?.block, story?.block, {
-    heroMedia: hero?.media, storyMedia: story?.media, locale: templateLocale,
+    heroMedia: hero?.media, storyMedia: story?.media, storyFormatting: story?.formatting, locale: templateLocale, preview: true,
     mediaUrl: key => new URL(privateMediaPath + key, url).href,
   });
-  return applyEditorialFields(rewriter, page?.block, { preview: true }).transform(html);
+  return applyEditorialFields(rewriter, page?.block, { preview: true, formatting: page?.formatting }).transform(html);
 }
