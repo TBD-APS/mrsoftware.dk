@@ -114,6 +114,8 @@ export function inlineField({ id, name, label, value = '', maxLength, multiline 
   save.className = 'inline-save';
   save.textContent = saveLabel ?? 'Save';
 
+  // The text the field shows for a value: a text area reads line breaks back as LF, a text box drops them.
+  const asShown = text => multiline ? text.replace(/\r\n?/g, '\n') : text.replace(/[\r\n]/g, '');
   const sync = () => { field.dataset.dirty = String(normalizeValue(input.value) !== normalizeValue(input.dataset.savedValue)); };
   input.addEventListener('input', sync);
   input.addEventListener('inline:saved', event => {
@@ -127,8 +129,8 @@ export function inlineField({ id, name, label, value = '', maxLength, multiline 
   });
   input.addEventListener('keydown', event => {
     // An unchanged field leaves Escape to the page, such as a dialog that closes on it.
-    // Compare the raw text, so an edit that only normalizes to the saved value still reverts.
-    if (event.key === 'Escape' && !event.isComposing && input.value !== input.dataset.savedValue) { event.preventDefault(); cancel.click(); }
+    // Compare the text as shown, so an edit that only normalizes to the saved value still reverts.
+    if (event.key === 'Escape' && !event.isComposing && input.value !== asShown(input.dataset.savedValue)) { event.preventDefault(); cancel.click(); }
     if (event.key === 'Enter' && multiline && (event.metaKey || event.ctrlKey) && !event.isComposing) {
       event.preventDefault();
       save.click();

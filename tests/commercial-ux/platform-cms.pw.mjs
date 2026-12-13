@@ -78,13 +78,18 @@ test('a stored draft is the saved point even when its preview fails', async ({ c
   const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
   try {
     await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
-    await page.route('**/api/cms/platform/preview', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'platform_unavailable' } }) }));
+    let previews = 0;
+    await page.route('**/api/cms/platform/preview', route => { previews += 1; return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'platform_unavailable' } }) }); });
     await page.goto(app.privateBase + 'backoffice/cms/platform/');
     const dansk = page.getByRole('group', { name: 'Dansk' });
     const overskrift = dansk.getByLabel('Overskrift');
     await overskrift.fill('Gemt før forhåndsvisningen');
     await page.getByRole('button', { name: 'Gem og se kladde' }).click();
     await expect.poll(() => platform.calls.filter(call => call.operation === 'draft').length).toBe(1);
+    // The preview was asked for and failed, and the page says so.
+    await expect(page.getByRole('alert')).toHaveText('Kunne ikke hente eller gemme kladden. Prøv igen om lidt.');
+    expect(previews).toBe(1);
+    await expect(page.locator('#cms-preview')).toBeHidden();
     await expect(dansk.locator('.inline-field').first()).toHaveAttribute('data-dirty', 'false');
     await overskrift.press('Escape');
     await expect(overskrift).toHaveValue('Gemt før forhåndsvisningen');

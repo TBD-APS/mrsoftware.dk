@@ -42,13 +42,25 @@ test('Escape cancels a change, and leaves the key to the page when nothing chang
 test('Escape reverts an edit that only differs from the saved text in a way the field ignores', async ({ page }) => {
   await load(page);
   await page.evaluate(() => {
-    const { field } = window.inline.inlineField({ id: 'name', label: 'Name', value: 'Saved', normalizeValue: text => text.trim() });
+    const { field } = window.inline.inlineField({ id: 'name', label: 'Name', value: 'Saved', normalizeValue: text => text.trim().toLowerCase() });
     document.querySelector('form').append(field);
   });
   const input = page.locator('#name');
-  await input.fill('Saved  ');
+  await input.fill(' SAVED ');
+  await expect(page.locator('.inline-field')).toHaveAttribute('data-dirty', 'false');
   await input.press('Escape');
   await expect(input).toHaveValue('Saved');
+});
+
+test('Escape on an unchanged text area whose saved text has CRLF line breaks is left to the page', async ({ page }) => {
+  await load(page);
+  await page.evaluate(() => {
+    const { field } = window.inline.inlineField({ id: 'body', label: 'Body', value: 'One\r\nTwo', multiline: true });
+    document.querySelector('form').append(field);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') window.escapePrevented = event.defaultPrevented; });
+  });
+  await page.locator('#body').press('Escape');
+  expect(await page.evaluate(() => window.escapePrevented)).toBe(false);
 });
 
 test('without field-sizing, a long text drawn before it is on the page grows to fit once shown', async ({ page }) => {
