@@ -113,6 +113,9 @@ for (const language of ['en', 'da']) {
       await page.goto(base);
       const hero = page.locator('.workflow-hero');
       await expect(hero.getByRole('link', { name: requestLabel })).toBeInViewport({ ratio: 1 });
+      // Simulate a previous quote request that never reached its form. The
+      // Workslip visit must discard it before the later Shippy story visit.
+      await page.evaluate(() => sessionStorage.setItem('mr-software-shippy-quote', 'Interrupted quote'));
       for (const [story, product] of [['the-job', 'workslip'], ['the-shipment', 'shippy']]) {
         const path = hero.locator(`a[href$="/stories/${story}/"]`);
         await expect(path).toBeInViewport({ ratio: 1 });
@@ -124,6 +127,8 @@ for (const language of ['en', 'da']) {
         await expect(page.locator('#book-demo-heading')).toBeInViewport();
         await expect(page.locator('#book-product')).toHaveValue(product);
         await expect(page.locator('#book-company')).toHaveValue('');
+        await expect(page.locator('#book-message')).toHaveValue('');
+        expect(await page.evaluate(() => sessionStorage.getItem('mr-software-shippy-quote'))).toBeNull();
         await expect(page.locator('#book-demo-form').getByRole('checkbox')).not.toBeChecked();
         if (product === 'shippy') {
           await fillForm(page);

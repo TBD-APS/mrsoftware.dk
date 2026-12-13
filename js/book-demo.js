@@ -19,7 +19,7 @@ function newRequestId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-function prepareShippyQuote() {
+function prepareShippyQuote(product) {
   // Consume the handoff once. Reload and Forward can reuse the generated summary
   // on this history entry without saving any of the visitor's form edits.
   const key = 'mr-software-shippy-quote';
@@ -29,13 +29,14 @@ function prepareShippyQuote() {
   try {
     const incoming = sessionStorage.getItem(key);
     if (incoming !== null) {
-      // Discard invalid payloads so they cannot leak into subsequent walkthroughs.
-      quote = valid(incoming) ? incoming : null;
-      if (quote) history.replaceState({ ...history.state, shippyQuote: quote }, '');
+      // The next form consumes the handoff, even if the visitor reached a
+      // different product after interrupting a previous quote request.
+      quote = product === 'shippy' && valid(incoming) ? incoming : null;
       sessionStorage.removeItem(key);
+      if (quote) history.replaceState({ ...history.state, shippyQuote: quote }, '');
     }
   } catch { /* Storage is optional for a walkthrough. */ }
-  if (!valid(quote)) return;
+  if (product !== 'shippy' || !valid(quote)) return;
 
   const labels = [...document.querySelectorAll('#book-demo [data-label-quote]')].map(node => [node, node.textContent]);
   const rows = message.rows;
@@ -61,7 +62,7 @@ function prepareShippyQuote() {
 if (form && result) {
   const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1];
   if (product) form.elements.product.value = product;
-  if (product === 'shippy') prepareShippyQuote();
+  prepareShippyQuote(product);
 
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.
