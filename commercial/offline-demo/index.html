@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offline product walkthroughs | MR Software</title>
+<link rel="stylesheet" href="/offline/pilot.css">
+<script type="module" src="/offline/pilot.mjs"></script>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><span>MR SOFTWARE</span><span class="pill">Offline · On this device</span></header>
+<main id="main">
+  <p class="eyebrow">PRODUCT WALKTHROUGHS</p>
+  <h1>Try the work.<br>Find the answer.</h1>
+  <p class="intro">Run a short workflow and try asking about its documentation. No account, internet connection or cloud model.</p>
+  <nav aria-label="Product walkthroughs" id="app-list"></nav>
+  <section class="pane" aria-labelledby="questions-title">
+    <p class="eyebrow" id="workspace-name"></p>
+    <h2 id="questions-title">Ask the documents</h2>
+    <p>Answers quote the best matching passage and show its source. This version does not write an AI summary.</p>
+    <form id="question-form">
+      <label for="question">Your question</label>
+      <div class="row"><input id="question" type="search" required maxlength="200" autocomplete="off"><button type="submit">Find answer</button></div>
+    </form>
+    <button type="button" class="secondary" id="example">Try an example question</button>
+    <div id="answer" role="status" aria-live="polite"></div>
+  </section>
+  <section class="pane" aria-labelledby="sources-title">
+    <h2 id="sources-title">Documents</h2>
+    <p id="file-help">Add a PDF with selectable text (up to 10 MB and 40 pages). Extracted text stays in this browser profile. Scanned pages need OCR first.</p>
+    <form id="file-form">
+      <label for="file">Choose a PDF</label>
+      <div class="row"><input id="file" type="file" accept=".pdf,application/pdf" aria-describedby="file-help" required><button type="submit">Index PDF</button></div>
+    </form>
+    <p id="file-status" role="status"></p>
+    <ul id="documents"></ul>
+    <button type="button" class="secondary" id="clear" hidden>Remove all imported PDFs for this app</button>
+  </section>
+</main>
+<footer>MR Software · Sample data, separate from your live account.</footer>
+</body>
+</html>

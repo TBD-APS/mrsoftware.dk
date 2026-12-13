@@ -45,7 +45,8 @@ nav a:hover { text-decoration: underline; }
 .secondary:hover { color: var(--accent); border-color: var(--accent); }
 .demo-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
 .demo-card { padding: 28px 28px 32px 0; position: relative; cursor: pointer; }
-.demo-card + .demo-card { border-left: 1px solid var(--hairline-light); padding-left: 28px; }
+.demo-card:not(:nth-child(3n+1)) { border-left: 1px solid var(--hairline-light); padding-left: 28px; }
+.demo-card:nth-child(n+4) { border-top: 1px solid var(--hairline-light); }
 .demo-index { font: 12px/1.5 var(--mono); color: var(--muted-on-light); margin-bottom: 24px; }
 .demo-card h2 { font-size: 44px; margin-bottom: 16px; }
 .demo-card h2 a { color: var(--ink); text-decoration: none; }
@@ -73,7 +74,7 @@ label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-w
 input:not([type=checkbox]), select, textarea { width: 100%; min-height: 44px; color: var(--ink); background: var(--paper); border: 1px solid var(--hairline-dark-strong); border-radius: 4px; padding: 10px 12px; font-size: 16px; }
 textarea { resize: vertical; }
 .checklist { display: grid; gap: 8px; margin-top: 24px; }
-.checklist label { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.checklist label, label.confirmation-check { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
 input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
 .action-form { display: grid; gap: 16px; max-width: 420px; align-content: start; }
 .action-form .button { width: 100%; }
@@ -145,7 +146,7 @@ input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(-
   .lead { font-size: 16px; }
   .intro-bottom { align-items: start; flex-direction: column; gap: 20px; }
   .demo-list { grid-template-columns: 1fr; }
-  .demo-card, .demo-card + .demo-card { border-left: 0; border-bottom: 1px solid var(--hairline-light); padding: 24px 0 32px; }
+  .demo-card, .demo-card:not(:nth-child(3n+1)) { border-left: 0; border-bottom: 1px solid var(--hairline-light); padding: 24px 0 32px; }
   .demo-index { margin-bottom: 16px; }
   .demo-card h2 { font-size: 40px; }
   .demo-card > p { min-height: 0; }

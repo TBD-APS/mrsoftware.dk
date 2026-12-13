@@ -22,7 +22,7 @@ const save = async (file, body) => { await mkdir(path.dirname(file), { recursive
 function crc32(buffer) { let crc = 0xffffffff; for (const byte of buffer) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = crc >>> 1 ^ (crc & 1 ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; }
 function pngChunk(type, data) { const name = Buffer.from(type); const size = Buffer.alloc(4); size.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([name, data]))); return Buffer.concat([size, name, data, crc]); }
 function icon(product, size) {
-  const letters = { workslip: ['10001','10001','10001','10101','10101','11011','10001'], tradey: ['11111','00100','00100','00100','00100','00100','00100'], shippy: ['01111','10000','10000','01110','00001','00001','11110'] };
+  const letters = { workslip: ['10001','10001','10001','10101','10101','11011','10001'], tradey: ['11111','00100','00100','00100','00100','00100','00100'], shippy: ['01111','10000','10000','01110','00001','00001','11110'], producey: ['11110','10001','10001','11110','10000','10000','10000'], roady: ['11110','10001','10001','11110','10100','10010','10001'] };
   const image = Buffer.alloc((size * 4 + 1) * size); const unit = size / 12;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const col = Math.floor((x - size / 2 + unit * 2.5) / unit), row = Math.floor((y - size / 2 + unit * 3.5) / unit);

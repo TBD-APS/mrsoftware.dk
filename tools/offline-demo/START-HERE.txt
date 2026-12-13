@@ -1,0 +1,15 @@
+MR Software offline pilot
+
+1. Extract the ZIP. Run Start-MR-Offline (Windows: Start-MR-Offline.exe).
+   On Linux/macOS, open a terminal in the extracted folder and run
+   ./Start-MR-Offline. The preview builds are not signed/notarized.
+2. Open http://127.0.0.1:4189/ if the browser did not open automatically.
+3. Try a product walkthrough, then return to the offline library to ask
+   the sample documents. Try your own text PDF, remove it, and ask again.
+4. Close the launcher or press Ctrl+C when finished.
+
+No admin access or separate runtime is needed. This pilot finds and quotes
+matching passages; it does not generate summaries with a language model.
+The browser stores extracted text (not the uploaded file) in the current
+browser profile. Clear the app's document list to remove that text. Use
+only sample data on a shared device. Nothing goes to the live products.
