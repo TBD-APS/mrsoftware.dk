@@ -3,6 +3,7 @@ export const SHOP_PRICES_URL = 'https://shop.mrsoftware.dk/api/v1/shop/mr-softwa
 
 const VAT_RATE_BP = 2500;
 const packageId = /^[a-z0-9][a-z0-9-]{1,39}$/u;
+const legacyPackageId = /^workslip-[a-z]+$/u;
 const packageName = /^[\p{L}\p{N} .'-]{1,80}$/u;
 
 export function addedVat(netMinor) {
@@ -36,14 +37,16 @@ export function readShopPrices(payload) {
   const packages = new Map();
   for (const item of rows) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    if (item.checkoutMode === 'quote' || item.netMinor === null) continue;
-    // The old /prices list only held Workslip packages and is checked as a whole.
+    // The old /prices list only held Workslip packages and is checked as a whole: every
+    // Workslip entry needs a workslip- id and a card price, or the list is not used.
     if (item.checkoutMode === undefined) {
       if (item.product !== 'workslip') continue;
+      if (typeof item.id !== 'string' || !legacyPackageId.test(item.id)) return null;
       if (!validPackage(item) || packages.has(item.id)) return null;
       packages.set(item.id, item.netMinor);
       continue;
     }
+    if (item.checkoutMode === 'quote' || item.netMinor === null) continue;
     // The v1 catalog covers every product. One unusable item (an unknown checkout mode,
     // an unexpected id or name, or an amount that disagrees with its VAT) is left out on
     // its own, so it cannot blank the prices of other products. A page that names it in
