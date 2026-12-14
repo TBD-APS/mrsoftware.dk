@@ -10,9 +10,9 @@ test('the daily release list distinguishes published, missing and stale versions
       checkedAt: '2026-12-01T07:00:00.000Z', stale: true, apps: {
         website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
         producey: { status: 'unavailable', version: '0.1.1', publishedAt: '2026-11-30T08:00:00.000Z' },
-        boney: { status: 'unreleased' },
+        tradey: { status: 'unreleased' },
         shippy: { status: 'unavailable' },
-        'new-app': { status: 'unreleased' },
+        roady: { status: 'unreleased' },
       },
       history: {
         website: [
@@ -35,8 +35,8 @@ test('the daily release list distinguishes published, missing and stale versions
       await expect(versions.locator('[data-version-app="website"]')).toContainText('1.0.1');
       await expect(versions.locator('#live-website-version')).toContainText('1.0.2');
       await expect(versions.locator('[data-version-app="producey"]')).toContainText(lastKnown);
-      await expect(versions.locator('[data-version-app="boney"]')).toContainText(noRelease);
-      await expect(versions.locator('[data-version-app="new-app"]')).toContainText(noRelease);
+      await expect(versions.locator('[data-version-app="tradey"]')).toContainText(noRelease);
+      await expect(versions.locator('[data-version-app="roady"]')).toContainText(noRelease);
       await expect(versions.locator('[data-version-app="shippy"] [data-version-number]')).toHaveText('—');
       expect(await versions.evaluate(section => section.scrollWidth - section.clientWidth)).toBeLessThanOrEqual(1);
 
@@ -45,8 +45,8 @@ test('the daily release list distinguishes published, missing and stale versions
       await expect(history.getByText(prefix ? 'Hurtigere navigation' : 'Faster navigation')).toBeVisible();
       await history.locator('summary').filter({ hasText: '1.0.0' }).click();
       await expect(history.getByText(prefix ? 'Første udgivelse' : 'First release')).toBeVisible();
-      await versions.locator('[data-version-app="new-app"] a').click();
-      await expect(history.locator('select')).toHaveValue('new-app');
+      await versions.locator('[data-version-app="roady"] a').click();
+      await expect(history.locator('select')).toHaveValue('roady');
       await expect(history.getByRole('status')).toHaveText(prefix ? 'Der er endnu ingen stabil udgivelse.' : 'No stable release yet.');
       await page.goto(`${base}${prefix}status/#release-history`);
       await expect.poll(async () => (await history.boundingBox())?.y ?? Infinity).toBeLessThan(150);
@@ -54,88 +54,32 @@ test('the daily release list distinguishes published, missing and stale versions
   } finally { await app.close(); }
 });
 
-test('the repository graph selects documented connections and includes repos without edges', async ({ page, context }) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    await context.route('**/api/app-versions', route => route.fulfill({ json: {
-      checkedAt: '2026-12-01T07:00:00.000Z', stale: false, apps: Object.fromEntries(
-        ['website', 'boney', 'authy', 'shippy', 'test-app'].map(id => [id, { status: 'unreleased' }])
-      ),
-    } }));
-    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-    await page.goto(base + 'da/status/#versions');
-    await page.getByRole('link', { name: 'Se forbindelser mellem repos' }).click();
-    const network = page.locator('#repository-network');
-    const details = network.locator('.repository-connections');
-    await expect(network.getByRole('button')).toHaveCount(5);
-    await expect(network.getByRole('button', { name: 'Boney' })).toHaveAttribute('aria-pressed', 'true');
-    const shippy = network.getByRole('button', { name: 'Shippy' });
-    await shippy.focus();
-    await shippy.press('Enter');
-    await expect(shippy).toHaveAttribute('aria-pressed', 'true');
-    await expect(details.getByRole('heading')).toHaveText('Shippy');
-    await expect(details.getByRole('listitem')).toHaveText(['Boney Fælles komponenter', 'Authy Login']);
-    await network.getByRole('button', { name: 'Test App' }).click();
-    await expect(details.getByText('Ingen dokumenterede forbindelser i grafen.')).toBeVisible();
-    expect(await network.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-  } finally { await app.close(); }
-});
-
-for (const [language, missingRuntime] of [['en', false], ['da', false], ['da', true]]) {
-  test(`${language}${missingRuntime ? ' without the locale script' : ''}: service results and completion stay in the selected language`, async ({ page, context }, info) => {
+for (const language of ['en', 'da']) {
+  test(`${language}: the status page shows no repository graph and no green from a static ping`, async ({ page, context }) => {
     const app = await startSite();
     try {
       await prepareContext(context, app.base);
-      if (missingRuntime) await context.route('**/js/site-locale.da.js', route => route.abort());
-      let failures = false;
-      const unwantedProbes = [];
-      await context.route(/^https:\/\/(?:saassy|dev)\.mrsoftware\.dk\//, route => {
-        unwantedProbes.push(route.request().url());
+      const pings = [];
+      await context.route(/\/ping\.json$|^https:\/\/www\.mrsoftware\.dk\/$/, route => {
+        pings.push(route.request().url());
         return route.abort();
       });
-      await context.route(/\/ping\.json$|^https:\/\/www\.mrsoftware\.dk\/$/, route => {
-        const url = new URL(route.request().url());
-        const status = failures && url.pathname === '/ping.json' ? 503 : 200;
-        return route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'application/json', body: '{"status":"ok"}' });
-      });
+      await context.route('**/api/app-versions', route => route.fulfill({ json: {
+        checkedAt: '2026-12-01T07:00:00.000Z', stale: false,
+        apps: { website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' } },
+      } }));
       const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-      for (const failed of [false, true]) {
-        failures = failed;
-        await page.goto(base + (language === 'da' ? 'da/' : '') + 'status/');
-        const last = page.locator('#last-check');
-        const count = failed ? '1/2' : '2/2';
-        await expect(last).toHaveText(language === 'da'
-          ? new RegExp(`^Seneste kontrol: .* ${count} tjenester svarede korrekt\\.$`)
-          : new RegExp(`^Last check: .* ${count} services responded correctly\\.$`));
-        await expect(page.locator('#svc-mrsoftware .value')).toHaveText(failed ? (language === 'da' ? 'Nede' : 'Down') : 'OK');
-        await expect(page.locator('#svc-www .value')).toHaveText('OK');
-        await expect(page.locator('#services .stat')).toHaveCount(2);
-        await expect(page.locator('.status-services tbody tr')).toHaveCount(2);
-        expect(unwantedProbes).toEqual([]);
-        if (failed) await expect(page.locator('#svc-mrsoftware .label')).toContainText(language === 'da' ? 'ping HTTP 503' : 'probe HTTP 503');
-      }
-      // Every monitored service remains readable without panning a table on a phone.
-      const table = page.locator('.status-services-wrap');
-      expect(await table.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-      if (info.project.name === 'phone') {
-        const labels = page.locator('.status-field-label');
-        await expect(labels).toHaveText(Array(2).fill(language === 'da'
-          ? ['Tjeneste', 'Slutpunkt', 'Hvad det beviser']
-          : ['Service', 'Endpoint', 'What it proves']).flat());
-        const viewport = page.viewportSize();
-        for (const width of [320, 390, 639, 640, 768]) {
-          await page.setViewportSize({ width, height: viewport.height });
-          expect(await table.evaluate(node => node.scrollWidth - node.clientWidth), `${width}px table`).toBeLessThanOrEqual(1);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px page`).toBeLessThanOrEqual(1);
-          for (const label of await labels.all()) {
-            if (width <= 639) await expect(label).toBeVisible();
-            else await expect(label).toBeHidden();
-          }
-        }
-        await page.setViewportSize(viewport);
-      }
-      await info.attach(`status-${language}-${info.project.name}`, { body: await page.screenshot(), contentType: 'image/png' });
+      await page.goto(base + (language === 'da' ? 'da/' : '') + 'status/');
+      await expect(page.locator('.page-hero .lead')).toHaveText(language === 'da'
+        ? 'Kan du læse denne side, er websitet oppe. Nedenfor står de problemer, vi har bekræftet for kunder, og den seneste udgivelse af hvert produkt.'
+        : 'If you can read this page, the website is up. Below are the issues we have confirmed for customers and the latest release of each product.');
+      await expect(page.locator('#version-list table').getByRole('columnheader')).toHaveText(language === 'da'
+        ? ['Produkt', 'Version', 'Udgivelsesstatus'] : ['Product', 'Version', 'Release status']);
+      await expect(page.locator('#versions [data-version-app="website"]')).toContainText('1.0.1');
+      await expect(page.locator('#repository-graph, #repository-network, #services, #last-check, .status-services')).toHaveCount(0);
+      await expect(page.locator('#main')).not.toContainText(/repositor|repos\b|ping\.json|GitHub Pages/i);
+      expect(pings).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     } finally { await app.close(); }
   });
 }
