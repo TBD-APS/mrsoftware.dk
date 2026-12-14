@@ -63,7 +63,8 @@
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
       var button = event.target.closest('button, .button, [data-mr-button]');
       clearPress();
-      if (!button || button.matches(':disabled, [aria-disabled="true"], [data-mr-button="plain"]')) return;
+      if (!button || button.matches(':disabled, [aria-disabled="true"], [data-mr-button="plain"]') ||
+          button.closest('[data-mr-delight~="press"]')) return;
       pressedButton = button;
       pressedPointer = event.pointerId;
       button.setAttribute('data-touch-pressed', '');

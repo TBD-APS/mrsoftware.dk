@@ -72,13 +72,30 @@ test('the mini demo marks its progress steps for the current-step nudge', async 
   assert.match(site, /item\.removeAttribute\('aria-current'\)/);
 });
 
-test('site.js installs delight after the page, beside the shared button look', async () => {
+test('site.js installs delight and leaves opted-in buttons to the shared press', async () => {
   const site = await text('js/site.js');
   assert.match(site, /window\.addEventListener\('load', function \(\) \{[\s\S]*?href = '\/css\/whitelabel\.css'[\s\S]*?href = '\/css\/delight\.css'/);
   assert.match(site, /import\('\/js\/delight\/index\.js'\)\.then\(function \(delight\) \{ delight\.installDelight\(\); \}, function \(\) \{\}\);/);
-  // The site already paints buttons on touch and confirms results. Do not run those effects twice.
-  assert.doesNotMatch(site, /data-mr-delight~="press"/);
+  // The site's old touch look stays for every other button, but never stacks on delight's press.
+  assert.match(site, /button\.closest\('\[data-mr-delight~="press"\]'\)/);
   assert.doesNotMatch(site, /data-mr-delight~="confirm"/);
+});
+
+test('button feedback replaces the older motion instead of stacking on it', async () => {
+  for (const page of ['contact/index.html', 'da/contact/index.html']) {
+    const html = await text(page);
+    assert.match(html, /<button[^>]*type="submit"[^>]*data-mr-delight="press"/, page);
+    assert.match(html, /id="book-demo-result"[^>]*data-mr-delight="confirm"/, page);
+  }
+  for (const page of ['demo/index.html', 'da/demo/index.html']) {
+    const html = await text(page);
+    assert.match(html, /<button[^>]*data-mr-delight="press"[^>]*data-mini-next>/);
+  }
+  const book = await text('js/book-demo.js');
+  assert.match(book, /import \{ confirm \} from '\/js\/delight\/index\.js';/);
+  assert.match(book, /result\.dataset\.feedback = 'confirmed';\s*confirm\(result\);/);
+  const css = await text('css/site.css');
+  assert.match(css, /\[data-feedback="confirmed"\]:not\(\[data-mr-delight~="confirm"\]\)/);
 });
 
 test('every public page can load the shared motion, and standalone reports stay untouched', async () => {

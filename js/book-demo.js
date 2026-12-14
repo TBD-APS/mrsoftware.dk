@@ -1,3 +1,5 @@
+import { confirm } from '/js/delight/index.js';
+
 const endpoint = 'https://demos.mrsoftware.dk/api/enquiries';
 const form = document.querySelector('#book-demo-form');
 const result = document.querySelector('#book-demo-result');
@@ -139,6 +141,7 @@ if (form && result) {
       form.reset();
       result.textContent = translate(received).replace('{reference}', () => payload.reference);
       result.dataset.feedback = 'confirmed';
+      confirm(result);
       pending = null;
       // The enquiry event is a Google tag, so it waits for the same Allow choice as the container.
       try {
