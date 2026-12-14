@@ -1,0 +1,80 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
+
+const origin = new URL('https://backoffice.mrsoftware.dk');
+const assetBase = pilotPage + 'assets/';
+const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
+const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' });
+const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive',
+  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
+const missing = () => new Response(null, { status: 404, headers: privateHeaders });
+
+export async function createAzurePlatformCmsOrigin(bundle, settings, dependencies) {
+  const page = await readFile(resolve(bundle, 'index.html'));
+  const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !safeAsset.test(name)))
+    throw new Error('Invalid Platform CMS bundle.');
+  const assets = new Set(manifest);
+  const env = {
+    ...Object.fromEntries(platformCmsBindings.map(name => [name, settings[name]])),
+    AUTHY_CLIENT_ID: settings.AUTHY_CLIENT_ID,
+    BACKOFFICE_HOST: origin.host,
+    ASSETS: { fetch: async request => new URL(request.url).pathname === pilotPage
+      ? new Response(request.method === 'HEAD' ? null : page) : missing() },
+  };
+  const handleCms = withPlatformCms(missing, dependencies);
+  async function handle(request) {
+    const { pathname, search } = new URL(request.url);
+    if (pathname.startsWith(assetBase) && !search) {
+      if (env.PLATFORM_CMS_ENABLED !== 'true' || !['GET', 'HEAD'].includes(request.method)) return missing();
+      const name = pathname.slice(assetBase.length);
+      if (!assets.has(name)) return missing();
+      return new Response(request.method === 'HEAD' ? null : await readFile(resolve(bundle, name)),
+        { headers: { ...privateHeaders, 'Content-Type': types[extname(name)] } });
+    }
+    return handleCms(request, env);
+  }
+
+  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (req, res) => {
+    let result;
+    try {
+      if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
+        result = Response.json({ status: 'ok', component: 'platform-cms-browser' }, { headers: privateHeaders });
+      } else if (req.headers.host !== origin.host || !req.url?.startsWith('/') ||
+        req.url.startsWith('//') || req.url.includes('\\')) {
+        result = missing();
+      } else {
+        const url = new URL(req.url, origin);
+        // Keep both the incoming canonical host and exact path. Never trust a forwarded host.
+        if (url.origin !== origin.origin || url.pathname !== req.url.split('?', 1)[0]) result = missing();
+        else {
+          const controller = new AbortController();
+          res.on('close', () => controller.abort());
+          const options = { method: req.method, headers: req.headers, signal: controller.signal };
+          if (!['GET', 'HEAD'].includes(req.method)) Object.assign(options, { body: Readable.toWeb(req), duplex: 'half' });
+          result = await handle(new Request(url, options));
+        }
+      }
+    } catch {
+      result = new Response(null, { status: 503, headers: privateHeaders });
+    }
+    const headers = { ...privateHeaders, ...Object.fromEntries(result.headers) };
+    const cookies = result.headers.getSetCookie();
+    delete headers['set-cookie'];
+    if (cookies.length) headers['set-cookie'] = cookies;
+    res.writeHead(result.status, headers);
+    res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const bundle = process.env.MR_CMS_BROWSER_BUNDLE;
+  const port = Number(process.env.PORT ?? '8080');
+  if (!bundle || !Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('Set the CMS browser bundle and valid port.');
+  (await createAzurePlatformCmsOrigin(bundle, process.env)).listen(port, process.env.HOST ?? '127.0.0.1');
+}

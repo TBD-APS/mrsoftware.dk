@@ -1,0 +1,99 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { once } from 'node:events';
+import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs';
+import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
+import { catalogueVersion, context, fakeAuthy, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
+
+const origin = 'https://backoffice.mrsoftware.dk';
+const page = '/backoffice/cms/platform/';
+const cookie = '__Host-mr-platform-cms=cms-fixture-token';
+
+async function fixture(t, env = settings) {
+  const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const files = {
+    'backoffice/cms/platform/index.html': '<link rel="stylesheet" href="/_astro/editor.css"><script type="module" src="/_astro/editor.js"></script><h1>Privat CMS</h1>',
+    '_astro/editor.js': 'import "./shared.js";',
+    '_astro/shared.js': 'export const present = true;',
+    '_astro/editor.css': '@font-face{src:url(/assets/fonts/geist.woff2)}',
+    'assets/fonts/geist.woff2': Buffer.from([1, 5]),
+    '_astro/unrelated.js': 'throw Error("Not part of Platform CMS");',
+  };
+  const src = join(temp, 'src'), bundle = join(temp, 'bundle');
+  for (const [file, body] of Object.entries(files)) {
+    await mkdir(join(src, file, '..'), { recursive: true });
+    await writeFile(join(src, file), body);
+  }
+  await packageAzurePlatformCms(src, bundle);
+  const api = platformFixture();
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy, fetcher: api.fetcher });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  function send(path, { method = 'GET', headers = {}, body } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: server.address().port, path, method,
+        headers: { Host: new URL(origin).host, ...headers } }, res => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, data }));
+      });
+      req.on('error', reject);
+      req.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+  }
+  return { send, api, bundle };
+}
+
+test('the origin packages only CMS dependencies and serves no other page or other host', async t => {
+  const { send, api, bundle } = await fixture(t);
+  const manifest = JSON.parse(await readFile(join(bundle, 'assets.json'), 'utf8'));
+  assert.deepEqual(manifest, ['_astro/editor.css', '_astro/editor.js', '_astro/shared.js', 'assets/fonts/geist.woff2']);
+  const anonymous = await send(page, { headers: { Accept: 'text/html' } });
+  assert.equal(anonymous.status, 303);
+  assert.match(anonymous.headers.location, /^\/auth\/platform-cms\/sign-in\?/);
+  assert.equal(await send(page, { headers: { Host: 'mrsoftware.dk', 'X-Forwarded-Host': 'backoffice.mrsoftware.dk', Cookie: cookie } }).then(r => r.status), 404);
+  assert.equal(await send('/backoffice/cms/live/', { headers: { Cookie: cookie } }).then(r => r.status), 404);
+  assert.equal(await send('/').then(r => r.status), 404);
+  assert.equal(await send(page + 'assets/_astro/unrelated.js').then(r => r.status), 404);
+  assert.equal(await send(page + 'assets/_astro/editor.js').then(r => r.status), 200);
+  assert.match((await send(page + 'assets/_astro/editor.css')).data, /platform\/assets\/assets\/fonts\/geist\.woff2/);
+  const pageResult = await send(page, { headers: { Cookie: cookie } });
+  assert.equal(pageResult.status, 200);
+  assert.match(pageResult.data, /platform\/assets\/_astro\/editor\.js/);
+  assert.match(pageResult.headers['cache-control'], /no-store/);
+  assert.equal(api.calls.length, 0);
+});
+
+test('the existing Authy boundary allows a bilingual private draft and refuses sibling installs and publication', async t => {
+  const { send, api } = await fixture(t);
+  const headers = { Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json' };
+  const call = (path, body, overrides = {}) => send('/api/cms/platform/' + path,
+    { method: 'POST', headers: { ...headers, ...overrides }, body });
+  assert.equal((await call('open', {}, { Cookie: '' })).status, 401);
+  assert.equal((await call('open', {}, { Origin: 'https://other.example' })).status, 403);
+  const draft = { catalogueVersion, da: { fields: { [field]: { text: 'Dansk kladde' } } },
+    en: { fields: { [field]: { text: 'English draft' } } } };
+  const saved = await call('draft', { context, expectedVersion: null, idempotencyKey: 'fixture-cms-v2', content: draft });
+  assert.equal(saved.status, 200);
+  assert.equal(JSON.parse(saved.data).publishedRevision, null);
+  const open = await call('open', {});
+  assert.deepEqual(JSON.parse(open.data).record.draft.content, draft);
+  assert.equal((await call('publish', { context })).status, 404);
+  api.switch({ ...target, installationId: otherInstallation });
+  assert.equal((await call('open', {})).status, 403);
+  assert.ok(api.calls.every(entry => entry.redirect === 'manual' && entry.url.startsWith('https://api.mrsoftware.dk/api/cms/v2/')));
+});
+
+test('the disabled Azure origin serves neither the editor nor its assets', async t => {
+  const { send, api } = await fixture(t, {});
+  assert.equal((await send(page, { headers: { Cookie: cookie } })).status, 404);
+  assert.equal((await send(page + 'assets/_astro/editor.js')).status, 404);
+  assert.equal(api.calls.length, 0);
+});
