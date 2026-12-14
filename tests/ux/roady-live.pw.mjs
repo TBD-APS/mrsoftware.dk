@@ -53,7 +53,11 @@ for (const [language, copy] of Object.entries(cases)) test(`Roady is a working a
     await expect(page.locator('[data-roady-result] [data-roady-phase]:visible')).toContainText(copy.initial);
     expect(writes).toEqual([]);
     expect(failedDemoRequests).toEqual([]);
-    expect((await page.request.get(`${base}${copy.prefix}demo/workslip/`)).status()).toBe(200);
+    // Workslip is a customer story now: its old demo address points there, and the
+    // redirect is not followed so the test never reaches the production host.
+    const retired = await page.request.get(`${base}${copy.prefix}demo/workslip/`, { maxRedirects: 0 });
+    expect(retired.status()).toBe(301);
+    expect(retired.headers().location).toBe(`https://mrsoftware.dk${copy.prefix}stories/the-job/`);
   } finally {
     if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
     await rm(root, { force: true, recursive: true });
