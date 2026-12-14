@@ -68,7 +68,7 @@ jobs:
           ' >"$out/receipt.json"
           docker save platform-cms-browser:ci | gzip -n >"$out/platform-cms-browser.tar.gz"
           (cd "$out" && sha256sum platform-cms-browser.tar.gz receipt.json > SHA256SUMS)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           name: platform-cms-browser-${{ github.sha }}
