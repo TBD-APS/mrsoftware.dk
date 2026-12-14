@@ -15,18 +15,23 @@ node --test tests/azure-platform-cms-origin.test.mjs tests/platform-cms.test.mjs
 docker build -f Dockerfile.azure-platform-cms -t mrsoftware-platform-cms-browser .
 ```
 
-Serve the immutable running image from Azure Container Apps. The ingress
-must preserve the HTTPS host backoffice.mrsoftware.dk. A path-scoped
-cutover admits only /backoffice/cms/platform/ (including its assets),
-/auth/platform-cms/ and /api/cms/platform/. The existing website and
-legacy Backoffice paths remain unchanged. Do not activate the scope until
-the private Azure catalogue, matching Authy binding and Platform
-gateway are verified; do not enable a Worker to bridge it.
+Serve the immutable image in the existing **internal** CMS Azure Container
+Apps environment. The browser origin is `https://cms.mrsoftware.dk`;
+it forwards only to the exact private CMS origin in that environment, set
+as `PLATFORM_CMS_PRIVATE_BACKEND` after release readback. The absent or
+wrong backend prevents an enabled editor from starting. The Azure origin
+does not send credentials or drafts through the earlier public gateway.
 
-Platform CMS scopes are the existing configuration documented in
-[editorial-cms.md](./editorial-cms.md). Keep the canonical Authy callback
-and api.mrsoftware.dk; no alternate issuer, user grant, account key or
-copy of a draft is configured in this container. The isolated origin's
+The host belongs to the standalone browser app, not to the existing
+Backoffice Worker. A proxied hostname may be attached to a dedicated
+outbound-only ingress connector within the Azure app boundary. Verify
+HTTPS on the new hostname and use the exact
+`https://cms.mrsoftware.dk/auth/platform-cms/callback` for the dedicated
+Authy client only. Do not change the legacy Backoffice client, the root
+domain, or any of their routes. Keep all other CMS scopes from
+[editorial-cms.md](./editorial-cms.md). No alternate issuer, user grant,
+account key or copy of a draft is configured in this container.
+The isolated origin's
 /health response proves only that the browser package starts. Acceptance
 requires a normally signed-in browser saving and reopening one DA/EN
 draft against the private Cosmos-backed API, plus anonymous/sibling

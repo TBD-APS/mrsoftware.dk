@@ -5,7 +5,9 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
 
-const origin = new URL('https://backoffice.mrsoftware.dk');
+// Keep the Azure editor separate from the incumbent Backoffice Worker.
+const origin = new URL('https://cms.mrsoftware.dk');
+const privateBackend = 'https://ca-platform-cms-prod.salmonmoss-10928580.swedencentral.azurecontainerapps.io';
 const assetBase = pilotPage + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -27,7 +29,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, dependencie
     ASSETS: { fetch: async request => new URL(request.url).pathname === pilotPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
-  const handleCms = withPlatformCms(missing, dependencies);
+  if (env.PLATFORM_CMS_ENABLED === 'true' && settings.PLATFORM_CMS_PRIVATE_BACKEND !== privateBackend)
+    throw new Error('The Azure editor requires the exact private CMS origin.');
+  const handleCms = withPlatformCms(missing, { ...dependencies, origin: origin.origin, backendOrigin: privateBackend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (pathname.startsWith(assetBase) && !search) {

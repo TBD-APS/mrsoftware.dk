@@ -9,11 +9,13 @@ import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { catalogueVersion, context, fakeAuthy, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
 
-const origin = 'https://backoffice.mrsoftware.dk';
+const origin = 'https://cms.mrsoftware.dk';
+const privateBackend = 'https://ca-platform-cms-prod.salmonmoss-10928580.swedencentral.azurecontainerapps.io';
+const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend };
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
 
-async function fixture(t, env = settings) {
+async function fixture(t, env = azureSettings) {
   const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const files = {
@@ -58,7 +60,7 @@ test('the origin packages only CMS dependencies and serves no other page or othe
   const anonymous = await send(page, { headers: { Accept: 'text/html' } });
   assert.equal(anonymous.status, 303);
   assert.match(anonymous.headers.location, /^\/auth\/platform-cms\/sign-in\?/);
-  assert.equal(await send(page, { headers: { Host: 'mrsoftware.dk', 'X-Forwarded-Host': 'backoffice.mrsoftware.dk', Cookie: cookie } }).then(r => r.status), 404);
+  assert.equal(await send(page, { headers: { Host: 'mrsoftware.dk', 'X-Forwarded-Host': 'cms.mrsoftware.dk', Cookie: cookie } }).then(r => r.status), 404);
   assert.equal(await send('/backoffice/cms/live/', { headers: { Cookie: cookie } }).then(r => r.status), 404);
   assert.equal(await send('/').then(r => r.status), 404);
   assert.equal(await send(page + 'assets/_astro/unrelated.js').then(r => r.status), 404);
@@ -88,7 +90,7 @@ test('the existing Authy boundary allows a bilingual private draft and refuses s
   assert.equal((await call('publish', { context })).status, 404);
   api.switch({ ...target, installationId: otherInstallation });
   assert.equal((await call('open', {})).status, 403);
-  assert.ok(api.calls.every(entry => entry.redirect === 'manual' && entry.url.startsWith('https://api.mrsoftware.dk/api/cms/v2/')));
+  assert.ok(api.calls.every(entry => entry.redirect === 'manual' && entry.url.startsWith(privateBackend + '/api/cms/v2/')));
 });
 
 test('the disabled Azure origin serves neither the editor nor its assets', async t => {
@@ -96,4 +98,9 @@ test('the disabled Azure origin serves neither the editor nor its assets', async
   assert.equal((await send(page, { headers: { Cookie: cookie } })).status, 404);
   assert.equal((await send(page + 'assets/_astro/editor.js')).status, 404);
   assert.equal(api.calls.length, 0);
+});
+
+test('enabling the editor cannot forward data through the public gateway or a different origin', async t => {
+  await assert.rejects(() => fixture(t, { ...azureSettings, PLATFORM_CMS_PRIVATE_BACKEND: 'https://api.mrsoftware.dk' }),
+    /exact private CMS origin/);
 });

@@ -8,7 +8,8 @@ import { createAzurePlatformCmsOrigin } from '../../tools/azure-platform-cms-ori
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
 import { fakeAuthy, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
 
-const origin = 'https://backoffice.mrsoftware.dk';
+const origin = 'https://cms.mrsoftware.dk';
+const privateBackend = 'https://ca-platform-cms-prod.salmonmoss-10928580.swedencentral.azurecontainerapps.io';
 const editor = origin + '/backoffice/cms/platform/';
 const cookie = { name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: origin, secure: true, httpOnly: true };
 
@@ -42,7 +43,8 @@ test('the Azure-only browser bundle saves and reopens a private bilingual draft'
   let server, fresh;
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
-    server = await createAzurePlatformCmsOrigin(root, settings, { authy: fakeAuthy, fetcher: platform.fetcher });
+    server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
+      { authy: fakeAuthy, fetcher: platform.fetcher });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     await routeOnlyToLocalOrigin(context, server.address().port);
