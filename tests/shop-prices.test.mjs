@@ -128,7 +128,8 @@ test('the forbidden public amounts cover Core and Complete as well as Drift', ()
 });
 
 test('a ?pakke= Workslip link prefills the message without the hash and without Object.hasOwn', async () => {
-  const source = await readFile('js/book-demo.js', 'utf8');
+  // The browser loads book-demo.js as a module; this vm harness runs plain scripts.
+  const source = (await readFile('js/book-demo.js', 'utf8')).replace(/^import .*from '\/js\/delight\/index\.js';\s*/m, '');
   const run = ({ search, hash = '', hasOwn = true }) => {
     const message = { value: '', maxLength: 2000, rows: 5 };
     const product = { value: '', addEventListener() {}, removeEventListener() {} };
