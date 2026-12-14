@@ -19,15 +19,16 @@ The public demos and the sales workspace are a separate Worker.
 ## Pages
 
 - `/` — English homepage. `/da/` — Danish homepage
-- `/products/workslip/`, `/products/tradey/`, `/products/shippy/`, `/products/producey/`
+- `/products/tradey/`, `/products/shippy/`, `/products/producey/`
 - `/stories/`, `/stories/the-offer/`, `/stories/the-job/`, `/stories/the-shipment/`, `/stories/the-choices/`
+- Workslip is shown only as a customer story, `/stories/the-job/`. Its old product, demo and pricing addresses redirect there with 301 (`website-entry.mjs`).
 - `/roadmap/`, `/roadmap/report/`, and the standalone report `/roadmap/report/roadmap.html`
 - `/products/roady/`
 - `/cases/dansk-auto-logik/` — illustrative pilot, not a customer-verified result
 - `/contact/`
 - `/integrations/`
 - `/status/`
-- `/demo/` and the read-only views `/demo/workslip/`, `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
+- `/demo/` and the read-only views `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
 - `/demo/mobility/` and `/da/demo/mobility/` show the public traffic atlas. Run `npm run dev` for the local site and the same feed handlers used by the Worker.
 - `/research/`
 - `/foodtrader/`, `/privacy-policy/`, `/terms-of-service/`, `/data-deletion/`
@@ -284,12 +285,15 @@ loads the generated static list. Test examples stay under `tests/`.
 ### Daily release overview
 
 `/status/#versions` and `/da/status/#versions` show the most recently published
-stable GitHub release for each MR Software repository except SaaSy. Service
-probes for the company and Workslip websites show current reachability.
+stable release of the website and of each product sold on it (`PUBLIC_APPS` in
+`app-versions.mjs`). Internal and customer repositories never reach the page.
+The page runs no reachability probe: a green light from the static
+`/ping.json` only proved that the CDN answered, so the page says instead that
+the website is up when the page loads, and lists confirmed customer issues.
 
 The daily **Opdater versionsoversigten** automation discovers repositories in
 the connected TBD-APS organization, reads their releases and updates
-`app-versions.json` on the `app-version-snapshot` branch. The public snapshot
+`app-versions.json` on the `app-version-snapshot` branch. The automation's snapshot
 contains repository identifiers, a check time and release statuses with a
 version and publication time where available. `#release-history` shows stable
 release dates and public-facing change summaries in Danish and English. The
@@ -301,11 +305,6 @@ at `/api/app-versions`. The website's current production version comes from
 The public snapshot omits private repository links, original release
 descriptions, commit hashes and internal implementation details. Updates on its
 data branch do not deploy the site or bump its version.
-
-`#repository-graph` uses that same inventory. Its documented relations are
-maintained in `js/repository-graph.js`. Shared components, sign-in, integration
-contracts, shared history and product sites have separate labels based on the
-repository manifests and product documentation.
 
 An empty successful release lookup shows **No version released**. A failed
 lookup preserves any last known release and identifies the unavailable source.

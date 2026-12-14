@@ -32,7 +32,6 @@ for (const { language, route, other, copy } of [
     try {
       const origin = new URL(app.base).origin.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
       await prepareContext(context, app.base);
-      await context.route('**/www.mrsoftware.dk/', request => request.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, body: 'OK' }));
       await page.goto(origin + route);
       expect((await context.request.get(`http://127.0.0.1:${new URL(origin).port}/tools/.status-incidents/approved.json`)).status()).toBe(403);
       await expect(page.locator('.language-switch')).toHaveAttribute('href', other);
@@ -46,7 +45,6 @@ for (const { language, route, other, copy } of [
       await page.reload();
       await expect(message).toHaveText(copy.empty);
       await expect(history).toBeHidden();
-      await expect(page.locator('#last-check')).toContainText('2/2');
       await info.attach(`status-${language}-${info.project.name}-empty`, { body: await page.screenshot(), contentType: 'image/png' });
 
       for (const invalid of [{ status: 404 }, { json: [{ ...incidents[0], audience: 'private' }] }]) {

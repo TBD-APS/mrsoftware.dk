@@ -3,12 +3,12 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const posterRoutes = [
-  '', 'products/workslip/', 'products/shippy/', 'products/tradey/', 'products/roady/', 'products/producey/',
+  '', 'products/shippy/', 'products/tradey/', 'products/roady/', 'products/producey/',
   'integrations/', 'demo/', 'stories/', 'stories/the-job/', 'stories/the-shipment/', 'stories/the-offer/',
   'stories/the-choices/', 'research/', 'roadmap/', 'cases/dansk-auto-logik/',
 ];
 // The homepage plays its map film as a loop instead: tests/ux/hero-loop.pw.mjs.
-const filmRoutes = ['products/workslip/', 'products/shippy/', 'products/roady/', 'integrations/'];
+const filmRoutes = ['products/shippy/', 'products/roady/', 'integrations/'];
 
 const publicBase = app => app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 
@@ -84,11 +84,11 @@ test('the localized poster and existing actions work with JavaScript disabled', 
   try {
     await prepareContext(context, app.base);
     const view = await context.newPage();
-    await view.goto(publicBase(app) + 'da/products/workslip/');
+    await view.goto(publicBase(app) + 'da/products/shippy/');
     await expect(view.locator('.hero-media img')).toBeVisible();
     await expect(view.locator('.hero-media video')).toBeHidden();
     await expect(view.locator('.hero-media-play')).toBeHidden();
-    await expect(view.locator('.hero-actions a[href="https://app.mrsoftware.dk/"]')).toBeVisible();
-    await expect(view.locator('.hero-actions a[href="/da/contact/#book-demo"]')).toBeVisible();
+    await expect(view.locator('.hero-actions a[href="/da/demo/shippy/"]')).toBeVisible();
+    await expect(view.locator('.hero-actions a[href="/da/contact/#book-demo-shippy"]')).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });

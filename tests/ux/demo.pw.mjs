@@ -122,39 +122,6 @@ test('See Tradey read-only: its own example company, offers, catalogue, files an
   }
 });
 
-test('See Workslip read-only: job statuses, the six creation steps and the leader analysis', async ({ page, context }, testInfo) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.goto(publicBase(app.base) + 'demo/workslip/');
-    await expect(page).toHaveURL(/\/demo\/workslip\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workslip, read only');
-
-    // Status counts agree with the job table.
-    const rows = page.locator('#jobs tbody tr');
-    await expect(rows).toHaveCount(6);
-    await expect(rows.filter({ hasText: 'Active' })).toHaveCount(3);
-    await expect(page.locator('#jobs .view-kpis')).toContainText('Active3');
-    await expect(page.locator('#create-job .view-rail li')).toHaveCount(6);
-    // Each month's approved, rejected and open jobs add up to its total.
-    for (const row of await page.locator('#analysis tbody tr').all()) {
-      const [, total, approved, rejected, open] = (await row.locator('td').allTextContents()).map(Number);
-      expect(approved + rejected + open).toBe(total);
-    }
-
-    await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator(pageScripts).count()).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    expect(errors).toEqual([]);
-    await testInfo.attach(`workslip-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-  } finally {
-    await app.close();
-  }
-});
-
 test('See Roady read-only: transports, one transport\'s sourced events and the gate register', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {

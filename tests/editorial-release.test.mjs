@@ -387,7 +387,7 @@ async function isolatedWorkerSources(t) {
   const inputs = path.join(dir, 'inputs');
   await Promise.all([mkdir(path.join(project, '.local'), { recursive: true }), mkdir(path.join(project, '.commercial-dist'), { recursive: true }), mkdir(inputs)]);
   await Promise.all([
-    ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
+    ...['package.json', '.assetsignore', 'worker.mjs', 'app-version.mjs', 'app-versions.mjs', 'security-headers.mjs', 'elevenlabs-webhook.mjs', 'website-entry.mjs', 'dashboard', 'js/linking.js',
       'cms', 'commercial/server', 'commercial/shared', 'commercial/worker.mjs', 'vendor/boney/cms-v1', 'vendor/argos-translation/v1',
       'tools/prepare-dashboard.mjs', 'tools/dashboard-snapshot.mjs', 'migrations/elevenlabs', 'mobility',
     ].map(source => cp(path.join(root, source), path.join(project, source), { recursive: true })),

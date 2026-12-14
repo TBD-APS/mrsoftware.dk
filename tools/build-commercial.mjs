@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { deflateSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { products, productRoutes, publicOrigin, recordRoutes } from '../commercial/src/data/scenarios.mjs';
+import { products, productRoutes, publicOrigin } from '../commercial/src/data/scenarios.mjs';
 import { writeCommercialAssetPolicy } from './commercial-asset-policy.mjs';
 import { liveStylePrefix, liveTemplatePrefix } from '../cms/editorial-live-preview.mjs';
 import { editorialPages } from '../cms/editorial-pages.mjs';
@@ -22,7 +22,7 @@ const save = async (file, body) => { await mkdir(path.dirname(file), { recursive
 function crc32(buffer) { let crc = 0xffffffff; for (const byte of buffer) { crc ^= byte; for (let bit = 0; bit < 8; bit++) crc = crc >>> 1 ^ (crc & 1 ? 0xedb88320 : 0); } return (crc ^ 0xffffffff) >>> 0; }
 function pngChunk(type, data) { const name = Buffer.from(type); const size = Buffer.alloc(4); size.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([name, data]))); return Buffer.concat([size, name, data, crc]); }
 function icon(product, size) {
-  const letters = { workslip: ['10001','10001','10001','10101','10101','11011','10001'], tradey: ['11111','00100','00100','00100','00100','00100','00100'], shippy: ['01111','10000','10000','01110','00001','00001','11110'], producey: ['11110','10001','10001','11110','10000','10000','10000'], roady: ['11110','10001','10001','11110','10100','10010','10001'] };
+  const letters = { tradey: ['11111','00100','00100','00100','00100','00100','00100'], shippy: ['01111','10000','10000','01110','00001','00001','11110'], producey: ['11110','10001','10001','11110','10000','10000','10000'], roady: ['11110','10001','10001','11110','10100','10010','10001'] };
   const image = Buffer.alloc((size * 4 + 1) * size); const unit = size / 12;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const col = Math.floor((x - size / 2 + unit * 2.5) / unit), row = Math.floor((y - size / 2 + unit * 3.5) / unit);
@@ -50,7 +50,6 @@ async function generatePublicAssets() {
     await save(path.join(publicDir, product, 'manifest.webmanifest'), JSON.stringify({ id: `/${product}/`, name: `${item.name} walkthrough`, short_name: item.name, description: 'A safe interactive example from MR Software.', lang: 'en', start_url: item.route, scope: `/${product}/`, display: 'standalone', background_color: '#fffcf7', theme_color: '#8a1c2c', icons: [192, 512].map(size => ({ src: `/${product}/icons/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any maskable' })) }, null, 2) + '\n');
     await qr(product, 'example', item.route);
   }
-  await qr('workslip', 'mat-101', recordRoutes.material);
 }
 const privatePath = pathname => /(?:^|\/)backoffice(?:[./]|$)|^\/api(?:\/|$)/i.test(pathname);
 const diskPath = (pathname, directory = outputDir) => path.join(directory, pathname.replace(/^\//, '') + (pathname.endsWith('/') ? 'index.html' : ''));

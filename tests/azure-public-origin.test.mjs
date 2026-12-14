@@ -46,6 +46,20 @@ test('a native public candidate serves both homepages without private state or W
   assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
   assert.equal((await get('/pricing/shippy/')).headers.get('location'), SHIPPY_PRICING);
   assert.equal((await get('/da/contact/?pakke=workslip-core')).status, 200);
+  for (const [legacy, canonical] of [
+    ['/privacy', '/privacy-policy/'], ['/security', '/sikkerhed-og-dataprivatliv/'],
+  ]) {
+    for (const [suffix, method] of [['', 'GET'], ['/', 'HEAD']]) {
+      const alias = await get(legacy + suffix + '?source=legacy', { method });
+      assert.equal(alias.status, 301);
+      assert.equal(alias.headers.get('location'), 'https://mrsoftware.dk' + canonical + '?source=legacy');
+    }
+    const page = await get(canonical);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), new RegExp('rel="canonical" href="https://mrsoftware[.]dk' + canonical + '"'));
+    assert.equal((await get(legacy + '/', { method: 'POST' })).status, 405);
+    assert.equal((await get(legacy + '-unknown/')).status, 404);
+  }
   for (const path of ['/.local/private-dashboard.json', '/_development/graphs.js', '/backoffice/', '/dashboard/', '/commercial/', '/worker.mjs', '/api/elevenlabs/webhook']) {
     assert.equal((await get(path)).status, 404, path);
   }

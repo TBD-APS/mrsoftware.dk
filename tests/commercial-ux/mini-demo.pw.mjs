@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures.mjs';
 import { startSite } from '../../tools/ux-site.mjs';
 
+// Workslip is a customer story now, so the commercial app has no Workslip example to open.
 for (const product of ['tradey', 'shippy']) {
   test(`mini-demo opens the real ${product} example without a booking or sign-in`, async ({ page, context, app }) => {
     const company = await startSite();

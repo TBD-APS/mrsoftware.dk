@@ -44,7 +44,8 @@ test('commercial packaging contains only compiled application assets, without pr
 test('company homepage and product pages offer direct public demo and pricing entry points', async () => {
   assert.ok(renderRelatedLinks(graph, 'home').includes('href="/demos/"'), 'Home offers the demo directory from the link catalogue');
   assert.ok(renderRelatedLinks(graph, 'home').includes('href="/pricing/"'), 'Home offers prices from the link catalogue');
-  for (const product of ['workslip', 'tradey', 'shippy']) {
+  // Workslip is a customer story now; its company page no longer has to open a demo.
+  for (const product of ['tradey', 'shippy']) {
     const html = renderRelatedLinks(graph, product);
     assert.ok(html.includes(`href="/demos/${product}/"`), `${product} opens its exact demo record`);
     assert.ok(html.includes(`href="/pricing/${product}/"`), `${product} offers prices`);

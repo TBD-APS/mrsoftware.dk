@@ -6,6 +6,10 @@ import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
 const origin = 'https://mrsoftware.dk';
+const legacyPolicyPages = new Map([
+  ['/privacy', '/privacy-policy/'],
+  ['/security', '/sikkerhed-og-dataprivatliv/'],
+]);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
@@ -53,10 +57,12 @@ export function createAzurePublicOrigin(bundle) {
       const url = new URL(req.url, origin);
       const decoded = decodeURIComponent(url.pathname).toLowerCase();
       const publicPath = decoded.replace(/^\/da(?=\/)/, '');
+      const policyPage = legacyPolicyPages.get(url.pathname.replace(/\/$/, ''));
       const blocked = /^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || decoded.split('/').some(part => part.startsWith('.'));
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      else if (policyPage) result = Response.redirect(new URL(policyPage + url.search, origin), 301);
       else if (decoded === '/health') result = Response.json({ status: 'ok', site: 'mrsoftware', mode: 'azure-public-candidate' });
       else if (decoded === '/robots.txt') result = new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       else {

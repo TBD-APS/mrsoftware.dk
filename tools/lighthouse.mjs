@@ -9,7 +9,7 @@ const exec = promisify(execFile);
 // Mobile lab performance on the homepage moves between 88 and 93 on unchanged code, so a minimum of 90
 // failed main at random. 85 still stops a real slowdown.
 export const budgets = { performance: 0.85, accessibility: 1, 'best-practices': 1, seo: 1 };
-const establishedPages = ['/', '/products/workslip/', '/research/'];
+const establishedPages = ['/', '/products/shippy/', '/research/'];
 const metrics = ['first-contentful-paint', 'largest-contentful-paint', 'speed-index', 'total-blocking-time', 'cumulative-layout-shift'];
 
 export async function auditPages(baselineRoot) {

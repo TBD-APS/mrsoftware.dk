@@ -95,7 +95,7 @@ test('feature demo prompt appears after active reading and opens the existing lo
     await expect(prompt).toHaveCount(0);
     expect(writes).toEqual([]);
 
-    await page.goto(base + locale + 'products/workslip/#product-features');
+    await page.goto(base + locale + 'products/tradey/');
     await page.keyboard.press('Shift');
     await page.clock.fastForward(90_000);
     await expect(prompt).toHaveCount(0);
@@ -178,18 +178,51 @@ test('feature demo prompt waits for visible reading, gives the price builder spa
   } finally { await site.close(); }
 });
 
-test('feature demo prompt stays off the homepage, planned features and operations demo', async ({ page, context }) => {
+async function showGeneralPrompt(page) {
+  const prompt = page.locator(promptSelector);
+  await expect.poll(() => page.evaluate(() => Boolean(document.querySelector('link[href="/css/feature-demo-cta.css"]')?.sheet))).toBe(true);
+  await page.keyboard.press('Shift');
+  await page.clock.fastForward(44_999);
+  await expect(prompt).toHaveCount(0);
+  await page.clock.fastForward(1);
+  const link = prompt.getByRole('link', { name: 'Book a demo' });
+  await expect(link).toBeVisible();
+  const booking = await link.evaluate(node => {
+    const address = new URL(node.href);
+    return { pathname: address.pathname, hash: address.hash };
+  });
+  expect(booking).toEqual({ pathname: '/contact/', hash: '#book-demo' });
+  return link;
+}
+
+test('feature demo prompt appears on every page, once per tab', async ({ page, context }) => {
   const site = await startSite();
   const base = site.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
+  const prompt = page.locator(promptSelector);
   try {
     await prepareContext(context, site.base);
     await freezeClock(page);
-    for (const path of ['', 'products/producey/#planned-workflow', 'demo/operations/']) {
+    await page.goto(base);
+    const link = await showGeneralPrompt(page);
+    await link.click();
+    await expect(page).toHaveURL(base + 'contact/#book-demo');
+    await expect(page.locator('#book-demo-form')).toBeVisible();
+    await expect(page.locator('#book-product')).toHaveValue('');
+    await page.clock.fastForward(90_000);
+    await expect(prompt).toHaveCount(0);
+
+    await page.goto(base + 'products/producey/#planned-workflow');
+    await page.keyboard.press('Shift');
+    await page.clock.fastForward(90_000);
+    await expect(prompt).toHaveCount(0);
+    await expect(page.locator('link[href="/css/feature-demo-cta.css"]')).toHaveCount(0);
+
+    await context.addInitScript(() => sessionStorage.removeItem('mr-software-feature-demo-shown'));
+    await page.reload();
+    await showGeneralPrompt(page);
+    for (const path of ['demo/operations/', 'privacy-policy/', 'missing-page/']) {
       await page.goto(base + path);
-      await page.keyboard.press('Shift');
-      await page.clock.fastForward(90_000);
-      await expect(page.locator(promptSelector)).toHaveCount(0);
-      await expect(page.locator('link[href="/css/feature-demo-cta.css"]')).toHaveCount(0);
+      await showGeneralPrompt(page);
     }
   } finally { await site.close(); }
 });

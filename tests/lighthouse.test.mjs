@@ -10,8 +10,8 @@ const result = () => ({ categories: Object.fromEntries(Object.keys(budgets).map(
 test('the new Danish page is measured even when it did not exist in the comparison base', async t => {
   const root = await mkdtemp(join(tmpdir(), 'lighthouse-pages-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  assert.deepEqual(await auditPages(root), ['/', '/products/workslip/', '/research/']);
-  assert.deepEqual(await auditPages(), ['/', '/products/workslip/', '/research/', '/da/']);
+  assert.deepEqual(await auditPages(root), ['/', '/products/shippy/', '/research/']);
+  assert.deepEqual(await auditPages(), ['/', '/products/shippy/', '/research/', '/da/']);
   await mkdir(join(root, 'da'));
   await writeFile(join(root, 'da/index.html'), '<h1>Danish homepage</h1>');
   assert.deepEqual(await auditPages(root), await auditPages());

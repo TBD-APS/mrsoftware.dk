@@ -225,6 +225,8 @@
       Array.prototype.forEach.call(nav.querySelectorAll(':scope > a:not(.button)'), function (link) {
         link.setAttribute('data-label', link.textContent);
         var url = new URL(link.getAttribute('href'), window.location.href);
+        // A page inside a section, such as one demo or one story, marks that section's menu item.
+        if (!link.hasAttribute('aria-current') && !url.hash && url.pathname !== location.pathname && !/^\/(da\/)?$/.test(url.pathname) && location.pathname.indexOf(url.pathname) === 0) link.setAttribute('aria-current', 'true');
         var items = menus[(danish ? url.pathname.replace(/^\/da(?=\/)/, '') : url.pathname) + url.hash];
         if (!items || !items.length) return;
         var group = document.createElement('div');
@@ -324,11 +326,13 @@
 
     var observable = 'IntersectionObserver' in window;
 
-    var demoProduct = /^\/(?:da\/)?products\/(workslip|tradey|shippy|roady)\/$/.exec(location.pathname);
+    // Every public page can offer a demo. The four product pages keep their own booking link.
+    var demoProduct = /^\/(?:da\/)?products\/(tradey|shippy|roady)\/$/.exec(location.pathname);
     var productFeatures = demoProduct && document.querySelector('main #product-features');
-    if (productFeatures) {
+    var demoTarget = productFeatures || document.querySelector('main');
+    if (demoTarget) {
       import('/js/feature-demo-cta.js').then(function (demo) {
-        return demo.installFeatureDemo(productFeatures, demoProduct[1], translate);
+        return demo.installFeatureDemo(demoTarget, productFeatures ? demoProduct[1] : '', translate);
       }).catch(function () {});
     }
 

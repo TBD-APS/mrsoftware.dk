@@ -69,8 +69,9 @@ test('mini-demo supports keyboard selection, browser history and a reloaded resu
     await prepareContext(context, app.base);
     await page.goto(base + 'demo/#mini-demo');
     const viewer = page.locator('[data-mini-demo]');
-    await viewer.locator('input[value="shippy"]').focus();
-    await page.keyboard.press('ArrowLeft');
+    // The last option wraps to the first, the default.
+    await viewer.locator('input[value="shippy"]').check();
+    await page.keyboard.press('ArrowRight');
     await expect(viewer.locator('input[value="tradey"]')).toBeChecked();
     await viewer.getByRole('button', { name: 'See what changes', exact: true }).click();
     await page.goBack();

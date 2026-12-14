@@ -55,13 +55,10 @@ export async function startEditorialRuntime(t, { translator, queueTransport, hom
       import app from './worker.mjs';
       import da from './da/index.html';
       import en from './index.html';
-      import workslipEn from './products/workslip/index.html';
-      import workslipDa from './da/products/workslip/index.html';
       import choicesDa from './da/stories/the-choices/index.html';
       import choicesEn from './stories/the-choices/index.html';
       const pages = {
         '/': en, '/da/': da,
-        '/products/workslip/': workslipEn, '/da/products/workslip/': workslipDa,
         '/stories/the-choices/': choicesEn, '/da/stories/the-choices/': choicesDa,
       };
       export default {
@@ -107,17 +104,18 @@ export async function startEditorialRuntime(t, { translator, queueTransport, hom
           };
           const assets = { fetch(source) {
             const path = new URL(source.url).pathname;
-            if (path === '/backoffice/cms/live/templates/home-page/fields.json' && env.CMS_FIXTURE_HOME_CATALOGUE) {
-              return new Response(env.CMS_FIXTURE_HOME_CATALOGUE, { headers: { 'Content-Type': 'application/json' } });
-            }
-            if (path !== '/backoffice/cms/live/templates/workslip-page/fields.json') {
+            if (path !== '/backoffice/cms/live/templates/home-page/fields.json') {
               return new Response(null, { status: 404 });
             }
+            if (env.CMS_FIXTURE_HOME_CATALOGUE) {
+              return new Response(env.CMS_FIXTURE_HOME_CATALOGUE, { headers: { 'Content-Type': 'application/json' } });
+            }
+            // A short catalogue of two homepage headings, enough for the field tests.
             return Response.json({
-              paths: { da: '/da/products/workslip/', en: '/products/workslip/' },
+              paths: { da: '/da/', en: '/' },
               fields: {
-                da: [{ id: 'hero-heading', text: 'Registrér arbejdet på stedet.' }, { id: 'features-heading', text: 'Sagen, fra arbejdssted til kontor.' }],
-                en: [{ id: 'hero-heading', text: 'Record work on site.' }, { id: 'features-heading', text: 'The job record, from field to office.' }],
+                da: [{ id: 'stories-heading', text: 'Fire arbejdsdage og valgene bag dem.' }, { id: 'integrations-heading', text: 'Behold de systemer, der allerede virker.' }],
+                en: [{ id: 'stories-heading', text: 'Four working days, and the choices behind them.' }, { id: 'integrations-heading', text: 'Keep the systems that already work.' }],
               },
             });
           } };

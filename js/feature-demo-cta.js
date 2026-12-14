@@ -49,7 +49,10 @@ export async function installFeatureDemo(features, product, translate) {
     if (document.activeElement?.closest(protectedContent)) return false;
     const middle = document.documentElement.clientHeight / 2;
     const featureBox = features.getBoundingClientRect();
-    if (featureBox.top >= middle || featureBox.bottom <= middle) return false;
+    const onScreen = featureBox.bottom > 0 && featureBox.top < middle * 2;
+    const acrossMiddle = featureBox.top < middle && featureBox.bottom > middle;
+    // A product section must be the thing being read. Any other page is the whole main.
+    if (!(features.matches('main') ? onScreen : acrossMiddle)) return false;
     if ([...document.querySelectorAll(overlays)].some(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden')) return false;
     return ![...document.querySelectorAll(protectedContent)].some(node => {
       const box = node.getBoundingClientRect();
@@ -101,20 +104,40 @@ export async function installFeatureDemo(features, product, translate) {
     prompt = document.createElement('div');
     prompt.className = 'feature-demo-cta';
     prompt.innerHTML = `
-      <span class="feature-demo-face" aria-hidden="true">
-        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-          <circle cx="20" cy="20" r="19" fill="var(--rose)"/>
-          <rect x="5.5" y="8.5" width="29" height="23" rx="10" fill="var(--paper)" stroke="var(--accent)"/>
-          <ellipse cx="14" cy="18" rx="4.25" ry="5" fill="var(--rose)"/>
-          <ellipse cx="26" cy="18" rx="4.25" ry="5" fill="var(--rose)"/>
-          <g class="feature-demo-pupils" fill="var(--ink)">
-            <circle cx="14" cy="18" r="1.75"/>
-            <circle cx="26" cy="18" r="1.75"/>
-          </g>
-          <path d="M17 25q3 2 6 0" fill="none" stroke="var(--accent)" stroke-linecap="round"/>
-        </svg>
-      </span>
-      <a class="button button-primary" data-kind="action" data-mr-hint="off"></a>
+      <a class="feature-demo-open" data-kind="action" data-mr-hint="off">
+        <span class="feature-demo-face" aria-hidden="true">
+          <svg viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+            <defs>
+              <clipPath id="feature-demo-head"><circle cx="80" cy="80" r="72"/></clipPath>
+            </defs>
+            <circle cx="80" cy="80" r="74" fill="var(--rose)"/>
+            <g clip-path="url(#feature-demo-head)">
+              <ellipse cx="26" cy="96" rx="12" ry="16" fill="var(--paper)"/>
+              <ellipse cx="134" cy="96" rx="12" ry="16" fill="var(--paper)"/>
+              <path d="M54 46c6-22 46-24 58-4-8-8-18-10-30-8-8 1-16 4-28 12z" fill="var(--accent)"/>
+              <path d="M96 28c10 2 16 10 16 10-8 1-14-2-16-10z" fill="var(--accent)"/>
+              <ellipse cx="80" cy="94" rx="50" ry="44" fill="var(--paper)"/>
+              <ellipse cx="48" cy="108" rx="9" ry="5" fill="var(--accent)" opacity=".16"/>
+              <ellipse cx="116" cy="110" rx="8" ry="4.5" fill="var(--accent)" opacity=".16"/>
+              <path d="M42 74c10-16 24-16 32-2" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M90 78c8-10 22-10 30 1" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>
+              <ellipse cx="60" cy="94" rx="15" ry="17" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.25"/>
+              <ellipse cx="104" cy="94" rx="15" ry="17" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.25"/>
+              <g class="feature-demo-pupils">
+                <circle cx="60" cy="96" r="7.5" fill="var(--accent)"/>
+                <circle cx="104" cy="96" r="7.5" fill="var(--accent)"/>
+                <circle cx="60" cy="96" r="3.4" fill="var(--ink)"/>
+                <circle cx="104" cy="96" r="3.4" fill="var(--ink)"/>
+                <circle cx="62.6" cy="93.2" r="1.7" fill="var(--paper)"/>
+                <circle cx="106.6" cy="93.2" r="1.7" fill="var(--paper)"/>
+              </g>
+              <path d="M58 118c10 12 34 13 46 1" fill="none" stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round"/>
+            </g>
+            <circle cx="80" cy="80" r="72.25" fill="none" stroke="var(--accent)" stroke-width="3"/>
+          </svg>
+        </span>
+        <span class="button button-primary feature-demo-label"></span>
+      </a>
       <button class="feature-demo-close" type="button" data-mr-button="plain">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -122,7 +145,7 @@ export async function installFeatureDemo(features, product, translate) {
       </button>`;
     const link = prompt.querySelector('a');
     link.href = address.href;
-    link.textContent = translate('Book a demo');
+    link.querySelector('.feature-demo-label').textContent = translate('Book a demo');
     const close = prompt.querySelector('button');
     close.setAttribute('aria-label', translate('Dismiss demo prompt'));
     close.addEventListener('click', dismiss, listen);

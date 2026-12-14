@@ -23,7 +23,6 @@ window.MR_SOFTWARE_TRANSLATIONS = {
   "We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.": "Vi kunne ikke bekræfte din forespørgsel. Prøv igen med de samme oplysninger, eller skriv til os på mail. Et nyt forsøg opretter ikke endnu en forespørgsel.",
   "We could not confirm your request. Please try again, or email us.": "Vi kunne ikke bekræfte din forespørgsel. Prøv igen, eller skriv til os på mail.",
   "Request received. Reference {reference}. We will reply by email.": "Din forespørgsel er modtaget. Reference: {reference}. Vi svarer på mail.",
-  "I am interested in Workslip {plan}.": "Jeg er interesseret i Workslip {plan}.",
   "Google tags": "Google-tags",
   "Google tags stay off until you allow them.": "Google-tags er slået fra, indtil du tillader dem.",
   "Allow": "Tillad",
