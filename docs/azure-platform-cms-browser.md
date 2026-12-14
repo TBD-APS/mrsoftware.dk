@@ -24,7 +24,9 @@ does not send credentials or drafts through the earlier public gateway.
 
 The host belongs to the standalone browser app, not to the existing
 Backoffice Worker. A proxied hostname may be attached to a dedicated
-outbound-only ingress connector within the Azure app boundary. Verify
+outbound-only ingress connector within the Azure app boundary. The owner
+publisher mirrors the reviewed upstream proxy digest into the same private
+image repository, so the app does not depend on Docker Hub at startup. Verify
 HTTPS on the new hostname and use the exact
 `https://cms.mrsoftware.dk/auth/platform-cms/callback` for the dedicated
 Authy client only. Do not change the legacy Backoffice client, the root

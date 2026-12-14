@@ -7,6 +7,10 @@ on:
         description: Reviewed successful main run of Build Azure Platform CMS browser image
         required: true
         type: string
+      proxy_digest:
+        description: Optional reviewed upstream amd64 cloudflared digest to mirror into the private browser repository
+        required: false
+        type: string
 
 permissions: {}
 concurrency:
@@ -44,10 +48,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN: ${{ inputs.build_run }}
+          PROXY_DIGEST: ${{ inputs.proxy_digest }}
         run: |
           set -Eeuo pipefail
           umask 077
           [[ "$BUILD_RUN" =~ ^[1-9][0-9]{0,18}$ ]]
+          [[ -z "$PROXY_DIGEST" || "$PROXY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           [[ "$PUBLISHER" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cms-browser-azure.yml" --jq .id)
@@ -84,6 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           IMAGE_ID: ${{ steps.image.outputs.image_id }}
           ARTIFACT_ID: ${{ steps.image.outputs.artifact_id }}
+          PROXY_DIGEST: ${{ inputs.proxy_digest }}
         run: |
           set -Eeuo pipefail
           umask 077
@@ -108,3 +115,20 @@ jobs:
           docker pull --platform linux/amd64 "$repo@$digest"
           [[ "$(docker image inspect "$repo@$digest" --format '{{.Id}}')" == "$IMAGE_ID" ]]
           printf 'Verified browser image: `%s@%s`. No app or DNS was changed.\n' "$repo" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$PROXY_DIGEST" ]]; then
+            [[ "$PROXY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+            upstream="docker.io/cloudflare/cloudflared@$PROXY_DIGEST"
+            docker pull --platform linux/amd64 "$upstream"
+            proxy_image_id=$(docker image inspect "$upstream" | jq -er '
+              length as $n | .[0] | select($n == 1 and .Os == "linux" and .Architecture == "amd64")
+              | .Id | select(test("^sha256:[0-9a-f]{64}$"))
+            ')
+            proxy="$repo:proxy-${PROXY_DIGEST#sha256:}"
+            docker tag "$proxy_image_id" "$proxy"
+            docker push "$proxy" | tee "$RUNNER_TEMP/cms-browser-proxy-push.log"
+            mirror_digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size: [0-9]+$/\1/p' "$RUNNER_TEMP/cms-browser-proxy-push.log" | tail -1)
+            [[ "$mirror_digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker pull --platform linux/amd64 "$repo@$mirror_digest"
+            [[ "$(docker image inspect "$repo@$mirror_digest" --format '{{.Id}}')" == "$proxy_image_id" ]]
+            printf 'Verified private proxy image: `%s@%s`.\n' "$repo" "$mirror_digest" >> "$GITHUB_STEP_SUMMARY"
+          fi
