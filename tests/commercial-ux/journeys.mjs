@@ -2,10 +2,10 @@
 // not count as clicks. QR image/camera failure paths have separate browser tests.
 export const journeys = [
   {
-    id: 'demo-directory', task: 'Open the exact Workslip job from the directory', start: '',
+    id: 'demo-directory', task: 'Open the exact Roady exception from the directory', start: '',
     budget: { clicks: 1, fields: 0 },
-    steps: [{ clickCard: '.demo-card', hasText: 'Workslip' }],
-    done: { route: 'workslip/jobs/ws-1042/', text: [['h1', /Kitchen service/]], inView: 'h1' },
+    steps: [{ click: 'link', name: 'Try Roady' }],
+    done: { route: 'roady/exceptions/exc-1042/', text: [['h1', /Pickup delayed at North Terminal/]], inView: 'h1' },
   },
   {
     id: 'workslip-job', task: 'Complete a checklist and save time', start: 'workslip/jobs/ws-1042/',
