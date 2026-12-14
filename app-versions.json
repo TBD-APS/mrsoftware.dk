@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-13T06:44:26Z",
+  "checkedAt": "2026-12-14T06:53:54Z",
   "apps": {
+    "accounty": {
+      "status": "unreleased"
+    },
     "authy": {
       "status": "released",
-      "version": "1.3.1",
-      "publishedAt": "2026-12-13T02:16:54Z"
+      "version": "1.3.3",
+      "publishedAt": "2026-12-13T18:54:20Z"
     },
     "boney": {
       "status": "released",
@@ -32,6 +35,9 @@
     "mappy": {
       "status": "unreleased"
     },
+    "markety": {
+      "status": "unreleased"
+    },
     "platform": {
       "status": "unavailable"
     },
@@ -43,8 +49,8 @@
     },
     "roady": {
       "status": "released",
-      "version": "1.7.14",
-      "publishedAt": "2026-12-13T02:54:08Z"
+      "version": "1.7.15",
+      "publishedAt": "2026-12-14T06:30:30Z"
     },
     "saley": {
       "status": "unreleased"
@@ -70,8 +76,8 @@
     },
     "website": {
       "status": "released",
-      "version": "1.33.6",
-      "publishedAt": "2026-12-13T05:26:00Z"
+      "version": "1.38.0",
+      "publishedAt": "2026-12-14T06:15:04Z"
     },
     "workslip": {
       "status": "unreleased"
@@ -82,6 +88,26 @@
   },
   "history": {
     "authy": [
+      {
+        "version": "1.3.3",
+        "publishedAt": "2026-12-13T18:54:20Z",
+        "notes": {
+          "da": [
+            "Superadministratorer kan nu slette organisationer, apps og personer."
+          ],
+          "en": [
+            "Superadmins can now delete organizations, apps and people."
+          ]
+        }
+      },
+      {
+        "version": "1.3.2",
+        "publishedAt": "2026-12-13T14:40:24Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.3.1",
         "publishedAt": "2026-12-13T02:16:54Z",
@@ -326,6 +352,14 @@
       }
     ],
     "roady": [
+      {
+        "version": "1.7.15",
+        "publishedAt": "2026-12-14T06:30:30Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.7.14",
         "publishedAt": "2026-12-13T02:54:08Z",
@@ -794,6 +828,106 @@
       }
     ],
     "website": [
+      {
+        "version": "1.38.0",
+        "publishedAt": "2026-12-14T06:15:04Z",
+        "notes": {
+          "da": [
+            "Alle offentlige sider viser nu en opfordring til at prøve en demo."
+          ],
+          "en": [
+            "Every public page now invites visitors to try a demo."
+          ]
+        }
+      },
+      {
+        "version": "1.37.0",
+        "publishedAt": "2026-12-13T17:52:51Z",
+        "notes": {
+          "da": [
+            "De første demoer af Tradey, Shippy, Producey og Roady kan prøves i browseren og offline."
+          ],
+          "en": [
+            "Pilot demos of Tradey, Shippy, Producey and Roady are available in the browser and offline."
+          ]
+        }
+      },
+      {
+        "version": "1.36.1",
+        "publishedAt": "2026-12-13T16:08:49Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.36.0",
+        "publishedAt": "2026-12-13T15:40:03Z",
+        "notes": {
+          "da": [
+            "Hjemmesiden viser nu butikkens softwarekatalog."
+          ],
+          "en": [
+            "The website now displays the software catalog from the shop."
+          ]
+        }
+      },
+      {
+        "version": "1.35.0",
+        "publishedAt": "2026-12-13T14:40:43Z",
+        "notes": {
+          "da": [
+            "Forsiden præsenterer otte produkter fra MR Software."
+          ],
+          "en": [
+            "The homepage highlights eight MR Software products."
+          ]
+        }
+      },
+      {
+        "version": "1.34.0",
+        "publishedAt": "2026-12-13T14:17:40Z",
+        "notes": {
+          "da": [
+            "Trafikatlasset følger nu hjemmesidens design. Du kan åbne detaljerne efter behov."
+          ],
+          "en": [
+            "The traffic atlas now matches the website’s design and lets you view details on demand."
+          ]
+        }
+      },
+      {
+        "version": "1.33.9",
+        "publishedAt": "2026-12-13T13:29:06Z",
+        "notes": {
+          "da": [
+            "Spørgsmål om prisen på Workslip går nu via kontaktformularen."
+          ],
+          "en": [
+            "Workslip pricing enquiries now go through the contact form."
+          ]
+        }
+      },
+      {
+        "version": "1.33.8",
+        "publishedAt": "2026-12-13T12:51:40Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.33.7",
+        "publishedAt": "2026-12-13T09:55:27Z",
+        "notes": {
+          "da": [
+            "Logoet vises nu uden beskæring, og ikonet i browserfanen er hvidt."
+          ],
+          "en": [
+            "The logo is no longer cropped, and the browser tab icon is now white."
+          ]
+        }
+      },
       {
         "version": "1.33.6",
         "publishedAt": "2026-12-13T05:26:00Z",
