@@ -95,7 +95,7 @@ test('feature demo prompt appears after active reading and opens the existing lo
     await expect(prompt).toHaveCount(0);
     expect(writes).toEqual([]);
 
-    await page.goto(base + locale + 'products/workslip/#product-features');
+    await page.goto(base + locale + 'products/tradey/');
     await page.keyboard.press('Shift');
     await page.clock.fastForward(90_000);
     await expect(prompt).toHaveCount(0);

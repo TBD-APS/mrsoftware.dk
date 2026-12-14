@@ -144,12 +144,6 @@ export const graph = {
       "summary": "Offers drafted in the chat the buyer already uses."
     },
     {
-      "id": "workslip",
-      "title": "Workslip",
-      "href": "/products/workslip/",
-      "summary": "Field work recorded once and visible in the office."
-    },
-    {
       "id": "shippy",
       "title": "Shippy",
       "href": "/products/shippy/",
@@ -207,25 +201,13 @@ export const graph = {
       "id": "demos",
       "title": "Try the products",
       "href": "/demos/",
-      "summary": "Three safe examples, without a sign-in."
+      "summary": "Safe examples to try, without a sign-in."
     },
     {
       "id": "prices",
       "title": "Compare packages",
       "href": "/pricing/",
       "summary": "See prices and ask for a quote."
-    },
-    {
-      "id": "workslip-demo",
-      "title": "Try Workslip",
-      "href": "/demos/workslip/",
-      "summary": "Open an interactive example with safe sample records."
-    },
-    {
-      "id": "workslip-prices",
-      "title": "Workslip packages",
-      "href": "/pricing/workslip/",
-      "summary": "Compare options and request a quote."
     },
     {
       "id": "tradey-demo",
@@ -244,12 +226,6 @@ export const graph = {
       "title": "Try Shippy",
       "href": "/demos/shippy/",
       "summary": "Open an interactive example with safe sample records."
-    },
-    {
-      "id": "workslip-install",
-      "title": "Install Workslip on your phone",
-      "href": "/demos/workslip/install/",
-      "summary": "Add the example to your home screen. The saved version also works offline."
     },
     {
       "id": "tradey-install",
@@ -285,19 +261,13 @@ export const graph = {
       "id": "feature-showcase",
       "title": "See live features",
       "href": "/demo/#try-features",
-      "summary": "Try report exports, a job checklist, offer approval and proof of delivery."
+      "summary": "Try report exports, offer approval and proof of delivery."
     },
     {
       "id": "feature-reports",
       "title": "Dashboard and file exports",
       "href": "/demo/#report-example",
       "summary": "A real report from the published roadmap."
-    },
-    {
-      "id": "feature-workslip",
-      "title": "Job checklist and time",
-      "href": "/demo/#try-workslip",
-      "summary": "Try recording a job with fictional data."
     },
     {
       "id": "feature-tradey",
@@ -327,11 +297,6 @@ export const graph = {
       "id": "home-demo-entry",
       "title": "Try before a meeting",
       "href": "/#try-mini-demo"
-    },
-    {
-      "id": "mini-workslip",
-      "title": "Workslip walkthrough",
-      "href": "/demo/#mini-demo-workslip-2"
     },
     {
       "id": "mini-tradey",
@@ -376,12 +341,12 @@ export const graph = {
     },
     {
       "id": "home-workslip-proof",
-      "title": "Workslip customer story on the homepage",
+      "title": "Plumbing customer story on the homepage",
       "href": "/#results"
     },
     {
       "id": "workslip-story-request",
-      "title": "Request a walkthrough from the plumbing story",
+      "title": "Talk to us from the plumbing story",
       "href": "/stories/the-job/#cta-heading"
     },
     {
@@ -390,9 +355,9 @@ export const graph = {
       "href": "/stories/the-shipment/#cta-heading"
     },
     {
-      "id": "contact-workslip",
-      "title": "Request a Workslip walkthrough",
-      "href": "/contact/#book-demo-workslip"
+      "id": "contact-walkthrough",
+      "title": "Request a walkthrough",
+      "href": "/contact/#book-demo"
     },
     {
       "id": "contact-shippy",
@@ -466,10 +431,6 @@ export const graph = {
       {
         "id": "to:the-offer",
         "toId": "the-offer"
-      },
-      {
-        "id": "to:workslip",
-        "toId": "workslip"
       },
       {
         "id": "to:the-choices",
@@ -555,22 +516,6 @@ export const graph = {
         "toId": "product-pricing"
       }
     ],
-    "workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo"
-      },
-      {
-        "id": "to:workslip-prices",
-        "toId": "workslip-prices",
-        "label": "To be agreed"
-      },
-      {
-        "id": "to:the-job",
-        "toId": "the-job",
-        "label": "Read the plumbing customer story"
-      }
-    ],
     "tradey": [
       {
         "id": "to:tradey-demo",
@@ -619,18 +564,6 @@ export const graph = {
         "id": "to:roadmap-report",
         "toId": "roadmap-report",
         "label": "Open the dashboard and downloads"
-      }
-    ],
-    "feature-workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo",
-        "label": "Try the job checklist"
-      },
-      {
-        "id": "to:workslip-install",
-        "toId": "workslip-install",
-        "label": "Install it for offline use"
       }
     ],
     "feature-tradey": [
@@ -690,12 +623,6 @@ export const graph = {
       {
         "id": "to:mini-demo",
         "toId": "mini-demo"
-      }
-    ],
-    "mini-workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo"
       }
     ],
     "mini-tradey": [
@@ -770,8 +697,8 @@ export const graph = {
     ],
     "workslip-story-request": [
       {
-        "id": "to:contact-workslip",
-        "toId": "contact-workslip",
+        "id": "to:contact-walkthrough",
+        "toId": "contact-walkthrough",
         "label": "Request a walkthrough"
       }
     ],

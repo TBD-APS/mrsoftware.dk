@@ -19,15 +19,16 @@ The public demos and the sales workspace are a separate Worker.
 ## Pages
 
 - `/` — English homepage. `/da/` — Danish homepage
-- `/products/workslip/`, `/products/tradey/`, `/products/shippy/`, `/products/producey/`
+- `/products/tradey/`, `/products/shippy/`, `/products/producey/`
 - `/stories/`, `/stories/the-offer/`, `/stories/the-job/`, `/stories/the-shipment/`, `/stories/the-choices/`
+- Workslip is shown only as a customer story, `/stories/the-job/`. Its old product, demo and pricing addresses redirect there with 301 (`website-entry.mjs`).
 - `/roadmap/`, `/roadmap/report/`, and the standalone report `/roadmap/report/roadmap.html`
 - `/products/roady/`
 - `/cases/dansk-auto-logik/` — illustrative pilot, not a customer-verified result
 - `/contact/`
 - `/integrations/`
 - `/status/`
-- `/demo/` and the read-only views `/demo/workslip/`, `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
+- `/demo/` and the read-only views `/demo/tradey/`, `/demo/shippy/`, `/demo/roady/`
 - `/demo/mobility/` and `/da/demo/mobility/` show the public traffic atlas. Run `npm run dev` for the local site and the same feed handlers used by the Worker.
 - `/research/`
 - `/foodtrader/`, `/privacy-policy/`, `/terms-of-service/`, `/data-deletion/`

@@ -324,7 +324,7 @@
     var observable = 'IntersectionObserver' in window;
 
     // Every public page can offer a demo. The four product pages keep their own booking link.
-    var demoProduct = /^\/(?:da\/)?products\/(workslip|tradey|shippy|roady)\/$/.exec(location.pathname);
+    var demoProduct = /^\/(?:da\/)?products\/(tradey|shippy|roady)\/$/.exec(location.pathname);
     var productFeatures = demoProduct && document.querySelector('main #product-features');
     var demoTarget = productFeatures || document.querySelector('main');
     if (demoTarget) {
