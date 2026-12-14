@@ -1,0 +1,132 @@
+{
+  "font": {
+    "serif": {
+      "$value": "Newsreader",
+      "$type": "fontFamilies",
+      "$description": "Headings. The CSS adds the metric-matched fallback and Georgia."
+    },
+    "mono": {
+      "$value": "Fragment Mono",
+      "$type": "fontFamilies",
+      "$description": "Labels, buttons and short supporting copy."
+    },
+    "sans": {
+      "$value": "Geist",
+      "$type": "fontFamilies",
+      "$description": "Navigation, body text and forms."
+    }
+  },
+  "font-size": {
+    "display-min": {
+      "$value": "44px",
+      "$type": "fontSizes",
+      "$description": "Display heading on a phone. The CSS scales it with the window up to display-max."
+    },
+    "display-max": {
+      "$value": "76px",
+      "$type": "fontSizes",
+      "$description": "Display heading on a wide screen."
+    },
+    "heading-min": {
+      "$value": "32px",
+      "$type": "fontSizes",
+      "$description": "Section heading on a phone."
+    },
+    "heading-max": {
+      "$value": "42px",
+      "$type": "fontSizes",
+      "$description": "Section heading on a wide screen."
+    },
+    "title": {
+      "$value": "24px",
+      "$type": "fontSizes",
+      "$description": "Card and panel titles."
+    },
+    "body": {
+      "$value": "16px",
+      "$type": "fontSizes",
+      "$description": "Body text."
+    },
+    "small": {
+      "$value": "13px",
+      "$type": "fontSizes",
+      "$description": "Labels and small print."
+    }
+  },
+  "space": {
+    "1": {
+      "$value": "8px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "2": {
+      "$value": "16px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "3": {
+      "$value": "24px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "4": {
+      "$value": "32px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "5": {
+      "$value": "48px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "6": {
+      "$value": "64px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "7": {
+      "$value": "96px",
+      "$type": "spacing",
+      "$description": ""
+    },
+    "section-min": {
+      "$value": "64px",
+      "$type": "spacing",
+      "$description": "Space between page sections on a phone."
+    },
+    "section-max": {
+      "$value": "112px",
+      "$type": "spacing",
+      "$description": "Space between page sections on a wide screen."
+    },
+    "gutter": {
+      "$value": "32px",
+      "$type": "spacing",
+      "$description": "Side margin of the page."
+    },
+    "gutter-phone": {
+      "$value": "16px",
+      "$type": "spacing",
+      "$description": "Side margin of the page on a phone."
+    }
+  },
+  "size": {
+    "page-max": {
+      "$value": "1376px",
+      "$type": "sizing",
+      "$description": "Widest page content."
+    },
+    "header": {
+      "$value": "56px",
+      "$type": "sizing",
+      "$description": "Height of the top menu."
+    }
+  },
+  "radius": {
+    "default": {
+      "$value": "8px",
+      "$type": "borderRadius",
+      "$description": "Panels, cards and buttons."
+    }
+  }
+}

@@ -29,6 +29,7 @@ qa/**
 commercial/**
 tradey-legal/**
 docs/**
+design-tokens/**
 data/locales/**
 wrangler*
 astro.*

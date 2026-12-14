@@ -1,0 +1,89 @@
+{
+  "color": {
+    "ink": {
+      "$value": "#181513",
+      "$type": "color",
+      "$description": "Text, primary buttons and dark bands."
+    },
+    "paper": {
+      "$value": "#fffcf7",
+      "$type": "color",
+      "$description": "Page background."
+    },
+    "paper-raised": {
+      "$value": "#f5efe6",
+      "$type": "color",
+      "$description": "Raised rows, selected items and quiet panels."
+    },
+    "rose": {
+      "$value": "#ecdcd6",
+      "$type": "color",
+      "$description": "Soft highlight for small grouped elements."
+    },
+    "muted": {
+      "$value": "#6b6560",
+      "$type": "color",
+      "$description": "Secondary text."
+    },
+    "hairline": {
+      "$value": "rgba(24, 21, 19, .12)",
+      "$type": "color",
+      "$description": "Dividers and panel borders."
+    },
+    "hairline-soft": {
+      "$value": "rgba(24, 21, 19, .1)",
+      "$type": "color",
+      "$description": "Quiet dividers in the product illustrations."
+    },
+    "hairline-strong": {
+      "$value": "rgba(24, 21, 19, .2)",
+      "$type": "color",
+      "$description": "Input borders and outlined tags."
+    },
+    "accent": {
+      "$value": "#8a1c2c",
+      "$type": "color",
+      "$description": "Bordeaux from the logo: links, primary actions, selection and focus."
+    },
+    "accent-hover": {
+      "$value": "#6c1422",
+      "$type": "color",
+      "$description": "Hover on accent buttons."
+    },
+    "accent-ink": {
+      "$value": "#fff",
+      "$type": "color",
+      "$description": "Text on the accent."
+    },
+    "night": {
+      "$value": "#181513",
+      "$type": "color",
+      "$description": "Announcement bar and closing band."
+    },
+    "on-night": {
+      "$value": "#fffcf7",
+      "$type": "color",
+      "$description": "Text on night."
+    },
+    "surface": {
+      "$value": "#ffffff",
+      "$type": "color",
+      "$description": "White cards in the product illustrations."
+    },
+    "ok": {
+      "$value": "#1b7448",
+      "$type": "color",
+      "$description": "Done, in stock."
+    },
+    "warn": {
+      "$value": "#855509",
+      "$type": "color",
+      "$description": "Needs attention."
+    },
+    "bad": {
+      "$value": "#b3261e",
+      "$type": "color",
+      "$description": "Errors."
+    }
+  }
+}
