@@ -44,8 +44,8 @@ const admittedCodes = new Map([
   ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
   ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404],
 ]);
-async function sendOperation(fetcher, operation, input, token, signal) {
-  const response = await fetcher(new URL('/api/cms/v2/' + operation, platformOrigin), {
+async function sendOperation(fetcher, backendOrigin, operation, input, token, signal) {
+  const response = await fetcher(new URL('/api/cms/v2/' + operation, backendOrigin), {
     method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(input),
@@ -66,7 +66,8 @@ async function sendOperation(fetcher, operation, input, token, signal) {
   return payload;
 }
 
-export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args), origin = privateOrigin } = {}) {
+export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
+  origin = privateOrigin, backendOrigin = platformOrigin } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const page = [pilotPage, pilotPage.slice(0, -1), pilotPage + 'index.html'].includes(url.pathname);
@@ -105,7 +106,7 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
         return error('stale_installation', 409);
-      const call = (op, input) => sendOperation(fetcher, op, input, token, request.signal);
+      const call = (op, input) => sendOperation(fetcher, backendOrigin, op, input, token, request.signal);
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
       const matching = directory.sites.filter(site => exact(site?.target, config.target) && site?.domains?.includes('mrsoftware.dk'));

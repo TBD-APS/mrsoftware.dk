@@ -1,0 +1,51 @@
+# Azure-only private Platform CMS browser origin
+
+Reuses the existing Astro editor, Authy PKCE session and Platform API
+adapter without running the commercial Worker or moving the public website.
+The container serves only the editor, its own build assets, its Authy
+callback and its three browser API operations; it does not serve the
+legacy /live/ preview, a public homepage, a publish operation, or API
+traffic for other products. It is disabled without the existing
+PLATFORM_CMS_ENABLED and scoped binding configuration.
+
+```sh
+npm run build:commercial
+node tools/package-azure-platform-cms.mjs .commercial-dist /tmp/platform-cms-browser-bundle
+node --test tests/azure-platform-cms-origin.test.mjs tests/platform-cms.test.mjs
+docker build -f Dockerfile.azure-platform-cms -t mrsoftware-platform-cms-browser .
+```
+
+Serve the immutable image in the existing **internal** CMS Azure Container
+Apps environment. The browser origin is `https://cms.mrsoftware.dk`;
+it forwards only to the exact private CMS origin in that environment, set
+as `PLATFORM_CMS_PRIVATE_BACKEND` after release readback. The absent or
+wrong backend prevents an enabled editor from starting. The Azure origin
+does not send credentials or drafts through the earlier public gateway.
+
+The host belongs to the standalone browser app, not to the existing
+Backoffice Worker. A proxied hostname may be attached to a dedicated
+outbound-only ingress connector within the Azure app boundary. The owner
+publisher mirrors the reviewed upstream proxy digest into the same private
+image repository, so the app does not depend on Docker Hub at startup. Verify
+HTTPS on the new hostname and use the exact
+`https://cms.mrsoftware.dk/auth/platform-cms/callback` for the dedicated
+Authy client only. Do not change the legacy Backoffice client, the root
+domain, or any of their routes. Keep all other CMS scopes from
+[editorial-cms.md](./editorial-cms.md). No alternate issuer, user grant,
+account key or copy of a draft is configured in this container.
+The isolated origin's
+/health response proves only that the browser package starts. Acceptance
+requires a normally signed-in browser saving and reopening one DA/EN
+draft against the private Cosmos-backed API, plus anonymous/sibling
+denial and unchanged public output.
+
+
+## Check routing
+
+PR and main CI validate the browser source and its shared runtime, build,
+styles, and pinned package inputs without Azure credentials. Only the separate
+owner dispatch admits a successful image of the exact current main.
+The incumbent website and shared Backoffice workflows deliberately do not
+publish on CMS-only or deployment-workflow-only changes. The regular
+Dashboard UX gate still validates every PR and main push; a workflow edit
+alone is not a request to publish the existing site to the Worker.
