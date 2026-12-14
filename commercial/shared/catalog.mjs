@@ -3,6 +3,9 @@
 // packages stay inactive, so saved quotes and enquiries keep their package ids,
 // but no new quote can choose them. Every Shippy include is a developed feature
 // in tools/public-features.json; add nothing that is only planned.
+// Workslip is no longer a product; it is told as a customer story on the company
+// site. Its packages and demo entry stay inactive only so stored quotes, shop
+// orders and catalogues keep validating. The public pages never offer Workslip.
 export const initialCatalog = {
   revision: 1,
   currency: 'DKK',
@@ -17,7 +20,7 @@ export const initialCatalog = {
     { id: 'shippy-custom', product: 'shippy', name: 'Shippy', monthlyMinor: null, includes: ['A package agreed for your business'], active: false },
   ],
   demos: [
-    { id: 'workslip', title: 'Workslip', summary: 'Try a job checklist, record time and find materials with QR codes.', active: true },
+    { id: 'workslip', title: 'Workslip', summary: 'Try a job checklist, record time and find materials with QR codes.', active: false },
     { id: 'tradey', title: 'Tradey', summary: 'Review an example offer and turn it into an order.', active: true },
     { id: 'shippy', title: 'Shippy', summary: 'Complete an example shipment and record proof of delivery.', active: true },
   ],

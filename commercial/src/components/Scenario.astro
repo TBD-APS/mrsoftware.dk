@@ -4,23 +4,17 @@ import History from './History.astro';
 import { products, recordRoutes } from '../data/scenarios.mjs';
 const { product, kind } = Astro.props;
 const item = products[product];
-const material = kind === 'material';
 const order = kind === 'order';
 const stock = product === 'producey';
 const exception = product === 'roady';
-const title = material ? 'Copper pipe 15 mm' : order ? 'Summer produce order' : item.title;
+const title = order ? 'Summer produce order' : item.title;
 ---
 <article class="record" data-scenario={kind}>
-  <p class="eyebrow">{item.name} / {material ? 'MAT-101 · Material' : order ? 'ORDER-1048 · Order' : `${item.code} · Example`}</p>
+  <p class="eyebrow">{item.name} / {order ? 'ORDER-1048 · Order' : `${item.code} · Example`}</p>
   <h1>{title}</h1>
-  <p class="lead">{material ? 'Storage A · Shelf 3 · priced per metre' : item.detail}</p>
-  <p id="scenario-result" class="result" role="status" tabindex="-1">{material ? '12 metres available' : order ? 'Example order · approve the offer to create it' : product === 'shippy' ? 'In transit · ready for delivery' : product === 'tradey' ? 'Offer ready for approval' : stock ? '24 kg in stock' : exception ? 'Open · review the delayed pickup' : 'Job ready · complete the checklist'}</p>
+  <p class="lead">{item.detail}</p>
+  <p id="scenario-result" class="result" role="status" tabindex="-1">{order ? 'Example order · approve the offer to create it' : product === 'shippy' ? 'In transit · ready for delivery' : product === 'tradey' ? 'Offer ready for approval' : stock ? '24 kg in stock' : 'Open · review the delayed pickup'}</p>
   <DemoNotice />
-  {product === 'workslip' && !material && <section class="work-area" aria-labelledby="checklist-title">
-    <div><h2 id="checklist-title">Ready before you leave.</h2><p>Check the installation, then record the time spent on the job.</p><div class="checklist"><label><input type="checkbox" data-check="supply" />Water supply checked</label><label><input type="checkbox" data-check="connections" />Connections tested</label></div></div>
-    <form id="time-form" class="action-form"><label for="minutes">Minutes worked<input id="minutes" name="minutes" type="number" min="1" max="1440" step="1" value="30" required /></label><button class="button primary" type="submit">Save time</button><p class="fine">Adds time to this example job.</p></form>
-  </section>}
-  {material && <section class="work-area"><div><h2>Stock you can count on.</h2><p><strong id="material-quantity">12</strong> metres on the shelf.</p><a href={recordRoutes.job}>Kitchen service</a></div><form id="quantity-form" class="action-form"><label for="quantity">Metres used<input id="quantity" type="number" min="1" max="12" step="1" value="1" required /></label><button type="submit" class="button primary">Use material</button><p class="fine">Updates the example stock and activity.</p></form></section>}
   {product === 'tradey' && <>
     <section class="section-block"><h2>Everything agreed, together.</h2><dl class="facts"><div><dt>Customer</dt><dd>Nordic Kitchen</dd></div><div><dt>Delivery</dt><dd>Aarhus · next working day</dd></div><div><dt>Total, before VAT</dt><dd>DKK 2,400</dd></div></dl><div class="line-item"><span>Seasonal tomatoes</span><span>80 kg × DKK 20</span><strong>DKK 1,600</strong></div><div class="line-item"><span>Cucumber</span><span>40 kg × DKK 20</span><strong>DKK 800</strong></div></section>
     {!order && <div class="action-area"><button type="button" id="approve-offer" class="button primary">Approve offer</button><p>Creates an example order. No supplier is contacted.</p><a id="existing-order" href={recordRoutes.order} hidden>Summer produce order</a></div>}

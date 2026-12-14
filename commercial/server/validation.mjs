@@ -8,6 +8,9 @@ export class HttpError extends Error {
   }
 }
 
+// Workslip is no longer offered, but stored leads, opportunities, quotes and
+// catalogues still name it, and the company contact form may send it until its own
+// release. Public pages offer only the products in commercial/src/data/pricing.mjs.
 const products = ['workslip', 'tradey', 'shippy'];
 const enquiryProducts = [...products, 'other'];
 const stages = ['lead', 'enquiry', 'contacted', 'demo', 'quote', 'won', 'lost'];

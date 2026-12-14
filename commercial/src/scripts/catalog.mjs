@@ -1,6 +1,6 @@
 import { initialCatalog } from '../../shared/catalog.mjs';
 import { products } from '../data/scenarios.mjs';
-import { moneyLabel, enquiryContext, packageAction, packagePitch } from '../data/pricing.mjs';
+import { moneyLabel, enquiryContext, enquiryProducts, packageAction, packagePitch } from '../data/pricing.mjs';
 import { apiJson } from './api.mjs';
 
 const status = document.querySelector('#catalog-status');
@@ -20,7 +20,7 @@ function packagesForProduct(selected = packageSelect?.value) {
 function renderPackages() {
   const list = document.querySelector('#package-list');
   if (!list) return;
-  const cards = catalog.packages.filter(item => item.active).map(item => {
+  const cards = catalog.packages.filter(item => item.active && enquiryProducts.includes(item.product)).map(item => {
     const card = node('article', undefined, 'package-card');
     card.append(node('p', products[item.product].name, 'eyebrow'), node('h2', item.name), node('p', moneyLabel(item.monthlyMinor), 'price'), node('p', item.monthlyMinor === null ? 'Price and scope confirmed in your quote' : 'per month · VAT and setup confirmed in your quote', 'fine'));
     const pitch = packagePitch(item.id);
