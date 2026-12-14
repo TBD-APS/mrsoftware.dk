@@ -72,10 +72,10 @@ test('sitemap generation follows catalogue changes while excluding internal and 
 });
 
 test('commercial redirects stay navigable but do not compete with canonical company pages in the sitemap', async () => {
-  const data = { places: [{ href: '/products/workslip/' }, { href: '/demos/' }, { href: '/demos/workslip/' }, { href: '/pricing/workslip/' }], sitemapPages: ['/research/'] };
+  const data = { places: [{ href: '/products/shippy/' }, { href: '/demos/' }, { href: '/demos/shippy/' }, { href: '/pricing/shippy/' }], sitemapPages: ['/research/'] };
   const response = await request('/sitemap.xml', data);
-  assert.deepEqual(locations(await response.text()), [origin + '/products/workslip/', origin + '/da/products/workslip/', origin + '/research/', origin + '/da/research/']);
-  assert.equal(publicCommercialEntry(new Request(origin + '/demos/workslip/')).status, 307);
+  assert.deepEqual(locations(await response.text()), [origin + '/products/shippy/', origin + '/da/products/shippy/', origin + '/research/', origin + '/da/research/']);
+  assert.equal(publicCommercialEntry(new Request(origin + '/demos/shippy/')).status, 307);
 });
 
 test('sitemap URL text is XML escaped', async () => {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fungerende funktioner og eksempler | MR Software</title>
-  <meta name="description" content="Prøv fungerende funktioner fra MR Software: dashboard og fileksport, en tjekliste til opgaver, tilbudsgodkendelse og leveringskvittering. Åbn eksempler uden login.">
+  <meta name="description" content="Prøv fungerende funktioner fra MR Software: dashboard og fileksport, tilbudsgodkendelse og leveringskvittering. Åbn eksempler uden login.">
   <link rel="canonical" href="https://mrsoftware.dk/da/demo/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
@@ -94,24 +94,10 @@
         <p class="mini-demo-status" role="status" hidden><span data-mini-status="1">Trin 1 af 2</span><span data-mini-status="2" hidden>Trin 2 af 2</span></p>
         <fieldset class="mini-demo-choices" hidden>
           <legend>Hvilken opgave kender du?</legend>
-          <label><input type="radio" name="mini-demo-product" value="workslip" checked><span><strong>Workslip</strong><span>Registrér en opgave</span></span></label>
-          <label><input type="radio" name="mini-demo-product" value="tradey"><span><strong>Tradey</strong><span>Godkend et tilbud</span></span></label>
+          <label><input type="radio" name="mini-demo-product" value="tradey" checked><span><strong>Tradey</strong><span>Godkend et tilbud</span></span></label>
           <label><input type="radio" name="mini-demo-product" value="shippy"><span><strong>Shippy</strong><span>Registrér en levering</span></span></label>
         </fieldset>
         <div class="mini-demo-panels">
-          <article class="mini-demo-panel" id="mini-demo-workslip-1" data-mini-product="workslip" data-mini-step="1">
-            <p class="mini-demo-product">Workslip · Køkkenservice</p>
-            <h3 tabindex="-1">En opgave klar til afslutning.</h3>
-            <dl><div><dt>Tjekliste</dt><dd>To installationstjek mangler</dd></div><div><dt>Tidsregistrering</dt><dd>Ingen registrering endnu</dd></div></dl>
-            <p>I eksemplet kan du kontrollere vandforsyning og tilslutninger og derefter registrere tidsforbruget på opgaven.</p>
-          </article>
-          <article class="mini-demo-panel" id="mini-demo-workslip-2" data-mini-product="workslip" data-mini-step="2">
-            <p class="mini-demo-product">Workslip · Illustreret resultat</p>
-            <h3 tabindex="-1">Arbejdet og dokumentationen samlet.</h3>
-            <dl><div><dt>Tjekliste</dt><dd>Begge tjek er udført</dd></div><div><dt>Tidsregistrering</dt><dd>30 minutter registreret på opgaven</dd></div></dl>
-            <p>Eksemplet gemmer tjekliste og tidsregistrering på opgaven. En tidsregistrering er ikke en godkendelse.</p>
-            <div class="mini-demo-action" data-related-from="mini-workslip" data-related-heading="Prøv dette eksempel"><section class="related-links" aria-labelledby="related-mini-workslip"><h2 id="related-mini-workslip">Prøv dette eksempel</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/workslip/jobs/ws-1042/" hreflang="en"><span class="related-link-title">Prøv Workslip</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li></ul></section></div>
-          </article>
           <article class="mini-demo-panel" id="mini-demo-tradey-1" data-mini-product="tradey" data-mini-step="1">
             <p class="mini-demo-product">Tradey · Tilbud på sommergrønt</p>
             <h3 tabindex="-1">Et tilbud, der afventer en beslutning.</h3>
@@ -174,21 +160,10 @@
         </article>
 
         <div class="feature-demo-intro">
-          <h2>Prøv en opgave, et tilbud eller en levering.</h2>
+          <h2>Prøv et tilbud eller en levering.</h2>
           <p>Disse produkteksempler bruger fiktive poster. Ændringer bliver i din browser; intet sendes, bestilles eller leveres. Brug <strong>Start forfra</strong> for at starte forfra.</p>
         </div>
         <div class="working-features">
-          <article id="try-workslip" aria-labelledby="workslip-feature-title">
-            <p class="feature-kind">Workslip · Interaktiv gennemgang</p>
-            <h3 id="workslip-feature-title">Registrer arbejdet, mens det sker.</h3>
-            <p>Udfyld en tjekliste til en opgave, og gem tidsregistreringen på opgaven.</p>
-            <ol class="feature-steps">
-              <li>Markér begge installationskontroller.</li>
-              <li>Indtast minutter, og vælg <strong>Gem tid</strong>.</li>
-              <li>Genindlæs for at se din registrering igen.</li>
-            </ol>
-            <div class="feature-action" data-related-from="feature-workslip" data-related-heading="Prøv opgaven"><section class="related-links" aria-labelledby="related-feature-workslip"><h2 id="related-feature-workslip">Prøv opgaven</h2><ul><li><a class="related-link" href="https://demos.mrsoftware.dk/workslip/jobs/ws-1042/" hreflang="en"><span class="related-link-title">Prøv opgavens tjekliste</span><span class="related-link-summary">Åbn et interaktivt eksempel med sikre eksempelposter.</span> <span>(engelsk)</span></a></li><li><a class="related-link" href="https://demos.mrsoftware.dk/workslip/install/" hreflang="en"><span class="related-link-title">Installer til brug offline</span><span class="related-link-summary">Føj eksemplet til din hjemmeskærm. Den gemte version virker også offline.</span> <span>(engelsk)</span></a></li></ul></section></div>
-          </article>
           <article id="try-tradey" aria-labelledby="tradey-feature-title">
             <p class="feature-kind">Tradey · Interaktiv gennemgang</p>
             <h3 id="tradey-feature-title">Omdan et godkendt tilbud til en ordre.</h3>
@@ -218,7 +193,7 @@
 
     <section class="section on-light" aria-labelledby="demo-list-heading">
       <div class="page-width">
-        <h2 class="heading" id="demo-list-heading">Udforsk fem arbejdsgange med eksempeldata.</h2>
+        <h2 class="heading" id="demo-list-heading">Se fire arbejdsgange med eksempeldata.</h2>
         <p class="demo-views-intro">Udforsk visningerne med læseadgang for et bredere indblik i hvert produkts skærmbilleder og arbejdsgange. De fungerende eksempler ovenfor lader dig prøve de enkelte handlinger.</p>
         <div class="demo-grid">
           <article>
@@ -240,12 +215,6 @@
             <p>En arbejdsgang til fødevarehandel: tilbud, lager og godkendelser, hvor en person godkender det, der sendes.</p>
             <a class="button button-primary" href="/da/demo/tradey/">Åbn visningen med læseadgang</a>
             <a class="button button-secondary" data-variant="outline" href="https://demos.mrsoftware.dk/tradey/offers/offer-1048/" target="_blank" rel="noopener noreferrer" hreflang="en">Åbn Tradey <span aria-hidden="true">↗</span> <span>(engelsk)</span></a>
-          </article>
-          <article>
-            <img src="/images/warehouse-tablet.webp" alt="" width="1067" height="1600" loading="lazy">
-            <h2>Workslip</h2>
-            <p>Opgaver til håndværk og udekørende service, fra tjeklisten på stedet til kontorets godkendelse. Workslip er i drift; denne visning bruger fiktive opgaver.</p>
-            <a class="button button-primary" href="/da/demo/workslip/">Åbn visningen med læseadgang</a>
           </article>
           <article>
             <img src="/assets/hero/editorial/home-map-compact.fb14afefd39c.webp" alt="" width="1152" height="864" loading="lazy" decoding="async">

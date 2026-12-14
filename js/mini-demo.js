@@ -7,9 +7,9 @@ if (root) {
   const next = root.querySelector('[data-mini-next]');
   const back = root.querySelector('[data-mini-back]');
   const restart = root.querySelector('[data-mini-restart]');
-  let product = 'workslip';
+  let product = 'tradey';
   let step = '1';
-  const readLocation = () => /^#mini-demo-(workslip|tradey|shippy)-([12])$/.exec(location.hash);
+  const readLocation = () => /^#mini-demo-(tradey|shippy)-([12])$/.exec(location.hash);
 
   const render = ({ focus = false } = {}) => {
     root.dataset.enhanced = '';
@@ -55,10 +55,10 @@ if (root) {
     if (history.state?.miniDemoFromFirst) history.back();
     else navigate(product, '1', { replace: true });
   });
-  restart.addEventListener('click', () => navigate('workslip', '1', { replace: true }));
+  restart.addEventListener('click', () => navigate('tradey', '1', { replace: true }));
   const restore = ({ focus = false } = {}) => {
     const match = readLocation();
-    product = match?.[1] ?? 'workslip';
+    product = match?.[1] ?? 'tradey';
     step = match?.[2] ?? '1';
     render({ focus: focus && Boolean(match) });
   };

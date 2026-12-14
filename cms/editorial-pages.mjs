@@ -7,7 +7,6 @@ export const liveTemplatePrefix = livePreviewPath + 'templates/';
 export const homePageEntry = 'home-page';
 export const editorialPages = Object.freeze({
   [homePageEntry]: { title: 'Øvrige forsidetekster', paths: { da: '/da/', en: '/' } },
-  'workslip-page': { title: 'Workslip-produktsiden', paths: { da: '/da/products/workslip/', en: '/products/workslip/' } },
 });
 
 export function editorialRoute(pathname) {

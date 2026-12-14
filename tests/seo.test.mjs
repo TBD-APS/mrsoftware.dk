@@ -88,7 +88,7 @@ async function assertSearchMetadata(path, titles) {
 test('every canonical company page and its Danish mirror have unique search metadata and consistent sharing metadata', async () => {
   const titles = new Set();
   for (const path of mirrored) await assertSearchMetadata(path, titles);
-  assert.ok(mirrored.includes('/da/cases/dansk-auto-logik/') && mirrored.includes('/da/products/workslip/'), 'Danish mirrors are checked');
+  assert.ok(mirrored.includes('/da/cases/dansk-auto-logik/') && mirrored.includes('/da/products/shippy/'), 'Danish mirrors are checked');
 });
 
 test('every public page on disk is in the sitemap and has its own search and sharing metadata', async () => {
@@ -110,7 +110,7 @@ test('the website and products identify the same publisher without invented pric
   const company = home.structured.find(item => item['@type'] === 'Organization');
   assert.equal(company['@id'], organization);
   assert.equal(home.structured.find(item => item['@type'] === 'WebSite')?.publisher?.['@id'], organization);
-  for (const product of ['workslip', 'tradey', 'shippy', 'producey', 'roady']) {
+  for (const product of ['tradey', 'shippy', 'producey', 'roady']) {
     const path = `/products/${product}/`;
     const { title, meta, structured } = await page(path);
     assert.ok(title.length > `${product} | MR Software`.length + 10, `Explain the product in its title: ${product}`);
