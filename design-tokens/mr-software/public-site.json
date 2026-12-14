@@ -1,0 +1,66 @@
+{
+  "color": {
+    "ink": {
+      "$value": "#211d1e",
+      "$type": "color",
+      "$description": ""
+    },
+    "paper": {
+      "$value": "#fcfbfa",
+      "$type": "color",
+      "$description": ""
+    },
+    "paper-raised": {
+      "$value": "#f3f0ef",
+      "$type": "color",
+      "$description": ""
+    },
+    "rose": {
+      "$value": "#f2e8e8",
+      "$type": "color",
+      "$description": ""
+    },
+    "muted": {
+      "$value": "#62585b",
+      "$type": "color",
+      "$description": ""
+    },
+    "muted-on-rose": {
+      "$value": "#655357",
+      "$type": "color",
+      "$description": "Secondary text on rose."
+    },
+    "hairline": {
+      "$value": "rgba(33, 29, 30, .16)",
+      "$type": "color",
+      "$description": ""
+    },
+    "hairline-soft": {
+      "$value": "rgba(33, 29, 30, .16)",
+      "$type": "color",
+      "$description": ""
+    },
+    "hairline-strong": {
+      "$value": "rgba(33, 29, 30, .28)",
+      "$type": "color",
+      "$description": ""
+    },
+    "night": {
+      "$value": "#292023",
+      "$type": "color",
+      "$description": ""
+    },
+    "on-night": {
+      "$value": "#fcfbfa",
+      "$type": "color",
+      "$description": ""
+    }
+  },
+  "font-size": {
+    "small": {
+      "$value": "14px",
+      "$type": "fontSizes",
+      "$description": ""
+    }
+  }
+}

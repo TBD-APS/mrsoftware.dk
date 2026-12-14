@@ -1,0 +1,120 @@
+{
+  "$description": "Which CSS variables each token writes. Run `npm run tokens:build` after changing design-tokens/; `npm run tokens:pull` fetches the sets below from Penpot first.",
+  "penpot": {
+    "fileId": "6609c272-5279-8153-8009-18b15fa193c7",
+    "sets": [
+      "mr-software/base",
+      "mr-software/colours",
+      "mr-software/public-site"
+    ]
+  },
+  "outputs": [
+    {
+      "file": "css/brand-tokens.css",
+      "selector": ":root",
+      "theme": "Site/mrsoftware.dk",
+      "variables": {
+        "--ink": "{color.ink}",
+        "--paper": "{color.paper}",
+        "--paper-raised": "{color.paper-raised}",
+        "--muted-on-light": "{color.muted}",
+        "--hairline-light": "{color.hairline}",
+        "--accent": "{color.accent}",
+        "--accent-hover": "{color.accent-hover}",
+        "--accent-tint": "{color.accent}",
+        "--rose": "{color.rose}",
+        "--night": "{color.night}",
+        "--on-night": "{color.on-night}",
+        "--ok": "{color.ok}",
+        "--warn": "{color.warn}",
+        "--bad": "{color.bad}",
+        "--surface-dark": "{color.surface}",
+        "--hairline-dark": "{color.hairline-soft}",
+        "--hairline-dark-strong": "{color.hairline-strong}",
+        "--accent-ink": "{color.accent-ink}",
+        "--muted-on-rose": "{color.muted-on-rose}"
+      }
+    },
+    {
+      "file": "css/site.css",
+      "selector": ":root",
+      "theme": "Site/mrsoftware.dk",
+      "variables": {
+        "--serif": "\"{font.serif}\", \"{font.serif} Fallback\", Georgia, \"Times New Roman\", serif",
+        "--mono": "\"{font.mono}\", \"{font.mono} Fallback\", ui-monospace, Menlo, Consolas, monospace",
+        "--sans": "\"{font.sans}\", \"{font.sans} Fallback\", ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Helvetica, Arial, sans-serif",
+        "--fs-display": "clamp({font-size.display-min|rem}, 1.5rem + 3.4vw, {font-size.display-max|rem})",
+        "--fs-heading": "clamp({font-size.heading-min|rem}, 1.4rem + 1.4vw, {font-size.heading-max|rem})",
+        "--fs-title": "{font-size.title|rem}",
+        "--fs-body": "{font-size.body|rem}",
+        "--fs-small": "{font-size.small|rem}",
+        "--s1": "{space.1}",
+        "--s2": "{space.2}",
+        "--s3": "{space.3}",
+        "--s4": "{space.4}",
+        "--s5": "{space.5}",
+        "--s6": "{space.6}",
+        "--s7": "{space.7}",
+        "--section": "clamp({space.section-min}, 8vw, {space.section-max})",
+        "--gutter": "{space.gutter}",
+        "--page": "min(100% - 2 * var(--gutter), {size.page-max})",
+        "--radius": "{radius.default}",
+        "--header-h": "{size.header}"
+      }
+    },
+    {
+      "file": "css/site.css",
+      "media": "@media (max-width: 760px)",
+      "selector": ":root",
+      "theme": "Site/mrsoftware.dk",
+      "variables": {
+        "--gutter": "{space.gutter-phone}"
+      }
+    },
+    {
+      "file": "commercial/src/styles/tokens.css",
+      "selector": ":root",
+      "theme": "Site/demos.mrsoftware.dk",
+      "variables": {
+        "--serif": "\"{font.serif}\", \"{font.serif} Fallback\", Georgia, \"Times New Roman\", serif",
+        "--mono": "\"{font.mono}\", \"{font.mono} Fallback\", ui-monospace, Menlo, Consolas, monospace",
+        "--sans": "\"{font.sans}\", \"{font.sans} Fallback\", ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Helvetica, Arial, sans-serif",
+        "--ink": "{color.ink}",
+        "--paper": "{color.paper}",
+        "--paper-raised": "{color.paper-raised}",
+        "--muted-on-light": "{color.muted}",
+        "--hairline-light": "{color.hairline}",
+        "--accent": "{color.accent}",
+        "--accent-hover": "{color.accent-hover}",
+        "--accent-tint": "{color.accent}",
+        "--rose": "{color.rose}",
+        "--night": "{color.night}",
+        "--on-night": "{color.on-night}",
+        "--ok": "{color.ok}",
+        "--warn": "{color.warn}",
+        "--bad": "{color.bad}",
+        "--surface-dark": "{color.surface}",
+        "--hairline-dark": "{color.hairline-soft}",
+        "--hairline-dark-strong": "{color.hairline-strong}",
+        "--accent-ink": "{color.accent-ink}",
+        "--fs-display": "clamp({font-size.display-min|rem}, 1.5rem + 3.4vw, {font-size.display-max|rem})",
+        "--fs-heading": "clamp({font-size.heading-min|rem}, 1.4rem + 1.4vw, {font-size.heading-max|rem})",
+        "--fs-title": "{font-size.title|rem}",
+        "--fs-body": "{font-size.body|rem}",
+        "--fs-small": "{font-size.small|rem}",
+        "--s1": "{space.1}",
+        "--s2": "{space.2}",
+        "--s3": "{space.3}",
+        "--s4": "{space.4}",
+        "--s5": "{space.5}",
+        "--s6": "{space.6}",
+        "--s7": "{space.7}",
+        "--section": "clamp({space.section-min}, 8vw, {space.section-max})",
+        "--gutter": "{space.gutter}",
+        "--page": "min(100% - 2 * var(--gutter), {size.page-max})",
+        "--radius": "{radius.default}",
+        "--header-h": "{size.header}"
+      }
+    }
+  ]
+}
