@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { test, expect } from './fixtures.mjs';
 import { startSite } from '../../tools/ux-site.mjs';
 
-test('a visitor reaches the feature showcase from home and follows all four guides to real results', async ({ page, context, app }, info) => {
+test('a visitor reaches the feature showcase from home and follows the report, Tradey and Shippy guides to real results', async ({ page, context, app }, info) => {
   const company = await startSite();
   const base = company.base.replace('dashboard.mrsoftware.dk', '127.0.0.1');
   const origins = new Set([new URL(base).origin, new URL(app.base).origin]);
@@ -48,18 +48,6 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     const download = await pending;
     expect(createHash('sha256').update(await readFile(await download.path())).digest('hex')).toBe(receipt.files['roadmap.xlsx'].sha256);
 
-    await page.goto(base + 'demo/#try-workslip');
-    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Try the job checklist/ }).click();
-    await expect(page).toHaveURL(app.base + 'workslip/jobs/ws-1042/');
-    await page.getByLabel('Water supply checked').check();
-    await page.getByLabel('Connections tested').check();
-    await page.getByLabel('Minutes worked').fill('45');
-    await page.getByRole('button', { name: 'Save time', exact: true }).click();
-    await page.reload();
-    await expect(page.getByLabel('Water supply checked')).toBeChecked();
-    await expect(page.locator('#scenario-result')).toContainText('45 minutes recorded');
-    await expect(page.locator('#history')).toContainText('45 minutes');
-
     await page.goto(base + 'demo/#try-tradey');
     await page.locator('[data-related-from="feature-tradey"]').getByRole('link', { name: /Try offer approval/ }).click();
     await expect(page).toHaveURL(app.base + 'tradey/offers/offer-1048/');
@@ -76,12 +64,12 @@ test('a visitor reaches the feature showcase from home and follows all four guid
     await page.getByRole('button', { name: 'Start over', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Complete delivery', exact: true })).toBeEnabled();
 
-    await page.goto(base + 'demo/#try-workslip');
-    for (const product of ['workslip', 'tradey', 'shippy']) {
+    await page.goto(base + 'demo/#try-tradey');
+    for (const product of ['tradey', 'shippy']) {
       await expect(page.locator(`[data-related-from="feature-${product}"]`).getByRole('link', { name: /Install it for offline use/ })).toHaveAttribute('href', `/demos/${product}/install/`);
     }
-    await page.locator('[data-related-from="feature-workslip"]').getByRole('link', { name: /Install it for offline use/ }).click();
-    await expect(page).toHaveURL(app.base + 'workslip/install/');
+    await page.locator('[data-related-from="feature-tradey"]').getByRole('link', { name: /Install it for offline use/ }).click();
+    await expect(page).toHaveURL(app.base + 'tradey/install/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Keep the next step');
     expect(errors).toEqual([]);
   } finally { await company.close(); }

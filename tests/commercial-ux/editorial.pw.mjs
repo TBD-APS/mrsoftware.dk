@@ -273,13 +273,13 @@ test.describe('editor workspace with signed CMS access', () => {
   });
 
   test('a section change brief stays private across reload and is reviewable without a content draft', async ({ page, cms }) => {
-    const product = { ...documentKey, entry: 'workslip-page' };
-    const url = browserOrigin + '/backoffice/?page=workslip&section=flow-field';
+    const product = { ...documentKey, entry: 'home-page' };
+    const url = browserOrigin + '/backoffice/?page=home&section=contact';
     const description = 'Syntetisk forslag om et nyt trin.\nVis en tydelig opsummering.';
     await page.goto(url);
     await page.getByRole('button', { name: 'Beskriv en større ændring' }).click();
     const dialog = page.getByRole('dialog', { name: 'Beskriv en større ændring' });
-    await expect(dialog.locator('[data-brief-context]')).toHaveText('Workslip product page · Steps on site');
+    await expect(dialog.locator('[data-brief-context]')).toHaveText('Homepage · Contact');
     await dialog.getByLabel('Hvad skal ændres?').fill(description);
     await dialog.getByRole('button', { name: 'Gem til gennemgang' }).click();
     await expect(dialog.getByRole('status')).toHaveText('Forslaget er gemt til intern gennemgang.');
@@ -298,8 +298,8 @@ test.describe('editor workspace with signed CMS access', () => {
   });
 
   test('format-only paragraph changes can be saved and cleared without editing the bundled text', async ({ page, cms }) => {
-    const product = { ...documentKey, entry: 'workslip-page' };
-    await page.goto(browserOrigin + '/backoffice/?page=workslip&section=product');
+    const product = { ...documentKey, entry: 'home-page' };
+    await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
     const intro = page.getByRole('group', { name: /^\d+ Intro text$/ });
     const rich = intro.locator('.inline-field').filter({ has: page.getByRole('textbox', { name: 'English', exact: true }) }).getByRole('button', { name: 'Rich text', exact: true });
     const dialogue = page.getByRole('dialog', { name: 'Rich text' });
@@ -619,9 +619,8 @@ test('live preview switches to the Workslip case and keeps a partial translation
   expect((await cms.read(story)).publishedRevision).toBeNull();
 });
 
-test('named homepage and Workslip text fields share inline and MCP drafts', async ({ page, cms }) => {
+test('named homepage text fields share inline and MCP drafts', async ({ page, cms }) => {
   const home = { ...documentKey, entry: 'home-page' };
-  const product = { ...documentKey, entry: 'workslip-page' };
   const livePath = '/backoffice/cms/live/';
   const field = id => page.frameLocator('#preview-frame').locator('[data-cms-field="' + id + '"]');
   expect((await cms.dispatch(livePath + 'templates/home-page/fields.json', cms.editor)).status).toBe(404);
@@ -636,34 +635,34 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   }, null, home);
   await expect(homeHeading).toHaveText('Arbejdsgange fra MCP', { timeout: 10_000 });
 
-  await page.getByLabel('Indholdsblok').selectOption('workslip-page');
-  const productHeading = field('hero-heading');
-  await expect(productHeading).toBeVisible();
+  // An inline edit after the MCP draft keeps the MCP text in the same draft.
+  const contactHeading = field('contact-heading');
+  await expect(contactHeading).toBeVisible();
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
-  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
-  await productHeading.fill('Registrér arbejde undervejs');
+  await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
+  await contactHeading.fill('Fortæl os, hvor det går i stå');
   await page.getByLabel('Sprog', { exact: true }).selectOption('en');
-  await expect(productHeading).toContainText('Record work on site');
-  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
-  await productHeading.fill('Capture work at the job site');
+  await expect(contactHeading).toContainText('Tell us where the work gets stuck.');
+  await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
+  await contactHeading.fill('Tell us where work stops');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
   await expect(page.locator('#preview-status')).toHaveText('Kladde');
-  const draft = (await cms.read(product)).draft;
-  expect(draft.content).toEqual({
-    da: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Registrér arbejde undervejs' }] },
-    en: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Capture work at the job site' }] },
-  });
+  const draft = (await cms.read(home)).draft;
+  expect(draft.content.da.fields).toEqual(expect.arrayContaining([
+    { id: 'use-cases-heading', text: 'Arbejdsgange fra MCP' },
+    { id: 'contact-heading', text: 'Fortæl os, hvor det går i stå' },
+  ]));
+  expect(draft.content.en.fields).toEqual([{ id: 'contact-heading', text: 'Tell us where work stops' }]);
 
   cms.signInAsPublisher();
-  await page.goto(browserOrigin + livePath + '?entry=workslip-page');
+  await page.goto(browserOrigin + livePath + '?entry=home-page');
   await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
-  await expect(dialog).toContainText('Registrér arbejde undervejs');
-  await expect(dialog).toContainText('Capture work at the job site');
+  await expect(dialog).toContainText('Fortæl os, hvor det går i stå');
+  await expect(dialog).toContainText('Tell us where work stops');
   await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
   await expect(dialog).toBeHidden();
-  expect((await cms.read(product)).publishedRevision).toBe(draft.info.id);
-  expect((await cms.read(home)).publishedRevision).toBeNull();
+  expect((await cms.read(home)).publishedRevision).toBe(draft.info.id);
 });
 
 test('every homepage field can be edited bilingually and published from the live preview', async ({ page, cms }, testInfo) => {

@@ -5,7 +5,6 @@ import { prepareContext } from './fixtures.mjs';
 // Every public page shares one header, one footer and one set of rules.
 const pages = [
   '',
-  'products/workslip/',
   'products/tradey/',
   'products/shippy/',
   'products/producey/',
@@ -19,7 +18,6 @@ const pages = [
   'demo/shippy/',
   'demo/operations/',
   'demo/tradey/',
-  'demo/workslip/',
   'research/',
   'roadmap/',
   'roadmap/report/',

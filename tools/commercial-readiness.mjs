@@ -40,7 +40,7 @@ async function probe(request) {
   if (catalog?.currency !== 'DKK') throw Error('Public catalogue currency is invalid');
   validateCatalog({ revision: catalog.revision, packages: catalog.packages, demos: catalog.demos });
   const dependencies = new Set();
-  for (const pathname of ['/', '/pricing/', '/workslip/jobs/ws-1042/', '/tradey/offers/offer-1048/', '/shippy/shipments/shp-2048/']) {
+  for (const pathname of ['/', '/pricing/', '/tradey/offers/offer-1048/', '/shippy/shipments/shp-2048/']) {
     const response = await read(demoOrigin + pathname);
     const html = await response.text();
     if (!response.headers.get('Content-Type')?.includes('text/html') || !/<h1\b/i.test(html) || !html.includes('MR Software')) throw Error(`Public page is not the compiled application: ${pathname}`);
@@ -60,7 +60,7 @@ async function probe(request) {
     const response = await read(url);
     if (!/(?:javascript|text\/css)/i.test(response.headers.get('Content-Type') ?? '') || !(await response.text()).trim()) throw Error('Compiled public application dependency is unavailable');
   }
-  for (const product of ['workslip', 'tradey', 'shippy']) {
+  for (const product of ['tradey', 'shippy']) {
     const manifest = await (await read(`${demoOrigin}/${product}/manifest.webmanifest`)).json();
     if (manifest.id !== `/${product}/` || manifest.scope !== `/${product}/` || !manifest.start_url?.startsWith(`/${product}/`)) throw Error('Public demo manifest is invalid');
   }

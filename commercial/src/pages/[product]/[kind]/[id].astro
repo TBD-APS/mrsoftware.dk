@@ -10,6 +10,6 @@ export function getStaticPaths() {
 }
 const { product } = Astro.params;
 const { scenario } = Astro.props;
-const title = scenario === 'material' ? 'Copper pipe 15 mm' : scenario === 'order' ? 'Summer produce order' : products[product].title;
+const title = scenario === 'order' ? 'Summer produce order' : products[product].title;
 ---
 <Layout title={title} product={product}><Scenario product={product} kind={scenario} /></Layout>

@@ -145,12 +145,6 @@ export const graph = {
       "summary": "Tilbud udarbejdet i den chat, køberen allerede bruger."
     },
     {
-      "id": "workslip",
-      "title": "Workslip",
-      "href": "/da/products/workslip/",
-      "summary": "Arbejde i marken registreret én gang og synligt på kontoret."
-    },
-    {
       "id": "shippy",
       "title": "Shippy",
       "href": "/da/products/shippy/",
@@ -208,25 +202,13 @@ export const graph = {
       "id": "demos",
       "title": "Prøv produkterne (engelsk)",
       "href": "/demos/",
-      "summary": "Tre trygge eksempler uden login."
+      "summary": "Trygge eksempler at prøve, uden login."
     },
     {
       "id": "prices",
       "title": "Sammenlign pakker (engelsk)",
       "href": "/pricing/",
       "summary": "Se priser, og bed om et tilbud."
-    },
-    {
-      "id": "workslip-demo",
-      "title": "Prøv Workslip (engelsk)",
-      "href": "/demos/workslip/",
-      "summary": "Åbn et interaktivt eksempel med sikre eksempelposter."
-    },
-    {
-      "id": "workslip-prices",
-      "title": "Workslip-pakker (engelsk)",
-      "href": "/pricing/workslip/",
-      "summary": "Sammenlign muligheder, og bed om et tilbud."
     },
     {
       "id": "tradey-demo",
@@ -245,12 +227,6 @@ export const graph = {
       "title": "Prøv Shippy (engelsk)",
       "href": "/demos/shippy/",
       "summary": "Åbn et interaktivt eksempel med sikre eksempelposter."
-    },
-    {
-      "id": "workslip-install",
-      "title": "Installer Workslip på din telefon (engelsk)",
-      "href": "/demos/workslip/install/",
-      "summary": "Føj eksemplet til din hjemmeskærm. Den gemte version virker også offline."
     },
     {
       "id": "tradey-install",
@@ -286,19 +262,13 @@ export const graph = {
       "id": "feature-showcase",
       "title": "Se funktioner i drift",
       "href": "/da/demo/#try-features",
-      "summary": "Prøv eksport af rapporter, en opgavetjekliste, godkendelse af tilbud og leveringskvittering."
+      "summary": "Prøv eksport af rapporter, godkendelse af tilbud og leveringskvittering."
     },
     {
       "id": "feature-reports",
       "title": "Dashboard og fileksport",
       "href": "/da/demo/#report-example",
       "summary": "En rigtig rapport fra den offentliggjorte udviklingsplan."
-    },
-    {
-      "id": "feature-workslip",
-      "title": "Tjekliste og tid for opgaver",
-      "href": "/da/demo/#try-workslip",
-      "summary": "Prøv at registrere en opgave med fiktive data."
     },
     {
       "id": "feature-tradey",
@@ -328,11 +298,6 @@ export const graph = {
       "id": "home-demo-entry",
       "title": "Prøv uden at booke et møde",
       "href": "/da/#try-mini-demo"
-    },
-    {
-      "id": "mini-workslip",
-      "title": "Gennemgang af Workslip",
-      "href": "/da/demo/#mini-demo-workslip-2"
     },
     {
       "id": "mini-tradey",
@@ -377,12 +342,12 @@ export const graph = {
     },
     {
       "id": "home-workslip-proof",
-      "title": "Workslips kundecase på forsiden",
+      "title": "VVS-kundehistorien på forsiden",
       "href": "/da/#results"
     },
     {
       "id": "workslip-story-request",
-      "title": "Bed om en gennemgang fra VVS-casen",
+      "title": "Tal med os fra VVS-historien",
       "href": "/da/stories/the-job/#cta-heading"
     },
     {
@@ -391,9 +356,9 @@ export const graph = {
       "href": "/da/stories/the-shipment/#cta-heading"
     },
     {
-      "id": "contact-workslip",
-      "title": "Bed om en gennemgang af Workslip",
-      "href": "/da/contact/#book-demo-workslip"
+      "id": "contact-walkthrough",
+      "title": "Bed om en gennemgang",
+      "href": "/da/contact/#book-demo"
     },
     {
       "id": "contact-shippy",
@@ -467,10 +432,6 @@ export const graph = {
       {
         "id": "to:the-offer",
         "toId": "the-offer"
-      },
-      {
-        "id": "to:workslip",
-        "toId": "workslip"
       },
       {
         "id": "to:the-choices",
@@ -556,22 +517,6 @@ export const graph = {
         "toId": "product-pricing"
       }
     ],
-    "workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo"
-      },
-      {
-        "id": "to:workslip-prices",
-        "toId": "workslip-prices",
-        "label": "Aftales (engelsk)"
-      },
-      {
-        "id": "to:the-job",
-        "toId": "the-job",
-        "label": "Læs kundehistorien om VVS og KLS"
-      }
-    ],
     "tradey": [
       {
         "id": "to:tradey-demo",
@@ -620,18 +565,6 @@ export const graph = {
         "id": "to:roadmap-report",
         "toId": "roadmap-report",
         "label": "Åbn dashboard og downloads"
-      }
-    ],
-    "feature-workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo",
-        "label": "Prøv opgavens tjekliste (engelsk)"
-      },
-      {
-        "id": "to:workslip-install",
-        "toId": "workslip-install",
-        "label": "Installer til brug offline (engelsk)"
       }
     ],
     "feature-tradey": [
@@ -691,12 +624,6 @@ export const graph = {
       {
         "id": "to:mini-demo",
         "toId": "mini-demo"
-      }
-    ],
-    "mini-workslip": [
-      {
-        "id": "to:workslip-demo",
-        "toId": "workslip-demo"
       }
     ],
     "mini-tradey": [
@@ -771,8 +698,8 @@ export const graph = {
     ],
     "workslip-story-request": [
       {
-        "id": "to:contact-workslip",
-        "toId": "contact-workslip",
+        "id": "to:contact-walkthrough",
+        "toId": "contact-walkthrough",
         "label": "Bed om en gennemgang"
       }
     ],
@@ -801,12 +728,9 @@ export const graph = {
 export const commercialAddresses = {
   "/demos/": "https://demos.mrsoftware.dk/",
   "/pricing/": "https://demos.mrsoftware.dk/pricing/",
-  "/demos/workslip/": "https://demos.mrsoftware.dk/workslip/jobs/ws-1042/",
-  "/pricing/workslip/": "https://demos.mrsoftware.dk/pricing/?product=workslip",
   "/demos/tradey/": "https://demos.mrsoftware.dk/tradey/offers/offer-1048/",
   "/pricing/tradey/": "https://demos.mrsoftware.dk/pricing/?product=tradey",
   "/demos/shippy/": "https://demos.mrsoftware.dk/shippy/shipments/shp-2048/",
-  "/demos/workslip/install/": "https://demos.mrsoftware.dk/workslip/install/",
   "/demos/tradey/install/": "https://demos.mrsoftware.dk/tradey/install/",
   "/demos/shippy/install/": "https://demos.mrsoftware.dk/shippy/install/",
   "/pricing/shippy/": "https://demos.mrsoftware.dk/pricing/?product=shippy"

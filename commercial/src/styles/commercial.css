@@ -68,13 +68,10 @@ nav a:hover { text-decoration: underline; }
 .notice { padding: 12px 16px; background: var(--paper-raised); border-left: 2px solid var(--accent); font-size: 14px; margin: 16px 0; overflow-wrap: anywhere; }
 .notice button { background: transparent; border: 1px solid var(--hairline-dark-strong); padding: 8px 12px; margin-top: 8px; }
 .section-block { padding: 32px 0; border-top: 1px solid var(--hairline-light); margin-top: 32px; }
-.work-area { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 48px; margin-top: 32px; padding: 32px 0; border-top: 1px solid var(--hairline-light); }
-.work-area p { color: var(--muted-on-light); max-width: 560px; }
 label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 500; }
 input:not([type=checkbox]), select, textarea { width: 100%; min-height: 44px; color: var(--ink); background: var(--paper); border: 1px solid var(--hairline-dark-strong); border-radius: 4px; padding: 10px 12px; font-size: 16px; }
 textarea { resize: vertical; }
-.checklist { display: grid; gap: 8px; margin-top: 24px; }
-.checklist label, label.confirmation-check { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
+label.confirmation-check { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
 input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
 .action-form { display: grid; gap: 16px; max-width: 420px; align-content: start; }
 .action-form .button { width: 100%; }
@@ -99,13 +96,6 @@ input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(-
 .record-card { margin-top: 32px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--hairline-light); padding: 24px 0; cursor: pointer; }
 .record-card h2 { font-size: 32px; }
 .record-card p { margin-bottom: 16px; }
-#scanner { max-width: 860px; scroll-margin-top: 24px; }
-.inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; margin-top: 24px; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
-.file-label { cursor: pointer; position: relative; overflow: hidden; }
-.file-label input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.file-label:focus-within { outline: 2px solid var(--accent); outline-offset: 4px; }
-#qr-video { max-height: 360px; background: var(--ink); width: 100%; object-fit: contain; }
 .qr-label { display: flex; gap: 32px; align-items: center; margin: 32px 0; }
 .qr-label img { width: 184px; height: 184px; border: 1px solid var(--hairline-light); flex: 0 0 auto; }
 .qr-label figcaption { display: grid; gap: 8px; font-size: 14px; }
@@ -157,8 +147,7 @@ input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(-
   .record .lead { font-size: 14px; }
   .record .eyebrow { margin-bottom: 12px; }
   .result { font-size: 16px; margin-top: 20px; }
-  .work-area { grid-template-columns: 1fr; gap: 24px; padding-top: 24px; }
-  .work-area h2, .section-block h2 { font-size: 28px; }
+  .section-block h2 { font-size: 28px; }
   .action-form { max-width: none; }
   .facts { grid-template-columns: 1fr; gap: 16px; }
   .line-item { grid-template-columns: 1fr auto; gap: 8px; }
@@ -166,8 +155,6 @@ input[type=checkbox] { width: 24px; height: 24px; margin: 0; accent-color: var(-
   .delivery-steps { gap: 16px; font-size: 12px; }
   .record-footer { gap: 20px; }
   .record-footer .button { width: 100%; }
-  .inline-form { grid-template-columns: 1fr; }
-  .actions { flex-direction: column; }
   .qr-label { flex-direction: column; align-items: start; gap: 20px; }
   .install-instructions { grid-template-columns: 1fr; gap: 32px; }
   .package-list { grid-template-columns: 1fr; gap: 16px; }
