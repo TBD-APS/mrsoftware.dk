@@ -4,8 +4,7 @@ import { prepareContext } from './fixtures.mjs';
 
 // SAS-624: tables have named regions, real column headers that read as headers, zebra rows, and
 // every column can be reached on a phone. The validation tables scroll inside their region, with an
-// edge shadow while more columns are off screen. The status services stack into cards
-// (tests/ux/status-language.pw.mjs covers that layout).
+// edge shadow while more columns are off screen.
 const publicBase = base => base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
 async function expectHeaderRow(table) {
   // Column headings follow the page's shared text color across public themes.
@@ -71,16 +70,22 @@ for (const language of ['en', 'da']) {
     }
   });
 
-  test(`${language}: the status services table has real column headers and zebra rows`, async ({ page, context }) => {
+  test(`${language}: the status version table has real column headers and zebra rows`, async ({ page, context }) => {
     const app = await startSite();
     try {
       await prepareContext(context, app.base);
+      await context.route('**/api/app-versions', route => route.fulfill({ json: {
+        checkedAt: '2026-12-01T07:00:00.000Z', stale: false, apps: {
+          website: { status: 'released', version: '1.0.1', publishedAt: '2026-11-30T06:00:00.000Z' },
+          shippy: { status: 'unreleased' },
+        },
+      } }));
       await page.goto(publicBase(app.base) + prefix + 'status/');
-      const services = page.getByRole('region', { name: language === 'da' ? 'Overvågede tjenester' : 'Monitored services' });
-      await expect(services.getByRole('columnheader')).toHaveText(language === 'da'
-        ? ['Tjeneste', 'Slutpunkt', 'Hvad det beviser']
-        : ['Service', 'Endpoint', 'What it proves']);
-      await expectHeaderRow(services.locator('table'));
+      const versions = page.locator('#version-list table');
+      await expect(versions.getByRole('columnheader')).toHaveText(language === 'da'
+        ? ['Produkt', 'Version', 'Udgivelsesstatus']
+        : ['Product', 'Version', 'Release status']);
+      await expectHeaderRow(versions);
     } finally {
       await app.close();
     }

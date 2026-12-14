@@ -1,4 +1,3 @@
-import { showRepositoryGraph } from './repository-graph.js';
 import { showReleaseHistory } from './release-history.js';
 
 function showVersionRows(section, apps, names, publishedDate, selectHistory) {
@@ -66,9 +65,8 @@ async function showAppVersions(section) {
       .sort(([, a], [, b]) => a.localeCompare(b, language));
     const selectHistory = showReleaseHistory(history, names, snapshot, language, publishedDate);
     showVersionRows(section, snapshot.apps, names, publishedDate, selectHistory);
-    showRepositoryGraph(names);
-    if (['#release-history', '#repository-graph'].includes(location.hash)) {
-      document.getElementById(location.hash.slice(1)).scrollIntoView({ behavior: 'instant' });
+    if (location.hash === '#release-history') {
+      document.getElementById('release-history').scrollIntoView({ behavior: 'instant' });
     }
   } catch {
     update.textContent = labels.versionFailed;

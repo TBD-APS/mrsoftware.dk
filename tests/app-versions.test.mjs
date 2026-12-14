@@ -12,11 +12,14 @@ const input = () => ({ schemaVersion: 1, checkedAt, apps: {
   'mr-saassy': { status: 'released', ...version },
   shippy: { status: 'unavailable' },
   'new-app': { status: 'released', ...version },
+  boney: { status: 'released', ...version },
+  'donor-trust-network': { status: 'unreleased' },
+  workslip: { status: 'unreleased' },
 } });
 const request = (path = '/api/app-versions', init) => new Request('https://mrsoftware.dk' + path, init);
 const handler = (fetchSnapshot, now = Date.parse(checkedAt)) => withAppVersions(() => new Response('next', { status: 404 }), { fetchSnapshot, now: () => now });
 
-test('only the fixed public route publishes the dated repository inventory without excluded apps or private fields', async () => {
+test('only the fixed public route publishes the website and sold products, without internal repositories or private fields', async () => {
   let fetchCount = 0;
   const handle = handler((url, options) => {
     fetchCount++;
@@ -37,7 +40,6 @@ test('only the fixed public route publishes the dated repository inventory witho
     schemaVersion: 1, checkedAt: '2026-12-04T07:00:00.000Z', stale: true, apps: {
       website: { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
       shippy: { status: 'unavailable' },
-      'new-app': { status: 'released', version: '1.2.3', publishedAt: '2026-12-03T11:00:00.000Z' },
     },
   });
   const head = await handle(request('/api/app-versions', { method: 'HEAD' }));
