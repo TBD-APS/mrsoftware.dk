@@ -61,9 +61,11 @@ for (const path of pages) {
       await expect(legal.getByRole('link', { name: 'Data deletion' })).toHaveAttribute('href', '/data-deletion/');
       await expect(page.locator('.nav .button-primary')).toHaveText('Talk to us');
       await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', path ? '/contact/' : '#contact');
+      // Every public page carries the same top menu, with one way to contact us.
+      await expect(page.locator('#main-nav > a, #main-nav > .nav-group > a')).toHaveText(['Products', 'Demo', 'Roadmap', 'Stories', 'Results', 'Security', 'Talk to us']);
       await expect(page.locator('#main-nav a[href="/research/"], .site-footer a[href="/research/"]')).toHaveCount(0);
       await expect(page.locator('#main-nav a[href="/integrations/"]')).toHaveCount(0);
-      await expect(page.locator('#main-nav').getByRole('link', { name: 'Use cases', exact: true, includeHidden: true })).toHaveAttribute('href', path ? '/#solutions' : '#solutions');
+      await expect(page.locator('#main-nav').getByRole('link', { name: 'Products', exact: true, includeHidden: true })).toHaveAttribute('href', path ? '/#solutions' : '#solutions');
       const cases = page.locator('.site-footer [data-link-list-from="use-cases"]');
       await expect(cases.getByRole('heading', { name: 'Use cases', exact: true })).toBeVisible();
       await expect(cases.getByRole('link')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
@@ -109,7 +111,7 @@ for (const path of pages) {
       await expect(nav).toBeVisible();
       await expect(page.locator('main')).toHaveJSProperty('inert', true);
 
-      // Focus stays inside the open menu. Desktop dropdown links are not shown on a phone, so only shown links count.
+      // Focus stays inside the open menu, through the pages listed under each item.
       const stops = await nav.locator('a:visible').count() + 1;
       await toggle.focus();
       for (let index = 0; index < stops; index += 1) await page.keyboard.press('Tab');

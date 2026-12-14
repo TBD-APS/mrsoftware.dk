@@ -35,6 +35,12 @@ test('Public navigation marks the current page and highlights integration sectio
     const mainMenu = page.locator('#main-nav');
     await page.goto(publicBase(app) + 'da/roadmap/');
     await expect(mainMenu.locator('a[href="/da/roadmap/"]')).toHaveAttribute('aria-current', 'page');
+    // A page inside a section marks the section, and no menu item claims to be this page.
+    await page.goto(publicBase(app) + 'da/demo/mobility/');
+    await expect(mainMenu.locator('a[href="/da/demo/"]')).toHaveAttribute('aria-current', 'true');
+    await expect(mainMenu.locator('a[aria-current="page"]')).toHaveCount(0);
+    await page.goto(publicBase(app) + 'demo/roady/');
+    await expect(mainMenu.locator('a[href="/demo/"]')).toHaveAttribute('aria-current', 'true');
     await page.goto(publicBase(app) + 'da/integrations/');
     await expect(mainMenu.locator('a[aria-current="page"]')).toHaveCount(0);
     if (isMobile) {
