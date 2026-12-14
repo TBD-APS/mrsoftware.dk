@@ -32,10 +32,10 @@ jobs:
       actions: read
       id-token: write
     env:
-      SUBSCRIPTION: 103ca4bd-da5c-4713-ab24-1bade07f9e06
-      TENANT: d700dfea-febb-4673-8587-fa4e57c66ad1
-      REGISTRY: crmrsoftwareprod
-      LOGIN_SERVER: crmrsoftwareprod-ffd0f9bnc8dudubz.azurecr.io
+      SUBSCRIPTION: ${{ vars.CMS_BROWSER_AZURE_SUBSCRIPTION_ID }}
+      TENANT: ${{ vars.CMS_BROWSER_AZURE_TENANT_ID }}
+      REGISTRY: ${{ vars.CMS_BROWSER_ACR_NAME }}
+      LOGIN_SERVER: ${{ vars.CMS_BROWSER_ACR_LOGIN_SERVER }}
       PUBLISHER: ${{ vars.CMS_BROWSER_PUBLISHER_CLIENT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -54,7 +54,9 @@ jobs:
           umask 077
           [[ "$BUILD_RUN" =~ ^[1-9][0-9]{0,18}$ ]]
           [[ -z "$PROXY_DIGEST" || "$PROXY_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
-          [[ "$PUBLISHER" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+          guid='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+          [[ "$PUBLISHER" =~ $guid && "$SUBSCRIPTION" =~ $guid && "$TENANT" =~ $guid ]]
+          [[ "$REGISTRY" =~ ^[a-z0-9]{5,50}$ && "$LOGIN_SERVER" =~ ^[a-z0-9]+(-[a-z0-9]+)?[.]azurecr[.]io$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cms-browser-azure.yml" --jq .id)
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")

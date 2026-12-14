@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
@@ -7,7 +8,7 @@ import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform
 
 // Keep the Azure editor separate from the incumbent Backoffice Worker.
 const origin = new URL('https://cms.mrsoftware.dk');
-const privateBackend = 'https://ca-platform-cms-prod.salmonmoss-10928580.swedencentral.azurecontainerapps.io';
+const privateBackendFingerprint = '4168b7c0b7f95af6a849707e0316d0fec5ad14231b05085cbd0dc2e612c6cc56';
 const assetBase = pilotPage + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -16,7 +17,7 @@ const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': '
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
-export async function createAzurePlatformCmsOrigin(bundle, settings, dependencies) {
+export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint, ...dependencies } = {}) {
   const page = await readFile(resolve(bundle, 'index.html'));
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
   if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !safeAsset.test(name)))
@@ -29,9 +30,12 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, dependencie
     ASSETS: { fetch: async request => new URL(request.url).pathname === pilotPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
-  if (env.PLATFORM_CMS_ENABLED === 'true' && settings.PLATFORM_CMS_PRIVATE_BACKEND !== privateBackend)
+  const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
+  if (env.PLATFORM_CMS_ENABLED === 'true' && (typeof backend !== 'string' ||
+      !/^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backend) ||
+      createHash('sha256').update(backend).digest('hex') !== backendFingerprint))
     throw new Error('The Azure editor requires the exact private CMS origin.');
-  const handleCms = withPlatformCms(missing, { ...dependencies, origin: origin.origin, backendOrigin: privateBackend });
+  const handleCms = withPlatformCms(missing, { ...dependencies, origin: origin.origin, backendOrigin: backend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (pathname.startsWith(assetBase) && !search) {

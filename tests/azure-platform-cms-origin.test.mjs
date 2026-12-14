@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -10,7 +11,7 @@ import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin
 import { catalogueVersion, context, fakeAuthy, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
-const privateBackend = 'https://ca-platform-cms-prod.salmonmoss-10928580.swedencentral.azurecontainerapps.io';
+const privateBackend = 'https://ca-platform-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
 const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend };
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
@@ -33,7 +34,7 @@ async function fixture(t, env = azureSettings) {
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy, fetcher: api.fetcher });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
