@@ -1,6 +1,8 @@
 const SNAPSHOT_URL = 'https://raw.githubusercontent.com/TBD-APS/mrsoftware.dk/app-version-snapshot/app-versions.json';
 const REPOSITORY_ID = /^[a-z0-9_.-]{1,100}$/;
-const EXCLUDED = new Set(['saassy', 'mr-saassy', 'greeny', 'guessy']);
+// Only the website and the products sold on it are public. Every other
+// repository, internal or built for a customer, stays off the status page.
+const PUBLIC_APPS = new Set(['website', 'roady', 'shippy', 'tradey', 'producey']);
 const VERSION = /^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$/;
 const MAX_BYTES = 1_048_576;
 const PRIVATE_TEXT = /https?:|www\.|[\w.-]+\/[\w.-]+|\b[\da-f]{7,40}\b|[<>\x00-\x1f\x7f]/i;
@@ -46,10 +48,12 @@ function publicSnapshot(payload, now) {
   if (!payload.apps || typeof payload.apps !== 'object' || Array.isArray(payload.apps) || !Object.hasOwn(payload.apps, 'website')) {
     throw Error('Invalid repository inventory');
   }
-  const entries = Object.entries(payload.apps).filter(([id]) => !EXCLUDED.has(id));
+  const entries = Object.entries(payload.apps);
   if (entries.length > 250) throw Error('Too many repositories');
-  const apps = Object.fromEntries(entries.map(([id, row]) => {
+  for (const [id] of entries) {
     if (REPOSITORY_ID.exec(id)?.[0] !== id || id === '.' || id === '..') throw Error('Invalid repository identifier');
+  }
+  const apps = Object.fromEntries(entries.filter(([id]) => PUBLIC_APPS.has(id)).map(([id, row]) => {
     if (!row || !['released', 'unreleased', 'unavailable'].includes(row.status)) throw Error('Invalid app status');
     if (row.status === 'released' || (row.status === 'unavailable' && (row.version != null || row.publishedAt != null))) {
       const release = releaseIdentity(row, checkedAt);

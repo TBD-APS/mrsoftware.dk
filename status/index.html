@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>System status | MR Software</title>
-  <meta name="description" content="Website reachability, published customer incidents and release history for MR Software.">
+  <meta name="description" content="Confirmed customer issues and the latest release of each MR Software product.">
   <link rel="canonical" href="https://mrsoftware.dk/status/">
   <meta name="theme-color" content="#fffcf7">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="MR Software">
   <meta property="og:title" content="System status | MR Software">
-  <meta property="og:description" content="Website reachability, published customer incidents and release history for MR Software.">
+  <meta property="og:description" content="Confirmed customer issues and the latest release of each MR Software product.">
   <meta property="og:url" content="https://mrsoftware.dk/status/">
   <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta property="og:image:alt" content="MR Software. One place for every order, shipment and document.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="System status | MR Software">
-  <meta name="twitter:description" content="Website reachability, published customer incidents and release history for MR Software.">
+  <meta name="twitter:description" content="Confirmed customer issues and the latest release of each MR Software product.">
   <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
   <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/css/brand-tokens.css" as="style">
@@ -54,7 +54,7 @@
       <p class="label">MR Software</p>
       <h1>System status</h1>
       <p class="lead">
-        Your browser checks whether the websites listed under Monitored services respond. The checks refresh every 60 seconds.
+        If you can read this page, the website is up. Below are the issues we have confirmed for customers and the latest release of each product.
       </p>
       </div>
     </div>
@@ -86,16 +86,15 @@
       data-version-failed="The release list is temporarily unavailable."
       data-version-website="MR Software website">
       <h2 id="versions-title">Release versions</h2>
-      <p>Latest stable GitHub releases for MR Software repositories. Updated once a day.</p>
+      <p>The latest stable release of each product. Updated once a day.</p>
       <nav class="release-navigation" aria-label="Version overview">
         <a href="#release-history">Release history</a>
-        <a href="#repository-graph">View repository connections</a>
       </nav>
       <p id="live-website-version" hidden>Website live now <strong></strong></p>
       <p id="version-update" role="status">Loading release versions…</p>
       <div id="version-list" class="table-wrap version-list" hidden>
         <table aria-labelledby="versions-title">
-          <thead><tr><th scope="col">Repository</th><th scope="col">Version</th><th scope="col">Release status</th></tr></thead>
+          <thead><tr><th scope="col">Product</th><th scope="col">Version</th><th scope="col">Release status</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -106,59 +105,16 @@
       data-history-no-notes="No release notes are available for this version.">
       <h2 id="release-history-title">Release history</h2>
       <label id="release-repository-choice" hidden>
-        Repository
+        Product
         <select id="release-repository"></select>
       </label>
       <p id="release-history-message" role="status">Loading release history…</p>
       <div id="release-entries"></div>
     </section>
-    <section id="repository-graph" class="repository-graph" aria-labelledby="repository-graph-title"
-      data-graph-components="Shared components"
-      data-graph-sign-in="Sign-in"
-      data-graph-contract="Integration contract"
-      data-graph-origin="Shared history"
-      data-graph-product="Product website"
-      data-graph-empty="No documented connections in this graph.">
-      <h2 id="repository-graph-title">Repository connections</h2>
-      <p>Select a repository to see its documented connections.</p>
-      <div id="repository-network" class="repository-network" hidden>
-        <div class="repository-map">
-          <canvas aria-hidden="true"></canvas>
-          <div class="repository-nodes" role="group" aria-labelledby="repository-graph-title"></div>
-        </div>
-        <div class="repository-connections" aria-live="polite">
-          <h3></h3>
-          <ul></ul>
-          <p hidden></p>
-        </div>
-      </div>
-    </section>
-    <div class="note" id="last-check">Waiting for the first check…</div>
-
     <div class="note">Public plans and the decision on open source over time are on the <a href="/roadmap/">roadmap page →</a></div>
 
-    <div class="stat-grid" id="services"
-      data-label-ok="OK" data-label-warning="Warning" data-label-down="Down"
-      data-label-probe="probe" data-label-health="health" data-label-unreachable="unreachable"
-      data-label-static="static host, not pinged" data-label-last-check="Last check:"
-      data-label-completion="services responded correctly."></div>
-
-    <section>
-      <h2>Monitored services</h2>
-      <div class="table-wrap status-services-wrap" tabindex="0" role="region" aria-label="Monitored services"><table class="status-services" role="table">
-        <thead role="rowgroup">
-          <tr role="row"><th scope="col" role="columnheader">Service</th><th scope="col" role="columnheader">Endpoint</th><th scope="col" role="columnheader">What it proves</th></tr>
-        </thead>
-        <tbody role="rowgroup">
-          <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Service</span>mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Endpoint</span><code>/ping.json</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">What it proves</span>The website responds with a compact hosting status.</td></tr>
-          <tr role="row"><td role="cell"><span class="status-field-label" aria-hidden="true">Service</span>www.mrsoftware.dk</td><td role="cell"><span class="status-field-label" aria-hidden="true">Endpoint</span><code>/</code></td><td role="cell"><span class="status-field-label" aria-hidden="true">What it proves</span>The static GitHub Pages site (Workslip) responds. A host without a dynamic health check.</td></tr>
-        </tbody>
-      </table></div>
-    </section>
-
-    <div class="note warn">
-      The status here is a point-in-time view from your browser. For formal metrics, see the
-      validation artefact in <a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">How we validate ourselves</a>.
+    <div class="note">
+      How we test every change before a release is described in <a href="/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">How we validate ourselves</a>.
     </div>
     </div>
   </main>
@@ -177,7 +133,6 @@
     </div>
   </footer>
 
-<script src="/js/status.js" defer></script>
 <script src="/js/status-incidents.js" type="module"></script>
 <script src="/js/app-versions.js" type="module"></script>
 </body>
