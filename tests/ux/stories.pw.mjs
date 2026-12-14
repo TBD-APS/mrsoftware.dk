@@ -29,7 +29,9 @@ test('Each story opens from its name and stays put on reload', async ({ page, co
           await shot.scrollIntoViewIfNeeded();
           await expect.poll(() => shot.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
         }
-        await expect(page.getByRole('link', { name: 'See the Workslip walkthrough' })).toHaveAttribute('href', '/demo/workslip/');
+        // Workslip is a customer story now: the story asks for a walkthrough and links to no product page.
+        await expect(page.locator('.story-walkthrough-cta').getByRole('link', { name: 'Request a walkthrough' })).toHaveAttribute('href', '/contact/#book-demo');
+        await expect(page.locator('main a[href*="workslip"]')).toHaveCount(0);
         await page.getByRole('link', {name:'Dansk', exact:true}).click();
         await expect(page.getByRole('heading', {name: 'Fra papirsager til dokumentation, kontoret kan finde'})).toBeVisible();
         await page.goBack();
@@ -52,18 +54,4 @@ test('Each story opens from its name and stays put on reload', async ({ page, co
   } finally {
     await app.close();
   }
-});
-
-test('The Danish Workslip product page leads to its VVS and KLS story', async ({ page, context }) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-    await page.goto(base + 'da/products/workslip/');
-    await expect(page.locator('main')).toContainText('dokumentationen ved KLS-kontrol');
-    const caseLink = page.getByRole('link', { name: /Læs kundehistorien om VVS og KLS/ });
-    await expect(caseLink).toHaveAttribute('href', '/da/stories/the-job/');
-    await caseLink.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Fra papirsager til dokumentation, kontoret kan finde' })).toBeVisible();
-  } finally { await app.close(); }
 });

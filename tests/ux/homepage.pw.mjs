@@ -126,9 +126,10 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(page.locator('body')).not.toContainText(/internal approval|TODO|kr\.|DKK|€/i);
     await expect(page.locator('body')).not.toContainText('—');
 
-    await page.goto(publicBase(app.base) + 'products/workslip/');
-    await expect(page.getByRole('link', { name: /Open Workslip/ })).toHaveAttribute('href', 'https://app.mrsoftware.dk/');
-    await expect(page.locator('.product-hero .status-state')).toHaveText('Live');
+    // Workslip is shown only as a customer story; its old product page leads there.
+    const retired = await context.request.get(`http://127.0.0.1:${new URL(app.base).port}/products/workslip/`, { maxRedirects: 0, headers: { 'x-test-host': 'mrsoftware.dk' } });
+    expect(retired.status()).toBe(301);
+    expect(retired.headers().location).toBe('https://mrsoftware.dk/stories/the-job/');
     await page.goto(publicBase(app.base) + 'products/tradey/');
     await expect(page.getByRole('link', { name: /Open the Tradey walkthrough/ })).toHaveAttribute('href', '/demos/tradey/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('In development · Available to try');
@@ -451,26 +452,6 @@ test('The hero keeps its message and actions visible without waiting for media o
   } finally { await app.close(); }
 });
 
-test('Workslip opens with its step-by-step: six steps on site, the office review, then documentation (SAS-588)', async ({ page, context }) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    await page.goto(publicBase(app.base) + 'products/workslip/');
-    // Prices sit between the hero and the step-by-step.
-    await expect(page.locator('#prices + section .flowmap')).toHaveCount(1);
-    const flow = page.locator('.flowmap');
-    await expect(flow.locator('.flow-group h3')).toHaveText(['The job is recorded in six steps', 'The office reviews the same record', 'Documentation and overview']);
-    // The Danish names are Workslip's own: JOB_STEPS and JOB_STATUS_LABELS in the Workslip front end.
-    await expect(flow.locator('.is-field small')).toHaveText(['Sagsdetaljer', 'Anlægstyper', 'Kontrolpunkter', 'Timesedler', 'Afslutning', 'Attestering']);
-    await expect(flow.locator('.is-office small')).toHaveText(['Til gennemsyn', 'Godkendt', 'Afvist', 'Genåbnet']);
-    // Boxes are filled, not outlined.
-    for (const box of await flow.locator('.flow-boxes li').all()) await expect(box).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  } finally {
-    await app.close();
-  }
-});
-
 test('The homepage hero starts with only its responsive poster in each language', async ({ page, context }, testInfo) => {
   const app = await startSite();
   const filmEntry = /\/assets\/hero\/editorial\/home-map\.[a-f0-9]{12}\.mp4$/;
@@ -690,7 +671,7 @@ test('Visitors can meet the team from a product page in either language', async 
       ['/da', 'Om MR Software', 'Tal med holdet'],
     ]) {
       const base = publicBase(app.base);
-      await visitor.goto(new URL(language + '/products/workslip/', base).href);
+      await visitor.goto(new URL(language + '/products/shippy/', base).href);
       await visitor.getByRole('link', { name: label, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
       const team = visitor.locator('#who');

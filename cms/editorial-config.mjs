@@ -8,7 +8,6 @@ export const editorialEntries = Object.freeze({
 // The pages the backoffice CMS page shows, each with the CMS entries it edits.
 export const cmsSnapshotPages = Object.freeze([
   { id: 'home', title: 'Homepage', entry: homePageEntry, paths: editorialPages[homePageEntry].paths, entries: [homePageEntry, 'home-hero', 'workslip-case'] },
-  { id: 'workslip', title: 'Workslip product page', entry: 'workslip-page', paths: editorialPages['workslip-page'].paths, entries: ['workslip-page'] },
 ]);
 
 // Texts, links and media of the structured homepage entries, and where they show.
@@ -35,11 +34,6 @@ export const sectionTitles = Object.freeze({
     hero: 'Top of the page', page: 'Moving band of systems', results: 'Workslip customer story', solutions: 'Use cases and products',
     stories: 'Stories', 'related-home': 'Try the software', 'time-cost': 'Time calculator', integrations: 'Integrations',
     foundation: 'Why work with us', who: 'The team', responsibility: 'Technical responsibility', questions: 'Questions', contact: 'Contact',
-  },
-  workslip: {
-    product: 'Top of the page', 'related-workslip': 'Try it yourself', how: 'How it works', 'flow-field': 'Steps on site',
-    'flow-office': 'Steps in the office', 'flow-done': 'Afterwards', 'use-cases': 'Use case examples', 'product-features': 'Feature overview',
-    connect: 'Integrations', cta: 'Contact',
   },
 });
 

@@ -30,10 +30,8 @@ test('company and product entrypoints use the managed catalogue and reach exact 
     for (const [pathname, label, destination] of [
       ['', 'Try the products', 'https://demos.mrsoftware.dk/'],
       ['', 'Compare packages', 'https://demos.mrsoftware.dk/pricing/'],
-      ['products/workslip/', 'Try Workslip', 'https://demos.mrsoftware.dk/workslip/jobs/ws-1042/'],
       ['products/tradey/', 'Try Tradey', 'https://demos.mrsoftware.dk/tradey/offers/offer-1048/'],
       ['products/shippy/', 'Try Shippy', 'https://demos.mrsoftware.dk/shippy/shipments/shp-2048/'],
-      ['products/workslip/', 'To be agreed', 'https://demos.mrsoftware.dk/pricing/?product=workslip'],
       ['products/tradey/', 'To be agreed', 'https://demos.mrsoftware.dk/pricing/?product=tradey'],
       ['products/shippy/', 'To be agreed', 'https://demos.mrsoftware.dk/pricing/?product=shippy'],
     ]) {
@@ -51,7 +49,7 @@ test('company and product entrypoints use the managed catalogue and reach exact 
       await expect(page).toHaveURL(destinationOrigin + target.pathname + target.search);
       await expect(page.getByRole('heading', { name: 'Public walkthrough destination' })).toBeVisible();
     }
-    expect(visits).toHaveLength(8);
+    expect(visits).toHaveLength(6);
   } finally {
     await new Promise(resolve => { destinationServer.close(resolve); destinationServer.closeAllConnections(); });
     await app.close();

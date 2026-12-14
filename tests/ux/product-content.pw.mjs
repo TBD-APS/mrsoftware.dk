@@ -22,7 +22,7 @@ test('the price check covers every part of main outside the approved supply-chai
       <section id="supply-chain-offer"><p>From DKK 18,000</p></section>
     </main>
   `);
-  await expect(await productContentWithoutApprovedOffer(page, 'workslip')).toContainText(priceAmount);
+  await expect(await productContentWithoutApprovedOffer(page, 'tradey')).toContainText(priceAmount);
   const main = await productContentWithoutApprovedOffer(page, 'shippy');
   await expect(main).not.toContainText(priceAmount);
 
@@ -33,7 +33,7 @@ test('the price check covers every part of main outside the approved supply-chai
   await expect(main).toContainText(priceAmount);
 });
 
-for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
+for (const product of ['tradey', 'shippy', 'roady']) {
   for (const language of ['en', 'da']) {
     test(`${product} ${language}: use cases, feature boxes and agreed pricing`, async ({ page, context }, testInfo) => {
       const app = await startSite();
@@ -81,7 +81,7 @@ for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
           await page.goBack();
           await expect(page).toHaveURL(address);
         }
-        // Workslip, Tradey and Shippy keep their product-specific pricing entry
+        // Tradey and Shippy keep their product-specific pricing entry
         // (/pricing/<product>/); Roady has none, so it uses the general page.
         const source = product === 'roady' ? 'roady-product' : product;
         const pricing = productContentJourneys.find(item => item.id === 'pricing').target;
@@ -111,7 +111,7 @@ test('product content and pricing remain available without JavaScript', async ({
   try {
     await prepareContext(context, app.base);
     const view = await context.newPage();
-    for (const language of ['en', 'da']) for (const product of ['workslip', 'tradey', 'shippy', 'roady']) {
+    for (const language of ['en', 'da']) for (const product of ['tradey', 'shippy', 'roady']) {
       await view.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + `${language === 'da' ? 'da/' : ''}products/${product}/`);
       await expect(view.locator('#use-cases .product-card-grid > li')).toHaveCount(3);
       const price = view.locator('main a').filter({ hasText: language === 'da' ? 'Aftales' : 'To be agreed' });
@@ -167,7 +167,7 @@ for (const language of ['en', 'da']) {
       await prepareContext(context, app.base);
       const view = await context.newPage();
       const base = app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-      for (const product of ['workslip', 'tradey', 'shippy', 'roady', 'producey']) {
+      for (const product of ['tradey', 'shippy', 'roady', 'producey']) {
         const address = `${base}${language === 'da' ? 'da/' : ''}products/${product}/`;
         await view.goto(address);
         const hero = view.locator('.product-hero');

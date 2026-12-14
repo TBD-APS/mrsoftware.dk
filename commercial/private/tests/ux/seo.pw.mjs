@@ -12,18 +12,18 @@ test('SEO is privately discoverable and reads the CSV without uploading or retai
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
     const writes = [];
     page.on('request', request => { if (!['GET', 'HEAD'].includes(request.method())) writes.push(request.method()); });
-    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Workslip', exact: true }) });
+    const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Shippy', exact: true }) });
     await expect(card).toContainText('Ikke målt');
     await page.getByLabel('Periodens sidste dato (inklusive)').fill('2026-12-01');
     await page.getByLabel('CSV med sider, klik og visninger').setInputFiles({
       name: 'Pages.csv', mimeType: 'text/csv',
-      buffer: Buffer.from('Top pages,Clicks,Impressions,CTR,Position\nhttps://mrsoftware.dk/da/products/workslip/,0,180,0%,13'),
+      buffer: Buffer.from('Top pages,Clicks,Impressions,CTR,Position\nhttps://mrsoftware.dk/da/products/shippy/,0,180,0%,13'),
     });
     await page.getByRole('button', { name: 'Indlæs Google-tal' }).click();
-    await expect(page.locator('#seo-status')).toContainText('1 af 4 sider i filen');
+    await expect(page.locator('#seo-status')).toContainText('1 af 3 sider i filen');
     await expect(card.locator('[data-seo-metric=clicks]')).toHaveText('0');
     await expect(card.locator('[data-seo-metric=impressions]')).toHaveText('180');
-    await expect(page.getByText('Ikke i eksporten')).toHaveCount(6);
+    await expect(page.getByText('Ikke i eksporten')).toHaveCount(4);
     expect(writes).toEqual([]);
     await page.reload();
     await expect(card).toContainText('Ikke målt');
