@@ -650,9 +650,9 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-label",
               "box": [
-                57,
+                364,
                 91,
-                347,
+                245,
                 26
               ]
             },
@@ -660,9 +660,9 @@
               "entry": "home-page",
               "field": "commercial-link-demos-label",
               "box": [
-                466,
-                102,
-                347,
+                671,
+                91,
+                245,
                 26
               ]
             },
@@ -670,9 +670,19 @@
               "entry": "home-page",
               "field": "commercial-link-prices-label",
               "box": [
-                876,
+                978,
                 102,
-                347,
+                245,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-roady-live-label",
+              "box": [
+                57,
+                116,
+                245,
                 26
               ]
             },
@@ -680,9 +690,9 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-summary",
               "box": [
-                57,
+                364,
                 121,
-                347,
+                245,
                 45
               ]
             },
@@ -690,19 +700,19 @@
               "entry": "home-page",
               "field": "commercial-link-demos-summary",
               "box": [
-                466,
-                132,
-                347,
-                22
+                671,
+                121,
+                245,
+                45
               ]
             },
             {
               "entry": "home-page",
               "field": "commercial-link-prices-summary",
               "box": [
-                876,
+                978,
                 132,
-                347,
+                245,
                 22
               ]
             }
