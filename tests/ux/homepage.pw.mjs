@@ -299,7 +299,7 @@ test('Mobile navigation opens, closes, and returns focus', async ({ page, contex
     await expect(toggle).toBeFocused();
 
     await toggle.click();
-    await page.getByRole('link', { name: 'Use cases', exact: true }).click();
+    await page.getByRole('link', { name: 'Products', exact: true }).click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page).toHaveURL(/#solutions$/);
   } finally {
@@ -535,20 +535,30 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
   try {
     await prepareContext(context, app.base);
     if (testInfo.project.name === 'phone') {
-      // The phone menu stays a flat list: the dropdowns are not shown and cannot be tabbed into.
+      // The phone menu lists the pages under each item, so every product is one tap from the menu.
       await page.goto(publicBase(app.base) + 'stories/');
       await page.getByRole('button', { name: 'Open menu' }).click();
-      await expect(page.locator('.nav-sub').first()).toBeHidden();
+      const subLinks = page.locator('#main-nav .nav-sub a');
+      await expect(subLinks).toHaveCount(12);
+      for (const link of await subLinks.all()) {
+        await expect(link).toBeVisible();
+        expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      }
+      const products = page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Products', exact: true }) });
+      await expect(products.locator('.nav-sub a')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await products.getByRole('link', { name: 'Roady', exact: true }).click();
+      await expect(page).toHaveURL(/\/products\/roady\/$/);
       return;
     }
     for (const pathname of ['', 'stories/']) {
       await page.goto(publicBase(app.base) + pathname);
       const nav = page.locator('#main-nav');
-      const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Use cases', exact: true }) });
-      const next = nav.getByRole('link', { name: 'Roadmap', exact: true });
+      const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Products', exact: true }) });
+      const next = nav.getByRole('link', { name: 'Demo', exact: true });
       const before = (await next.boundingBox()).x;
-      await products.getByRole('link', { name: 'Use cases', exact: true }).hover();
-      await expect(products.getByRole('link', { name: 'Use cases', exact: true })).toHaveCSS('font-weight', '600');
+      await products.getByRole('link', { name: 'Products', exact: true }).hover();
+      await expect(products.getByRole('link', { name: 'Products', exact: true })).toHaveCSS('font-weight', '600');
       // Bold text does not push the next item sideways.
       expect(Math.abs((await next.boundingBox()).x - before)).toBeLessThanOrEqual(1);
       const sub = products.locator('.nav-sub');
@@ -568,8 +578,8 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
     await page.keyboard.press('Escape');
     await expect(stories.getByRole('link', { name: 'Stories', exact: true })).toBeFocused();
     await expect(stories.locator('.nav-sub')).toBeHidden();
-    // Items without pages under them, like Contact, get no list.
-    await expect(page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Contact', exact: true }) })).toHaveCount(0);
+    // Items without pages under them, like Demo, get no list.
+    await expect(page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Demo', exact: true }) })).toHaveCount(0);
   } finally {
     await app.close();
   }
