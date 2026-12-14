@@ -38,3 +38,14 @@ The isolated origin's
 requires a normally signed-in browser saving and reopening one DA/EN
 draft against the private Cosmos-backed API, plus anonymous/sibling
 denial and unchanged public output.
+
+
+## Check routing
+
+PR and main CI validate the browser source and its shared runtime, build,
+styles, and pinned package inputs without Azure credentials. Only the separate
+owner dispatch admits a successful image of the exact current main.
+The incumbent website and shared Backoffice workflows deliberately do not
+publish on CMS-only or deployment-workflow-only changes. The regular
+Dashboard UX gate still validates every PR and main push; a workflow edit
+alone is not a request to publish the existing site to the Worker.

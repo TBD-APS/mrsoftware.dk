@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { request } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
@@ -19,21 +18,16 @@ async function routeOnlyToLocalOrigin(context, port) {
     const browserRequest = route.request();
     const url = new URL(browserRequest.url());
     if (url.origin !== origin) return route.abort();
-    const headers = { ...await browserRequest.allHeaders(), host: url.host };
-    const result = await new Promise((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port, path: url.pathname + url.search,
-        method: browserRequest.method(), headers }, res => {
-        const parts = [];
-        res.on('data', chunk => parts.push(chunk));
-        res.on('end', () => resolve({ status: res.statusCode,
-          headers: Object.fromEntries(Object.entries(res.headers).filter(([, value]) => typeof value === 'string')),
-          body: Buffer.concat(parts) }));
-        res.on('error', reject);
-      });
-      req.on('error', reject);
-      req.end(browserRequest.postDataBuffer() ?? undefined);
+    const response = await route.fetch({
+      url: 'http://127.0.0.1:' + port + url.pathname + url.search,
+      headers: { ...await browserRequest.allHeaders(), host: url.host },
+      maxRedirects: 0,
     });
-    await route.fulfill(result);
+    try {
+      // Preserve the API response rather than dropping repeated response fields.
+      // Raw Authy redirects and separate cookies are also verified in the Node origin test.
+      await route.fulfill({ response });
+    } finally { await response.dispose(); }
   });
 }
 
@@ -68,8 +62,14 @@ test('the Azure-only browser bundle saves and reopens a private bilingual draft'
     expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(1);
     expect(platform.calls.some(call => call.operation === 'publish')).toBe(false);
   } finally {
-    await fresh?.close();
-    if (server) await new Promise(resolve => server.close(resolve));
-    await rm(temp, { recursive: true, force: true });
+    try { await fresh?.close(); }
+    finally {
+      try {
+        if (server) await new Promise((resolve, reject) => {
+          server.close(error => error ? reject(error) : resolve());
+          server.closeAllConnections();
+        });
+      } finally { await rm(temp, { recursive: true, force: true }); }
+    }
   }
 });

@@ -3,7 +3,8 @@ name: Shared Backoffice release
 on:
   push:
     branches: [main]
-    # The isolated Azure CMS migration must not publish the legacy Worker.
+    # CMS-only and workflow-only changes do not publish the incumbent Worker.
+    # Dashboard UX still validates every PR and main push without deploying.
     paths-ignore:
       - 'Dockerfile.azure-platform-cms'
       - 'Dockerfile.azure-platform-cms.dockerignore'

@@ -35,6 +35,18 @@ def copy_exact(source, target, size):
         raise ValueError("Image archive size mismatch")
 
 
+def read_small_entry(archive, name):
+    info = archive.getinfo(name)
+    limit = LIMITS[name]
+    if not 0 < info.file_size <= limit:
+        raise ValueError("Unexpected archive entry size")
+    with archive.open(info) as source:
+        payload = source.read(limit + 1)
+    if len(payload) != info.file_size or len(payload) > limit:
+        raise ValueError("Unexpected archive entry size")
+    return payload
+
+
 def verify(bundle, digest, revision, dest):
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Invalid source revision")
@@ -56,18 +68,19 @@ def verify(bundle, digest, revision, dest):
             if (
                 info.is_dir()
                 or stat.S_ISLNK(info.external_attr >> 16)
+                or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
                 or not 0 < info.file_size <= LIMITS[info.filename]
             ):
                 raise ValueError("Unexpected archive entry size or type")
         expected = {}
-        for line in archive.read("SHA256SUMS").decode("ascii").splitlines():
+        for line in read_small_entry(archive, "SHA256SUMS").decode("ascii").splitlines():
             match = re.fullmatch(r"([a-f0-9]{64})  (platform-cms-browser[.]tar[.]gz|receipt[.]json)", line)
             if not match or match[2] in expected:
                 raise ValueError("Invalid image checksum list")
             expected[match[2]] = match[1]
         if set(expected) != {ARCHIVE, RECEIPT}:
             raise ValueError("Missing image checksums")
-        receipt_bytes = archive.read(RECEIPT)
+        receipt_bytes = read_small_entry(archive, RECEIPT)
         if hashlib.sha256(receipt_bytes).hexdigest() != expected[RECEIPT]:
             raise ValueError("Receipt checksum mismatch")
         receipt = json.loads(receipt_bytes)

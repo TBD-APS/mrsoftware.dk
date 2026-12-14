@@ -4,26 +4,56 @@ on:
   pull_request:
     paths:
       - 'Dockerfile.azure-platform-cms*'
-      - 'cms/platform-cms.mjs'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'astro.commercial.config.mjs'
+      - 'assets/fonts/**'
+      - 'assets/images/brand/**'
+      - 'cms/**'
+      - 'commercial/src/**'
+      - 'commercial/public/**'
       - 'commercial/server/identity.mjs'
       - 'commercial/server/authy-session.mjs'
-      - 'commercial/src/pages/backoffice/cms/platform/**'
-      - 'commercial/src/scripts/platform-cms.mjs'
+      - 'commercial/server/validation.mjs'
+      - 'commercial/shared/**'
+      - 'vendor/**'
       - 'tools/*azure-platform-cms*.mjs'
+      - 'tools/build-commercial.mjs'
+      - 'tools/commercial-asset-policy.mjs'
+      - 'tools/editorial-fields.mjs'
+      - 'tools/verify-authy-standard.mjs'
+      - 'tools/cms-browser-release/**'
       - 'tests/**/azure-platform-cms*'
       - '.github/workflows/cms-browser-azure.yml'
+      - '.github/workflows/cms-browser-publish.yml'
   push:
     branches: [main]
     paths:
       - 'Dockerfile.azure-platform-cms*'
-      - 'cms/platform-cms.mjs'
+      - '.npmrc'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'astro.commercial.config.mjs'
+      - 'assets/fonts/**'
+      - 'assets/images/brand/**'
+      - 'cms/**'
+      - 'commercial/src/**'
+      - 'commercial/public/**'
       - 'commercial/server/identity.mjs'
       - 'commercial/server/authy-session.mjs'
-      - 'commercial/src/pages/backoffice/cms/platform/**'
-      - 'commercial/src/scripts/platform-cms.mjs'
+      - 'commercial/server/validation.mjs'
+      - 'commercial/shared/**'
+      - 'vendor/**'
       - 'tools/*azure-platform-cms*.mjs'
+      - 'tools/build-commercial.mjs'
+      - 'tools/commercial-asset-policy.mjs'
+      - 'tools/editorial-fields.mjs'
+      - 'tools/verify-authy-standard.mjs'
+      - 'tools/cms-browser-release/**'
       - 'tests/**/azure-platform-cms*'
       - '.github/workflows/cms-browser-azure.yml'
+      - '.github/workflows/cms-browser-publish.yml'
 
 permissions:
   contents: read
@@ -40,6 +70,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify the browser release artifact contract without Azure access
+        run: python3 -B -m unittest discover -s tools/cms-browser-release -p 'test_*.py'
       - name: Build and verify the nonroot Azure image
         shell: bash
         run: |

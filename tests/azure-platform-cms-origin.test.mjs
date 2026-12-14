@@ -16,7 +16,7 @@ const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBacken
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
 
-async function fixture(t, env = azureSettings) {
+async function fixture(t, env = azureSettings, authy = fakeAuthy) {
   const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const files = {
@@ -34,7 +34,7 @@ async function fixture(t, env = azureSettings) {
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -45,7 +45,7 @@ async function fixture(t, env = azureSettings) {
         let data = '';
         res.setEncoding('utf8');
         res.on('data', chunk => { data += chunk; });
-        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, data }));
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, rawHeaders: res.rawHeaders, data }));
       });
       req.on('error', reject);
       req.end(body === undefined ? undefined : JSON.stringify(body));
@@ -72,6 +72,53 @@ test('the origin packages only CMS dependencies and serves no other page or othe
   assert.match(pageResult.data, /platform\/assets\/_astro\/editor\.js/);
   assert.match(pageResult.headers['cache-control'], /no-store/);
   assert.equal(api.calls.length, 0);
+});
+
+test('protected responses send one authoritative value for each privacy header', async t => {
+  const { send } = await fixture(t);
+  const responses = [
+    await send(page, { headers: { Cookie: cookie } }),
+    await send(page, { method: 'HEAD', headers: { Cookie: cookie } }),
+    await send(page, { headers: { Accept: 'text/html' } }),
+    await send('/api/cms/platform/open', { method: 'POST', headers: {
+      Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
+    }, body: {} }),
+  ];
+  assert.deepEqual(responses.map(r => r.status), [200, 200, 303, 401]);
+  assert.equal(responses[1].data, '');
+  for (const result of responses) {
+    for (const [name, value] of Object.entries({
+      'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY', 'x-robots-tag': 'noindex, nofollow, noarchive',
+    })) {
+      assert.equal(result.headers[name], value, name);
+      assert.equal(result.rawHeaders.filter((header, i) => i % 2 === 0 && header.toLowerCase() === name).length, 1, name);
+    }
+  }
+});
+
+test('the loopback Authy callback keeps its three cookie headers separate', async t => {
+  const calls = [];
+  const { send } = await fixture(t, azureSettings, { ...fakeAuthy, redeem: async grant => {
+    calls.push(grant);
+    return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
+      refresh_token: 'r'.repeat(43), expires_in: 300 });
+  } });
+  const authRoute = '/auth/platform-cms';
+  const start = await send(authRoute + '/sign-in');
+  assert.equal(start.status, 303);
+  const authorization = new URL(start.headers.location);
+  const callback = await send(authRoute + '/callback?' + new URLSearchParams({
+    code: 'cms-fixture-authorization-code', state: authorization.searchParams.get('state'),
+  }), { headers: { Cookie: start.headers['set-cookie'][0].split(';')[0] } });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].redirect_uri, origin + authRoute + '/callback');
+  assert.equal(callback.status, 303);
+  assert.deepEqual(callback.headers['set-cookie'].map(value => value.split('=')[0]), [
+    '__Host-mr-platform-cms-login', '__Host-mr-platform-cms', '__Host-mr-platform-cms-refresh',
+  ]);
+  assert.match(callback.headers['set-cookie'][0], /Max-Age=0/i);
+  assert.equal(callback.rawHeaders.filter((header, i) => i % 2 === 0 && header.toLowerCase() === 'set-cookie').length, 3);
 });
 
 test('the existing Authy boundary allows a bilingual private draft and refuses sibling installs and publication', async t => {

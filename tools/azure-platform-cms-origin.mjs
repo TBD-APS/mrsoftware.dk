@@ -13,8 +13,8 @@ const assetBase = pilotPage + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' });
-const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive',
-  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
+const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
+  'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint, ...dependencies } = {}) {
@@ -71,7 +71,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     } catch {
       result = new Response(null, { status: 503, headers: privateHeaders });
     }
-    const headers = { ...privateHeaders, ...Object.fromEntries(result.headers) };
+    // Fetch headers use lowercase names. Apply the origin-wide privacy policy last,
+    // preserving the route's content type and CSP as well as separate Authy cookies.
+    const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
     const cookies = result.headers.getSetCookie();
     delete headers['set-cookie'];
     if (cookies.length) headers['set-cookie'] = cookies;
