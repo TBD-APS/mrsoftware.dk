@@ -43,6 +43,11 @@ button.story-step:active > svg { transform: translateY(0); }
 .story-panels { margin-top: clamp(1rem, 3vw, 2rem); }
 .story-panel { display: grid; gap: var(--s4); align-items: center; padding-block: var(--s4); }
 .story-panel[hidden] { display: none; }
+/* With scripts on, show only the first step from the first paint, as the script will. Otherwise the
+   page is about 1,800 px taller until the script runs, and a reload or Back lands in the wrong place. */
+@media (scripting: enabled) {
+  #supply-chain-story:not([data-story-ready]) .story-panel:not(:first-of-type) { display: none; }
+}
 .story-illustration { min-width: 0; margin: 0; }
 .story-illustration > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .story-illustration figcaption { margin-top: 4px; color: var(--story-text-muted); font-family: var(--mono); font-size: .75rem; line-height: 1.5; }
