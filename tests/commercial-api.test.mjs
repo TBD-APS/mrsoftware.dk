@@ -31,7 +31,8 @@ test('Public catalogue supplies initial DKK quote guidance through real D1', asy
   ]);
   assert.ok(catalog.packages[1].includes.includes('Everything in Track'));
   assert.ok(catalog.packages[2].includes.includes('Everything in Share'));
-  assert.deepEqual(catalog.demos.map(demo => demo.id), ['workslip', 'tradey', 'shippy']);
+  // Workslip keeps an inactive entry so stored catalogues still validate; it is not offered.
+  assert.deepEqual(catalog.demos.map(demo => [demo.id, demo.active]), [['workslip', false], ['tradey', true], ['shippy', true]]);
 });
 
 test('Private API and HTML require the private host, configured identity and an approved person', async t => {
@@ -106,14 +107,41 @@ test('Private API and HTML require the private host, configured identity and an 
 
 test('Only GET and HEAD reach assets and private asset responses never cache', async t => {
   const h = await createCommercialHarness(t);
-  assert.equal(await (await h.request('GET', '/workslip/')).text(), 'Static /workslip/');
-  assert.equal(await (await h.request('HEAD', '/workslip/')).text(), '');
-  assert.equal((await h.request('POST', '/workslip/', {})).status, 405);
+  assert.equal(await (await h.request('GET', '/tradey/')).text(), 'Static /tradey/');
+  assert.equal(await (await h.request('HEAD', '/tradey/')).text(), '');
+  assert.equal((await h.request('POST', '/tradey/', {})).status, 405);
   const privatePage = await h.request('GET', '/backoffice/');
   assert.equal(privatePage.status, 200);
   noStore(privatePage);
   assert.equal((await h.request('OPTIONS', '/api/enquiries')).status, 405);
   assert.equal((await h.request('GET', '/api/unknown')).status, 404);
+});
+
+test('Old Workslip demo URLs move permanently to the plumbing story on the demo host only', async t => {
+  const h = await createCommercialHarness(t, { legacySales: false });
+  const story = 'https://mrsoftware.dk/stories/the-job/';
+  for (const path of ['/workslip', '/workslip/', '/workslip/jobs/ws-1042/', '/workslip/materials/mat-101/', '/workslip/install/',
+    '/workslip/manifest.webmanifest', '/workslip/icons/icon-192.png', '/workslip/qr/mat-101.png', '/workslip/qr/example.svg', '/Workslip/jobs/ws-1042/?utm_source=qr']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await h.request(method, path);
+      assert.equal(response.status, 301, `${method} ${path}`);
+      assert.equal(response.headers.get('Location'), story, `${method} ${path}`);
+      assert.equal(await response.text(), '', `${method} ${path}`);
+    }
+  }
+  // An installed demo's next update check gets a worker that removes the saved
+  // example and unregisters, so its pages reach the redirect above.
+  const worker = await h.request('GET', '/workslip/sw.js');
+  assert.equal(worker.status, 200);
+  assert.match(worker.headers.get('Content-Type'), /^text\/javascript/);
+  noStore(worker);
+  const source = await worker.text();
+  for (const step of ["startsWith('mrsoftware-workslip-')", 'caches.delete(name)', 'self.registration.unregister()', 'self.skipWaiting()']) assert.ok(source.includes(step), step);
+  assert.equal((await h.request('POST', '/workslip/jobs/ws-1042/', {})).status, 405);
+  // Other products and the private host are unchanged.
+  assert.equal(await (await h.request('GET', '/tradey/offers/offer-1048/')).text(), 'Static /tradey/offers/offer-1048/');
+  assert.equal(await (await h.request('GET', '/workslip-notes/')).text(), 'Static /workslip-notes/');
+  assert.equal((await h.request('GET', '/workslip/jobs/ws-1042/', undefined, { host: h.env.BACKOFFICE_HOST })).status, 404);
 });
 
 test('Mutations reject wrong origins, non-JSON and missing request markers before writing', async t => {

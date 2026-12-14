@@ -7,7 +7,7 @@ test('runnable preview is loopback-only, visibly synthetic and uses local CMS st
   const site = await module.startCommercialPreview();
   try {
     assert.equal(site.address, '127.0.0.1');
-    for (const pathname of ['/', '/pricing/', '/workslip/jobs/ws-1042/']) {
+    for (const pathname of ['/', '/pricing/', '/tradey/offers/offer-1048/']) {
       const response = await fetch(new URL(pathname, site.base));
       assert.equal(response.status, 200);
       assert.match(await response.text(), /Local preview · Synthetic examples/);

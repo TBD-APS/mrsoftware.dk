@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.mjs';
 
 test('example titles and the privacy link are 44px tap targets', async ({ page, app }) => {
   await page.goto(app.base);
-  for (const name of ['Kitchen service', 'Summer produce offer', 'Aarhus delivery']) {
+  for (const name of ['Summer produce offer', 'Aarhus delivery']) {
     const box = await page.getByRole('link', { name, exact: true }).boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
@@ -15,16 +15,14 @@ test('example titles and the privacy link are 44px tap targets', async ({ page, 
 test('public routes open exact seeded records and actions survive reload', async ({ page, app }) => {
   const response = await page.goto(app.base);
   expect(response.status()).toBe(200);
-  await page.getByRole('link', { name: 'Try Workslip' }).click();
-  await expect(page).toHaveURL(app.base + 'workslip/jobs/ws-1042/');
-  await page.getByLabel('Water supply checked').check();
-  await page.getByLabel('Connections tested').check();
-  await page.getByLabel('Minutes worked').fill('45');
-  await page.getByRole('button', { name: 'Save time', exact: true }).click();
-  await expect(page.locator('#scenario-result')).toContainText('45 minutes recorded');
+  await page.getByRole('link', { name: 'Try Shippy' }).click();
+  await expect(page).toHaveURL(app.base + 'shippy/shipments/shp-2048/');
+  await page.getByLabel('Received by').fill('Alex Jensen');
+  await page.getByRole('button', { name: 'Complete delivery', exact: true }).click();
+  await expect(page.locator('#scenario-result')).toContainText('Delivered to Alex Jensen');
   await page.reload();
-  await expect(page.getByLabel('Water supply checked')).toBeChecked();
-  await expect(page.locator('#history')).toContainText('45 minutes');
+  await expect(page.getByLabel('Received by')).toHaveValue('Alex Jensen');
+  await expect(page.locator('#history')).toContainText('received by Alex Jensen');
 });
 
 test('offer approval creates a stable order and delivery records its receiver', async ({ page, app }) => {
@@ -41,17 +39,6 @@ test('offer approval creates a stable order and delivery records its receiver', 
   await expect(page.locator('#scenario-result')).toContainText('Delivered to Alex Jensen');
 });
 
-test('manual material lookup rejects foreign URLs and finds the fixed material', async ({ page, app }) => {
-  await page.goto(app.base + 'workslip/');
-  await page.getByLabel('Material code or example link').fill('https://example.org/workslip/materials/mat-101/');
-  await page.getByRole('button', { name: 'Find material' }).click();
-  await expect(page.locator('#scan-result')).toContainText('Use MAT-101');
-  await page.getByLabel('Material code or example link').fill('MAT-101');
-  await page.getByRole('button', { name: 'Find material' }).click();
-  await expect(page).toHaveURL(app.base + 'workslip/materials/mat-101/');
-  await expect(page.locator('h1')).toContainText('Copper pipe 15 mm');
-});
-
 test('pricing sends a real enquiry and shows only its safe receipt', async ({ page, app }) => {
   await page.goto(app.base + 'pricing/?product=shippy&package=shippy-track#enquiry');
   await expect(page.locator('#package')).toHaveValue('shippy-track');
@@ -64,50 +51,37 @@ test('pricing sends a real enquiry and shows only its safe receipt', async ({ pa
   expect(await app.count('sales_opportunities')).toBe(1);
 });
 
-test('material results belong to the material and a reset preserves the other product', async ({ page, app }) => {
+test('a reset restores one example and preserves the other product', async ({ page, app }) => {
   await page.goto(app.base + 'tradey/offers/offer-1048/');
   await page.getByRole('button', { name: 'Approve offer', exact: true }).click();
   await expect(page.locator('#scenario-result')).toContainText('Order created');
-  await page.goto(app.base + 'workslip/jobs/ws-1042/');
-  await page.getByRole('button', { name: 'Save time', exact: true }).click();
-  await expect(page.locator('#scenario-result')).toContainText('30 minutes recorded');
-  await page.goto(app.base + 'workslip/materials/mat-101/');
-  await expect(page.locator('#scenario-result')).toHaveText('12 metres available');
-  await page.getByLabel('Metres used').fill('2');
-  await page.getByRole('button', { name: 'Use material' }).click();
-  await expect(page.locator('#scenario-result')).toContainText('10 metres available');
+  await page.goto(app.base + 'shippy/shipments/shp-2048/');
+  await page.getByLabel('Received by').fill('Alex Jensen');
+  await page.getByRole('button', { name: 'Complete delivery', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Delivery complete', exact: true })).toBeDisabled();
   await page.reload();
-  await expect(page.locator('#material-quantity')).toHaveText('10');
   await page.getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(page.locator('#material-quantity')).toHaveText('12');
+  await expect(page.locator('#scenario-result')).toHaveText('The original example is ready again');
+  await expect(page.getByRole('button', { name: 'Complete delivery', exact: true })).toBeEnabled();
+  await expect(page.getByLabel('Received by')).toHaveValue('');
   await page.goto(app.base + 'tradey/orders/order-1048/');
   await expect(page.locator('#scenario-result')).toContainText('Order created');
 });
 
 test('blocked browser storage still permits actions with a visible warning', async ({ page, app }) => {
   await page.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Unavailable', 'SecurityError'); } }); });
-  await page.goto(app.base + 'workslip/jobs/ws-1042/');
+  await page.goto(app.base + 'shippy/shipments/shp-2048/');
   await expect(page.locator('#storage-notice')).toBeVisible();
-  await page.getByRole('button', { name: 'Save time', exact: true }).click();
-  await expect(page.locator('#scenario-result')).toContainText('30 minutes recorded');
-  await expect(page.locator('#history')).toContainText('30 minutes');
-});
-
-test('using all material clearly ends the stock action and a reset makes it available again', async ({ page, app }) => {
-  await page.goto(app.base + 'workslip/materials/mat-101/');
-  await page.getByLabel('Metres used').fill('12');
-  await page.getByRole('button', { name: 'Use material', exact: true }).click();
-  await expect(page.locator('#scenario-result')).toContainText('0 metres available');
-  await expect(page.locator('#quantity-form button')).toBeDisabled();
-  await page.getByRole('button', { name: 'Start over', exact: true }).click();
-  await expect(page.locator('#quantity-form button')).toBeEnabled();
-  await expect(page.locator('#material-quantity')).toHaveText('12');
+  await page.getByLabel('Received by').fill('Alex Jensen');
+  await page.getByRole('button', { name: 'Complete delivery', exact: true }).click();
+  await expect(page.locator('#scenario-result')).toContainText('Delivered to Alex Jensen');
+  await expect(page.locator('#history')).toContainText('received by Alex Jensen');
 });
 
 test('Producey and Roady appear without replacing the existing walkthroughs or touching live APIs', async ({ page, app }) => {
   await page.goto(app.base);
   await expect(page.getByText('Ready to try. No sign-in needed.')).toBeVisible();
-  for (const product of ['Workslip', 'Tradey', 'Shippy', 'Producey', 'Roady']) {
+  for (const product of ['Tradey', 'Shippy', 'Producey', 'Roady']) {
     await expect(page.getByRole('link', { name: 'Try ' + product, exact: true })).toBeVisible();
   }
   await page.getByRole('link', { name: 'Try Producey', exact: true }).click();
@@ -123,4 +97,47 @@ test('Producey and Roady appear without replacing the existing walkthroughs or t
   await expect(page.locator('#scenario-result')).toContainText('15:30 pickup confirmed');
   expect(await app.count('sales_customers')).toBe(0);
   expect(await app.count('sales_opportunities')).toBe(0);
+});
+
+test('Workslip is a customer story now: no walkthrough, price or product choice offers it', async ({ page, app }) => {
+  await page.goto(app.base);
+  await expect(page.getByText('Ready to try. No sign-in needed.')).toBeVisible();
+  await expect(page.locator('.demo-card')).toHaveText([/Tradey/, /Shippy/, /Producey/, /Roady/]);
+  await expect(page.locator('main')).not.toContainText('Workslip');
+  await page.goto(app.base + 'pricing/?product=workslip&package=workslip-core#enquiry');
+  await expect(page.locator('#catalog-status')).toContainText('Current prices');
+  await expect(page.locator('#product option')).toHaveText(['Tradey', 'Shippy']);
+  await expect(page.locator('#product')).toHaveValue('shippy');
+  await expect(page.locator('#package')).toHaveValue('');
+  await expect(page.locator('main')).not.toContainText('Workslip');
+  for (const route of ['', 'pricing/', 'tradey/', 'shippy/install/', 'shippy/shipments/shp-2048/']) {
+    await page.goto(app.base + route);
+    expect(await page.locator('a[href*="workslip" i]').count(), route).toBe(0);
+  }
+});
+
+test('old Workslip demo links move permanently to the plumbing story', async ({ page, app }) => {
+  for (const route of ['workslip/', 'workslip/jobs/ws-1042/', 'workslip/materials/mat-101/', 'workslip/install/', 'workslip/manifest.webmanifest', 'workslip/qr/mat-101.png']) {
+    const response = await page.request.get(app.base + route, { maxRedirects: 0 });
+    expect(response.status(), route).toBe(301);
+    expect(response.headers().location, route).toBe('https://mrsoftware.dk/stories/the-job/');
+  }
+  // A browser that opens an old link lands on the story, not on a demo page.
+  await page.route('https://mrsoftware.dk/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>The job</h1>' }));
+  await page.goto(app.base + 'workslip/jobs/ws-1042/');
+  await expect(page).toHaveURL('https://mrsoftware.dk/stories/the-job/');
+});
+
+test('an installed Workslip demo removes its saved example and lets go of its pages', async ({ page, app }) => {
+  await page.goto(app.base);
+  const result = await page.evaluate(async () => {
+    // What an installed demo left behind: its saved pages and its worker for /workslip/.
+    const saved = await caches.open('mrsoftware-workslip-0123456789abcdef');
+    await saved.put('/workslip/jobs/ws-1042/', new Response('<h1>Kitchen service</h1>'));
+    await caches.open('mrsoftware-tradey-0123456789abcdef');
+    const registration = await navigator.serviceWorker.register('/workslip/sw.js', { scope: '/workslip/' });
+    for (let attempt = 0; attempt < 100 && (await navigator.serviceWorker.getRegistrations()).length; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+    return { scope: new URL(registration.scope).pathname, registrations: (await navigator.serviceWorker.getRegistrations()).length, caches: await caches.keys() };
+  });
+  expect(result).toEqual({ scope: '/workslip/', registrations: 0, caches: ['mrsoftware-tradey-0123456789abcdef'] });
 });

@@ -1,32 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialState, loadState, materialPath, publicOrigin, stateKey } from '../commercial/src/data/scenarios.mjs';
-import { enquiryContext, moneyLabel, packageAction, packagePitch } from '../commercial/src/data/pricing.mjs';
+import { initialState, loadState, products, recordRoutes, stateKey } from '../commercial/src/data/scenarios.mjs';
+import { enquiryContext, enquiryProducts, moneyLabel, packageAction, packagePitch } from '../commercial/src/data/pricing.mjs';
 import { initialCatalog } from '../commercial/shared/catalog.mjs';
 
-test('only a known material code or exact public/current-origin URL can navigate', () => {
-  const target = '/workslip/materials/mat-101/';
-  assert.equal(materialPath(' mat-101 ', 'http://127.0.0.1:4000'), target);
-  assert.equal(materialPath(publicOrigin + target, 'http://127.0.0.1:4000'), target);
-  assert.equal(materialPath('http://127.0.0.1:4000' + target, 'http://127.0.0.1:4000'), target);
-  for (const value of ['https://demos.mrsoftware.dk.evil.test' + target, 'javascript:alert(1)', '//demos.mrsoftware.dk' + target, 'https://user@demos.mrsoftware.dk' + target, publicOrigin + target + '?next=/backoffice/', publicOrigin + '/backoffice/', publicOrigin + target + '#x', 'MAT-102']) assert.equal(materialPath(value, 'http://127.0.0.1:4000'), null, value);
+test('Workslip is no longer a walkthrough, a record route or a product to ask a quote for', () => {
+  assert.deepEqual(Object.keys(products), ['tradey', 'shippy', 'producey', 'roady']);
+  assert.deepEqual(Object.values(products).map(item => item.number), ['01', '02', '03', '04']);
+  assert.equal(Object.values(recordRoutes).some(route => route.startsWith('/workslip/')), false);
+  assert.throws(() => initialState('workslip'), /Unknown demo/);
+  assert.deepEqual(enquiryProducts, ['tradey', 'shippy']);
+  assert.equal(initialCatalog.demos.find(demo => demo.id === 'workslip').active, false);
+  assert.equal(initialCatalog.packages.some(item => item.product === 'workslip' && item.active), false);
 });
 
 test('corrupt, oversized and unavailable browser progress recover to seeded data', () => {
-  assert.notEqual(stateKey('workslip'), stateKey('tradey'));
+  assert.notEqual(stateKey('shippy'), stateKey('tradey'));
   const storage = value => ({ getItem: () => value });
-  assert.deepEqual(loadState('workslip', storage('{broken')).state, initialState('workslip'));
-  assert.deepEqual(loadState('workslip', storage(JSON.stringify({ ...initialState('workslip'), quantity: -10 }))).state, initialState('workslip'));
-  assert.deepEqual(loadState('workslip', storage(JSON.stringify({ ...initialState('workslip'), history: Array(101).fill('entry') }))).state, initialState('workslip'));
-  assert.equal(loadState('workslip', { getItem() { throw new Error('Storage unavailable'); } }).persistent, false);
+  assert.deepEqual(loadState('shippy', storage('{broken')).state, initialState('shippy'));
+  assert.deepEqual(loadState('shippy', storage(JSON.stringify({ ...initialState('shippy'), receivedBy: 'x'.repeat(101) }))).state, initialState('shippy'));
+  assert.deepEqual(loadState('shippy', storage(JSON.stringify({ ...initialState('shippy'), history: Array(101).fill('entry') }))).state, initialState('shippy'));
+  assert.equal(loadState('shippy', { getItem() { throw new Error('Storage unavailable'); } }).persistent, false);
 });
 
 test('package context is allowlisted and DKK amounts retain integer minor units', () => {
   assert.deepEqual(enquiryContext('?product=tradey&package=workslip-core', initialCatalog), { product: 'tradey', packageId: '' });
   assert.deepEqual(enquiryContext('?product=%3Cscript%3E&package=%3Cimg%3E', initialCatalog), { product: 'shippy', packageId: '' });
   assert.deepEqual(enquiryContext('?product=shippy&package=shippy-share', initialCatalog), { product: 'shippy', packageId: 'shippy-share' });
-  // A package taken off the price list is not preselected from an old link.
-  assert.deepEqual(enquiryContext('?product=workslip&package=workslip-core', initialCatalog), { product: 'workslip', packageId: '' });
+  // An old Workslip price link opens the form on a product we still offer.
+  assert.deepEqual(enquiryContext('?product=workslip&package=workslip-core', initialCatalog), { product: 'shippy', packageId: '' });
   assert.equal(moneyLabel(89900), 'DKK 899');
   assert.equal(moneyLabel(89950), 'DKK 899.50');
   assert.equal(moneyLabel(null), 'Let’s agree a price');
