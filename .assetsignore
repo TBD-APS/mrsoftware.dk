@@ -19,6 +19,7 @@ playwright.config.mjs
 ux.config.mjs
 AGENTS.md
 worker.mjs
+security-headers.mjs
 dashboard/**
 backoffice/**
 qa/**
