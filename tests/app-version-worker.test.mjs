@@ -19,10 +19,9 @@ test('the actual bundled production entrypoint serves release identity and reads
   const checkedAt = new Date().toISOString();
   const publicApps = {
     website: { status: 'released', version: '1.0.0', publishedAt: checkedAt },
-    boney: { status: 'unreleased' },
     shippy: { status: 'unavailable' },
   };
-  const apps = { ...publicApps, greeny: { status: 'unreleased' }, guessy: { status: 'unreleased' } };
+  const apps = { ...publicApps, boney: { status: 'unreleased' }, greeny: { status: 'unreleased' }, platformy: { status: 'unreleased' } };
   const calls = [];
   let redirect = false;
   const runtime = new Miniflare(convertV4MiniflareOptions({
