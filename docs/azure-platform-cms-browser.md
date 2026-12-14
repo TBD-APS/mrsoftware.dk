@@ -45,6 +45,10 @@ denial and unchanged public output.
 PR and main CI validate the browser source and its shared runtime, build,
 styles, and pinned package inputs without Azure credentials. Only the separate
 owner dispatch admits a successful image of the exact current main.
+The runtime smoke checks image permissions as the default app user without a
+read-only mount. It separately boots the real image entrypoint read-only and
+checks the HTTP health response and the disabled editor’s private response on
+loopback, without a network or Azure credentials.
 The incumbent website and shared Backoffice workflows deliberately do not
 publish on CMS-only or deployment-workflow-only changes. The regular
 Dashboard UX gate still validates every PR and main push; a workflow edit

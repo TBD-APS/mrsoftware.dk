@@ -79,12 +79,7 @@ jobs:
           revision=$(git rev-parse HEAD)
           docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" \
             -f Dockerfile.azure-platform-cms -t platform-cms-browser:ci .
-          docker run --rm --network none --read-only --entrypoint sh platform-cms-browser:ci -ec '
-            test "$(id -u)" -ne 0
-            test -r /srv/cms-browser/index.html
-            test ! -w /srv/cms-browser
-            node --input-type=module -e "import { createAzurePlatformCmsOrigin } from \"./tools/azure-platform-cms-origin.mjs\"; const server = await createAzurePlatformCmsOrigin(\"/srv/cms-browser\", {}); if (!server) process.exit(1);"
-          '
+          bash tools/cms-browser-release/smoke_image.sh platform-cms-browser:ci
       - name: Retain the checked main image for the dedicated publisher
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
