@@ -78,6 +78,10 @@
       sheet.rel = 'stylesheet';
       sheet.href = '/css/whitelabel.css';
       document.head.appendChild(sheet);
+      var delightSheet = document.createElement('link');
+      delightSheet.rel = 'stylesheet';
+      delightSheet.href = '/css/delight.css';
+      document.head.appendChild(delightSheet);
     });
     var danishPageNames = {
       contact: 'Kontakt',
@@ -98,6 +102,7 @@
     import('/js/whitelabel/hints.js').then(function (whitelabel) {
       whitelabel.installButtonHints(root.lang === 'da' ? { pageNames: danishPageNames } : {});
     }, function () {});
+    import('/js/delight/index.js').then(function (delight) { delight.installDelight(); }, function () {});
   }
 
   function ready(run) {

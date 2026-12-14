@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkServed, SERVED_CSS, SERVED_SCRIPT } from '../tools/delight.mjs';
+import { publicSources } from '../tools/build-locales.mjs';
+
+const root = new URL('../', import.meta.url);
+const text = relative => readFile(new URL(relative, root), 'utf8');
+
+test('the site serves exact copies of the vendored delight package', async () => {
+  const served = await checkServed();
+  assert.deepEqual([...served.keys()], [SERVED_CSS, SERVED_SCRIPT]);
+  assert.match(served.get(SERVED_CSS).toString(), /data-mr-delight~="spotlight"/);
+  assert.match(served.get(SERVED_SCRIPT).toString(), /export function installDelight/);
+});
+
+for (const corruption of ['archive', 'symlink', 'manifest', 'provenance', 'reference', 'lock', 'served']) {
+  test('rejects a changed package or served copy: ' + corruption, async t => {
+    const copy = await mkdtemp(join(tmpdir(), 'website-delight-')); t.after(() => rm(copy, { recursive: true, force: true }));
+    await cp(new URL('vendor/delight/', root), join(copy, 'vendor/delight'), { recursive: true });
+    for (const file of ['package.json', 'package-lock.json', SERVED_CSS, SERVED_SCRIPT]) {
+      await mkdir(join(copy, file, '..'), { recursive: true });
+      await cp(new URL(file, root), join(copy, file));
+    }
+    await checkServed(copy);
+    const archive = join(copy, 'vendor/delight/mr-software-delight-0.1.0.tgz');
+    if (corruption === 'archive') await writeFile(archive, 'another build of the same version');
+    if (corruption === 'symlink') { await rm(archive); await symlink(join(copy, 'package.json'), archive); }
+    if (corruption === 'manifest') await writeFile(join(copy, 'vendor/delight/manifest.json'), '{}');
+    if (corruption === 'provenance') await writeFile(join(copy, 'vendor/delight/provenance.json'), '{}');
+    if (corruption === 'reference') {
+      const path = join(copy, 'package.json'), value = JSON.parse(await readFile(path));
+      value.dependencies['@mr-software/delight'] = '0.1.0'; await writeFile(path, JSON.stringify(value));
+    }
+    if (corruption === 'lock') {
+      const path = join(copy, 'package-lock.json'), value = JSON.parse(await readFile(path));
+      value.packages['node_modules/@mr-software/delight'].integrity = 'rewritten'; await writeFile(path, JSON.stringify(value));
+    }
+    if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function installDelight() {}\n');
+    await assert.rejects(checkServed(copy));
+  });
+}
+
+test('writing the served copies twice changes nothing', async () => {
+  const served = await checkServed();
+  assert.equal(served.get(SERVED_CSS).toString(), await text(SERVED_CSS));
+  assert.equal(served.get(SERVED_SCRIPT).toString(), await text(SERVED_SCRIPT));
+});
+
+test('product and price cards ask for the shared spotlight', async () => {
+  for (const page of ['index.html', 'products/workslip/index.html']) {
+    const html = await text(page);
+    const marked = [...html.matchAll(/data-mr-delight="spotlight"/g)].length;
+    assert.ok(marked >= 3, `${page} marks its cards`);
+    assert.doesNotMatch(html, /class="(?:featured-product-card|card)[^"]*" data-mr-delight="(?:press|confirm|step)"/, page);
+  }
+  const home = await text('index.html');
+  assert.equal([...home.matchAll(/<li class="featured-product-card" data-mr-delight="spotlight">/g)].length, 4);
+  const prices = await text('products/workslip/index.html');
+  assert.equal([...prices.matchAll(/<li data-mr-delight="spotlight">/g)].length, 3);
+});
+
+test('the mini demo marks its progress steps for the current-step nudge', async () => {
+  for (const page of ['demo/index.html', 'da/demo/index.html']) {
+    const html = await text(page);
+    assert.equal([...html.matchAll(/<li data-mini-progress="[12]" data-mr-delight="step">/g)].length, 2, page);
+  }
+  const site = await text('js/mini-demo.js');
+  assert.match(site, /item\.setAttribute\('aria-current', 'step'\)/);
+  assert.match(site, /item\.removeAttribute\('aria-current'\)/);
+});
+
+test('site.js installs delight after the page, beside the shared button look', async () => {
+  const site = await text('js/site.js');
+  assert.match(site, /window\.addEventListener\('load', function \(\) \{[\s\S]*?href = '\/css\/whitelabel\.css'[\s\S]*?href = '\/css\/delight\.css'/);
+  assert.match(site, /import\('\/js\/delight\/index\.js'\)\.then\(function \(delight\) \{ delight\.installDelight\(\); \}, function \(\) \{\}\);/);
+  // The site already paints buttons on touch and confirms results. Do not run those effects twice.
+  assert.doesNotMatch(site, /data-mr-delight~="press"/);
+  assert.doesNotMatch(site, /data-mr-delight~="confirm"/);
+});
+
+test('every public page can load the shared motion, and standalone reports stay untouched', async () => {
+  const pages = await publicSources(new URL('.', root).pathname);
+  const danish = (await publicSources(new URL('da/', root).pathname)).map(file => 'da/' + file);
+  assert.ok(pages.length > 20 && danish.length > 20);
+  for (const page of [...pages, ...danish]) {
+    const html = await text(page);
+    if (!html.includes('href="/css/site.css"')) continue;
+    assert.match(html, /<script[^>]*src="\/js\/site\.js"[^>]*>/, `${page}: shared site script`);
+  }
+});

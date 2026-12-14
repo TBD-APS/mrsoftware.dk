@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "https://github.com/TBD-APS/boney",
+  "source": "15878428224a04b4990d2815deeedfb4847e8cfa",
+  "release": "local",
+  "manifestSha256": "3587710fb92599a7a9e9c60bb3bded47c6417ab31a993515a1c93182154c6e3f",
+  "selection": {
+    "ecosystem": "npm",
+    "id": "@mr-software/delight",
+    "version": "0.1.0",
+    "file": "npm/mr-software-delight-0.1.0.tgz",
+    "integrity": "sha512-eGtt8tyc/IYKObplQQNu1XJml+EEDGktRWfwmqmlybMmVnpvqiUHcS3jWiZ1TRth9tgK//pvre0C1Ruc+8t2dQ==",
+    "dependency": false
+  }
+}

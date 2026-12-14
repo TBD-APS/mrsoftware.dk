@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "kind": "boney-consumer-artifacts",
+  "source": {
+    "repository": "https://github.com/TBD-APS/boney",
+    "commit": "15878428224a04b4990d2815deeedfb4847e8cfa",
+    "treeSha256": "81245327c87aa412fe3917554330e95c90f79eb03b5681a23dcdb8c2bf3db788",
+    "dirty": false,
+    "releaseEligible": false
+  },
+  "artifacts": [
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/delight",
+      "version": "0.1.0",
+      "file": "npm/mr-software-delight-0.1.0.tgz",
+      "integrity": "sha512-eGtt8tyc/IYKObplQQNu1XJml+EEDGktRWfwmqmlybMmVnpvqiUHcS3jWiZ1TRth9tgK//pvre0C1Ruc+8t2dQ==",
+      "dependency": false
+    }
+  ],
+  "sourceManifestIntegrity": "sha512-oft2/3cD8tLYgPwggYdferE86CsOlhZAnFR7GBral6KDSmukUkT0UFcVzM/tTqtqiZJ6oKKj280pOT3bzZ1qAQ=="
+}
