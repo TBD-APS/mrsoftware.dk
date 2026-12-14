@@ -3,8 +3,8 @@
   "kind": "boney-consumer-artifacts",
   "source": {
     "repository": "https://github.com/TBD-APS/boney",
-    "commit": "15878428224a04b4990d2815deeedfb4847e8cfa",
-    "treeSha256": "81245327c87aa412fe3917554330e95c90f79eb03b5681a23dcdb8c2bf3db788",
+    "commit": "e12ffbe0e42c8611b2d821eba53371e45f415ec1",
+    "treeSha256": "6f7728146c60a9693a53ef98f97269addffa95b3dac65f59e655e4edbf6f1719",
     "dirty": false,
     "releaseEligible": false
   },
@@ -18,5 +18,5 @@
       "dependency": false
     }
   ],
-  "sourceManifestIntegrity": "sha512-oft2/3cD8tLYgPwggYdferE86CsOlhZAnFR7GBral6KDSmukUkT0UFcVzM/tTqtqiZJ6oKKj280pOT3bzZ1qAQ=="
+  "sourceManifestIntegrity": "sha512-PXy9ZTwOeTfmOf1z1gbZ1Hh2vMF5pzOZ1ztAH2t5ylyiVyXbz+2AaEiXXH1vkAwlMpE3qVw6UFolTHlPbPHt6Q=="
 }

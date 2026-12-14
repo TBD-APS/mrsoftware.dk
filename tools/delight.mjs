@@ -8,9 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // This site loads no npm packages at runtime, so these served copies come from the
 // same archive the package-lock pins. The provenance says `release: local`: do not
 // treat this as a published release until the release workflow replaces it.
-const provenanceHash = 'ec7e50f9f06198454250c09ecbab7ee9e17ecb8b73ab16e05b58e84970946bdf';
-const manifestHash = '3587710fb92599a7a9e9c60bb3bded47c6417ab31a993515a1c93182154c6e3f';
-const source = '15878428224a04b4990d2815deeedfb4847e8cfa';
+const provenanceHash = '462b9a6c08fd86b002b832aa9c3eb51ab2d698ccc0113adb449b011b9169a5f9';
+const manifestHash = 'f1c5011bf5d022b1abd54ad9bfb6e6e8eff4aede33f99cbaa26fc541f50ca473';
+const source = 'e12ffbe0e42c8611b2d821eba53371e45f415ec1';
 const id = '@mr-software/delight', version = '0.1.0', filename = 'mr-software-delight-0.1.0.tgz';
 export const SERVED_CSS = 'css/delight.css';
 export const SERVED_SCRIPT = 'js/delight/index.js';
