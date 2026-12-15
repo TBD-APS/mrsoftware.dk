@@ -100,13 +100,21 @@ test('protected responses send one authoritative value for each privacy header',
   }
 });
 
-test('the loopback Authy callback keeps its three cookie headers separate', async t => {
+test('a prototype-based Authy adapter preserves the callback and its three separate cookies', async t => {
   const calls = [];
-  const { send } = await fixture(t, azureSettings, { ...fakeAuthy, redeem: async grant => {
-    calls.push(grant);
-    return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
-      refresh_token: 'r'.repeat(43), expires_in: 300 });
-  } });
+  class PrototypeAuthy {
+    #adapter = fakeAuthy;
+    get server() { return this.#adapter.server; }
+    validate(...args) { return this.#adapter.validate(...args); }
+    active(...args) { return this.#adapter.active(...args); }
+    redeem(grant) {
+      assert.equal(this.#adapter, fakeAuthy);
+      calls.push(grant);
+      return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
+        refresh_token: 'r'.repeat(43), expires_in: 300 });
+    }
+  }
+  const { send } = await fixture(t, azureSettings, new PrototypeAuthy());
   const authRoute = '/auth/platform-cms';
   const start = await send(authRoute + '/sign-in');
   assert.equal(start.status, 303);
@@ -157,11 +165,15 @@ test('enabling the editor cannot forward data through the public gateway or a di
 });
 
 test('the Azure pilot refuses a different verified Authy subject before loading any CMS data', async t => {
+  let grants = 0;
   const { send, api } = await fixture(t, azureSettings, {
     ...fakeAuthy,
     validate: async () => ({ sub: '66666666-6666-4666-8666-666666666602' }),
-    redeem: async () => Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
-      refresh_token: 'r'.repeat(43), expires_in: 300 }),
+    redeem: async () => {
+      grants++;
+      return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
+        refresh_token: 'r'.repeat(43), expires_in: 300 });
+    },
   });
   const result = await send(page, { headers: { Cookie: cookie } });
   assert.equal(result.status, 401);
@@ -175,8 +187,9 @@ test('the Azure pilot refuses a different verified Authy subject before loading 
   const authRoute = '/auth/platform-cms';
   const start = await send(authRoute + '/sign-in');
   const state = new URL(start.headers.location).searchParams.get('state');
-  const response = await send(authRoute + '/callback?' + new URLSearchParams({ code: 'fixture-code', state }),
+  const response = await send(authRoute + '/callback?' + new URLSearchParams({ code: 'cms-fixture-authorization-code', state }),
     { headers: { Cookie: start.headers['set-cookie'][0].split(';')[0] } });
+  assert.equal(grants, 1);
   assert.equal(response.status, 503);
   assert.equal(response.headers['set-cookie'].length, 1);
   assert.match(response.headers['set-cookie'][0], /^__Host-mr-platform-cms-login=;/);
