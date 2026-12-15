@@ -1,13 +1,5 @@
 {
-  "$description": "Which CSS variables each token writes. Run `npm run tokens:build` after changing design-tokens/; `npm run tokens:pull` fetches the sets below from Penpot first.",
-  "penpot": {
-    "fileId": "6609c272-5279-8153-8009-18b15fa193c7",
-    "sets": [
-      "mr-software/base",
-      "mr-software/colours",
-      "mr-software/public-site"
-    ]
-  },
+  "$description": "Which CSS variables each token writes. Run `npm run tokens:build` after changing design-tokens/; `npm run tokens:pull -- --from <file>` reads the tokens back from FigCraft first.",
   "outputs": [
     {
       "file": "css/brand-tokens.css",

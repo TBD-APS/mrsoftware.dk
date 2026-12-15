@@ -1,6 +1,6 @@
-# Design tokens: Penpot is where the look is changed
+# Design tokens: change the look in FigCraft
 
-The colours, fonts, type sizes, spacing and corners of mrsoftware.dk and demos.mrsoftware.dk come from `design-tokens/`. The same tokens live in the Penpot file [MR Software websites](https://design.penpot.app/?screen=workspace&team-id=d8b5dc91-8a10-80c6-8009-18b11f936a81&file-id=6609c272-5279-8153-8009-18b15fa193c7&layout=tokens), so a change made there reaches the site through a pull request.
+The colours, fonts, type sizes, spacing and corners of mrsoftware.dk and demos.mrsoftware.dk come from `design-tokens/`. The FigCraft file **MR Software websites** (`mr-software-websites.figcraft`, kept with the design files) holds the same tokens as variables, so a change made there reaches the site through a pull request.
 
 ## What is where
 
@@ -12,19 +12,24 @@ The colours, fonts, type sizes, spacing and corners of mrsoftware.dk and demos.m
 | `design-tokens/$themes.json` | Theme `Site/mrsoftware.dk` (base + colours + public-site) and `Site/demos.mrsoftware.dk` (base + colours) |
 | `design-tokens/css.json` | Which CSS variable each token writes, in `css/brand-tokens.css`, `css/site.css` and `commercial/src/styles/tokens.css` |
 
-The files use the W3C design tokens format in the folder layout Penpot exports: one JSON file per set, plus `$themes.json` and `$metadata.json`. Sets for other sites (`shoppy/shop`, `shoppy/the-room`) are in the Penpot file and in TBD-APS/shoppy, not here.
+The files use the W3C design tokens format, one JSON file per set plus `$themes.json` and `$metadata.json`. Sets for the shops (`shoppy/shop`, `shoppy/the-room`) are in TBD-APS/shoppy, not here.
+
+In FigCraft the tokens are variables in the collection **Site**, with one mode per site: `mrsoftware.dk` and `demos.mrsoftware.dk` from this repository, `shop.mrsoftware.dk` and `theroom.mrsoftware.dk` from TBD-APS/shoppy. A token is a variable of the same name with slashes: `color.accent` is `color/accent`. A token that refers to another, such as `{color.ink}`, is an alias in FigCraft.
 
 ## Change a colour and get it live
 
-1. In Penpot, open the file, then the Tokens tab, and edit the token (for example `color.accent` in the set `mr-software/colours`). Every board that uses the token changes with it.
-2. In this repository: `PENPOT_ACCESS_TOKEN=… npm run tokens:pull`. It fetches the file's tokens (`get-file-tokens`), keeps this site's sets and themes, and writes the new values into the CSS. Without an access token, export the tokens from Penpot (Tokens tab → Tools → Export, one file) and run `npm run tokens:pull -- --from ~/Downloads/tokens.json`.
+1. In FigCraft, open the file and edit the variable in the Variables panel, for example `color/accent` in the collection Site. Every page and component bound to it changes with it. Save the file.
+2. In this repository: `npm run tokens:pull -- --from path/to/mr-software-websites.figcraft`. It reads the Site variables with `figcraft-cli`, writes the changed values into the token sets and the new values into the CSS, and lists both.
 3. Check the pages, commit the changed `design-tokens/` and CSS files, and open a pull request. The release after the merge puts it live.
 
-Create the access token in Penpot under Your account → Integrations → Personal access tokens. Keep it out of the repository.
+`pull` also reads the variables JSON that FigCraft's `variable.export` writes, so it works without `figcraft-cli` on the machine.
+
+The other way, `npm run tokens:export -- --to <file>.figcraft` writes the tokens into the file's variables (or `--to <file>.json` writes the variables JSON for `variable.import`). Run it after a token changes here, so FigCraft shows what the site has.
 
 ## Rules
 
 - `npm run tokens:check` (and `tests/design-tokens.test.mjs`) fails when a CSS value differs from its token. Change a mapped value in the tokens, then run `npm run tokens:build`; editing the CSS by hand is undone by the next build.
-- Every token in this site's sets must write a CSS variable. A new token needs an entry in `css.json`.
+- Every token in this site's sets must write a CSS variable. A new token needs an entry in `css.json`. `pull` skips variables this repository has no token for (the shops' tokens, or one added only in FigCraft) and lists them: add a new token here first.
+- A token both sites take from one set (most of `mr-software/colours`) must have the same value in both modes. `pull` stops when they differ. To give one site its own value, add the token to that site's set, such as `mr-software/public-site`.
 - Customer themes (`:root[data-brand="…"]` in `css/brand-tokens.css`) stay hand-written; see [public-site-brand-tokens.md](public-site-brand-tokens.md).
-- Some values stay in the CSS because Penpot has no token type for them: the middle term of the fluid sizes (`clamp(min, 1.5rem + 3.4vw, max)`; Penpot holds min and max), easing curves and durations, and the font fallback stacks (Penpot holds the first font). A new font family also needs its font files and `@font-face` rule.
+- Some values stay in the CSS because a token holds one value: the middle term of the fluid sizes (`clamp(min, 1.5rem + 3.4vw, max)`; the tokens hold min and max), easing curves and durations, and the font fallback stacks (the tokens hold the first font). A new font family also needs its font files and `@font-face` rule.
