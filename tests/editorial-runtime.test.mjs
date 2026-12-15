@@ -230,6 +230,73 @@ test('a visual draft saves its media with the text and only the published revisi
   assert.equal((await website.fetch(company + publicPath + imageKey)).status, 404);
 });
 
+test('Authy reads only the published parts of its guide, with their pictures', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const website = workers.get('reader-a');
+  const guide = async (locale = 'da', init) => website.fetch(company + '/cms-content/authy-guide/' + locale + '.json', init);
+  const headers = jwt => ({ 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt) });
+  const api = async (action, entry, args, jwt) => {
+    const response = await workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+      method: 'POST', headers: headers(jwt), body: JSON.stringify({ document: { ...document, entry }, ...args }),
+    });
+    assert.equal(response.status, 200, action + ' ' + await response.clone().text());
+    return response.json();
+  };
+  const publish = async (entry, { version, revision }) => {
+    for (const action of ['approve', 'publish']) {
+      const args = { expectedVersion: version, revision };
+      const { confirmationToken } = await api(action, entry, args, publisher);
+      ({ version } = await api(action, entry, { ...args, confirmationToken, idempotencyKey: `${entry}-${action}` }, publisher));
+    }
+    return version;
+  };
+  const image = await readFile(new URL('../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
+  const upload = entry => workers.get('authoring').fetch(backoffice + `/api/cms/v1/media/${entry}/image`, {
+    method: 'POST', body: image, headers: { ...headers(editor), 'Content-Type': 'image/webp', 'Content-Length': String(image.length) },
+  });
+  const content = heading => ({
+    da: { kind: 'story', heading, body: 'En rolle følger med.' }, en: { kind: 'story', heading: 'Roles', body: 'A role goes with you.' },
+  });
+
+  const empty = await guide();
+  assert.equal(empty.status, 200);
+  assert.equal(empty.headers.get('Cache-Control'), 'no-store');
+  assert.equal(empty.headers.get('X-Robots-Tag'), 'noindex');
+  assert.deepEqual(await empty.json(), { version: 1, locale: 'da', parts: [] });
+
+  assert.equal((await upload('constructor')).status, 404);
+  const uploaded = await upload('authy-roles');
+  assert.equal(uploaded.status, 201);
+  const { key } = await uploaded.json();
+  const media = { image: { key, alt: { da: 'Sara er medarbejder', en: 'Sara is an employee' } } };
+  const draft = await api('draft', 'authy-roles', { expectedVersion: null, idempotencyKey: 'roles-draft', content: content('Roller'), media }, editor);
+  assert.deepEqual((await (await guide()).json()).parts, [], 'a draft stays private');
+  assert.equal((await website.fetch(company + '/cms-media/' + key)).status, 404);
+
+  // A part that is published without a picture is left out.
+  const bare = await api('draft', 'authy-hierarchy', { expectedVersion: null, idempotencyKey: 'bare-draft', content: content('Hierarki') }, editor);
+  await publish('authy-hierarchy', bare);
+  const version = await publish('authy-roles', draft);
+  const part = { id: 'roles', revision: draft.revision, heading: 'Roller', body: 'En rolle følger med.', image: { path: '/cms-media/' + key, alt: 'Sara er medarbejder' } };
+  assert.deepEqual((await (await guide()).json()).parts, [part]);
+  const [english] = (await (await guide('en')).json()).parts;
+  assert.deepEqual([english.heading, english.image.alt], ['Roles', 'Sara is an employee']);
+  assert.deepEqual(Buffer.from(await (await website.fetch(company + '/cms-media/' + key)).arrayBuffer()), image);
+
+  // A newer draft does not change what people see.
+  await api('draft', 'authy-roles', { expectedVersion: version, idempotencyKey: 'roles-newer', content: content('Nye roller') }, editor);
+  assert.deepEqual((await (await guide()).json()).parts, [part]);
+
+  assert.equal((await guide('da', { method: 'HEAD' })).status, 200);
+  assert.equal((await guide('da', { method: 'POST' })).status, 405);
+  assert.equal((await guide('de')).status, 404);
+  assert.equal((await guide('da', { headers: { 'X-Fixture-Mode': 'disabled' } })).status, 404);
+  const offline = await guide('da', { headers: { 'X-Fixture-Mode': 'offline' } });
+  assert.equal(offline.status, 503);
+  assert.deepEqual(await offline.json(), { error: { code: 'store_unavailable' } });
+});
+
 test('signed website CMS roles confirm exact revisions across the Worker API, MCP and public D1 readers', { timeout: 30000 }, async t => {
   const { workers, issueJwt, authy } = await startWorkers(t);
   const [editor, publisher, otherPublisher, salesOnly, otherClient, revokedEditor] = await Promise.all([

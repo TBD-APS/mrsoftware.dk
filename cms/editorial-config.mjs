@@ -1,7 +1,9 @@
+import { authyGuideEntries } from './authy-guide.mjs';
 import { editorialPages, homePageEntry } from './editorial-pages.mjs';
 
 export const editorialEntries = Object.freeze({
   'home-hero': 'hero', 'workslip-case': 'story',
+  ...Object.fromEntries(authyGuideEntries.map(entry => [entry, 'story'])),
   ...Object.fromEntries(Object.keys(editorialPages).map(entry => [entry, 'fields'])),
 });
 

@@ -899,3 +899,65 @@ test.describe('editor on the backoffice list', () => {
     await expect(picture).toContainText('The saved draft has its own picture.');
   });
 });
+
+test.describe('The guide in Authy', () => {
+  test.use({ editorInBackoffice: true });
+
+  test('A picture and its text are saved and published in Authy from the CMS page', async ({ page, cms }) => {
+    const document = { ...documentKey, entry: 'authy-roles' };
+    const status = page.locator('#cms-status');
+    const picture = page.getByRole('group', { name: '1 Picture' });
+    const publish = page.getByRole('button', { name: 'Publish in Authy' });
+    await page.goto(browserOrigin + '/backoffice/');
+    await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Authy', exact: true }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/?page=authy');
+    await expect(status).toHaveText('0 of 6 parts are published in Authy.');
+    await expect(page.getByRole('button', { name: 'Beskriv en større ændring' })).toBeHidden();
+    const card = page.locator('[data-section-card="authy/roles"]');
+    await expect(card).toContainText('Not in Authy yet');
+    await card.getByRole('link', { name: 'Roles' }).click();
+    await expect(status).toHaveText('Choose a picture and save the draft. Then you can publish it in Authy.');
+    await expect(page.getByRole('link', { name: 'See it in Authy' })).toHaveAttribute('href', 'https://authy.mrsoftware.dk/guide#roles');
+    await expect(page.locator('.cms-shot')).toBeHidden();
+
+    // The picture comes with a suggested description, so it can be saved at once.
+    const file = fileURLToPath(new URL('../../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
+    await picture.locator('input[type="file"]').setInputFiles(file);
+    await expect(picture).toContainText('New picture chosen');
+    await expect(picture.getByLabel('Describe the picture in Danish')).toHaveValue(/^Sara har rollen Medarbejder/);
+    await expect(page.locator('#cms-shot-image')).toHaveAttribute('src', /^\/api\/cms\/v1\/media\/authy-roles\/image\//);
+    await expect(page.locator('#cms-shot-image')).toBeVisible();
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(status).toHaveText('The draft is saved. People in Authy see it after you publish it.');
+    await expect(publish).toBeHidden();
+    const saved = await cms.read(document);
+    expect(saved.draft.content.da.heading).toBe('Roller');
+    expect(saved.publishedRevision).toBeNull();
+
+    // A publisher confirms what people will see. Cancel changes nothing.
+    cms.signInAsPublisher();
+    await page.reload();
+    await publish.click();
+    const dialog = page.getByRole('dialog', { name: 'Publish this part in Authy?' });
+    await expect(dialog.locator('img')).toHaveJSProperty('complete', true);
+    await expect(dialog).toContainText('Hver person har én rolle i organisationen.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect((await cms.read(document)).publishedRevision).toBeNull();
+
+    // The answer is lost after the change was made. The page shows what the CMS has.
+    cms.loseNextPublicationReceipt();
+    await publish.click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#cms-error')).toBeVisible();
+    await expect(status).toHaveText('People in Authy see this now.');
+    await expect(publish).toBeHidden();
+    expect((await cms.read(document)).publishedRevision).toBe(saved.draft.info.id);
+    await page.getByRole('link', { name: '← All parts of the Authy guide' }).click();
+    await expect(status).toHaveText('1 of 6 parts are published in Authy.');
+    await expect(card).toContainText('Published in Authy');
+    await expect(page.getByText('Changed', { exact: true })).toHaveCount(0);
+    await expect(card.locator('img')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});

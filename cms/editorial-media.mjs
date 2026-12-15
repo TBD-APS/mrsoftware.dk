@@ -1,9 +1,13 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
+import { authyGuideEntries } from './authy-guide.mjs';
 
 export const publicMediaPath = '/cms-media/';
 export const privateMediaPath = '/api/cms/v1/media/';
-export const mediaSlots = Object.freeze({ 'home-hero': ['image', 'video'], 'workslip-case': ['image'] });
-const assetKey = /^(home-hero|workslip-case)\/(image|video)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+export const mediaSlots = Object.freeze({
+  'home-hero': ['image', 'video'], 'workslip-case': ['image'],
+  ...Object.fromEntries(authyGuideEntries.map(entry => [entry, ['image']])),
+});
+const assetKey = /^([a-z-]+)\/(image|video)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const formats = new Map([
   ['image/jpeg', bytes => bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255],
   ['image/png', bytes => [137, 80, 78, 71, 13, 10, 26, 10].every((part, index) => bytes[index] === part)],
@@ -18,7 +22,7 @@ const labels = ['da', 'en'];
 export function mediaKeyParts(key) {
   if (typeof key !== 'string') return null;
   const match = assetKey.exec(key);
-  if (!match || !mediaSlots[match[1]].includes(match[2])) return null;
+  if (!match || !Object.hasOwn(mediaSlots, match[1]) || !mediaSlots[match[1]].includes(match[2])) return null;
   return { entry: match[1], kind: match[2] };
 }
 

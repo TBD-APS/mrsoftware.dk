@@ -1,4 +1,5 @@
 import { createCms } from '../vendor/boney/cms-v1/worker.js';
+import { authyGuidePath, serveAuthyGuide } from './authy-guide.mjs';
 import { createD1EditorialStore } from './d1-store.mjs';
 import { findEditorialRevision, mediaKeyParts, publicMediaPath, readEditorialMedia } from './editorial-media.mjs';
 import { applyEditorialFields, editorialRoute, homePageEntry } from './editorial-pages.mjs';
@@ -156,6 +157,10 @@ export function withStoredEditorialHome(next) {
     if (url.pathname.startsWith(publicMediaPath)) return publishedMedia(request, env, url, store);
     if (env.CMS_PUBLIC_ENABLED !== 'true') return next(request, env, context);
     const cms = { readPublic: (document, locale) => readStoredEditorialBlock(store, document, locale) };
+    const guideLocale = ['da', 'en'].find(locale => url.pathname === authyGuidePath + locale + '.json');
+    if (guideLocale && url.hostname === 'mrsoftware.dk') {
+      return serveAuthyGuide(request, guideLocale, (entry, locale) => cms.readPublic({ scope: editorialScope, entry }, locale), publicMediaPath);
+    }
     const choicesLocale = Object.keys(choicesPaths).find(locale => choicesPaths[locale] === url.pathname);
     if (choicesLocale && url.hostname === 'mrsoftware.dk' && ['GET', 'HEAD'].includes(request.method)) {
       return withEditorialChoices(next, { scope: editorialScope, entry: choicesEntry }, choicesLocale, cms)(request, env, context);
