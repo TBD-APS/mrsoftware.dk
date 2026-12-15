@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { catalogueVersion, context, fakeAuthy, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
+import { catalogueVersion, context, fakeAuthy, fixtureOwner, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
 const privateBackend = 'https://ca-platform-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
@@ -34,7 +34,7 @@ async function fixture(t, env = azureSettings, authy = fakeAuthy) {
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -62,8 +62,11 @@ test('the origin packages only CMS dependencies and serves no other page or othe
   assert.equal(anonymous.status, 303);
   assert.match(anonymous.headers.location, /^\/auth\/platform-cms\/sign-in\?/);
   assert.equal(await send(page, { headers: { Host: 'mrsoftware.dk', 'X-Forwarded-Host': 'cms.mrsoftware.dk', Cookie: cookie } }).then(r => r.status), 404);
-  assert.equal(await send('/backoffice/cms/live/', { headers: { Cookie: cookie } }).then(r => r.status), 404);
-  assert.equal(await send('/').then(r => r.status), 404);
+  for (const alias of ['/', '/backoffice/cms/live/']) {
+    const redirect = await send(alias);
+    assert.equal(redirect.status, 303);
+    assert.equal(redirect.headers.location, page);
+  }
   assert.equal(await send(page + 'assets/_astro/unrelated.js').then(r => r.status), 404);
   assert.equal(await send(page + 'assets/_astro/editor.js').then(r => r.status), 200);
   assert.match((await send(page + 'assets/_astro/editor.css')).data, /platform\/assets\/assets\/fonts\/geist\.woff2/);
@@ -151,4 +154,30 @@ test('the disabled Azure origin serves neither the editor nor its assets', async
 test('enabling the editor cannot forward data through the public gateway or a different origin', async t => {
   await assert.rejects(() => fixture(t, { ...azureSettings, PLATFORM_CMS_PRIVATE_BACKEND: 'https://api.mrsoftware.dk' }),
     /exact private CMS origin/);
+});
+
+test('the Azure pilot refuses a different verified Authy subject before loading any CMS data', async t => {
+  const { send, api } = await fixture(t, azureSettings, {
+    ...fakeAuthy,
+    validate: async () => ({ sub: '66666666-6666-4666-8666-666666666602' }),
+    redeem: async () => Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
+      refresh_token: 'r'.repeat(43), expires_in: 300 }),
+  });
+  const result = await send(page, { headers: { Cookie: cookie } });
+  assert.equal(result.status, 401);
+  assert.doesNotMatch(result.data, /Privat CMS/);
+  const apiResult = await send('/api/cms/platform/open', { method: 'POST', headers: {
+    Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
+  }, body: {} });
+  assert.equal(apiResult.status, 401);
+  assert.equal(api.calls.length, 0);
+
+  const authRoute = '/auth/platform-cms';
+  const start = await send(authRoute + '/sign-in');
+  const state = new URL(start.headers.location).searchParams.get('state');
+  const response = await send(authRoute + '/callback?' + new URLSearchParams({ code: 'fixture-code', state }),
+    { headers: { Cookie: start.headers['set-cookie'][0].split(';')[0] } });
+  assert.equal(response.status, 503);
+  assert.equal(response.headers['set-cookie'].length, 1);
+  assert.match(response.headers['set-cookie'][0], /^__Host-mr-platform-cms-login=;/);
 });

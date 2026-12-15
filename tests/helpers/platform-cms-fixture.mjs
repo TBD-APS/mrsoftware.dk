@@ -36,8 +36,9 @@ export function platformFixture() {
   } };
 }
 
+export const fixtureOwner = '66666666-6666-4666-8666-666666666601';
 export const fakeAuthy = {
   server: 'https://authy.mrsoftware.dk',
-  validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === authyClientId,
+  validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === authyClientId ? { sub: fixtureOwner } : null,
   active: async () => true,
 };
