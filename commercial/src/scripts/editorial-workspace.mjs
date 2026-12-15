@@ -552,7 +552,8 @@ function render({ scroll = false } = {}) {
   }
   const ready = pageEntries(page).length === page.entries.length;
   changeBrief.hidden = Boolean(page.publishes) || !available;
-  review.hidden ||= Boolean(page.publishes);
+  // It opens the draft that was saved last on the website. The guide is published on its own page.
+  review.hidden = Boolean(page.publishes) || !review.dataset.saved;
   for (const node of document.querySelectorAll('[data-page]')) node.hidden = Boolean(section) || node.dataset.page !== page.id;
   sectionView.hidden = !section || !ready;
   if (section && ready) renderSection(page, section);
@@ -666,8 +667,11 @@ form.addEventListener('submit', event => {
     }
     const stillEditing = section && current.page === page.id && current.section === section;
     if (stillEditing) renderSection(page, section);
-    review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
-    review.hidden = Boolean(page.publishes);
+    if (!page.publishes) {
+      review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
+      review.dataset.saved = 'true';
+      review.hidden = false;
+    }
     notice = pageEntries(page).some(isDirty)
       ? 'Draft saved. Newer changes are still unsaved.'
       : page.publishes ? null : 'Draft saved. Readers see the change after it is published.';

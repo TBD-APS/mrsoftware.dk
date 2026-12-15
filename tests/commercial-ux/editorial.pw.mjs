@@ -897,6 +897,19 @@ test.describe('editor on the backoffice list', () => {
     expect(draft.content).toEqual(original);
     expect(publishedRevision).toBeNull();
     await expect(picture).toContainText('The saved draft has its own picture.');
+
+    // The guide in Authy has its own button. The link to the saved draft is there again on the way back.
+    const review = page.getByRole('link', { name: 'Review and publish' });
+    await expect(review).toBeVisible();
+    const pages = page.getByRole('navigation', { name: 'Pages' });
+    await pages.getByRole('link', { name: 'Authy', exact: true }).click();
+    await page.locator('[data-section-card="authy/roles"]').getByRole('link', { name: 'Roles' }).click();
+    await expect(page.getByRole('heading', { name: 'Roles' })).toBeVisible();
+    await expect(review).toBeHidden();
+    await page.goBack();
+    await page.goBack();
+    await expect(review).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-hero');
+    await expect(review).toBeVisible();
   });
 });
 
