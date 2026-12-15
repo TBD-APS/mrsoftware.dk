@@ -199,7 +199,12 @@ test('with storage blocked, keep the selection in history and offer a copy for t
     await page.goto(app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk') + 'products/shippy/#supply-chain-offer');
     await page.locator('[data-build-card="pilot"] button').click();
     const jump = page.locator('.builder-jump a');
-    if (await jump.isVisible()) await jump.tap();
+    if (await jump.isVisible()) {
+      await jump.tap();
+      // The jump opens a new history entry, and the page saves the selection there a few milliseconds later.
+      await expect(page).toHaveURL(/#solution-summary$/);
+      await expect.poll(() => page.evaluate(() => history.state?.shippyItems)).toEqual(['pilot']);
+    }
     await page.reload();
     await expect(page.locator('[data-build-once]')).toHaveText('DKK 95,000');
     const copy = page.locator('[data-build-copy] textarea');
