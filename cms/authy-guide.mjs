@@ -69,7 +69,7 @@ export const authyGuideEntries = Object.freeze(authyGuideParts.map(({ entry }) =
 // The guide as a page of the CMS. `publishes` tells the editor that these parts have no
 // place on the website: they are published from the part itself and shown in Authy.
 export const authyGuidePage = Object.freeze({
-  id: 'authy', title: 'Authy', entries: authyGuideEntries, publishes: authyGuideUrl,
+  id: 'authy', title: 'Authy', entries: authyGuideEntries, publishes: true,
   sections: authyGuideParts.map(({ id, entry, title }) => ({
     id, title,
     items: [
