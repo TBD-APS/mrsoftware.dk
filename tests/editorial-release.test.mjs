@@ -23,6 +23,7 @@ const next = '22222222-2222-4222-8222-222222222222';
 const editorial = { name: 'EDITORIAL_CMS', type: 'd1', id: editorialId };
 const secret = { name: 'CMS_CONFIRMATION_KEY', type: 'secret_text' };
 const translationOrigin = 'https://translation.example.test';
+const picturesSecret = { name: 'CMS_FILEY_PRIVATE_JWK', type: 'secret_text' };
 const translationSecret = { name: 'CMS_TRANSLATION_TOKEN', type: 'secret_text' };
 const env = {
   GITHUB_ACTIONS: 'true', GITHUB_SHA: 'a'.repeat(40), APP_VERSION: '1.2.3', DASHBOARD_SNAPSHOT_DIR: '/synthetic/only', DASHBOARD_AUTHY_CLIENT_ID: '99999999-8888-4777-8666-555555555555',
@@ -37,7 +38,7 @@ const optIn = {
 const deployments = [{ id: 'previous', versions: [{ version_id: previous, percentage: 100 }] }];
 const salesTables = ['sales_catalog', 'sales_customers', 'sales_events', 'sales_enquiries', 'sales_enquiry_limits', 'sales_opportunities', 'sales_quotes', 'sales_quote_receipts', 'sales_shop_orders', 'sales_website_checks', 'sales_firecrawl_usage', 'sales_youtube_drafts', 'newsletter_campaigns', 'newsletter_subscribers', 'seo_search_metrics'];
 
-function provider({ peer = [editorial], signingSecret = secret, translation = false, oauth = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
+function provider({ peer = [editorial], signingSecret = secret, translation = false, pictures = false, oauth = false, database = { uuid: editorialId, name: 'mrsoftware-editorial' }, migrated = true } = {}) {
   return async (url, options) => {
     // Authy's public discovery; the Cloudflare token never travels there.
     if ([`${authy}/.well-known/openid-configuration`, `${authy}/.well-known/oauth-authorization-server`].includes(url)) {
@@ -59,7 +60,7 @@ function provider({ peer = [editorial], signingSecret = secret, translation = fa
       'workers/scripts/mrsoftware-commercial/settings': { bindings: [
         { name: 'DB', type: 'd1', id: salesId }, { name: 'DEMO_HOST', text: 'demos.mrsoftware.dk' },
         { name: 'BACKOFFICE_HOST', text: 'backoffice.mrsoftware.dk' }, ...(signingSecret ? [signingSecret] : []),
-        ...(translation ? [translationSecret] : []),
+        ...(translation ? [translationSecret] : []), ...(pictures ? [picturesSecret] : []),
       ] },
     };
     if (endpoint.endsWith('/query')) {
@@ -93,7 +94,7 @@ test('unconfigured releases explicitly turn CMS off while keeping the existing d
 });
 
 test('the owner workflows carry the shared D1 input and only their own CMS settings', async () => {
-  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_MCP_AUTHY_CLIENT_ID', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_ARGOS_QUEUE_ENABLED', 'CMS_ARGOS_CLIENT_ID', 'CMS_TRANSLATION_ORIGIN', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
+  const privateVariables = ['CMS_BACKOFFICE_ENABLED', 'CMS_MCP_AUTHY_CLIENT_ID', 'CMS_AUTHORING_ENABLED', 'CMS_PUBLISH_ENABLED', 'CMS_ARGOS_QUEUE_ENABLED', 'CMS_ARGOS_CLIENT_ID', 'CMS_TRANSLATION_ORIGIN', 'CMS_FILEY_MACHINE_CLIENT_ID', 'CMS_FILEY_AUDIENCE', 'CMS_FILEY_CONNECTION_ID', 'CMS_EDITOR_SUBJECTS', 'CMS_PUBLISHER_SUBJECTS'];
   for (const [file, variables] of [
     ['deploy.yml', ['CMS_PUBLIC_ENABLED']],
     ['deploy-commercial.yml', privateVariables],
@@ -105,7 +106,7 @@ test('the owner workflows carry the shared D1 input and only their own CMS setti
       return name;
     });
     assert.deepEqual(cms, ['EDITORIAL_CMS_D1_DATABASE_ID', 'EDITORIAL_CMS_MEDIA_BUCKET', ...variables]);
-    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN|CMS_ARGOS_CLIENT_SECRET/);
+    assert.doesNotMatch(workflow, /CMS_CONFIRMATION_KEY|CMS_TRANSLATION_TOKEN|CMS_ARGOS_CLIENT_SECRET|CMS_FILEY_PRIVATE_JWK/);
   }
 });
 
@@ -210,6 +211,30 @@ test('editorial media is staged on the public Worker before Backoffice enables u
   assert.deepEqual((await configure.private(settings, provider({ peer: served }))).r2_buckets, [expected]);
   await assert.rejects(configure.public({ ...settings, EDITORIAL_CMS_MEDIA_BUCKET: 'mrsoftware-youtube-media' }, provider()), /dedicated/);
   await assert.rejects(configure.public(optIn, provider({ peer: [editorial, liveMedia] })), /keep the approved editorial media bucket/);
+});
+
+test('only Backoffice receives the Filey connection, complete and with its key already in place', async () => {
+  const connection = { CMS_FILEY_MACHINE_CLIENT_ID: 'mc_backoffice_pictures', CMS_FILEY_AUDIENCE: '77777777-7777-4777-8777-777777777777', CMS_FILEY_CONNECTION_ID: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' };
+  const settings = { ...optIn, EDITORIAL_CMS_MEDIA_BUCKET: 'mrsoftware-editorial-media', ...connection };
+  Object.defineProperty(settings, 'CMS_FILEY_PRIVATE_JWK', { get() { assert.fail('The release checks that the key is there, never its value'); } });
+  const liveMedia = { name: 'EDITORIAL_CMS_MEDIA', type: 'r2_bucket', bucket_name: settings.EDITORIAL_CMS_MEDIA_BUCKET };
+  const peer = [editorial, liveMedia, { name: 'CMS_PUBLIC_ENABLED', type: 'plain_text', text: 'true' }];
+  assert.ok(!Object.keys((await configure.public(settings, provider({ peer }))).vars).some(name => name.startsWith('CMS_FILEY')));
+  const backoffice = await configure.private(settings, provider({ peer, pictures: true }));
+  for (const [name, value] of Object.entries(connection)) assert.equal(backoffice.vars[name], value);
+  assert.equal(backoffice.vars.CMS_FILEY_PRIVATE_JWK, undefined);
+  assert.deepEqual(backoffice.secrets.required, ['CMS_CONFIRMATION_KEY', 'CMS_FILEY_PRIVATE_JWK']);
+  const bindings = [...Object.entries(environmentVars(backoffice)).map(([name, text]) => ({ name, type: 'plain_text', text })), editorial, liveMedia, secret];
+  assert.doesNotThrow(() => verifyEditorialUpload(backoffice, { resources: { bindings: [...bindings, picturesSecret] } }));
+  assert.throws(() => verifyEditorialUpload(backoffice, { resources: { bindings } }), /CMS_FILEY_PRIVATE_JWK secret binding/);
+  await assert.rejects(configure.private(settings, provider({ peer })), /already have the CMS_FILEY_PRIVATE_JWK secret binding/);
+  for (const name of Object.keys(connection)) {
+    for (const value of ['', 'not-an-id']) {
+      const partial = { ...optIn, EDITORIAL_CMS_MEDIA_BUCKET: settings.EDITORIAL_CMS_MEDIA_BUCKET, ...connection, [name]: value };
+      await assert.rejects(configure.private(partial, provider({ peer, pictures: true })), /must all name the approved Filey connection/);
+    }
+  }
+  await assert.rejects(configure.private({ ...optIn, ...connection }, provider({ pictures: true })), /require CMS authoring and the editorial media bucket/);
 });
 
 test('CMS release preflight requires a dedicated migrated D1 and rejects conflicting serving bindings', async () => {

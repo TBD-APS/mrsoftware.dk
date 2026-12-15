@@ -5,6 +5,7 @@ import { CmsError } from '../vendor/boney/cms-v1/worker.js';
 import { canQueueEditorial, canTranslateEditorial, editorialOperations, editorialPermissions } from './editorial-operations.mjs';
 import { editorialMcpClientId, editorialMcpClientSetting, editorialMcpMetadataPath, editorialMcpPath, handleEditorialMcp } from './editorial-mcp.mjs';
 import { liveFramePath, livePreviewPath, liveStylePrefix, liveTemplatePrefix, serveEditorialFrame } from './editorial-live-preview.mjs';
+import { canAskForPictures, picturePreviewPath, showPicture } from './filey-pictures.mjs';
 import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './editorial-media.mjs';
 
 const apiPrefix = '/api/cms/v1/';
@@ -23,6 +24,7 @@ const statuses = new Map([
   ['confirmation_unavailable', 503],
   ['translation_rate_limited', 429], ['translation_unavailable', 503], ['invalid_translation', 422],
   ['brief_limit_reached', 409],
+  ['pictures_not_connected', 503], ['pictures_unavailable', 503], ['picture_not_found', 404],
   ['media_unavailable', 503], ['media_unsupported', 415], ['media_too_large', 413],
 ]);
 
@@ -163,6 +165,12 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
         if (extra !== undefined) return refuse('unknown_operation', 404);
         return respond(await uploadEditorialMedia(env.EDITORIAL_CMS_MEDIA, request, entry, kind), 201);
       }
+      const preview = picturePreviewPath.exec(url.pathname);
+      if (preview) {
+        if (request.method !== 'GET') return refuse('method_not_allowed', 405, { Allow: 'GET' });
+        if (!canAskForPictures(env, permissions)) return refuse('forbidden', 403);
+        return await showPicture(env, preview[1]);
+      }
       if (request.method !== 'POST') return refuse('method_not_allowed', 405, { Allow: 'POST' });
       if (!isMcp && request.headers.get('X-Requested-With') !== 'MRSoftware') return refuse('forbidden', 403);
       if (request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return refuse('invalid_request', 415);
@@ -171,7 +179,7 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
       const { clientId } = oauth ?? identitySettings(env);
       const call = editorialOperations(env, { origin: siteOrigin, issuer: authyIssuer, audience: clientId, subject: actor.sub, permissions });
       if (isMcp) return await handleEditorialMcp(input, call, request.headers.get('MCP-Protocol-Version'), respond,
-        { canTranslate: canTranslateEditorial(env, permissions), canQueue: canQueueEditorial(env, permissions) });
+        { canTranslate: canTranslateEditorial(env, permissions), canQueue: canQueueEditorial(env, permissions), canAskForPictures: canAskForPictures(env, permissions) });
       return respond(await call('api', url.pathname.slice(apiPrefix.length), input));
     } catch (error) {
       if (error instanceof HttpError) return refuse('invalid_request', error.status);

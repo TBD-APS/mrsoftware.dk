@@ -16,6 +16,7 @@ import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
 import { editorialPermissions } from '../../cms/editorial-operations.mjs';
+import { canAskForPictures } from '../../cms/filey-pictures.mjs';
 
 const productionAuthy = authyAdapter();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -230,6 +231,7 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
               authoring: env.CMS_AUTHORING_ENABLED === 'true',
               publishing: env.CMS_PUBLISH_ENABLED === 'true',
               media: Boolean(env.EDITORIAL_CMS_MEDIA),
+              pictures: canAskForPictures(env, editorialPermissions(env, actor.sub)),
               permissions: editorialPermissions(env, actor.sub),
             },
           });

@@ -49,7 +49,7 @@ async function bundle(source) {
   return outputFiles[0].text;
 }
 
-export async function startEditorialRuntime(t, { translator, queueTransport, homeCatalogue } = {}) {
+export async function startEditorialRuntime(t, { translator, queueTransport, homeCatalogue, pictures } = {}) {
   const [publicScript, privateScript, { privateKey, publicKey }] = await Promise.all([
     bundle(`
       import app from './worker.mjs';
@@ -98,6 +98,9 @@ export async function startEditorialRuntime(t, { translator, queueTransport, hom
             'mcp-oauth-invalid': { CMS_MCP_AUTHY_CLIENT_ID: '${editorialClientId}' },
             'draft-off': { CMS_AUTHORING_ENABLED: undefined },
             'translation-off': { CMS_TRANSLATION_TOKEN: undefined },
+            'filey-off': { CMS_FILEY_MACHINE_CLIENT_ID: undefined, CMS_FILEY_AUDIENCE: undefined, CMS_FILEY_CONNECTION_ID: undefined },
+            'filey-partial': { CMS_FILEY_CONNECTION_ID: undefined },
+            'media-off': { EDITORIAL_CMS_MEDIA: undefined },
             'publish-off': { CMS_PUBLISH_ENABLED: undefined },
             'role-removed': { CMS_PUBLISHER_SUBJECTS: '${subjects['other-publisher']}' },
             offline: { EDITORIAL_CMS: undefined },
@@ -136,6 +139,7 @@ export async function startEditorialRuntime(t, { translator, queueTransport, hom
     CMS_EDITOR_SUBJECTS: subjects['site-editor'],
     CMS_PUBLISHER_SUBJECTS: `${subjects['site-publisher']},${subjects['other-publisher'].toUpperCase()}`, CMS_CONFIRMATION_KEY: '01'.repeat(32),
     CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
+    ...pictures?.settings,
     ...(homeCatalogue && { CMS_FIXTURE_HOME_CATALOGUE: JSON.stringify(homeCatalogue) }),
   };
   const base = { modules: true, d1Databases: { EDITORIAL_CMS: 'synthetic-editorial-only' },
@@ -155,6 +159,7 @@ export async function startEditorialRuntime(t, { translator, queueTransport, hom
           assert.equal(request.headers.get('Authorization'), `Bearer ${translationToken}`);
           return translator(request);
         }
+        if (pictures && /^https:\/\/(authy\.mrsoftware\.dk\/token$|filey\.mrsoftware\.dk\/)/.test(request.url)) return pictures.transport(request);
         if (authyState.offline) return new Response('Authy is unavailable', { status: 503 });
         if (request.url === `${authy}/.well-known/jwks.json`) return Response.json({ keys: [jwk] });
         assert.equal(request.url, `${authy}/introspect`);

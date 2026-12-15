@@ -3,6 +3,7 @@ import { el } from './sales/dom.mjs';
 import { inlineField, inlineInput } from './inline-field.mjs';
 import { bindRichTextShortcut, richTextDialog } from './editorial-rich-text.mjs';
 import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { pictureChat } from './editorial-picture-chat.mjs';
 import { authyGuideUrl } from '../../../cms/authy-guide.mjs';
 import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
@@ -50,6 +51,7 @@ const loads = new Map();
 let canEdit = false;
 let canUpload = false;
 let canPublish = false;
+let canAskForPictures = false;
 let available = false;
 let busy = false;
 // A part opened while another load or save runs loads once that one ends.
@@ -62,7 +64,7 @@ let focused = null;
 let hovered = null;
 const canHover = matchMedia('(hover: hover)').matches;
 
-const cms = (operation, body) => apiJson('/api/cms/v1/' + operation, { method: 'POST', body });
+const cms = (operation, body, options) => apiJson('/api/cms/v1/' + operation, { ...options, method: 'POST', body });
 const mediaUrl = key => '/api/cms/v1/media/' + key;
 const openPage = () => config.pages.find(item => item.id === current.page);
 // The parts of these pages are not on the website. They are published here, one by one.
@@ -267,7 +269,10 @@ function updateStates() {
 // The drawing people see in Authy, or the new one that is chosen but not saved yet.
 function showPicture(record) {
   const key = (record.mediaChanges.image?.value ?? record.media.image)?.key;
-  shot.hidden = !key;
+  shot.hidden = false;
+  shot.classList.toggle('is-empty', !key);
+  shotImage.hidden = !key;
+  shotCaption.textContent = key ? 'How the picture looks in Authy.' : 'The picture shows here when you have chosen one.';
   if (key && shotImage.getAttribute('src') !== mediaUrl(key)) shotImage.src = mediaUrl(key);
 }
 
@@ -461,29 +466,41 @@ function mediaField(record, item) {
     });
     return el('label', { className: 'field' }, el('span', {}, `Describe the picture in ${name}`), input);
   }));
+  const choose = (name, key) => {
+    notice = null;
+    record.mediaChanges[kind] = { name, value: kind === 'image' ? { key, alt: suggestedAlt(record.entry) } : { key } };
+    // A save that ended in the meantime has drawn the part again.
+    if (!describe.isConnected && current.section?.items.includes(item)) renderSection(openPage(), current.section);
+    for (const alt of altFields.querySelectorAll('input')) alt.value = record.mediaChanges[kind].value.alt?.[alt.lang] ?? '';
+    sync();
+    updateStates();
+  };
   parts.push(describe);
   if (canUpload) {
+    const chat = kind === 'image' && canAskForPictures && pictureChat({
+      find: wish => cms('pictures', { document: record.document, wish }, { timeoutMs: 45_000 }),
+      copy: picture => cms('picture-copy', { document: record.document, picture }, { timeoutMs: 60_000 }),
+      onChosen: ({ name, key }) => choose(name, key),
+    });
+    if (chat) parts.push(chat.element);
+    else if (kind === 'image') parts.push(el('p', { className: 'field-help' }, 'You can ask for approved pictures here when Filey is connected to the CMS.'));
     const input = el('input', { type: 'file', accept: mediaTypes[kind].join(','), hidden: true });
-    const choose = el('button', { type: 'button', className: 'button secondary' }, kind === 'image' ? 'Choose a new picture' : 'Choose a new film');
-    choose.addEventListener('click', () => { if (!busy) input.click(); });
+    const upload = el('button', { type: 'button', className: 'button secondary' }, chat ? 'Upload a picture instead' : kind === 'image' ? 'Choose a new picture' : 'Choose a new film');
+    upload.addEventListener('click', () => { if (!busy) input.click(); });
     input.addEventListener('change', async () => {
       const [file] = input.files;
       input.value = '';
       if (!file || busy) return;
-      choose.disabled = true;
-      choose.setAttribute('aria-busy', 'true');
+      upload.disabled = true;
+      upload.setAttribute('aria-busy', 'true');
       errorBox.hidden = true;
       try {
-        const key = await uploadMedia(record.entry, kind, file);
-        notice = null;
-        record.mediaChanges[kind] = { name: file.name, value: kind === 'image' ? { key, alt: suggestedAlt(record.entry) } : { key } };
-        for (const alt of altFields.querySelectorAll('input')) alt.value = record.mediaChanges[kind].value.alt?.[alt.lang] ?? '';
-        sync();
-        updateStates();
+        choose(file.name, await uploadMedia(record.entry, kind, file));
+        if (chat) chat.forget();
       } catch (error) { showError(error); }
-      finally { choose.disabled = false; choose.removeAttribute('aria-busy'); }
+      finally { upload.disabled = false; upload.removeAttribute('aria-busy'); }
     });
-    parts.push(el('div', { className: 'cms-media-actions' }, choose, input), altFields);
+    parts.push(el('div', { className: 'cms-media-actions' }, upload, input), altFields);
   } else {
     parts.push(el('p', { className: 'field-help' }, canEdit ? 'Changing pictures is not set up yet. Live preview shows when it is.' : 'You can look at this part, but not change it.'));
   }
@@ -502,7 +519,9 @@ function renderSection(page, section) {
   live.href = page.publishes ? authyGuideUrl + '#' + encodeURIComponent(section.id)
     : '/backoffice/cms/live/?entry=' + encodeURIComponent((draftItem ?? section.items[0]).entry);
   live.textContent = page.publishes ? 'See it in Authy' : 'See it on the page';
-  shotCaption.textContent = page.publishes ? 'How the picture looks in Authy.' : websiteCaption;
+  shotCaption.textContent = websiteCaption;
+  shot.classList.remove('is-empty');
+  shotImage.hidden = false;
   const card = page.publishes ? null : document.querySelector(`[data-section-card="${page.id}/${section.id}"] img`);
   shot.hidden = !card;
   if (page.publishes) {
@@ -736,6 +755,7 @@ await run(async () => {
   canEdit = editorial.authoring && editorial.permissions.includes('edit');
   showChangeBriefs(canEdit);
   canUpload = canEdit && editorial.media === true;
+  canAskForPictures = canUpload && editorial.pictures === true;
   canPublish = editorial.publishing && editorial.permissions.includes('publish');
   save.hidden = !canEdit;
   available = true;

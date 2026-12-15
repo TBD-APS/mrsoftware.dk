@@ -9,6 +9,7 @@ import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
 import { editorialFieldFormat, hasEditorialFormatting, validEditorialFormatting } from './editorial-formatting.mjs';
 import { editorialChangeBriefs } from './editorial-change-briefs.mjs';
+import { canAskForPictures, copyPicture, findPictures, wishLimit } from './filey-pictures.mjs';
 import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
 import { acceptLocaleDraftReply, dispatchLocaleDrafts, localeDraftOverview, localeQueueHasWork, prepareLocaleDrafts, validatedTargetLocales } from './editorial-locale-drafts.mjs';
@@ -20,6 +21,12 @@ export const operations = new Map([
   ['translation-start', { permission: 'edit', schema: 'translate', queue: true, description: 'Queue an Argos suggestion for the exact document version and client-generated job ID.' }],
   ['translation-status', { permission: 'edit', readOnly: true, queue: true, description: 'Read your queued translation’s status without changing the draft.' }],
   ['translation-collect', { permission: 'edit', queue: true, description: 'Advance pending queue processing and return your suggestion, without editing the draft or publishing.' }],
+  ['pictures', { permission: 'edit', readOnly: true, pictures: true,
+    input: { required: ['document', 'wish'], properties: { wish: { type: 'string', maxLength: wishLimit } } },
+    description: 'Find pictures a person has approved in Filey for this entry. Send what the person asked for, in Danish or English. match says whether the pictures fit the wish, fit the entry, or are the newest because nothing else was found. It cannot draw a new picture.' }],
+  ['picture-copy', { permission: 'edit', pictures: true,
+    input: { required: ['document', 'picture'], properties: { picture: { type: 'string', pattern: '^[A-Za-z0-9_-]{1,64}$' } } },
+    description: 'Copy one picture the person chose from cms_v1_pictures into the CMS and get its media key. Nothing on the website changes. Send the key in a draft as media.image with a Danish and an English description.' }],
   ['draft', { permission: 'edit', schema: 'draft', description: 'Save localized content as an immutable draft. For a fields entry, send the complete list of text overrides per language. When Argos is enabled, translationLocales selects the additional drafts generated from the Danish text.' }],
   ['approve', { permission: 'publish', schema: 'revisionChange', description: 'Approve the exact current draft revision.' }],
   ['publish', { permission: 'publish', schema: 'revisionChange', description: 'Activate the exact approved revision.' }],
@@ -202,6 +209,14 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
       if (action === 'translation-collect') return jobs.collect(args.jobId);
       return jobs.submit({ ...args, ...prepared });
     }
+    if (operation.pictures) {
+      if (!canAskForPictures(env, permissions)) throw new CmsError(env.CMS_AUTHORING_ENABLED === 'true' ? 'pictures_not_connected' : 'feature_disabled');
+      const { document, ...args } = input;
+      const [name] = operation.input.required.filter(key => key !== 'document');
+      if (Object.keys(args).length !== 1 || typeof args[name] !== 'string') throw new CmsError('invalid_request');
+      await cms.callApi('read', { document }, grant);
+      return action === 'pictures' ? findPictures(env, document.entry, args.wish) : copyPicture(env, document.entry, args.picture);
+    }
     if (action === 'translate') {
       if (!canTranslateEditorial(env, permissions)) throw new CmsError('feature_disabled');
       return suggestTranslation(env, store, cms, grant, input);
@@ -241,13 +256,14 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     }
 
     const { confirmationToken, idempotencyKey, ...args } = input;
-    const { translationLocales, ...draftArgs } = args;
+    const { translationLocales, media, ...draftArgs } = args;
+    const changes = action === 'draft' && media !== undefined ? await validateDraftMedia(env.EDITORIAL_CMS_MEDIA, args.document?.entry, media) : undefined;
     const targets = action === 'draft' ? validateTargets(args.document?.entry, translationLocales) : undefined;
     const forwarded = action === 'draft' ? draftArgs : args;
     const intent = { transport, action, args };
     if (Object.hasOwn(input, 'confirmationToken')) {
       await confirmation.verify(intent, confirmationToken);
-      return call(engine(store, idempotencyKey, undefined, targets), { ...forwarded, idempotencyKey });
+      return call(engine(store, idempotencyKey, changes, targets), { ...forwarded, idempotencyKey });
     }
 
     // Run the same business transition against a request-local snapshot to inspect it.
@@ -258,7 +274,7 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     const inspection = engine({
       async read(document) { before = await store.read(document); return before; },
       async compareExchange(_document, _version, next) { after = next; return true; },
-    }, key, undefined, targets);
+    }, key, changes, targets);
     const result = await call(inspection, { ...forwarded, idempotencyKey: key });
     if (!after) return { recorded: result };
     const published = findEditorialRevision(before, before?.published);
