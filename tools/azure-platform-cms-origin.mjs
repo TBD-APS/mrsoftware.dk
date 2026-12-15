@@ -42,7 +42,10 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   // The same adapter is used for callback, refresh, and every editor/API request.
   // Active token and bound-installation checks still happen in the CMS gateway.
   const ownerAuthy = {
-    ...authy,
+    get server() { return authy.server; },
+    active(...args) { return authy.active(...args); },
+    redeem(...args) { return authy.redeem(...args); },
+    verify(...args) { return authy.verify(...args); },
     async validate(token, authSettings) {
       const identity = await authy.validate(token, authSettings);
       return identity?.sub === ownerSubject ? identity : null;
