@@ -3,6 +3,7 @@ import { el } from './sales/dom.mjs';
 import { inlineField, inlineInput } from './inline-field.mjs';
 import { bindRichTextShortcut, richTextDialog } from './editorial-rich-text.mjs';
 import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { authyGuideUrl } from '../../../cms/authy-guide.mjs';
 import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
 import { prepareEditorialAction } from './editorial-publication.mjs';
 
@@ -498,7 +499,7 @@ function renderSection(page, section) {
     const record = entries.get(item.entry);
     return record?.draft && record.draft !== record.published && itemChanges(item).changed;
   });
-  live.href = page.publishes ? page.publishes + '#' + section.id
+  live.href = page.publishes ? authyGuideUrl + '#' + encodeURIComponent(section.id)
     : '/backoffice/cms/live/?entry=' + encodeURIComponent((draftItem ?? section.items[0]).entry);
   live.textContent = page.publishes ? 'See it in Authy' : 'See it on the page';
   shotCaption.textContent = page.publishes ? 'How the picture looks in Authy.' : websiteCaption;
