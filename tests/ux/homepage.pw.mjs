@@ -384,7 +384,7 @@ test('Contact shows company details without an external map', async ({ page, con
 test('Images load and reduced motion disables smooth scrolling', async ({ page, context }) => {
   const app = await startSite();
   try {
-    await prepareContext(context, app.base);
+    await prepareContext(context, app.base, { smoothScroll: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
 
@@ -540,6 +540,9 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
       await page.getByRole('button', { name: 'Open menu' }).click();
       const subLinks = page.locator('#main-nav .nav-sub a');
       await expect(subLinks).toHaveCount(12);
+      // Measure once the menu stands still: while its links slide in, Chrome can report 44px as 43.99997px.
+      await page.locator('#main-nav').evaluate(nav =>
+        Promise.allSettled(nav.getAnimations({ subtree: true }).map(animation => animation.finished)));
       for (const link of await subLinks.all()) {
         await expect(link).toBeVisible();
         expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
