@@ -20,13 +20,30 @@ export async function auditPages(baselineRoot) {
   return [...establishedPages, '/da/'];
 }
 
+const isCloudflareChallenge = url => {
+  try { return new URL(url).pathname.startsWith('/cdn-cgi/challenge-platform/'); } catch { return false; }
+};
+
+// Cloudflare adds its bot check to every live page, and that script uses deprecated browser features.
+// The site cannot change it, so it does not count. Deprecated code from any other source still does.
+function bestPracticesScore(result) {
+  const { score, auditRefs = [] } = result.categories['best-practices'];
+  const items = result.audits?.deprecations?.details?.items ?? [];
+  if (result.audits?.deprecations?.score !== 0 || !items.length || !items.every(item => isCloudflareChallenge(item.source?.url))) return score;
+  const counted = auditRefs.filter(({ id, weight }) => id !== 'deprecations' && weight > 0 && typeof result.audits[id]?.score === 'number');
+  const weight = counted.reduce((sum, ref) => sum + ref.weight, 0);
+  if (!weight) return score;
+  // Two decimals and rounded down, so a failed audit can never round up to a full score.
+  return Math.floor(counted.reduce((sum, ref) => sum + ref.weight * result.audits[ref.id].score, 0) / weight * 100) / 100;
+}
+
 function evidence(value, depth = 0, found = { nodes: [], sources: [] }) {
   if (!value || typeof value !== 'object' || depth > 6) return found;
   if (value.type === 'node' && typeof value.selector === 'string') found.nodes.push(value.selector);
   if (value.type === 'source-location' && typeof value.url === 'string') {
     try {
       const url = new URL(value.url);
-      const component = url.pathname.startsWith('/cdn-cgi/challenge-platform/') ? 'cloudflare-challenge'
+      const component = isCloudflareChallenge(url) ? 'cloudflare-challenge'
         : url.pathname.startsWith('/.webmcp/') ? 'webmcp' : undefined;
       if (['https:', 'http:'].includes(url.protocol)) found.sources.push({ host: url.hostname, file: path.posix.basename(url.pathname), line: value.line,
         ...(component ? { component } : {}) });
@@ -41,7 +58,7 @@ export function summarize(result) {
   const scores = Object.fromEntries(Object.keys(budgets).map(category => {
     const score = result.categories?.[category]?.score;
     if (typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 1) throw new Error(`Missing or invalid Lighthouse category: ${category}`);
-    return [category, score];
+    return [category, category === 'best-practices' ? bestPracticesScore(result) : score];
   }));
   return {
     lighthouseVersion: result.lighthouseVersion,
