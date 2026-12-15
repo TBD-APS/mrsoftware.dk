@@ -79,8 +79,7 @@ const test = base.extend({
       };
       let viewer = editor;
       let loseReceipt = false;
-      let beforeBrowserDraft;
-      let beforeBrowserBrief;
+      const beforeNext = new Map();
       const publishRequests = [];
       await context.route('**/*', async route => {
         const request = route.request();
@@ -88,14 +87,9 @@ const test = base.extend({
         if (url.origin !== browserOrigin) return route.abort();
         const method = request.method();
         const body = request.postDataBuffer() ?? undefined;
-        if (method === 'POST' && url.pathname === '/api/cms/v1/draft' && beforeBrowserDraft) {
-          const before = beforeBrowserDraft;
-          beforeBrowserDraft = undefined;
-          await before();
-        }
-        if (method === 'POST' && url.pathname === '/api/cms/v1/change-brief' && beforeBrowserBrief) {
-          const before = beforeBrowserBrief;
-          beforeBrowserBrief = undefined;
+        const before = method === 'POST' && beforeNext.get(url.pathname);
+        if (before) {
+          beforeNext.delete(url.pathname);
           await before();
         }
         const browserHeaders = await request.allHeaders();
@@ -126,8 +120,9 @@ const test = base.extend({
       await use({
         ...app, editor, publisher, filey: pictures?.state, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
-        beforeNextBrowserDraft(callback) { beforeBrowserDraft = callback; },
-        beforeNextBrowserBrief(callback) { beforeBrowserBrief = callback; },
+        beforeNextBrowserDraft(callback) { beforeNext.set('/api/cms/v1/draft', callback); },
+        beforeNextBrowserBrief(callback) { beforeNext.set('/api/cms/v1/change-brief', callback); },
+        beforeNextBrowserPictures(callback) { beforeNext.set('/api/cms/v1/pictures', callback); },
         loseNextPublicationReceipt() { loseReceipt = true; },
         failNextTranslation() { translationUnavailable = true; },
       });
@@ -1046,10 +1041,17 @@ test.describe('Pictures from Filey', () => {
     await expect(pictures.last().getByRole('button')).toBeFocused();
 
     // Nothing is called this, so the answer says so and shows what fits the part.
+    // What the person writes while Filey answers stays in the field.
+    let answer;
+    const answered = new Promise(resolve => { answer = resolve; });
+    cms.beforeNextBrowserPictures(() => answered);
     await wish.fill('a picture of a cat');
     await ask.click();
+    await wish.fill('the next question');
+    answer();
     await expect(log).toContainText('I found no approved picture for “cat”. These approved pictures fit this part.');
     await expect(pictures).toHaveCount(2);
+    await expect(wish).toHaveValue('the next question');
 
     // A person withdrew the picture in Filey while it was shown here.
     const withdrawn = cms.filey.pictures.splice(0, 1);

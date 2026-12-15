@@ -109,7 +109,7 @@ async function readFiley(env, path, timeout) {
 // Only what the editor shows, and only when it has the agreed shape.
 function checkedPicture(item) {
   const positive = value => Number.isSafeInteger(value) && value > 0;
-  if (!pictureId.test(item?.id) || typeof item.name !== 'string' || item.name.length > 300 || !webFormats.includes(item.contentType) ||
+  if (typeof item?.id !== 'string' || !pictureId.test(item.id) || typeof item.name !== 'string' || item.name.length > 300 || !webFormats.includes(item.contentType) ||
       !positive(item.bytes) || Number.isNaN(Date.parse(item.approvedAt))) throw new CmsError('pictures_unavailable');
   return {
     id: item.id, name: item.name, contentType: item.contentType, bytes: item.bytes,

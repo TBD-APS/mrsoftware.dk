@@ -106,7 +106,8 @@ export function pictureChat({ find, copy, onChosen }) {
   }
 
   function send() {
-    const wish = input.value.replace(/\s+/gu, ' ').trim();
+    const asked = input.value;
+    const wish = asked.replace(/\s+/gu, ' ').trim();
     if (working) return;
     if (!wish) { input.focus(); return; }
     // Only the newest answer keeps its pictures, so the next question stays close.
@@ -117,7 +118,8 @@ export function pictureChat({ find, copy, onChosen }) {
     void work(ask, message, async () => {
       const answer = await find(wish);
       message.textContent = pictureAnswer(answer);
-      input.value = '';
+      // The person may have started on the next question while Filey answered.
+      if (input.value === asked) input.value = '';
       if (!answer.items.length) return;
       const list = el('ul', { className: 'cms-chat-pictures' }, ...answer.items.slice(0, firstShown).map(card));
       const rest = answer.items.slice(firstShown);

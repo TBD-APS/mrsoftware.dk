@@ -136,6 +136,9 @@ test('a picture that is withdrawn, changed or unreachable is not stored', { time
   filey.state.pictures[0].item.contentType = 'image/svg+xml';
   assert.equal(await api('picture-copy', { picture }, 415), 'media_unsupported');
   assert.equal(await api('pictures', { wish: 'roller' }, 503), 'pictures_unavailable');
+  filey.state.pictures[0].item.contentType = 'image/webp';
+  delete filey.state.pictures[0].item.id;
+  assert.equal(await api('pictures', { wish: 'roller' }, 503), 'pictures_unavailable');
   filey.state.pictures.splice(0);
   assert.equal(await api('picture-copy', { picture }, 404), 'picture_not_found');
   assert.deepEqual((({ match, total, items }) => ({ match, total, items }))(await api('pictures', { wish: 'roller' })), { match: 'newest', total: 0, items: [] });
