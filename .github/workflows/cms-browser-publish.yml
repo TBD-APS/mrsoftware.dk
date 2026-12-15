@@ -1,6 +1,10 @@
 name: Publish the Azure Platform CMS browser image
 
 on:
+  workflow_run:
+    workflows: [Build Azure Platform CMS browser image]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_run:
@@ -20,13 +24,20 @@ concurrency:
 jobs:
   publish:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.repository == 'TBD-APS/mrsoftware.dk' &&
+      github.repository == 'TBD-APS/mrsoftware.dk' &&
       github.repository_id == '1367464772' && github.repository_owner_id == '286907234' &&
-      github.ref == 'refs/heads/main' && github.actor_id == '31623093' &&
-      github.triggering_actor == 'rasm105k' && github.run_attempt == 1
+      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' &&
+        github.triggering_actor == 'rasm105k') ||
+       (github.event_name == 'workflow_run' && vars.CMS_BROWSER_AUTOMATIC_ENABLED == 'true' &&
+        github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.repository.id == 1367464772 &&
+        github.event.workflow_run.head_repository.id == 1367464772 &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-latest
-    timeout-minutes: 18
-    environment: cms-browser-image-production
+    timeout-minutes: 28
+    environment: ${{ github.event_name == 'workflow_run' && 'cms-browser-image-automatic' || 'cms-browser-image-production' }}
     permissions:
       contents: read
       actions: read
@@ -47,7 +58,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ inputs.build_run }}
+          BUILD_RUN: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.build_run }}
           PROXY_DIGEST: ${{ inputs.proxy_digest }}
         run: |
           set -Eeuo pipefail
@@ -68,6 +79,9 @@ jobs:
             | .head_sha | select(test("^[0-9a-f]{40}$"))
           ' <<<"$run")
           [[ "$revision" == "$GITHUB_SHA" ]]
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            bash tools/cms-browser-release/await_main_ux.sh "$revision"
+          fi
           metadata="$RUNNER_TEMP/cms-browser-artifact.env"
           GITHUB_OUTPUT="$metadata" bash tools/cms-browser-release/admit_artifact.sh "$revision"
           artifact_id=$(grep -E '^artifact_id=[0-9]{1,19}$' "$metadata" | cut -d= -f2)
