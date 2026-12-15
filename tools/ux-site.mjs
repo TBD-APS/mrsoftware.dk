@@ -2,13 +2,19 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants } from 'node:zlib';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { dashboardEnv, sessionCookie, testToken, verifyTestAccess } from '../tests/ux/sign-in-fixture.mjs';
 import { data as sampleData, graphs as sampleGraphs } from '../tests/ux/snapshot-fixture.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 import { mobilityApi } from '../mobility/api.mjs';
 
-export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot, syntheticErrors } = {}) {
+const brotli = promisify(brotliCompress);
+const compressible = new Set(['.html', '.js', '.css', '.json', '.svg']);
+
+// compress: send text files in Brotli, as Cloudflare does for the live site. Speed measurements need it.
+export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, publicRoot, syntheticErrors, compress = false } = {}) {
   const root = path.resolve(publicRoot ?? fileURLToPath(new URL('../', import.meta.url))) + path.sep;
   const snapshotDir = process.env.DASHBOARD_SNAPSHOT_DIR;
   const data = snapshotDir ? JSON.parse(await readFile(path.join(snapshotDir, 'data.json'), 'utf8')) : sampleData;
@@ -72,7 +78,15 @@ export async function startSite({ roadmapHtml, host = '127.0.0.1', port = 0, pub
       const filename = path.resolve(root, relative + (url.pathname.endsWith('/') ? 'index.html' : ''));
       if (!filename.startsWith(root) || relative.split('/').some(part => part.startsWith('.'))) { response.writeHead(403); response.end(); return; }
       const body = url.pathname === '/roadmap/' && roadmapHtml !== undefined ? roadmapHtml : await readFile(filename);
-      response.writeHead(200, { 'Content-Type': types[path.extname(filename)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+      const headers = { 'Content-Type': types[path.extname(filename)] || 'application/octet-stream', 'Cache-Control': 'no-store' };
+      if (compress && compressible.has(path.extname(filename)) && /\bbr\b/.test(request.headers['accept-encoding'] ?? '')) {
+        // Quality 4 gives the same sizes as the live site, within 3%.
+        const packed = await brotli(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
+        response.writeHead(200, { ...headers, 'Content-Encoding': 'br' });
+        response.end(packed);
+        return;
+      }
+      response.writeHead(200, headers);
       response.end(body);
     } catch {
       const name = url.pathname.slice(url.pathname.lastIndexOf('/') + 1);

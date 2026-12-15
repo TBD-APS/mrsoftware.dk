@@ -6,9 +6,9 @@ import { promisify } from 'node:util';
 import { startSite } from './ux-site.mjs';
 
 const exec = promisify(execFile);
-// Mobile lab performance on the homepage moves between 88 and 93 on unchanged code, so a minimum of 90
-// failed main at random. 85 still stops a real slowdown.
-export const budgets = { performance: 0.85, accessibility: 1, 'best-practices': 1, seo: 1 };
+// The pages are measured compressed, as visitors get them. The homepage then scores 96 to 98 on a phone,
+// close to the live site, so 90 stops a real slowdown without failing on unchanged code.
+export const budgets = { performance: 0.9, accessibility: 1, 'best-practices': 1, seo: 1 };
 const establishedPages = ['/', '/products/shippy/', '/research/'];
 const metrics = ['first-contentful-paint', 'largest-contentful-paint', 'speed-index', 'total-blocking-time', 'cumulative-layout-shift'];
 
@@ -96,7 +96,7 @@ async function measure(base, label, page, formFactor) {
 }
 
 async function audit(publicRoot, label, live = false) {
-  const site = live ? null : await startSite({ publicRoot });
+  const site = live ? null : await startSite({ publicRoot, compress: true });
   const base = live ? 'https://mrsoftware.dk' : `http://127.0.0.1:${new URL(site.base).port}`;
   const reports = [];
   try {
