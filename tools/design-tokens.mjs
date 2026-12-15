@@ -1,16 +1,22 @@
 // Design tokens are the source of the site's CSS variables.
 //
-// design-tokens/ holds the tokens in the W3C design tokens format, laid out the way Penpot exports them:
+// design-tokens/ holds the tokens in the W3C design tokens format, in the folder layout token tools share:
 // one JSON file per token set, plus $themes.json and $metadata.json. css.json names the CSS variables
-// each theme writes. The Penpot file "MR Software websites" holds the same sets, so a change made there
-// reaches the site through `pull`, then `build`, then a pull request.
+// each theme writes. The FigCraft file "MR Software websites" holds the same tokens as variables: one
+// collection per theme group (Site), one mode per theme. A change made there reaches the site through
+// `pull`, then a pull request.
 //
-//   node tools/design-tokens.mjs build              write the token values into the CSS files
-//   node tools/design-tokens.mjs check              fail when a CSS value differs from its token
-//   node tools/design-tokens.mjs pull               fetch this site's sets from Penpot (PENPOT_ACCESS_TOKEN)
-//   node tools/design-tokens.mjs pull --from <path> read a Penpot token export (a JSON file or folder) instead
-import { readFile, writeFile, readdir, mkdir, stat } from 'node:fs/promises';
+//   node tools/design-tokens.mjs build                write the token values into the CSS files
+//   node tools/design-tokens.mjs check                fail when a CSS value differs from its token
+//   node tools/design-tokens.mjs export --to <path>   write the tokens as FigCraft variables: into a .figcraft
+//                                                     file, or as the variables JSON FigCraft imports
+//   node tools/design-tokens.mjs pull --from <path>   read the variables back from a .figcraft file or a
+//                                                     FigCraft variables JSON, update the tokens, then build
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +42,7 @@ export function flatten(tree, prefix = '', out = new Map()) {
     if (key.startsWith('$')) continue;
     if (!node || typeof node !== 'object') fail(`"${prefix + key}" is not a token or group`);
     const name = prefix + key;
-    if ('$value' in node) out.set(name, { value: node.$value, type: node.$type ?? '' });
+    if ('$value' in node) out.set(name, { value: node.$value, type: node.$type ?? '', description: node.$description ?? '' });
     else flatten(node, name + '.', out);
   }
   return out;
@@ -173,52 +179,209 @@ export async function build(root) {
   return differences(files);
 }
 
-// Penpot's token export, as one JSON document or as a folder: sets by name, plus $themes and $metadata.
-async function readExport(path) {
-  if (!(await stat(path)).isDirectory()) return JSON.parse(await readFile(path, 'utf8'));
-  const doc = {};
-  const walk = async (dir, prefix) => {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full, prefix + entry.name + '/');
-      else if (entry.name.endsWith('.json')) doc[prefix + entry.name.slice(0, -5)] = JSON.parse(await readFile(full, 'utf8'));
-    }
-  };
-  await walk(path, '');
-  return doc;
-}
+// FigCraft keeps the tokens as variables: one collection per theme group, one mode per theme, and a
+// variable per token, named with slashes ("color.accent" is "color/accent"). The JSON is the local
+// variables document FigCraft's variable.import reads and variable.export writes.
+const themeId = theme => (theme.group ? theme.group + '/' : '') + theme.name;
+const variableName = token => token.replaceAll('.', '/');
+const tokenName = variable => variable.replaceAll('/', '.');
+const SIZE_TYPES = ['spacing', 'sizing', 'dimension', 'borderRadius', 'borderWidth', 'fontSizes'];
+const variableType = type => type === 'color' ? 'COLOR' : SIZE_TYPES.includes(type) ? 'FLOAT' : 'STRING';
+const round = (n, digits) => Number(n.toFixed(digits));
 
-async function fetchPenpot(fileId) {
-  const token = process.env.PENPOT_ACCESS_TOKEN || fail('set PENPOT_ACCESS_TOKEN to a Penpot personal access token');
-  const base = process.env.PENPOT_URL || 'https://design.penpot.app';
-  const response = await fetch(`${base}/api/main/methods/get-file-tokens`, {
-    method: 'POST',
-    headers: { authorization: `Token ${token}`, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ fileId }),
-  });
-  if (!response.ok) fail(`Penpot answered ${response.status} for file ${fileId}`);
-  return (await response.json()) ?? fail('the Penpot file has no tokens');
-}
-
-// Keeps this site's sets and themes from a Penpot export, writes them in the folder layout, then builds the CSS.
-export async function pull(root, from) {
-  const dir = join(root, TOKENS);
-  const { config } = await loadTokens(root);
-  const doc = from ? await readExport(resolve(from)) : await fetchPenpot(config.penpot.fileId);
-  const sets = config.penpot.sets;
-  for (const name of sets) {
-    const tree = doc[name] ?? fail(`the Penpot export has no token set "${name}"`);
-    await mkdir(dirname(join(dir, name + '.json')), { recursive: true });
-    await writeFile(join(dir, name + '.json'), json(tree));
+function rgba(name, value) {
+  const hex = value.match(/^#([\da-f]{3,8})$/i);
+  if (hex && [3, 6, 8].includes(hex[1].length)) {
+    const digits = hex[1].length === 3 ? [...hex[1]].map(c => c + c).join('') : hex[1];
+    const [r, g, b, a = 255] = digits.match(/../g).map(pair => parseInt(pair, 16));
+    return { r, g, b, a: round(a / 255, 3) };
   }
-  const used = new Set(config.outputs.map(o => o.theme));
-  const themes = (doc.$themes ?? []).filter(t => used.has((t.group ? t.group + '/' : '') + t.name))
-    .map(({ id, ...theme }) => ({ ...theme, selectedTokenSets: Object.fromEntries(Object.entries(theme.selectedTokenSets ?? {}).filter(([set]) => sets.includes(set))) }));
-  for (const theme of used) if (!themes.some(t => (t.group ? t.group + '/' : '') + t.name === theme)) fail(`the Penpot export has no theme "${theme}"`);
-  const order = (doc.$metadata?.tokenSetOrder ?? sets).filter(name => sets.includes(name));
-  await writeFile(join(dir, '$themes.json'), json(themes));
-  await writeFile(join(dir, '$metadata.json'), json({ tokenSetOrder: [...order, ...sets.filter(s => !order.includes(s))] }));
-  return build(root);
+  const m = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?)\s*)?\)$/i)
+    ?? fail(`"${name}" is not a hex or rgb colour: ${value}`);
+  const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
+  return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: round(a, 3) };
+}
+
+// A token's value in FigCraft's form: an alias to another variable, a colour, a number of pixels or text.
+function variableValue(name, entry, tokens, ids) {
+  const alias = entry.value.trim().match(/^\{([^{}|]+)\}$/);
+  if (alias && ids.has(alias[1].trim())) return { type: 'VARIABLE_ALIAS', id: ids.get(alias[1].trim()) };
+  const { value, type } = resolveToken(tokens, name);
+  if (type === 'color') {
+    const c = rgba(name, value);
+    return { r: round(c.r / 255, 6), g: round(c.g / 255, 6), b: round(c.b / 255, 6), a: c.a };
+  }
+  if (SIZE_TYPES.includes(type)) return pixels(name, value);
+  return value;
+}
+
+export function toFigcraft(tokens) {
+  const variableCollections = {}, variables = {};
+  for (const group of [...new Set(tokens.themes.map(t => t.group ?? ''))]) {
+    const collectionId = 'VariableCollectionId:' + (group || 'Tokens');
+    const themes = tokens.themes.filter(t => (t.group ?? '') === group);
+    const modes = themes.map((theme, i) => ({ modeId: `${collectionId}/${i + 1}`, name: theme.name }));
+    const themed = themes.map(theme => themeTokens(tokens, themeId(theme)));
+    const names = [...new Set(themed.flatMap(map => [...map.keys()]))];
+    const ids = new Map(names.map(name => [name, `VariableID:${group || 'Tokens'}/${variableName(name)}`]));
+    for (const name of names) {
+      const first = themed.find(map => map.has(name)).get(name);
+      const valuesByMode = {};
+      // A theme without the token shows the first theme's value, so every mode has one.
+      themed.forEach((map, i) => {
+        valuesByMode[modes[i].modeId] = variableValue(name, map.has(name) ? map.get(name) : first, map.has(name) ? map : themed.find(m => m.has(name)), ids);
+      });
+      variables[ids.get(name)] = {
+        id: ids.get(name), key: ids.get(name), name: variableName(name), variableCollectionId: collectionId,
+        resolvedType: variableType(first.type), description: first.description ?? '', valuesByMode,
+        scopes: ['ALL_SCOPES'], codeSyntax: {}, hiddenFromPublishing: false, remote: false,
+      };
+    }
+    variableCollections[collectionId] = {
+      id: collectionId, key: collectionId, name: group || 'Tokens', modes, defaultModeId: modes[0].modeId,
+      variableIds: [...ids.values()], hiddenFromPublishing: false, remote: false,
+    };
+  }
+  return { status: 200, error: false, meta: { variableCollections, variables } };
+}
+
+// Two values are the same when they draw the same: #fff is rgb(255, 255, 255), 1rem is 16px.
+function canonical(name, value, type) {
+  const text = String(value).trim();
+  if (/^\{[^{}]+\}$/.test(text)) return text.replace(/\s+/g, '');
+  if (type === 'color') return JSON.stringify(rgba(name, text));
+  if (SIZE_TYPES.includes(type)) return String(pixels(name, text));
+  return text;
+}
+
+// A FigCraft value in the token's own notation, keeping its unit.
+function tokenValue(name, value, current, byId) {
+  if (value && value.type === 'VARIABLE_ALIAS') {
+    const target = byId.get(value.id) ?? fail(`"${name}" refers to a variable FigCraft did not export`);
+    return `{${tokenName(target.name)}}`;
+  }
+  if (current.type === 'color') {
+    if (typeof value !== 'object' || value === null) fail(`"${name}" is not a colour in FigCraft`);
+    const [r, g, b] = [value.r, value.g, value.b].map(c => Math.round(c * 255));
+    const a = round(value.a ?? 1, 3);
+    if (a === 1) return '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('');
+    return `rgba(${r}, ${g}, ${b}, ${number(a)})`;
+  }
+  if (SIZE_TYPES.includes(current.type)) {
+    if (typeof value !== 'number') fail(`"${name}" is not a number in FigCraft`);
+    return /rem\s*$/.test(current.value) ? number(value / 16) + 'rem' : number(value) + 'px';
+  }
+  return String(value);
+}
+
+// The set each theme takes a token from: the last of its enabled sets that has it.
+function owners(tokens, group) {
+  const out = new Map();
+  for (const theme of tokens.themes.filter(t => (t.group ?? '') === group)) {
+    for (const set of tokens.metadata.tokenSetOrder) {
+      if (theme.selectedTokenSets?.[set] !== 'enabled') continue;
+      for (const name of tokens.sets.get(set).keys()) out.set(`${theme.name}\u0000${name}`, set);
+    }
+  }
+  return out;
+}
+
+// The token values FigCraft's variables give, per set: [{ set, name, from, to }]. A token that several
+// themes take from one set must have one value in all their modes.
+export function fromFigcraft(tokens, doc) {
+  const meta = doc.meta ?? doc;
+  const collections = Object.values(meta.variableCollections ?? fail('the FigCraft variables have no collections'));
+  const all = Object.values(meta.variables ?? {});
+  const byId = new Map(all.map(v => [v.id, v]));
+  const changes = [], seen = new Set();
+  for (const group of [...new Set(tokens.themes.map(t => t.group ?? ''))]) {
+    const collection = collections.find(c => c.name === (group || 'Tokens')) ?? fail(`FigCraft has no variable collection "${group}"`);
+    const modes = new Map(collection.modes.map(m => [m.name, m.modeId]));
+    const byName = new Map(all.filter(v => v.variableCollectionId === collection.id).map(v => [v.name, v]));
+    const from = owners(tokens, group);
+    for (const set of tokens.metadata.tokenSetOrder) {
+      for (const [name, current] of tokens.sets.get(set)) {
+        const themes = tokens.themes.filter(t => (t.group ?? '') === group && from.get(`${t.name}\u0000${name}`) === set);
+        if (!themes.length) continue;
+        const variable = byName.get(variableName(name)) ?? fail(`FigCraft has no variable "${variableName(name)}" in "${collection.name}"`);
+        seen.add(variable.id);
+        const values = new Map();
+        for (const theme of themes) {
+          const modeId = modes.get(theme.name) ?? fail(`FigCraft has no mode "${theme.name}" in "${collection.name}"`);
+          const value = tokenValue(name, variable.valuesByMode?.[modeId], current, byId);
+          const same = canonical(name, value, current.type) === canonical(name, current.value, current.type);
+          const key = same ? '' : canonical(name, value, current.type);
+          if (!values.has(key)) values.set(key, { value: same ? current.value : value, modes: [] });
+          values.get(key).modes.push(theme.name);
+        }
+        if (values.size > 1) {
+          fail(`${set} gives "${name}" to ${themes.map(t => t.name).join(' and ')}, but their modes in FigCraft differ: `
+            + [...values.values()].map(v => `${v.value} (${v.modes.join(', ')})`).join(', ')
+            + '. Give the modes one value, or give the site its own token.');
+        }
+        const [{ value }] = values.values();
+        if (value !== current.value) changes.push({ set, name, from: current.value, to: value });
+      }
+    }
+    for (const variable of byName.values()) {
+      if (!seen.has(variable.id)) changes.push({ set: null, name: tokenName(variable.name), from: null, to: null });
+    }
+  }
+  return changes;
+}
+
+const exec = promisify(execFile);
+
+// Runs FigCraft's command-line tool on a .figcraft file: one variables command, as one step.
+async function figcraft(command, params, file, out) {
+  const dir = await mkdtemp(join(tmpdir(), 'figcraft-'));
+  try {
+    const script = join(dir, 'script.json');
+    await writeFile(script, JSON.stringify([{ command, params: { ...params, path: params.path && join(dir, params.path) } }]));
+    const args = ['run', script, '--in', file, ...(out ? ['--out', out] : [])];
+    const { stdout } = await exec(process.env.FIGCRAFT_CLI || 'figcraft-cli', args, { maxBuffer: 64 << 20 })
+      .catch(error => fail(error.code === 'ENOENT' ? 'figcraft-cli was not found. Install FigCraft, or use a variables JSON file.' : error.message));
+    const step = JSON.parse(stdout.trim().split('\n').pop());
+    if (!step.ok) fail(`FigCraft ${command} failed: ${JSON.stringify(step.error ?? step)}`);
+    return params.path ? JSON.parse(await readFile(join(dir, params.path), 'utf8')) : step.result;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// Writes the tokens into a .figcraft file's variables, or as a variables JSON file.
+export async function exportTokens(root, to) {
+  const doc = toFigcraft(await loadTokens(root));
+  if (!to.endsWith('.figcraft')) return writeFile(resolve(to), json(doc));
+  const dir = await mkdtemp(join(tmpdir(), 'figcraft-'));
+  try {
+    await writeFile(join(dir, 'variables.json'), json(doc));
+    await figcraft('variable.import', { variables: join(dir, 'variables.json') }, resolve(to), resolve(to));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+// Reads the variables from a .figcraft file or a variables JSON, writes the changed token values into
+// their set files, then builds the CSS. Returns the token changes, and variables no token has.
+export async function pull(root, from) {
+  const tokens = await loadTokens(root);
+  const path = resolve(from);
+  const doc = path.endsWith('.figcraft')
+    ? await figcraft('variable.export', { format: 'json', path: 'variables.json' }, path)
+    : JSON.parse(await readFile(path, 'utf8'));
+  const changes = fromFigcraft(tokens, doc);
+  // The new values must render before any file is written.
+  for (const { set, name, to } of changes) if (set) tokens.sets.get(set).set(name, { ...tokens.sets.get(set).get(name), value: to });
+  await plan(root, tokens);
+  for (const set of new Set(changes.filter(c => c.set).map(c => c.set))) {
+    const list = changes.filter(c => c.set === set);
+    const file = join(root, TOKENS, set + '.json');
+    const tree = JSON.parse(await readFile(file, 'utf8'));
+    for (const { name, to } of list) name.split('.').reduce((node, key) => node[key], tree).$value = to;
+    await writeFile(file, json(tree));
+  }
+  return { changes, css: await build(root) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -231,11 +394,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else if (command === 'build') {
       const diff = await build(defaultRoot);
       console.log(diff.length ? 'Updated:\n' + diff.join('\n') : 'CSS already matches design-tokens/.');
-    } else if (command === 'pull') {
-      const diff = await pull(defaultRoot, flag === '--from' ? path ?? fail('--from needs a path') : undefined);
-      console.log(diff.length ? 'Updated:\n' + diff.join('\n') : 'No CSS changes.');
+    } else if (command === 'export' && flag === '--to' && path) {
+      await exportTokens(defaultRoot, path);
+      console.log(`Wrote the tokens as FigCraft variables to ${path}.`);
+    } else if (command === 'pull' && flag === '--from' && path) {
+      const { changes, css } = await pull(defaultRoot, path);
+      const tokens = changes.filter(c => c.set).map(c => `${c.set} ${c.name}: ${c.from} -> ${c.to}`);
+      const unknown = changes.filter(c => !c.set).map(c => c.name);
+      console.log(tokens.length ? 'Tokens:\n' + tokens.join('\n') : 'No token changes.');
+      if (css.length) console.log('CSS:\n' + css.join('\n'));
+      if (unknown.length) console.log('Skipped variables this repository has no token for: ' + unknown.join(', '));
     } else {
-      console.error('Usage: node tools/design-tokens.mjs build | check | pull [--from <export>]');
+      console.error('Usage: node tools/design-tokens.mjs build | check | export --to <file> | pull --from <file>');
       process.exit(2);
     }
   } catch (error) {
