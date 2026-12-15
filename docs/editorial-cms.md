@@ -122,6 +122,20 @@ Use the existing API or MCP operations with entry `the-choices`. The shared `her
 
 Only a current publication changes the hero heading and CTA and the first story section. The language switch, canonical URLs, footer and rest of the story come from the bundled pages. An unavailable or withdrawn publication uses bundled content. A rendered publication returns `X-Cms-Page-Revision` and `Cache-Control: no-store`.
 
+## The guide in Authy
+
+Authy has a page that explains hierarchy, roles, relations, groups, documents and the key vault with one drawing and a short text each. Its content is edited here, on the CMS page [Authy](https://backoffice.mrsoftware.dk/backoffice/?page=authy), and shown at `https://authy.mrsoftware.dk/guide`.
+
+Each part is a `story` entry of its own, from `authy-hierarchy` to `authy-key-vault`, with a picture. They are defined in `cms/authy-guide.mjs`. The texts in the editor are suggestions until a draft is saved. Both languages must be filled in; Authy shows the Danish one.
+
+1. Open a part, choose a picture and check the suggested description of it.
+2. Choose **Save draft**.
+3. Choose **Publish in Authy**, look at the picture and the text once more, and choose **Publish**. Only a website publisher sees this button. It records an approval and a publication of that exact draft.
+
+The public Worker answers `GET /cms-content/authy-guide/da.json` and `en.json` with the published parts that have a picture. A draft never shows there. Without a publication the list is empty; when the store cannot be read the answer is 503, so Authy can tell the two apart. The answer is public, like everything the website publishes: never put secrets, customer names or real identifiers in a drawing or a text.
+
+Release the public Worker before Backoffice, so a published part has a place to be read from. To take a part away, withdraw its entry with `cms_v1_withdraw` or `POST /api/cms/v1/withdraw`.
+
 ## Activation prerequisites
 
 All four switches are off unless the relevant Worker receives the exact string `true`.

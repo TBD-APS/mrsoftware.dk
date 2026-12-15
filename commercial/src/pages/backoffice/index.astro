@@ -2,7 +2,8 @@
 import PrivateLayout from '../../layouts/PrivateLayout.astro';
 import EditorialDialogs from '../../components/EditorialDialogs.astro';
 import snapshots from '../../data/cms-snapshots.json';
-import { cmsSnapshotPages, sectionItems, sectionTitles } from '../../../../cms/editorial-config.mjs';
+import { authyGuidePage, authyGuideParts } from '../../../../cms/authy-guide.mjs';
+import { cmsSnapshotPages, editorialEntries, sectionItems, sectionTitles } from '../../../../cms/editorial-config.mjs';
 import { editorialBaseline } from '../../../../cms/editorial-baseline.mjs';
 import { editorialScope } from '../../../../cms/editorial-home.mjs';
 import danishHome from '../../../../da/index.html?raw';
@@ -15,8 +16,9 @@ const picture = name => {
   if (!found) throw new Error(`CMS picture ${name} is missing from src/assets/cms-snapshots. Run node tools/build-cms-snapshots.mjs.`);
   return found;
 };
-const baseline = { da: editorialBaseline(danishHome), en: editorialBaseline(englishHome) };
-const pages = cmsSnapshotPages.map(config => {
+const suggestions = locale => Object.fromEntries(authyGuideParts.map(({ entry, suggestion }) => [entry, suggestion[locale]]));
+const baseline = { da: { ...editorialBaseline(danishHome), ...suggestions('da') }, en: { ...editorialBaseline(englishHome), ...suggestions('en') } };
+const pages = [...cmsSnapshotPages.map(config => {
   const { sections } = snapshots.pages.find(page => page.id === config.id);
   return {
     ...config,
@@ -28,15 +30,15 @@ const pages = cmsSnapshotPages.map(config => {
       media: section.items.some(item => item.field.startsWith('media.')),
     })),
   };
-});
-const config = { scope: editorialScope, baseline, pages };
+}), authyGuidePage];
+const config = { scope: editorialScope, baseline, kinds: editorialEntries, pages };
 const texts = count => count === 1 ? '1 text' : count + ' texts';
 ---
 <PrivateLayout title="CMS">
   <div class="page-heading">
     <div>
       <h1>CMS</h1>
-      <p class="muted">Pick a part of the website. Its picture shows where each text sits, and the numbers match the fields you can change.</p>
+      <p class="muted">Pick a part of the website or of the guide in Authy, change it, and publish it.</p>
     </div>
     <div class="cms-page-actions">
       <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
@@ -45,21 +47,23 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
   </div>
   <p id="cms-status" role="status">Loading website content…</p>
   <p id="cms-error" class="load-error" role="alert" hidden></p>
-  <nav class="cms-pages" aria-label="Website pages">
+  <nav class="cms-pages" aria-label="Pages">
     {pages.map(page => <a href={'/backoffice/?page=' + page.id} data-page-link={page.id}>{page.title}</a>)}
   </nav>
   {pages.map(page => (
     <section class="cms-page" data-page={page.id} aria-labelledby={'cms-page-' + page.id} hidden>
       <h2 id={'cms-page-' + page.id}>{page.title}</h2>
+      {page.publishes && <p class="muted cms-page-note">The guide people see in Authy under “Sådan virker det”. Each part shows there when it has a picture and is published. Authy shows the Danish text.</p>}
       <ul class="cms-section-list">
         {page.sections.map(section => {
           const address = `/backoffice/?page=${page.id}&section=${section.id}`;
           return (
             <li class="cms-section-card" data-href={address} data-section-card={page.id + '/' + section.id}>
               {section.src && <img src={section.src} alt="" width={section.width} height={section.height} loading="lazy" decoding="async" />}
+              {page.publishes && <img data-card-picture alt="" width="1120" height="700" hidden />}
               <div class="cms-card-text">
                 <h3><a href={address}>{section.title}</a></h3>
-                <p class="muted">{texts(section.items.filter(item => !item.field.startsWith('media.')).length)}{section.media ? ' and the picture' : ''}</p>
+                <p class="muted" hidden={Boolean(page.publishes)}>{texts(section.items.filter(item => !item.field.startsWith('media.')).length)}{section.media ? ' and the picture' : ''}</p>
                 <p class="cms-card-state" data-card-state></p>
               </div>
             </li>
@@ -81,7 +85,7 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
           <div id="cms-patches" class="cms-patches" aria-hidden="true"></div>
           <div id="cms-marks" class="cms-marks"></div>
         </div>
-        <figcaption class="muted">A picture of the English page. English texts that differ from the website are drawn on it. The Danish page has the same layout.</figcaption>
+        <figcaption id="cms-shot-caption" class="muted">A picture of the English page. English texts that differ from the website are drawn on it. The Danish page has the same layout.</figcaption>
       </figure>
       <form id="cms-draft" class="cms-fields" novalidate>
         <div id="cms-fields"></div>
@@ -89,11 +93,21 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
         <div class="form-actions">
           <button id="cms-save" type="submit" class="button primary" hidden>Save draft</button>
           <a id="cms-review" class="button secondary" href="/backoffice/cms/live/" hidden>Review and publish</a>
+          <button id="cms-publish" type="button" class="button secondary" aria-haspopup="dialog" hidden>Publish in Authy</button>
         </div>
       </form>
     </div>
   </section>
   <EditorialDialogs />
+  <dialog id="cms-publish-dialog" class="cms-dialog" aria-labelledby="cms-publish-title">
+    <h2 id="cms-publish-title">Publish this part in Authy?</h2>
+    <p class="muted">Everyone who can sign in to Authy sees this picture and text. They are stored openly on mrsoftware.dk, so leave out anything secret.</p>
+    <div id="cms-publish-preview" class="cms-publish-preview" lang="da"></div>
+    <div class="cms-dialog-toolbar">
+      <button id="cms-publish-confirm" class="button primary" type="button">Publish</button>
+      <button id="cms-publish-cancel" class="button secondary" type="button">Cancel</button>
+    </div>
+  </dialog>
   <script type="application/json" id="cms-config" set:html={JSON.stringify(config).replaceAll('<', '\\u003c')}></script>
   <noscript><p>Enable JavaScript to load website content.</p></noscript>
   <script>import '../../scripts/editorial-workspace.mjs';</script>
@@ -110,6 +124,8 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
   .cms-section-card { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--paper); min-width: 0; }
   .cms-section-card:hover { border-color: var(--accent); }
   .cms-section-card img { display: block; width: 100%; height: 150px; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); background: var(--paper-raised); }
+  .cms-section-card img[data-card-picture] { height: auto; aspect-ratio: 8 / 5; object-fit: contain; background: #fff; }
+  .cms-section-card img[hidden] { display: none; }
   .cms-card-text { padding: 12px 16px 16px; display: grid; gap: 4px; align-content: start; }
   .cms-card-text h3 { font-size: 1.125rem; }
   .cms-card-text h3 a { color: var(--ink); text-decoration: none; }
@@ -148,6 +164,9 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
   .cms-field .field-help { margin: 0; }
   .cms-original { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-small); color: var(--muted); overflow-wrap: anywhere; }
   .cms-original button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font-size: var(--fs-small); }
+  .cms-page-note { margin-bottom: 16px; }
+  .cms-publish-preview { display: grid; gap: 8px; margin: 12px 0; overflow-wrap: anywhere; }
+  .cms-publish-preview img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .cms-media-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .cms-fields .form-actions { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 0; z-index: 2; }
   @media (max-width: 900px) {
@@ -155,7 +174,7 @@ const texts = count => count === 1 ? '1 text' : count + ' texts';
     .cms-shot { position: static; }
   }
   @media (max-width: 740px) {
-    .cms-section-card img { height: 120px; }
+    .cms-section-card img:not([data-card-picture]) { height: 120px; }
     /* The picture is small on a phone: its numbers are labels, and the fields below are the controls. */
     .cms-mark { display: none; }
     .cms-mark-box::before { display: block; }
