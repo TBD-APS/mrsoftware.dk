@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="da" data-mr-theme="white" data-mr-buttons="kinds">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prøv Roady live | MR Software</title>
+  <meta name="description" content="En interaktiv Roady-demo. Håndtér en fiktiv forsinkelse uden login.">
+  <link rel="canonical" href="https://mrsoftware.dk/da/demo/roady-live/">
+  <meta name="theme-color" content="#fffcf7">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MR Software">
+  <meta property="og:title" content="Prøv Roady live | MR Software">
+  <meta property="og:description" content="En interaktiv Roady-demo med eksempeldata.">
+  <meta property="og:url" content="https://mrsoftware.dk/da/demo/roady-live/">
+  <meta property="og:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MR Software. Ét sted til alle ordrer, forsendelser og dokumenter.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Prøv Roady live | MR Software">
+  <meta name="twitter:description" content="En interaktiv Roady-demo med eksempeldata.">
+  <meta name="twitter:image" content="https://mrsoftware.dk/assets/images/brand/og-image.png">
+  <link rel="preload" href="/assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/css/brand-tokens.css" as="style">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/css/demo-view.css">
+  <script src="/js/site-locale.da.js" defer></script>
+  <script src="/js/site.js" defer></script>
+  <script src="/js/roady-live.js" type="module"></script>
+  <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" hreflang="en" href="https://mrsoftware.dk/demo/roady-live/">
+  <link rel="alternate" hreflang="da" href="https://mrsoftware.dk/da/demo/roady-live/">
+  <link rel="alternate" hreflang="x-default" href="https://mrsoftware.dk/demo/roady-live/">
+  <meta property="og:locale" content="da_DK">
+</head>
+<body>
+  <a class="skip-link" href="#main">Gå til indhold</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <div class="brand"><a href="/da/" aria-label="MR Software – forside"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26"></a></div>
+      <a class="language-switch" href="/demo/roady-live/" lang="en" hreflang="en">English</a>
+      <button class="nav-toggle" data-mr-button="plain" type="button" aria-controls="main-nav" aria-expanded="false" aria-label="Åbn menu" data-label-open="Åbn menu" data-label-close="Luk menu"><span class="nav-toggle-bars" aria-hidden="true"></span></button>
+      <nav class="nav" id="main-nav" aria-label="Hovednavigation">
+        <a href="/da/#solutions">Løsninger</a>
+        <a href="/da/#results">Resultater</a>
+        <a href="/da/sikkerhed-og-dataprivatliv/">Sikkerhed</a>
+        <a href="/da/contact/">Kontakt</a>
+        <a class="button button-primary" href="/da/contact/">Tal med os</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" data-roady-live>
+    <section class="section on-light" aria-labelledby="roady-live-title">
+      <div class="page-width">
+        <p class="breadcrumbs"><a href="/da/">Forside</a> · <a href="/da/demo/">Produktgennemgange</a> · Roady</p>
+        <p class="eyebrow">Roady · Interaktiv demo</p>
+        <h1 id="roady-live-title">Håndtér en forsinket afhentning i Roady.</h1>
+        <p class="lead">Du er disponent. Tag sagen, bekræft det nye afhentningstidspunkt, og luk afvigelsen.</p>
+        <p class="view-banner"><strong>Kun eksempeldata</strong><span>Uden login</span><span>Intet sendes</span></p>
+        <div class="view-panel" aria-labelledby="exception-title">
+          <h2 id="exception-title">EXC-1042 · Forsinket afhentning ved Nordterminalen</h2>
+          <dl class="view-kpis">
+            <div><dt>Årsag</dt><dd>Forsinket lastning</dd></div>
+            <div><dt>Ansvarlig</dt><dd>Disponering</dd></div>
+            <div><dt>Ny afhentningstid</dt><dd>Kl. 15.30 lokal tid</dd></div>
+          </dl>
+          <div class="view-banner" role="status" tabindex="-1" data-roady-result>
+            <strong data-roady-phase="open">Åben · afhentning forsinket</strong>
+            <strong data-roady-phase="acknowledged" hidden>Taget til behandling · bekræft den nye afhentningstid</strong>
+            <strong data-roady-phase="resolved" hidden>Lukket · afhentning kl. 15.30 bekræftet</strong>
+          </div>
+          <div data-roady-controls hidden>
+            <button type="button" class="button button-primary" data-roady-acknowledge>Tag sagen</button>
+            <form data-roady-resolution hidden>
+              <p><label><input type="checkbox" required data-roady-pickup> Den nye afhentningstid er bekræftet</label></p>
+              <button type="submit" class="button button-primary">Luk afvigelsen</button>
+            </form>
+            <button type="button" class="button button-secondary" data-variant="outline" data-roady-reset hidden>Start forfra</button>
+          </div>
+          <noscript>&lt;p&gt;JavaScript er nødvendigt for at prøve demoen. Visningen med læseadgang virker uden.&lt;/p&gt;</noscript>
+        </div>
+        <p class="note">Eksemplet ændrer kun det, du ser på siden. Det opdaterer ingen forsendelse og kontakter ingen.</p>
+        <p><a class="text-link" href="/da/demo/roady/">Se Roadys visning med læseadgang</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand"><a class="footer-logo" href="/da/" aria-label="MR Software – forside"><img class="brand-logo" src="/assets/images/brand/mr-mark.svg" alt="" width="53" height="26" loading="lazy"></a><p>Software til handel, fragt og service i marken.</p><a href="mailto:wp@mrsoftware.dk">wp@mrsoftware.dk</a><div class="footer-social" data-social-links></div></div>
+      <div class="footer-column" data-link-list-from="use-cases" data-link-list-heading="Løsninger"><h2>Løsninger</h2><a href="/da/products/tradey/">Tradey</a><a href="/da/products/shippy/">Shippy</a><a href="/da/products/roady/">Roady</a><a href="/da/products/producey/">Producey</a></div>
+      <div class="footer-column"><h2>Ressourcer</h2><a href="/da/demo/">Produktgennemgange</a><a href="/da/stories/">Historier</a><a href="/da/integrations/">Integrationer</a><a href="/da/roadmap/">Planer</a><a href="/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/">Sådan validerer vi</a></div>
+      <div class="footer-column" data-link-list-from="company-footer" data-link-list-heading="Virksomhed"><h2>Virksomhed</h2><a href="/da/#who">Om MR Software</a><a href="/da/contact/">Kontakt os</a><a href="/da/sikkerhed-og-dataprivatliv/">Sikkerhed</a><a href="/da/status/">Systemstatus</a></div>
+      <nav class="footer-legal" aria-label="Juridisk"><h2>Juridisk</h2><a href="/da/privacy-policy/">Privatlivspolitik</a><a href="/da/terms-of-service/">Vilkår</a><a href="/da/data-deletion/">Sletning af data</a></nav>
+    </div>
+    <div class="footer-bottom">
+      <span>MR software I/S · CVR DK46743091 · Aarhus</span>
+      <span>© <span class="year">2026</span> MR Software</span>
+    </div>
+  </footer>
+</body>
+</html>

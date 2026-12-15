@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.mjs';
 
 test('example titles and the privacy link are 44px tap targets', async ({ page, app }) => {
   await page.goto(app.base);
-  for (const name of ['Summer produce offer', 'Aarhus delivery']) {
+  for (const name of ['Summer produce offer', 'Aarhus delivery', 'Receive a batch of oats', 'Pickup delayed at North Terminal']) {
     const box = await page.getByRole('link', { name, exact: true }).boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
@@ -78,7 +78,7 @@ test('blocked browser storage still permits actions with a visible warning', asy
   await expect(page.locator('#history')).toContainText('received by Alex Jensen');
 });
 
-test('Producey and Roady appear without replacing the existing walkthroughs or touching live APIs', async ({ page, app }) => {
+test('Producey and Roady appear without listing Workslip or touching live APIs', async ({ page, app }) => {
   await page.goto(app.base);
   await expect(page.getByText('Ready to try. No sign-in needed.')).toBeVisible();
   for (const product of ['Tradey', 'Shippy', 'Producey', 'Roady']) {

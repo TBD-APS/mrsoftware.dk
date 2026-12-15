@@ -2,10 +2,10 @@
 // not count as clicks. Workslip is no longer a product, so it has no journey here.
 export const journeys = [
   {
-    id: 'demo-directory', task: 'Open the exact Tradey offer from the directory', start: '',
+    id: 'demo-directory', task: 'Open the exact Roady exception from the directory', start: '',
     budget: { clicks: 1, fields: 0 },
-    steps: [{ clickCard: '.demo-card', hasText: 'Tradey' }],
-    done: { route: 'tradey/offers/offer-1048/', text: [['h1', /Summer produce offer/]], inView: 'h1' },
+    steps: [{ click: 'link', name: 'Try Roady' }],
+    done: { route: 'roady/exceptions/exc-1042/', text: [['h1', /Pickup delayed at North Terminal/]], inView: 'h1' },
   },
   {
     id: 'tradey-offer', task: 'Approve an example offer and see its order', start: 'tradey/offers/offer-1048/',

@@ -29,6 +29,7 @@ for (const language of ['en', 'da']) {
       const viewer = page.locator('[data-mini-demo]');
       await expect(viewer).toHaveAttribute('data-enhanced', '');
       await expect(viewer.locator('#mini-demo-title')).toHaveText(copy.title);
+      await expect(viewer.locator('input[value="workslip"]')).toHaveCount(0);
       await expect(viewer.locator('.mini-demo-notice')).toContainText(language === 'da' ? 'opdigtede data' : 'fictional records');
 
       for (const product of ['tradey', 'shippy']) {

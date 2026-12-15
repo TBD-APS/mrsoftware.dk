@@ -35,6 +35,11 @@
     "da": "/da/demo/operations/"
   },
   {
+    "source": "demo/roady-live/index.html",
+    "en": "/demo/roady-live/",
+    "da": "/da/demo/roady-live/"
+  },
+  {
     "source": "demo/roady/index.html",
     "en": "/demo/roady/",
     "da": "/da/demo/roady/"

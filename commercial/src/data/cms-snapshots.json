@@ -634,7 +634,7 @@
           "heading": "Try the software",
           "image": "home-related-home.jpg",
           "width": 1280,
-          "height": 176,
+          "height": 198,
           "items": [
             {
               "entry": "home-page",
@@ -650,9 +650,9 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-label",
               "box": [
-                57,
+                364,
                 91,
-                347,
+                245,
                 26
               ]
             },
@@ -660,9 +660,9 @@
               "entry": "home-page",
               "field": "commercial-link-demos-label",
               "box": [
-                466,
+                671,
                 91,
-                347,
+                245,
                 26
               ]
             },
@@ -670,9 +670,19 @@
               "entry": "home-page",
               "field": "commercial-link-prices-label",
               "box": [
-                876,
-                91,
-                347,
+                978,
+                102,
+                245,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-roady-live-label",
+              "box": [
+                57,
+                115,
+                245,
                 26
               ]
             },
@@ -680,29 +690,29 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-summary",
               "box": [
-                57,
+                364,
                 121,
-                347,
-                22
+                245,
+                45
               ]
             },
             {
               "entry": "home-page",
               "field": "commercial-link-demos-summary",
               "box": [
-                466,
+                671,
                 121,
-                347,
-                22
+                245,
+                45
               ]
             },
             {
               "entry": "home-page",
               "field": "commercial-link-prices-summary",
               "box": [
-                876,
-                121,
-                347,
+                978,
+                132,
+                245,
                 22
               ]
             }

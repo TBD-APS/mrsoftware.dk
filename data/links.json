@@ -162,6 +162,11 @@
       "summary": "Vehicle transports, saved stops and events labelled with their source. Read-only view."
     },
     {
+      "id": "roady-live",
+      "title": "Try Roady live",
+      "href": "/demo/roady-live/"
+    },
+    {
       "id": "dansk-auto-logik",
       "title": "Dansk Auto Logik",
       "href": "/cases/dansk-auto-logik/",
@@ -261,7 +266,7 @@
       "id": "feature-showcase",
       "title": "See live features",
       "href": "/demo/#try-features",
-      "summary": "Try report exports, offer approval and proof of delivery."
+      "summary": "Try report exports, offer approval, proof of delivery and a Roady delay."
     },
     {
       "id": "feature-reports",
@@ -476,6 +481,10 @@
       }
     ],
     "home": [
+      {
+        "id": "to:roady-live",
+        "toId": "roady-live"
+      },
       {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"

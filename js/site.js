@@ -84,6 +84,7 @@
       stories: 'Historier',
       demo: 'Demo',
       operations: 'Drift',
+      'roady-live': 'Roady-demo',
       mobility: 'Trafikatlas',
       integrations: 'Integrationer',
       products: 'Produkter',

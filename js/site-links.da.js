@@ -163,6 +163,11 @@ export const graph = {
       "summary": "Transport af køretøjer, gemte stop og hændelser mærket med deres kilde. Gennemgang med kun læseadgang."
     },
     {
+      "id": "roady-live",
+      "title": "Prøv Roady live",
+      "href": "/da/demo/roady-live/"
+    },
+    {
       "id": "dansk-auto-logik",
       "title": "Dansk Auto Logik",
       "href": "/da/cases/dansk-auto-logik/",
@@ -262,7 +267,7 @@ export const graph = {
       "id": "feature-showcase",
       "title": "Se funktioner i drift",
       "href": "/da/demo/#try-features",
-      "summary": "Prøv eksport af rapporter, godkendelse af tilbud og leveringskvittering."
+      "summary": "Prøv rapporteksport, tilbudsgodkendelse, leveringskvittering og en forsinkelse i Roady."
     },
     {
       "id": "feature-reports",
@@ -477,6 +482,10 @@ export const graph = {
       }
     ],
     "home": [
+      {
+        "id": "to:roady-live",
+        "toId": "roady-live"
+      },
       {
         "id": "to:feature-showcase",
         "toId": "feature-showcase"
