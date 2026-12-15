@@ -58,6 +58,30 @@ test('failures retain selectors and query-free source identity for diagnosis', (
   assert.doesNotMatch(JSON.stringify(report), /do-not-copy|https:|snippet/);
 });
 
+test('deprecated browser features count only when they come from the code of the site', () => {
+  const cloudflare = 'https://mrsoftware.dk/cdn-cgi/challenge-platform/scripts/precursor/main.js?ray=example';
+  const live = (urls, deprecations = 0) => {
+    const input = result();
+    input.categories['best-practices'] = { score: 0.81, auditRefs: [{ id: 'deprecations', weight: 5 }, { id: 'is-on-https', weight: 5 },
+      { id: 'errors-in-console', weight: 1 }, { id: 'charset', weight: 15 }, { id: 'redirects-http', weight: 1 }, { id: 'js-libraries', weight: 0 }] };
+    input.audits = { deprecations: { score: deprecations, title: 'Uses deprecated APIs', details: { items: urls.map(url => ({ value: 'Deprecated.',
+      ...(url ? { source: { type: 'source-location', url, line: 0 } } : {}) })) } },
+    'is-on-https': { score: 1 }, 'errors-in-console': { score: 1 }, charset: { score: 1 }, 'redirects-http': { score: null }, 'js-libraries': { score: null } };
+    return input;
+  };
+  const report = summarize(live([cloudflare, cloudflare]));
+  assert.equal(report.scores['best-practices'], 1);
+  // The finding stays in the stored summary, so it is still visible.
+  assert.deepEqual(report.failedAudits.map(audit => [audit.id, audit.sources[0].component]), [['deprecations', 'cloudflare-challenge']]);
+  for (const urls of [[cloudflare, 'https://mrsoftware.dk/js/site.js'], ['https://mrsoftware.dk/js/site.js'], [cloudflare, null], [],
+    ['https://example.test/cdn-cgi/challenge-platform-copy/main.js'], ['https://mrsoftware.dk/js/site.js?from=/cdn-cgi/challenge-platform/']]) {
+    assert.equal(summarize(live(urls)).scores['best-practices'], 0.81, JSON.stringify(urls));
+  }
+  // Another failed audit still lowers the score.
+  const other = live([cloudflare]); other.audits['errors-in-console'].score = 0;
+  assert.equal(summarize(other).scores['best-practices'], 0.95);
+});
+
 test('a missed budget is gated on the median of three runs, never on the highest one', () => {
   const sample = performance => ({ scores: { performance, accessibility: 1, 'best-practices': 1, seo: 1 } });
   const low = sample(0.83), middle = sample(0.9), high = sample(0.95);
