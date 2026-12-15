@@ -26,10 +26,21 @@ const draftContent = {
   minProperties: 1,
   properties: schema.$defs.content.properties,
 };
+const altText = { type: 'string', maxLength: 180 };
+const draftMedia = {
+  type: 'object', additionalProperties: false, required: ['image'],
+  description: 'A new picture for an entry that has one. Leave it out to keep the current picture.',
+  properties: { image: {
+    type: 'object', additionalProperties: false, required: ['key', 'alt'],
+    properties: { key: { type: 'string', maxLength: 120 }, alt: { type: 'object', additionalProperties: false, required: ['da', 'en'], properties: { da: altText, en: altText } } },
+  } },
+};
 const jobId = { type: 'string', format: 'uuid' };
-const tools = Array.from(operations, ([operation, { permission, schema: definition, description, readOnly, queue }]) => {
-  const write = permission !== 'read' && !readOnly;
-  const base = !definition ? { type: 'object', additionalProperties: false, required: ['jobId'], properties: { jobId } }
+const tools = Array.from(operations, ([operation, { permission, schema: definition, input, description, readOnly, queue, pictures }]) => {
+  // Copying a picture stores a private file and changes no document, so it needs no confirmation.
+  const write = permission !== 'read' && !readOnly && !pictures;
+  const base = input ? { type: 'object', additionalProperties: false, required: input.required, properties: { document: schema.$defs.read.properties.document, ...input.properties } }
+    : !definition ? { type: 'object', additionalProperties: false, required: ['jobId'], properties: { jobId } }
     : queue ? { ...schema.$defs[definition], required: [...schema.$defs[definition].required, 'jobId'], properties: { ...schema.$defs[definition].properties, jobId } } : schema.$defs[definition];
   return {
     name: prefix + operation,
@@ -42,17 +53,18 @@ const tools = Array.from(operations, ([operation, { permission, schema: definiti
           ...base.properties,
           ...(operation === 'draft' && {
             content: draftContent,
+            media: draftMedia,
             translationLocales: { type: 'array', uniqueItems: true, items: { enum: editorialTargetLocales.map(item => item.locale) } },
           }),
           confirmationToken: { type: 'string', maxLength: 80 },
         },
       }),
     },
-    annotations: { readOnlyHint: !write, destructiveHint: write, idempotentHint: operation !== 'translation-collect', openWorldHint: false },
+    annotations: { readOnlyHint: !write && (!pictures || Boolean(readOnly)), destructiveHint: write, idempotentHint: operation !== 'translation-collect', openWorldHint: Boolean(pictures) },
   };
 });
 
-export async function handleEditorialMcp(message, call, protocolVersion, respond, { canTranslate, canQueue } = {}) {
+export async function handleEditorialMcp(message, call, protocolVersion, respond, { canTranslate, canQueue, canAskForPictures } = {}) {
   const error = (code, message, id = null, status = 200) => respond({ jsonrpc: '2.0', id, error: { code, message } }, status);
   if (protocolVersion !== null && !supportedVersions.includes(protocolVersion)) {
     return error(-32600, 'Unsupported MCP protocol version', null, 400);
@@ -72,7 +84,7 @@ export async function handleEditorialMcp(message, call, protocolVersion, respond
     });
   }
   if (method === 'ping') return success({});
-  if (method === 'tools/list') return success({ tools: tools.filter(tool => (canTranslate || tool.name !== prefix + 'translate') && (canQueue || !tool.name.startsWith(prefix + 'translation-'))) });
+  if (method === 'tools/list') return success({ tools: tools.filter(tool => (canTranslate || tool.name !== prefix + 'translate') && (canQueue || !tool.name.startsWith(prefix + 'translation-')) && (canAskForPictures || !tool.name.startsWith(prefix + 'picture'))) });
   if (method !== 'tools/call') return error(-32601, 'Method not found', id);
   if (typeof params?.name !== 'string' || !params.name.startsWith(prefix) || !object(params.arguments)) {
     return error(-32602, 'Invalid params', id);

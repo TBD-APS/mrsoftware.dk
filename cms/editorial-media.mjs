@@ -69,6 +69,18 @@ export async function uploadEditorialMedia(bucket, request, entry, kind) {
   return { key };
 }
 
+// A picture that was approved elsewhere and is already in memory. Its key follows from its
+// bytes, so choosing the same picture again finds the copy that is here instead of storing another.
+export async function storeEditorialPicture(bucket, entry, { bytes, contentType, digest }) {
+  if (!contentType?.startsWith('image/') || !formats.get(contentType)?.(bytes)) throw new CmsError('media_unsupported');
+  const [, ...parts] = /^(.{8})(.{4})(.{4})(.{4})(.{12})/u.exec(digest);
+  const key = `${entry}/image/${parts.join('-')}`;
+  try {
+    if (!await bucket.head(key)) await bucket.put(key, bytes, { httpMetadata: { contentType } });
+  } catch { throw new CmsError('media_unavailable'); }
+  return key;
+}
+
 export async function readEditorialMedia(bucket, request, key, access) {
   const headers = new Headers({
     'Cache-Control': access === 'private' ? 'private, no-store' : 'no-store',

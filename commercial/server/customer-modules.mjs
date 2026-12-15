@@ -1,5 +1,6 @@
 import { createAuthyFeatureClient } from '@mr-software/feature-flags/authy';
 import { createAuthyMachineTokenExchange, validateAuthyMachineRegistration } from '@mr-software/feature-flags/authy-machine';
+import { authyMachineSigner } from './authy-machine.mjs';
 import { HttpError } from './validation.mjs';
 
 const product = 'mrsoftware-website', moduleKey = 'newsletter-delivery';
@@ -21,20 +22,12 @@ export function customerReaderSettings(env = {}) {
   try {
     if (!customerReaderFields.every(name => typeof env[name] === 'string' && env[name].length > 0) ||
         !guid(env.AUTHY_FEATURE_CLIENT_ID) || !guid(env.AUTHY_FEATURE_CUSTOMER_ORGANIZATION) ||
-        !guid(env.AUTHY_FEATURE_AUDIENCE) || !guid(env.AUTHY_FEATURE_CONNECTION_ID) || env.AUTHY_FEATURE_PRIVATE_JWK.length > 16384)
+        !guid(env.AUTHY_FEATURE_AUDIENCE) || !guid(env.AUTHY_FEATURE_CONNECTION_ID))
       throw new CustomerModuleError();
     const registration = { clientId: env.AUTHY_FEATURE_MACHINE_CLIENT_ID, audience: env.AUTHY_FEATURE_AUDIENCE, connectionId: env.AUTHY_FEATURE_CONNECTION_ID };
     validateAuthyMachineRegistration(registration);
-    const jwk = JSON.parse(env.AUTHY_FEATURE_PRIVATE_JWK);
-    if (jwk.kty !== 'EC' || jwk.crv !== 'P-256' || !jwk.d || (jwk.use !== undefined && jwk.use !== 'sig') || (jwk.alg !== undefined && jwk.alg !== 'ES256'))
-      throw new CustomerModuleError();
     return { workspace: { applicationId: product, organization: env.AUTHY_FEATURE_CUSTOMER_ORGANIZATION, registeredClient: env.AUTHY_FEATURE_CLIENT_ID },
-      registration, signer: { async sign(input, signal) {
-        signal.throwIfAborted();
-        const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-        const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, input);
-        signal.throwIfAborted(); return new Uint8Array(signature);
-      } } };
+      registration, signer: authyMachineSigner(env.AUTHY_FEATURE_PRIVATE_JWK) };
   } catch { throw new CustomerModuleError(); }
 }
 
