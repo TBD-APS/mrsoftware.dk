@@ -8,6 +8,8 @@ node_modules/
 .browser-tests/
 test-results/
 .local/
+delivery.json
+my-delivery.json
 .evidence/
 .commercial-dist/
 .astro/
