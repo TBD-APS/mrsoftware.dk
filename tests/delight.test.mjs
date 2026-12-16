@@ -49,11 +49,13 @@ test('writing the served copies twice changes nothing', async () => {
   assert.equal(served.get(SERVED_SCRIPT).toString(), await text(SERVED_SCRIPT));
 });
 
-test('the product cards on the front page ask for the shared spotlight', async () => {
+test('the light follows the mouse on the product cards that open a page, and only on those', async () => {
   for (const page of ['index.html', 'da/index.html']) {
     const html = await text(page);
-    assert.equal([...html.matchAll(/<li class="featured-product-card" data-mr-delight="spotlight">/g)].length, 4, page);
-    assert.equal([...html.matchAll(/<li class="featured-product-card"/g)].length, 4, page);
+    const links = html.match(/<div class="featured-product-links">[\s\S]*?<\/div>/)?.[0] ?? '';
+    assert.equal([...links.matchAll(/<a [^>]*href="[^"]+"[^>]*data-mr-delight="spotlight"/g)].length, 4, page);
+    assert.equal([...html.matchAll(/data-mr-delight="spotlight"/g)].length, 4, page);
+    assert.equal([...html.matchAll(/<li class="featured-product-card">/g)].length, 4, page);
   }
 });
 
