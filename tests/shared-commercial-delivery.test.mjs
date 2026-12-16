@@ -78,7 +78,7 @@ test('the job block helper ignores a later job\'s keys', () => {
   assert.match(jobBlock(sample, 'second'), /timeout-minutes: 9/);
 });
 
-test('the shared release runs no job until it is enabled, and a rehearsal never reaches production', async () => {
+test('shared preparation is opt-in and legacy Worker publication stays blocked', async () => {
   const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
   const condition = job => {
     const match = jobBlock(source, job).match(/^ {4}if: (.+)$/m);

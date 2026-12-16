@@ -45,6 +45,7 @@ for (const job of ['validate', 'release']) {
       assert.ok(credentialStep > definition.indexOf('run: node tools/release-eligibility.mjs'));
     } else {
       assert.doesNotMatch(definition, /^    environment:|secrets\.|id-token: write/m);
+      assert.match(definition, /steps:\n {6}- name: Reject retired Worker release\n {8}run: \|\n {10}echo "::error::This legacy Worker release is retired\.[^\n]+\n {10}exit 1\n {6}- uses: actions\/checkout/);
     }
   });
 }

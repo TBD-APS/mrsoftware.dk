@@ -57,6 +57,7 @@ test('only a verified new live release can reach the isolated GitHub writer, inc
   const publish = workflow.slice(workflow.indexOf('\n  publish-release:'));
   const deploy = workflow.split('\n  deploy:\n')[1].split('\n  publish-release:\n')[0];
   assert.doesNotMatch(workflow, /^ {2}push:/m);
+  assert.match(workflow, /steps:\n {6}- name: Reject retired Worker release\n {8}run: \|\n {10}echo "::error::This legacy Worker release is retired\.[^\n]+\n {10}exit 1\n {6}- uses: actions\/checkout/);
   assert.match(deploy, /^ {4}if: false && /m);
   const condition = /\n    if: (.+)/.exec(publish)[1];
   const terms = condition.split(' && ');

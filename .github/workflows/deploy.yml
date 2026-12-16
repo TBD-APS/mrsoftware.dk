@@ -23,6 +23,10 @@ jobs:
       # Reads the PR test run that already tested this tree (README, "Reusing the PR test run").
       actions: read
     steps:
+      - name: Reject retired Worker release
+        run: |
+          echo "::error::This legacy Worker release is retired. Use the verified Azure Container Apps release path."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
