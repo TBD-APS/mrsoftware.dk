@@ -40,7 +40,7 @@ test('Delivery preserves the repository and scenario through reload, Back, full 
 });
 
 test('A missing report is not zero. A private import stays on the device and invalid files preserve good data', async ({ page, context }) => {
-  const app = await startSite();
+  const app = await startSite({ syntheticDelivery: null });
   try {
     await prepareContext(context, app.base);
     const requests = [];

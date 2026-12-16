@@ -78,8 +78,8 @@ export function projection(row, date, days, intake = true) {
     if (!done) return 'No completions';
     if (n <= 0) return n < 0 ? 'Growing' : 'Flat';
     const duration = Math.ceil(open * window / n);
-    if (thin) return '≈' + Math.ceil(duration / 7) + ' weeks';
     if (duration > 365000) return 'Over 1,000 years';
+    if (thin) return '≈' + Math.ceil(duration / 7) + ' weeks';
     return offset(date, duration);
   }
   const pace = done / 4;

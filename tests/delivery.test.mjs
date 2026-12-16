@@ -8,6 +8,8 @@ import { gzipSync } from 'node:zlib';
 import { checkDelivery, projection, portfolio } from '../dashboard/delivery-model.js';
 import { readDelivery, unpackSnapshot } from '../tools/dashboard-snapshot.mjs';
 import { sampleDelivery } from './ux/delivery-fixture.mjs';
+import { data, graphs } from './ux/snapshot-fixture.mjs';
+import { startSite } from '../tools/ux-site.mjs';
 
 test('Delivery uses the full inventory once, including shared and unmatched work', () => {
   const { daily } = checkDelivery(sampleDelivery());
@@ -36,6 +38,35 @@ test('Do not promise a date from a thin, idle or already empty backlog', () => {
   assert.equal(pace([4, 4, 4, 4]).gap, 0);
   assert.equal(pace([0, 0, 1, 2]).recent, '2026-05-25');
   assert.equal(projection({ ...daily.rows[1], mapped: true }, daily.date, 30).net, 'Clear');
+});
+
+test('Both thin and distributed completions respect the horizon limit', () => {
+  const { daily } = sampleDelivery();
+  for (const weeks of [[0, 0, 0, 3], [1, 0, 1, 1]]) {
+    const row = { ...daily.rows[0], weeks, open: Array(15).fill(100000), new: 1 };
+    const result = projection(row, daily.date, 60);
+    for (const field of ['fixed', 'recent', 'net']) assert.equal(result[field], 'Over 1,000 years');
+  }
+});
+
+test('Loopback serves the reviewed delivery snapshot unless a test explicitly overrides it', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'delivery-site-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const delivery = sampleDelivery();
+  for (const [key, value] of Object.entries({ data, graphs, delivery })) {
+    await writeFile(join(root, key + '.json'), JSON.stringify(value));
+  }
+  const override = sampleDelivery();
+  override.daily.time = '15:20';
+  for (const [options, expected] of [[{}, delivery], [{ syntheticDelivery: override }, override], [{ syntheticDelivery: null }, null]]) {
+    const site = await startSite({ snapshotDir: root, ...options });
+    try {
+      const url = new URL('/_development/delivery.json', site.base);
+      url.hostname = '127.0.0.1';
+      assert.equal((await fetch(url, { headers: { 'x-test-access': 'deny' } })).status, 401);
+      assert.deepEqual(await (await fetch(url)).json(), expected);
+    } finally { await site.close(); }
+  }
 });
 
 test('Reject identifiers, raw tickets, impossible counts, bad periods and duplicate repositories', () => {
