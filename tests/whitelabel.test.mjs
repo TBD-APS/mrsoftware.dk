@@ -67,7 +67,12 @@ test('every public page turns on the shared buttons and keeps menus and media co
   for (const page of [...pages, ...danish]) {
     const html = await text(page);
     if (!html.includes('href="/css/site.css"')) continue; // standalone report downloads carry their own styles
-    assert.match(html, /<html lang="(?:en|da)" data-mr-theme="white" data-mr-buttons="kinds">/, page);
+    const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] ?? '';
+    assert.match(htmlTag, /\slang="(?:en|da)"(?=\s|>)/, page);
+    assert.match(htmlTag, /\sdata-mr-theme="white"(?=\s|>)/, page);
+    assert.match(htmlTag, /\sdata-mr-buttons="kinds"(?=\s|>)/, page);
+    const isPilotHomepage = page === 'index.html' || page === 'da/index.html';
+    assert.equal(/\sdata-mr-design="v05"(?=\s|>)/.test(htmlTag), isPilotHomepage, page + ': scope the design pilot to the homepages');
     assert.match(html, /<link rel="preload" href="\/css\/brand-tokens\.css" as="style">\s*<link rel="stylesheet" href="\/css\/site\.css">/, `${page}: brand tokens start with the page`);
     assert.doesNotMatch(html, /class="button button-(?:secondary|light)"(?! data-variant="outline")/, `${page}: quiet buttons keep an outline`);
     assert.doesNotMatch(html, /class="(?:nav-toggle|button hero-media-play|mini-demo-restart)"(?! data-mr-button="plain")/, `${page}: menu and media controls keep their own look`);
