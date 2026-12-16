@@ -25,6 +25,7 @@ test('The deployment asset rules serve public data and exclude private sources, 
   const excluded = {
     'tools/.status-incidents/approved.json': '{"marker":"excluded incident input"}',
     'tests/.fixtures/status-incidents.mjs': 'export const marker = "excluded incident fixture";',
+    'boney-packages.json': '{"marker":"excluded package list"}',
     'docs/check.md': 'excluded docs',
     'docs/superpowers/plans/check.md': 'excluded nested docs',
     'docs/qa/check.png': 'excluded screenshot',

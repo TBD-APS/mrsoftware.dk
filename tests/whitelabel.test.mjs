@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, cp, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkFirstPaint, checkServed, criticalCss, withFirstPaint, SERVED_CSS, SERVED_SCRIPTS } from '../tools/whitelabel.mjs';
@@ -16,28 +16,19 @@ test('the site serves exact copies of the original published whitelabel package'
   assert.match(served.get('js/whitelabel/hints.js').toString(), /export function installButtonHints/);
 });
 
-for (const corruption of ['archive', 'symlink', 'manifest', 'publication', 'reference', 'lock', 'served']) {
+for (const corruption of ['archive', 'register', 'served']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-whitelabel-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/whitelabel/', root), join(copy, 'vendor/whitelabel'), { recursive: true });
-    for (const file of ['package.json', 'package-lock.json', SERVED_CSS, ...SERVED_SCRIPTS]) {
+    for (const file of ['boney-packages.json', SERVED_CSS, ...SERVED_SCRIPTS]) {
       await mkdir(join(copy, file, '..'), { recursive: true });
       await cp(new URL(file, root), join(copy, file));
     }
     await checkServed(copy);
-    const archive = join(copy, 'vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz');
-    if (corruption === 'archive') await writeFile(archive, 'another build of the same version');
-    if (corruption === 'symlink') { await rm(archive); await symlink(join(copy, 'package.json'), archive); }
-    if (corruption === 'manifest') await writeFile(join(copy, 'vendor/whitelabel/manifest.json'), '{}');
-    if (corruption === 'publication') await writeFile(join(copy, 'vendor/whitelabel/provenance.json'), '{}');
-    if (corruption === 'reference') {
-      const path = join(copy, 'package.json'), value = JSON.parse(await readFile(path));
-      value.dependencies['@mr-software/whitelabel'] = '0.1.1'; await writeFile(path, JSON.stringify(value));
-    }
-    if (corruption === 'lock') {
-      const path = join(copy, 'package-lock.json'), value = JSON.parse(await readFile(path));
-      value.packages['node_modules/@mr-software/whitelabel'].integrity = 'rewritten'; await writeFile(path, JSON.stringify(value));
-    }
+    const path = join(copy, 'boney-packages.json'), register = JSON.parse(await readFile(path));
+    const item = register.artifacts.find(artifact => artifact.id === '@mr-software/whitelabel');
+    if (corruption === 'archive') await writeFile(join(copy, item.file), 'another build of the same version');
+    if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_CSS), (await readFile(join(copy, SERVED_CSS), 'utf8')).replace('#dc2626', '#000000'));
     await assert.rejects(checkServed(copy));
   });

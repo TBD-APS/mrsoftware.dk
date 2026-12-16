@@ -15,6 +15,7 @@ tests/**
 tools/**
 package.json
 package-lock.json
+boney-packages.json
 playwright.config.mjs
 AGENTS.md
 worker.mjs

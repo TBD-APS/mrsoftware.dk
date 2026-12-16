@@ -1,5 +1,5 @@
 import { build } from 'astro';
-import { verifyAuthyStandard } from './verify-authy-standard.mjs';
+import { execFileSync } from 'node:child_process';
 import QRCode from 'qrcode';
 import { mkdir, readFile, writeFile, cp, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -145,7 +145,7 @@ self.addEventListener('fetch', event => {
   }
 }
 export async function buildCommercial() {
-  await verifyAuthyStandard();
+  execFileSync(process.execPath, ['tools/verify-boney-packages.mjs'], { cwd: root, stdio: 'inherit' });
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
   for (const [entry, page] of Object.entries(editorialPages)) {

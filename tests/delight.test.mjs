@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, cp, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkServed, SERVED_CSS, SERVED_SCRIPT } from '../tools/delight.mjs';
@@ -16,28 +16,19 @@ test('the site serves exact copies of the vendored delight package', async () =>
   assert.match(served.get(SERVED_SCRIPT).toString(), /export function installDelight/);
 });
 
-for (const corruption of ['archive', 'symlink', 'manifest', 'provenance', 'reference', 'lock', 'served']) {
+for (const corruption of ['archive', 'register', 'served']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-delight-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/delight/', root), join(copy, 'vendor/delight'), { recursive: true });
-    for (const file of ['package.json', 'package-lock.json', SERVED_CSS, SERVED_SCRIPT]) {
+    for (const file of ['boney-packages.json', SERVED_CSS, SERVED_SCRIPT]) {
       await mkdir(join(copy, file, '..'), { recursive: true });
       await cp(new URL(file, root), join(copy, file));
     }
     await checkServed(copy);
-    const archive = join(copy, 'vendor/delight/mr-software-delight-0.1.0.tgz');
-    if (corruption === 'archive') await writeFile(archive, 'another build of the same version');
-    if (corruption === 'symlink') { await rm(archive); await symlink(join(copy, 'package.json'), archive); }
-    if (corruption === 'manifest') await writeFile(join(copy, 'vendor/delight/manifest.json'), '{}');
-    if (corruption === 'provenance') await writeFile(join(copy, 'vendor/delight/provenance.json'), '{}');
-    if (corruption === 'reference') {
-      const path = join(copy, 'package.json'), value = JSON.parse(await readFile(path));
-      value.dependencies['@mr-software/delight'] = '0.1.0'; await writeFile(path, JSON.stringify(value));
-    }
-    if (corruption === 'lock') {
-      const path = join(copy, 'package-lock.json'), value = JSON.parse(await readFile(path));
-      value.packages['node_modules/@mr-software/delight'].integrity = 'rewritten'; await writeFile(path, JSON.stringify(value));
-    }
+    const path = join(copy, 'boney-packages.json'), register = JSON.parse(await readFile(path));
+    const item = register.artifacts.find(artifact => artifact.id === '@mr-software/delight');
+    if (corruption === 'archive') await writeFile(join(copy, item.file), 'another build of the same version');
+    if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function installDelight() {}\n');
     await assert.rejects(checkServed(copy));
   });
