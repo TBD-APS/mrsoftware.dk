@@ -13,7 +13,12 @@ const rate = n => n.toFixed(2).replace(/\.00$/, '');
 const extra = n => n > 0 && n < 0.05 ? '<0.1' : n > 0 ? '+' + n.toFixed(1) : '0';
 const signed = n => (n > 0 ? '+' : '') + rate(n);
 const name = key => key === '@shared' ? 'Shared work' : key === '@unmapped' ? 'Unmatched work' : key;
-const pulls = 'https://github.com/pulls?q=org%3ATBD-APS+is%3Apr+is%3Aopen';
+const destinations = {
+  pulls: 'https://github.com/pulls?q=org%3ATBD-APS+is%3Apr+is%3Aopen',
+  repo: 'https://github.com/TBD-APS/',
+  team: 'https://linear.app/workslip/team/SAS/active',
+  document: 'https://app.notion.com/p/',
+};
 let data, links, state;
 
 function el(tag, className, ...children) {
@@ -24,9 +29,11 @@ function el(tag, className, ...children) {
 }
 const block = (cls, ...nodes) => el('div', cls, ...nodes);
 const small = text => el('span', 'caption', text);
-function external(text, href) {
+function external(text, destination, segment = '') {
+  if (!Object.hasOwn(destinations, destination)) throw new Error('Unknown report destination');
   const link = el('a', 'external', text, ' ↗');
-  link.href = href;
+  // A file can supply a validated path segment, never an address or origin.
+  link.href = destinations[destination] + encodeURIComponent(segment);
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   return link;
@@ -151,12 +158,12 @@ function highlights(period, weekly) {
   } else if (stats) {
     bar.append(el('b', '', 'SAS review'), el('span', '', 'Started ', el('b', '', stats.started)),
       el('span', '', 'Urgent ', el('b', '', stats.urgent)), el('span', '', 'Urgent without owner ', el('b', '', stats.unassigned)),
-      el('span', '', 'Overdue ', el('b', '', stats.overdue)), external(stats.prs + ' open PRs · org', pulls));
+      el('span', '', 'Overdue ', el('b', '', stats.overdue)), external(stats.prs + ' open PRs · org', 'pulls'));
   } else bar.append(small('No verified management figures for this period.'));
-  bar.append(external('Linear', 'https://linear.app/workslip/team/SAS/active'));
+  bar.append(external('Linear', 'team'));
   if (links) {
-    bar.append(external(weekly ? 'Weekly briefing' : 'Project overview', 'https://app.notion.com/p/' + (weekly ? links.weekly : links.overview)),
-      external('Reading list (' + links.unread.length + ')', 'https://app.notion.com/p/' + links.review));
+    bar.append(external(weekly ? 'Weekly briefing' : 'Project overview', 'document', weekly ? links.weekly : links.overview),
+      external('Reading list (' + links.unread.length + ')', 'document', links.review));
   }
   return bar;
 }
@@ -210,7 +217,7 @@ function render() {
     choices('Reporting period', 'period', [['daily', 'Daily'], ['weekly', 'Last week']])), small(date));
   const title = row ? name(row.repo) : 'Portfolio';
   const h1 = el('h1', '', title);
-  if (row && !row.repo.startsWith('@')) h1.replaceChildren(external(title, 'https://github.com/TBD-APS/' + row.repo));
+  if (row && !row.repo.startsWith('@')) h1.replaceChildren(external(title, 'repo', row.repo));
   const team = 'SAS ' + period.teams[0] + ' · WOR ' + period.teams[1];
   report.replaceChildren(heading, block('lineup heading', h1, row ? route('All repositories', { repo: '' }, 'back') : small(team + ' open')));
   if (params.get('repo') && !row) report.append(block('warning', 'Repository missing in this period. Showing the portfolio.'));
