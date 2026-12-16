@@ -9,7 +9,7 @@
           "heading": "Save time across your supply chain.",
           "image": "home-hero.jpg",
           "width": 1280,
-          "height": 758,
+          "height": 1148,
           "items": [
             {
               "entry": "home-page",
@@ -136,7 +136,7 @@
               "field": "company-approach-link",
               "box": [
                 32,
-                681,
+                1071,
                 144,
                 44
               ]
@@ -146,7 +146,7 @@
               "field": "company-team-link",
               "box": [
                 188,
-                681,
+                1071,
                 114,
                 44
               ]
@@ -158,7 +158,7 @@
           "heading": "Save time across your supply chain.",
           "image": "home-page.jpg",
           "width": 1280,
-          "height": 107,
+          "height": 106,
           "items": [
             {
               "entry": "home-page",
@@ -333,7 +333,7 @@
               "field": "use-cases-picker-label",
               "box": [
                 32,
-                138,
+                137,
                 1216,
                 21
               ]
@@ -343,7 +343,7 @@
               "field": "use-cases-approval-link",
               "box": [
                 421,
-                167,
+                166,
                 130,
                 44
               ]
@@ -353,7 +353,7 @@
               "field": "use-cases-document-link",
               "box": [
                 576,
-                167,
+                166,
                 127,
                 44
               ]
@@ -363,7 +363,7 @@
               "field": "use-cases-update-link",
               "box": [
                 726,
-                167,
+                166,
                 133,
                 44
               ]
@@ -373,7 +373,7 @@
               "field": "use-cases-example-note",
               "box": [
                 32,
-                235,
+                234,
                 650,
                 54
               ]
@@ -420,22 +420,22 @@
             },
             {
               "entry": "home-page",
-              "field": "tradey-card-sector",
-              "box": [
-                293,
-                856,
-                79,
-                26
-              ]
-            },
-            {
-              "entry": "home-page",
               "field": "shippy-card-shipment-journey-label",
               "box": [
                 648,
                 848,
                 212,
                 44
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "tradey-card-sector",
+              "box": [
+                293,
+                856,
+                79,
+                26
               ]
             },
             {
@@ -503,7 +503,7 @@
               "field": "roady-card-name",
               "box": [
                 32,
-                1381,
+                1380,
                 600,
                 29
               ]
@@ -513,7 +513,7 @@
               "field": "producey-card-name",
               "box": [
                 648,
-                1381,
+                1380,
                 600,
                 29
               ]
@@ -553,7 +553,7 @@
               "field": "producey-card-sector",
               "box": [
                 788,
-                1485,
+                1484,
                 100,
                 26
               ]
@@ -582,7 +582,7 @@
               "field": "stories-kicker",
               "box": [
                 32,
-                33,
+                32,
                 1216,
                 21
               ]
@@ -602,7 +602,7 @@
               "field": "stories-link-the-offer-label",
               "box": [
                 36,
-                133,
+                132,
                 1208,
                 584
               ]
@@ -612,7 +612,7 @@
               "field": "stories-link-the-job-label",
               "box": [
                 1260,
-                133,
+                132,
                 20,
                 584
               ]
@@ -641,7 +641,7 @@
               "field": "commercial-link-heading",
               "box": [
                 32,
-                33,
+                32,
                 1216,
                 26
               ]
@@ -650,9 +650,9 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-label",
               "box": [
-                57,
+                364,
                 91,
-                347,
+                245,
                 26
               ]
             },
@@ -660,9 +660,9 @@
               "entry": "home-page",
               "field": "commercial-link-demos-label",
               "box": [
-                466,
-                102,
-                347,
+                671,
+                91,
+                245,
                 26
               ]
             },
@@ -670,9 +670,19 @@
               "entry": "home-page",
               "field": "commercial-link-prices-label",
               "box": [
-                876,
+                978,
                 102,
-                347,
+                245,
+                26
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "commercial-link-roady-live-label",
+              "box": [
+                57,
+                115,
+                245,
                 26
               ]
             },
@@ -680,9 +690,9 @@
               "entry": "home-page",
               "field": "commercial-link-feature-showcase-summary",
               "box": [
-                57,
+                364,
                 121,
-                347,
+                245,
                 45
               ]
             },
@@ -690,19 +700,19 @@
               "entry": "home-page",
               "field": "commercial-link-demos-summary",
               "box": [
-                466,
-                132,
-                347,
-                22
+                671,
+                121,
+                245,
+                45
               ]
             },
             {
               "entry": "home-page",
               "field": "commercial-link-prices-summary",
               "box": [
-                876,
+                978,
                 132,
-                347,
+                245,
                 22
               ]
             }
@@ -713,14 +723,14 @@
           "heading": "How much time does one manual task take?",
           "image": "home-time-cost.jpg",
           "width": 1280,
-          "height": 346,
+          "height": 347,
           "items": [
             {
               "entry": "home-page",
               "field": "time-cost-kicker",
               "box": [
                 32,
-                32,
+                33,
                 493,
                 21
               ]
@@ -730,7 +740,7 @@
               "field": "time-cost-heading",
               "box": [
                 32,
-                69,
+                70,
                 493,
                 90
               ]
@@ -818,7 +828,7 @@
               "field": "approach-kicker",
               "box": [
                 32,
-                32,
+                33,
                 1216,
                 21
               ]
@@ -828,7 +838,7 @@
               "field": "suite-heading",
               "box": [
                 32,
-                69,
+                70,
                 548,
                 90
               ]
@@ -865,22 +875,22 @@
             },
             {
               "entry": "home-page",
-              "field": "company-outcome-access",
-              "box": [
-                957,
-                375,
-                212,
-                24
-              ]
-            },
-            {
-              "entry": "home-page",
               "field": "company-suite-core",
               "box": [
                 503,
                 388,
                 222,
                 54
+              ]
+            },
+            {
+              "entry": "home-page",
+              "field": "company-outcome-access",
+              "box": [
+                957,
+                375,
+                212,
+                24
               ]
             },
             {
@@ -918,7 +928,7 @@
               "field": "approach-discovery-heading",
               "box": [
                 32,
-                594,
+                595,
                 389,
                 29
               ]
@@ -928,7 +938,7 @@
               "field": "approach-connections-heading",
               "box": [
                 445,
-                594,
+                595,
                 389,
                 29
               ]
@@ -938,7 +948,7 @@
               "field": "approach-trial-heading",
               "box": [
                 859,
-                594,
+                595,
                 389,
                 29
               ]
@@ -1017,7 +1027,7 @@
               "field": "team-intro",
               "box": [
                 32,
-                183,
+                184,
                 636,
                 56
               ]
@@ -1027,7 +1037,7 @@
               "field": "team-rasmus-name",
               "box": [
                 32,
-                479,
+                480,
                 384,
                 38
               ]
@@ -1037,7 +1047,7 @@
               "field": "team-mahad-name",
               "box": [
                 448,
-                479,
+                480,
                 384,
                 38
               ]
@@ -1047,7 +1057,7 @@
               "field": "team-william-name",
               "box": [
                 864,
-                479,
+                480,
                 384,
                 38
               ]
@@ -1147,7 +1157,7 @@
               "field": "team-link",
               "box": [
                 32,
-                847,
+                848,
                 159,
                 44
               ]
@@ -1186,7 +1196,7 @@
               "field": "responsibility-intro",
               "box": [
                 322,
-                183,
+                184,
                 636,
                 56
               ]
@@ -1196,7 +1206,7 @@
               "field": "responsibility-security-heading",
               "box": [
                 48,
-                405,
+                406,
                 248,
                 32
               ]
@@ -1206,7 +1216,7 @@
               "field": "responsibility-validation-heading",
               "box": [
                 360,
-                405,
+                406,
                 248,
                 32
               ]
@@ -1216,7 +1226,7 @@
               "field": "responsibility-status-heading",
               "box": [
                 672,
-                405,
+                406,
                 248,
                 32
               ]
@@ -1226,7 +1236,7 @@
               "field": "responsibility-roadmap-heading",
               "box": [
                 984,
-                405,
+                406,
                 248,
                 32
               ]
@@ -1236,7 +1246,7 @@
               "field": "responsibility-security-body",
               "box": [
                 48,
-                445,
+                446,
                 248,
                 67
               ]
@@ -1246,7 +1256,7 @@
               "field": "responsibility-validation-body",
               "box": [
                 360,
-                445,
+                446,
                 248,
                 45
               ]
@@ -1256,7 +1266,7 @@
               "field": "responsibility-status-body",
               "box": [
                 672,
-                445,
+                446,
                 248,
                 45
               ]
@@ -1266,7 +1276,7 @@
               "field": "responsibility-roadmap-body",
               "box": [
                 984,
-                445,
+                446,
                 248,
                 45
               ]
@@ -1295,7 +1305,7 @@
               "field": "questions-kicker",
               "box": [
                 32,
-                32,
+                33,
                 286,
                 31
               ]
@@ -1305,7 +1315,7 @@
               "field": "questions-heading",
               "box": [
                 342,
-                32,
+                33,
                 548,
                 45
               ]
@@ -1367,941 +1377,6 @@
                 226,
                 114,
                 48
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "workslip",
-      "sections": [
-        {
-          "id": "product",
-          "heading": "Record work on site. Approve it in the office.",
-          "image": "workslip-product.jpg",
-          "width": 1280,
-          "height": 677,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "hero-sector",
-              "box": [
-                94,
-                33,
-                208,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "hero-heading",
-              "box": [
-                32,
-                79,
-                588,
-                101
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "hero-intro",
-              "box": [
-                32,
-                205,
-                552,
-                56
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "examples-jump-link",
-              "box": [
-                32,
-                331,
-                141,
-                44
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "features-jump-link",
-              "box": [
-                197,
-                331,
-                125,
-                44
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "hero-app-link",
-              "box": [
-                61,
-                423,
-                98,
-                17
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "hero-contact-link",
-              "box": [
-                200,
-                407,
-                213,
-                48
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "hero-caption",
-              "box": [
-                671,
-                417,
-                577,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-heading",
-              "box": [
-                57,
-                520,
-                174,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-created-label",
-              "box": [
-                106,
-                598,
-                214,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-checklist-label",
-              "box": [
-                402,
-                598,
-                214,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-photos-label",
-              "box": [
-                697,
-                598,
-                214,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-approval-label",
-              "box": [
-                993,
-                598,
-                214,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-created-detail",
-              "box": [
-                106,
-                625,
-                214,
-                20
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-checklist-detail",
-              "box": [
-                402,
-                625,
-                214,
-                20
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-photos-detail",
-              "box": [
-                697,
-                625,
-                214,
-                20
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "timeline-approval-detail",
-              "box": [
-                993,
-                625,
-                214,
-                20
-              ]
-            }
-          ]
-        },
-        {
-          "id": "related-workslip",
-          "heading": "Try it yourself",
-          "image": "workslip-related-workslip.jpg",
-          "width": 1280,
-          "height": 199,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-heading",
-              "box": [
-                32,
-                32,
-                1216,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-workslip-demo-label",
-              "box": [
-                58,
-                92,
-                308,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-workslip-prices-label",
-              "box": [
-                430,
-                103,
-                308,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-the-job-label",
-              "box": [
-                802,
-                103,
-                308,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-workslip-demo-summary",
-              "box": [
-                58,
-                122,
-                308,
-                45
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-workslip-prices-summary",
-              "box": [
-                430,
-                133,
-                308,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "commercial-link-the-job-summary",
-              "box": [
-                802,
-                133,
-                308,
-                22
-              ]
-            }
-          ]
-        },
-        {
-          "id": "how",
-          "heading": "From the job on site to the approval in the office.",
-          "image": "workslip-how.jpg",
-          "width": 1280,
-          "height": 259,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "workflow-heading",
-              "box": [
-                342,
-                33,
-                552,
-                90
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-kicker",
-              "box": [
-                59,
-                43,
-                104,
-                167
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-intro",
-              "box": [
-                342,
-                123,
-                906,
-                51
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-language-note",
-              "box": [
-                342,
-                198,
-                636,
-                28
-              ]
-            }
-          ]
-        },
-        {
-          "id": "flow-field",
-          "heading": "The job is recorded in six steps",
-          "image": "workslip-flow-field.jpg",
-          "width": 1280,
-          "height": 508,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "workflow-field-kicker",
-              "box": [
-                56,
-                32,
-                526,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-field-heading",
-              "box": [
-                56,
-                61,
-                526,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-details-label",
-              "box": [
-                70,
-                154,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-installations-label",
-              "box": [
-                248,
-                154,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-checks-label",
-              "box": [
-                426,
-                154,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-details-body",
-              "box": [
-                70,
-                205,
-                142,
-                63
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-installations-body",
-              "box": [
-                248,
-                205,
-                142,
-                84
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-checks-body",
-              "box": [
-                426,
-                205,
-                142,
-                84
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-time-label",
-              "box": [
-                70,
-                361,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-completion-label",
-              "box": [
-                248,
-                361,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-attestation-label",
-              "box": [
-                426,
-                361,
-                142,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-time-body",
-              "box": [
-                70,
-                412,
-                142,
-                63
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-completion-body",
-              "box": [
-                248,
-                412,
-                142,
-                63
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-attestation-body",
-              "box": [
-                426,
-                412,
-                142,
-                63
-              ]
-            }
-          ]
-        },
-        {
-          "id": "flow-office",
-          "heading": "The office reviews the same record",
-          "image": "workslip-flow-office.jpg",
-          "width": 1280,
-          "height": 645,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "workflow-office-kicker",
-              "box": [
-                690,
-                32,
-                213,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-office-heading",
-              "box": [
-                690,
-                61,
-                213,
-                58
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-review-label",
-              "box": [
-                704,
-                148,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-review-body",
-              "box": [
-                704,
-                199,
-                185,
-                42
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-approval-label",
-              "box": [
-                704,
-                279,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-approval-body",
-              "box": [
-                704,
-                330,
-                185,
-                21
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-rejected-label",
-              "box": [
-                704,
-                389,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-rejected-body",
-              "box": [
-                704,
-                439,
-                185,
-                42
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-reopened-label",
-              "box": [
-                704,
-                519,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-reopened-body",
-              "box": [
-                704,
-                570,
-                185,
-                42
-              ]
-            }
-          ]
-        },
-        {
-          "id": "flow-done",
-          "heading": "Documentation and overview",
-          "image": "workslip-flow-done.jpg",
-          "width": 1280,
-          "height": 385,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "workflow-afterwards-kicker",
-              "box": [
-                1011,
-                32,
-                213,
-                22
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-afterwards-heading",
-              "box": [
-                1011,
-                61,
-                213,
-                58
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-documentation-label",
-              "box": [
-                1025,
-                148,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-documentation-body",
-              "box": [
-                1025,
-                180,
-                185,
-                42
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-analysis-label",
-              "box": [
-                1025,
-                260,
-                185,
-                26
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "workflow-analysis-body",
-              "box": [
-                1025,
-                311,
-                185,
-                42
-              ]
-            }
-          ]
-        },
-        {
-          "id": "use-cases",
-          "heading": "From a site visit to an office review.",
-          "image": "workslip-use-cases.jpg",
-          "width": 1280,
-          "height": 449,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "examples-kicker",
-              "box": [
-                32,
-                32,
-                286,
-                126
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "examples-heading",
-              "box": [
-                342,
-                32,
-                552,
-                90
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "examples-intro",
-              "box": [
-                342,
-                146,
-                636,
-                28
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-visit-heading",
-              "box": [
-                65,
-                292,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-review-heading",
-              "box": [
-                478,
-                292,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-continue-heading",
-              "box": [
-                892,
-                292,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-visit-body",
-              "box": [
-                65,
-                337,
-                323,
-                79
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-review-body",
-              "box": [
-                478,
-                337,
-                323,
-                79
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "example-continue-body",
-              "box": [
-                892,
-                337,
-                323,
-                79
-              ]
-            }
-          ]
-        },
-        {
-          "id": "product-features",
-          "heading": "The job record, from field to office.",
-          "image": "workslip-product-features.jpg",
-          "width": 1280,
-          "height": 412,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "features-kicker",
-              "box": [
-                32,
-                32,
-                286,
-                126
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "features-heading",
-              "box": [
-                342,
-                32,
-                552,
-                90
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "features-intro",
-              "box": [
-                342,
-                146,
-                636,
-                28
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-checks-heading",
-              "box": [
-                65,
-                255,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-time-heading",
-              "box": [
-                478,
-                255,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-review-heading",
-              "box": [
-                892,
-                255,
-                323,
-                29
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-checks-body",
-              "box": [
-                65,
-                300,
-                323,
-                79
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-time-body",
-              "box": [
-                478,
-                300,
-                323,
-                79
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "feature-review-body",
-              "box": [
-                892,
-                300,
-                323,
-                53
-              ]
-            }
-          ]
-        },
-        {
-          "id": "connect",
-          "heading": "It fits around the systems you already use.",
-          "image": "workslip-connect.jpg",
-          "width": 1280,
-          "height": 264,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "integrations-heading",
-              "box": [
-                342,
-                32,
-                552,
-                90
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "integrations-kicker",
-              "box": [
-                59,
-                42,
-                104,
-                184
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "integrations-intro",
-              "box": [
-                342,
-                147,
-                636,
-                28
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "integrations-link",
-              "box": [
-                342,
-                209,
-                329,
-                22
-              ]
-            }
-          ]
-        },
-        {
-          "id": "cta",
-          "heading": "See whether Workslip fits your workflow.",
-          "image": "workslip-cta.jpg",
-          "width": 1280,
-          "height": 283,
-          "items": [
-            {
-              "entry": "workslip-page",
-              "field": "contact-heading",
-              "box": [
-                32,
-                32,
-                552,
-                90
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "contact-intro",
-              "box": [
-                32,
-                147,
-                636,
-                28
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "contact-email-link",
-              "box": [
-                57,
-                220,
-                56,
-                17
-              ]
-            },
-            {
-              "entry": "workslip-page",
-              "field": "contact-details-link",
-              "box": [
-                150,
-                207,
-                153,
-                44
               ]
             }
           ]

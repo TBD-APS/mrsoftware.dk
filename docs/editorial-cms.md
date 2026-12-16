@@ -116,11 +116,50 @@ Set `CMS_TRANSLATION_ORIGIN` to the verified HTTPS origin in the protected Backo
 
 Uploaded JPG, PNG and WebP files can be up to 10 MB. Homepage videos use MP4 up to 64 MB. Backoffice streams files into the private `mrsoftware-editorial-media` R2 bucket. The public Worker serves a file when the current published revision references it. To activate uploads, provision that bucket and set the repository variable `EDITORIAL_CMS_MEDIA_BUCKET` to its name. Release the public Worker with the binding first, then release Backoffice. The Backoffice release checks the serving public Worker before enabling uploads.
 
+## Ask for a picture from Filey
+
+Every part with a picture has a chat. An editor writes which picture they want, in Danish or English, such as "et nyt billede af roller". The answer shows matching pictures that a person has approved in [Filey](https://github.com/TBD-APS/filey/blob/main/docs/approved-pictures.md). **Use this picture** copies the chosen one into the CMS as an unsaved change with a suggested description. The editor checks the description and saves the draft. Publishing is the same as for an uploaded picture.
+
+- **How it searches:** words such as "jeg vil have et billede af" are left out, and the rest is looked up in the file names and idea titles in Filey. When nothing matches, the answer says so and shows the pictures that fit the part, or else the newest ones. No AI service is used, and the chat cannot draw a new picture.
+- **What is copied:** the exact bytes that were approved. Backoffice compares them with Filey's checksum, accepts JPG, PNG and WebP up to 10 MB, and stores the same picture only once per entry.
+- **API and MCP:** call `pictures` with `{ "document", "wish" }`, then `picture-copy` with `{ "document", "picture" }` to get the media key. An MCP client sends that key in `cms_v1_draft` as `media.image` with a Danish and an English `alt`, and confirms the draft as usual. Both operations require the editor role.
+
+### Connect Backoffice to Filey
+
+Backoffice reads Filey with its own machine connection in Authy. The key never reaches the browser, the chat or GitHub.
+
+1. Create a P-256 key pair. Store the private key as a JWK in the secret `CMS_FILEY_PRIVATE_JWK` on the commercial Worker.
+2. A superadmin registers the connection in Authy under **Forbindelser mellem apps**, with Filey as the receiving app and the public key.
+3. Give Filey the connection's ID and release Filey, as described in Filey's documentation.
+4. Set these repository variables and release Backoffice:
+
+| Variable | Value |
+| --- | --- |
+| `CMS_FILEY_MACHINE_CLIENT_ID` | The connection's client ID in Authy (`mc_…`) |
+| `CMS_FILEY_AUDIENCE` | Filey's client ID in Authy |
+| `CMS_FILEY_CONNECTION_ID` | The connection's ID in Authy |
+
+The release stops when only some of the variables are set, when the secret is missing, or when drafts or uploads are off. Without the connection the chat is replaced by a short note, and uploading works as before. To stop the access at once, turn the connection off in Authy.
+
 ## The Choices story
 
 Use the existing API or MCP operations with entry `the-choices`. The shared `hero-story` template version `v1` admits `/stories/the-choices/` for English and `/da/stories/the-choices/` for Danish. The two locales share stable hero and story slot IDs. The story may reference the bundled `choices-workflow` image variant with its own localized alt text.
 
 Only a current publication changes the hero heading and CTA and the first story section. The language switch, canonical URLs, footer and rest of the story come from the bundled pages. An unavailable or withdrawn publication uses bundled content. A rendered publication returns `X-Cms-Page-Revision` and `Cache-Control: no-store`.
+
+## The guide in Authy
+
+Authy has a page that explains hierarchy, roles, relations, groups, documents and the key vault with one drawing and a short text each. Its content is edited here, on the CMS page [Authy](https://backoffice.mrsoftware.dk/backoffice/?page=authy), and shown at `https://authy.mrsoftware.dk/guide`.
+
+Each part is a `story` entry of its own, from `authy-hierarchy` to `authy-key-vault`, with a picture. They are defined in `cms/authy-guide.mjs`. The texts in the editor are suggestions until a draft is saved. Both languages must be filled in; Authy shows the Danish one.
+
+1. Open a part, choose a picture and check the suggested description of it.
+2. Choose **Save draft**.
+3. Choose **Publish in Authy**, look at the picture and the text once more, and choose **Publish**. Only a website publisher sees this button. It records an approval and a publication of that exact draft.
+
+The public Worker answers `GET /cms-content/authy-guide/da.json` and `en.json` with the published parts that have a picture. A draft never shows there. Without a publication the list is empty; when the store cannot be read the answer is 503, so Authy can tell the two apart. The answer is public, like everything the website publishes: never put secrets, customer names or real identifiers in a drawing or a text.
+
+Release the public Worker before Backoffice, so a published part has a place to be read from. To take a part away, withdraw its entry with `cms_v1_withdraw` or `POST /api/cms/v1/withdraw`.
 
 ## Activation prerequisites
 

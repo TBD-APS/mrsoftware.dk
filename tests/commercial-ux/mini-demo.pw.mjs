@@ -1,7 +1,8 @@
 import { test, expect } from './fixtures.mjs';
 import { startSite } from '../../tools/ux-site.mjs';
 
-for (const product of ['workslip', 'tradey', 'shippy']) {
+// Workslip is a customer story now, so the commercial app has no Workslip example to open.
+for (const product of ['tradey', 'shippy']) {
   test(`mini-demo opens the real ${product} example without a booking or sign-in`, async ({ page, context, app }) => {
     const company = await startSite();
     const base = company.base.replace('dashboard.mrsoftware.dk', '127.0.0.1');
@@ -23,13 +24,7 @@ for (const product of ['workslip', 'tradey', 'shippy']) {
       await viewer.getByRole('button', { name: 'See what changes', exact: true }).click();
       await viewer.locator(`[data-related-from="mini-${product}"]`).getByRole('link').click();
       await expect(page).toHaveURL(new RegExp(`^${app.base}${product}/`));
-      if (product === 'workslip') {
-        await page.getByLabel('Water supply checked').check();
-        await page.getByLabel('Connections tested').check();
-        await page.getByLabel('Minutes worked').fill('30');
-        await page.getByRole('button', { name: 'Save time', exact: true }).click();
-        await expect(page.locator('#scenario-result')).toHaveText('30 minutes recorded · 2/2 checks complete');
-      } else if (product === 'tradey') {
+      if (product === 'tradey') {
         await page.getByRole('button', { name: 'Approve offer', exact: true }).click();
         await expect(page).toHaveURL(app.base + 'tradey/orders/order-1048/');
         await expect(page.locator('#scenario-result')).toContainText('Order created');

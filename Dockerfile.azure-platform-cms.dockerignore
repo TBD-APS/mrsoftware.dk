@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/.env*
+**/*.pem
+**/*.pfx
+**/*tfstate*
+.commercial-dist
+.wrangler
+playwright-report
+test-results
+.ux-gate

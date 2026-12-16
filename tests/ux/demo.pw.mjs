@@ -13,7 +13,7 @@ test('Open the demo centre from the homepage in one click', async ({ page, conte
     await page.locator('.site-footer').getByRole('link', { name: 'Product walkthroughs' }).click();
     await expect(page).toHaveURL(/\/demo\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Try a workflow with sample data.');
-    await expect(page.locator('.demo-grid h2')).toHaveText(['Roady', 'Shippy', 'Tradey', 'Workslip', 'Operations']);
+    await expect(page.locator('.demo-grid h2')).toHaveText(['Roady', 'Shippy', 'Tradey', 'Operations']);
     await testInfo.attach(`demo-centre-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   } finally {
     await app.close();
@@ -33,10 +33,10 @@ test('Demo centre needs no code and states its boundary', async ({ page, context
     await expect(cards.locator('a[href*="kimi.page"]')).toHaveCount(0);
     await expect(cards.getByRole('link', { name: 'Open Tradey' })).toHaveAttribute('href', '/demos/tradey/');
     const card = name => cards.locator('article').filter({ has: page.getByRole('heading', { name }) });
-    await expect(card('Roady').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/roady/');
+    await expect(card('Roady').getByRole('link', { name: 'Try Roady live', exact: true })).toHaveAttribute('href', '/demo/roady-live/');
     await expect(card('Shippy').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/shippy/');
     await expect(card('Tradey').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/tradey/');
-    await expect(card('Workslip').getByRole('link', { name: 'Open the read-only view' })).toHaveAttribute('href', '/demo/workslip/');
+    await expect(card('Workslip')).toHaveCount(0);
     await expect(card('Operations').getByRole('link', { name: 'Open the model' })).toHaveAttribute('href', '/demo/operations/');
     for (const link of await cards.locator('a[target="_blank"]').all()) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     // Demos are open to everyone: no access code may be published or required on the page.
@@ -122,41 +122,6 @@ test('See Tradey read-only: its own example company, offers, catalogue, files an
   }
 });
 
-test('See Workslip read-only: job statuses, the six creation steps and the leader analysis', async ({ page, context }, testInfo) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    const errors = [];
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.goto(publicBase(app.base) + 'demo/');
-    await page.locator('.demo-grid article').filter({ has: page.getByRole('heading', { name: 'Workslip' }) })
-      .getByRole('link', { name: 'Open the read-only view' }).click();
-    await expect(page).toHaveURL(/\/demo\/workslip\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workslip, read only');
-
-    // Status counts agree with the job table.
-    const rows = page.locator('#jobs tbody tr');
-    await expect(rows).toHaveCount(6);
-    await expect(rows.filter({ hasText: 'Active' })).toHaveCount(3);
-    await expect(page.locator('#jobs .view-kpis')).toContainText('Active3');
-    await expect(page.locator('#create-job .view-rail li')).toHaveCount(6);
-    // Each month's approved, rejected and open jobs add up to its total.
-    for (const row of await page.locator('#analysis tbody tr').all()) {
-      const [, total, approved, rejected, open] = (await row.locator('td').allTextContents()).map(Number);
-      expect(approved + rejected + open).toBe(total);
-    }
-
-    await expect(page.locator('main form, main button, main input')).toHaveCount(0);
-    expect(await page.locator(pageScripts).count()).toBe(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    expect(errors).toEqual([]);
-    await testInfo.attach(`workslip-view-${testInfo.project.name}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
-  } finally {
-    await app.close();
-  }
-});
-
 test('See Roady read-only: transports, one transport\'s sourced events and the gate register', async ({ page, context }, testInfo) => {
   const app = await startSite();
   try {
@@ -166,7 +131,7 @@ test('See Roady read-only: transports, one transport\'s sourced events and the g
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(publicBase(app.base) + 'demo/');
     await page.locator('.demo-grid article').filter({ has: page.getByRole('heading', { name: 'Roady' }) })
-      .getByRole('link', { name: 'Open the read-only view' }).click();
+      .getByRole('link', { name: 'See the read-only Roady view' }).click();
     await expect(page).toHaveURL(/\/demo\/roady\/$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Roady, read only');
     const nav = page.getByRole('navigation', { name: 'Roady sections' });

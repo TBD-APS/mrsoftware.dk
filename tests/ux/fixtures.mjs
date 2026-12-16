@@ -3,8 +3,18 @@ export const EMPTY_SHOP_CATALOG = Object.freeze({ version: 'v1', currency: 'DKK'
 
 // Isolated contexts use real dashboard code and synthetic Authy sign-ins on
 // loopback. Production credentials and ChatGPT sessions are never used.
-export async function prepareContext(context, base, { signedIn = true, tagChoice = 'necessary' } = {}) {
+export async function prepareContext(context, base, { signedIn = true, tagChoice = 'necessary', smoothScroll = false } = {}) {
   const port = new URL(base).port;
+  // The site scrolls smoothly. On a busy machine Playwright presses or hovers while the page still glides,
+  // so the release lands beside the button or the card slides away. Jump instead.
+  // Pass smoothScroll: true when the test is about the site's own scrolling.
+  if (!smoothScroll) {
+    await context.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('html { scroll-behavior: auto !important; }');
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    });
+  }
   // Most public-page tests store a choice so the banner does not cover a control.
   // Pass tagChoice: null to leave the visitor undecided.
   if (tagChoice) {

@@ -1,5 +1,6 @@
 import { translationEndpoint } from '../vendor/argos-translation/v1/translation.mjs';
 import { editorialMcpClientId, editorialMcpClientSetting } from '../cms/editorial-mcp.mjs';
+import { pictureRegistration, pictureSecret, pictureSettings } from '../cms/filey-pictures.mjs';
 
 const bindingName = 'EDITORIAL_CMS';
 const databaseName = 'mrsoftware-editorial';
@@ -129,6 +130,13 @@ export async function configureEditorialRelease(config, env, { request = fetch, 
   if (media && (media !== mediaBucket || !id || (isPublic ? vars.CMS_PUBLIC_ENABLED !== 'true' : vars.CMS_BACKOFFICE_ENABLED !== 'true'))) {
     throw Error(`Editorial media requires the dedicated ${mediaBucket} bucket and an enabled CMS`);
   }
+  let pictures = null;
+  try { pictures = isPublic ? null : pictureRegistration(env); } catch { throw Error(`${Object.values(pictureSettings).join(', ')} must all name the approved Filey connection in Authy`); }
+  if (pictures) {
+    if (!authoring || !media) throw Error('Pictures from Filey require CMS authoring and the editorial media bucket');
+    for (const [key, name] of Object.entries(pictureSettings)) vars[name] = pictures[key];
+    requiredSecrets.push(pictureSecret);
+  }
   if (config.r2_buckets?.some(binding => binding.binding === mediaBinding || binding.bucket_name === mediaBucket)) {
     throw Error('Editorial media must use a separate release-owned R2 binding');
   }
@@ -189,7 +197,7 @@ export function verifyEditorialUpload(config, version) {
   const media = config.r2_buckets?.some(bucket => bucket.binding === mediaBinding);
   const buckets = named(bindings, mediaBinding);
   if (media ? !matchingMedia(buckets) : buckets.length) throw Error('Uploaded editorial media binding does not match the release configuration');
-  for (const name of [secretName, translationSecret, queueSecret]) {
+  for (const name of [secretName, translationSecret, queueSecret, pictureSecret]) {
     if (config.secrets?.required?.includes(name) && !hasSecretBinding(bindings, name)) {
       throw Error(`Uploaded Worker is missing its ${name} secret binding`);
     }

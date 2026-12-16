@@ -69,7 +69,7 @@ for (const language of ['en', 'da']) {
       await expect(message).toHaveValue(/Roady/);
       const edited = await message.inputValue() + '\nThree delivery routes.';
       await message.fill(edited);
-      await product.selectOption('workslip');
+      await product.selectOption('tradey');
       await expect(message).toHaveValue('');
       await product.selectOption('shippy');
       await expect(message).toHaveValue(edited);
@@ -89,8 +89,8 @@ for (const language of ['en', 'da']) {
       await walkthroughs.first().click();
       await expect(product).toHaveValue('shippy');
       await expect(message).toHaveValue('');
-      await product.selectOption('workslip');
-      await expect(product).toHaveValue('workslip');
+      await product.selectOption('tradey');
+      await expect(product).toHaveValue('tradey');
       await page.goto(base);
       await page.locator('.workflow-hero .hero-actions a[href$="#book-demo"]').click();
       await expect(product).toHaveValue('');
@@ -114,16 +114,16 @@ for (const language of ['en', 'da']) {
       const hero = page.locator('.workflow-hero');
       await expect(hero.getByRole('link', { name: requestLabel })).toBeInViewport({ ratio: 1 });
       // Simulate a previous quote request that never reached its form. The
-      // Workslip visit must discard it before the later Shippy story visit.
+      // plumbing story visit must discard it before the later Shippy story visit.
       await page.evaluate(() => sessionStorage.setItem('mr-software-shippy-quote', 'Interrupted quote'));
-      for (const [story, product] of [['the-job', 'workslip'], ['the-shipment', 'shippy']]) {
+      for (const [story, product] of [['the-job', ''], ['the-shipment', 'shippy']]) {
         const path = hero.locator(`a[href$="/stories/${story}/"]`);
         await expect(path).toBeInViewport({ ratio: 1 });
         await path.focus();
         await page.keyboard.press('Enter');
         await expect(page).toHaveURL(base + `stories/${story}/`);
         await page.locator('.story-walkthrough-cta').getByRole('link', { name: requestLabel }).click();
-        await expect(page).toHaveURL(base + `contact/#book-demo-${product}`);
+        await expect(page).toHaveURL(base + (product ? `contact/#book-demo-${product}` : 'contact/#book-demo'));
         await expect(page.locator('#book-demo-heading')).toBeInViewport();
         await expect(page.locator('#book-product')).toHaveValue(product);
         await expect(page.locator('#book-company')).toHaveValue('');

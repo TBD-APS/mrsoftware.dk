@@ -3,7 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 
 const publicBase = app => app.base.replace('dashboard.mrsoftware.dk', 'mrsoftware.dk');
-const steps = ['request', 'offer', 'order', 'transport', 'field'];
+const steps = ['request', 'offer', 'order', 'transport'];
 
 for (const locale of ['', 'da/']) {
   test(`The visual supply-chain story works with pointer and keyboard (/${locale})`, async ({ page, context }, testInfo) => {
@@ -20,7 +20,7 @@ for (const locale of ['', 'da/']) {
       const story = page.locator('#supply-chain-story');
       await expect(story).toHaveAttribute('data-story-ready', '');
       const buttons = story.locator('button[data-story-step]');
-      await expect(buttons).toHaveCount(5);
+      await expect(buttons).toHaveCount(4);
       await expect(story.locator('[data-story-panel]:visible')).toHaveCount(1);
       await expect(buttons.first()).toHaveAttribute('aria-pressed', 'true');
 
@@ -38,7 +38,7 @@ for (const locale of ['', 'da/']) {
       await expect(story.locator('#story-offer')).toBeVisible();
       await page.keyboard.press('End');
       await expect(buttons.last()).toBeFocused();
-      await expect(story.locator('#story-field')).toBeVisible();
+      await expect(story.locator('#story-transport')).toBeVisible();
       await page.keyboard.press('Home');
       await expect(buttons.first()).toBeFocused();
       await expect(story.locator('#story-request')).toBeVisible();
@@ -70,7 +70,7 @@ test('Every story panel remains readable without JavaScript', async ({ browser, 
     await visitor.goto(publicBase(app));
     const story = visitor.locator('#supply-chain-story');
     await expect(story.locator('button[data-story-step]')).toHaveCount(0);
-    await expect(story.locator('[data-story-panel]:visible')).toHaveCount(5);
+    await expect(story.locator('[data-story-panel]:visible')).toHaveCount(4);
     await expect(story).not.toHaveAttribute('data-story-ready');
   } finally { await context.close(); await app.close(); }
 });

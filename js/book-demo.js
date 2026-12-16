@@ -11,8 +11,6 @@ const rateLimited = 'Too many requests have been sent from this network. Please 
 const retry = 'We could not confirm your request. Please try again with the same details, or email us. A retry does not create a second request.';
 const unconfirmed = 'We could not confirm your request. Please try again, or email us.';
 const received = 'Request received. Reference {reference}. We will reply by email.';
-const planInterest = 'I am interested in Workslip {plan}.';
-const workslipPlans = { 'workslip-core': 'Core', 'workslip-drift': 'Drift', 'workslip-complete': 'Complete' };
 
 function newRequestId() {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -63,30 +61,10 @@ function prepareShippyQuote(product) {
   }, { once: true });
 }
 
-function workslipPlan() {
-  // The public plan buttons pass the chosen plan as ?pakke=. Own keys only: an
-  // inherited name such as ?pakke=toString must not count as a plan. The
-  // prototype call keeps older browsers without Object.hasOwn working.
-  const key = new URLSearchParams(window.location.search).get('pakke');
-  return key && Object.prototype.hasOwnProperty.call(workslipPlans, key) ? workslipPlans[key] : null;
-}
-
-function prepareWorkslipPlan(product, plan) {
-  // Only known Workslip plans prefill the editable message. packageId stays
-  // empty: these plans are quoted by hand and are not active in the
-  // self-service catalogue.
-  const message = form.elements.message;
-  if (product !== 'workslip' || !plan || message.value) return;
-  message.value = translate(planInterest).replace('{plan}', () => plan);
-}
-
 if (form && result) {
-  const plan = workslipPlan();
-  // A known ?pakke= plan selects Workslip even when the link lost its hash.
-  const product = /^#book-demo-(workslip|shippy)$/.exec(window.location.hash)?.[1] ?? (plan ? 'workslip' : undefined);
+  const product = /^#book-demo-(shippy)$/.exec(window.location.hash)?.[1];
   if (product) form.elements.product.value = product;
   prepareShippyQuote(product);
-  prepareWorkslipPlan(product, plan);
 
   // The company site and commercial Worker are released independently. Do not
   // offer a value the active Worker cannot persist as its own enquiry category.

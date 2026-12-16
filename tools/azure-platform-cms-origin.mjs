@@ -1,0 +1,110 @@
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
+import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
+import { authyAdapter } from '../commercial/server/identity.mjs';
+
+// Keep the Azure editor separate from the incumbent Backoffice Worker.
+const origin = new URL('https://cms.mrsoftware.dk');
+// Authy's workforce subject for the closed MR Software pilot. No email or proxy header grants access.
+const cmsPilotOwner = '98a546a2-9df6-4dc9-8099-43c68de799e3';
+const privateBackendFingerprint = '4168b7c0b7f95af6a849707e0316d0fec5ad14231b05085cbd0dc2e612c6cc56';
+const assetBase = pilotPage + 'assets/';
+const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
+const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' });
+const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
+  'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+const missing = () => new Response(null, { status: 404, headers: privateHeaders });
+
+export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
+  authy = authyAdapter(), ownerSubject = cmsPilotOwner, ...dependencies } = {}) {
+  const page = await readFile(resolve(bundle, 'index.html'));
+  const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !safeAsset.test(name)))
+    throw new Error('Invalid Platform CMS bundle.');
+  const assets = new Set(manifest);
+  const env = {
+    ...Object.fromEntries(platformCmsBindings.map(name => [name, settings[name]])),
+    AUTHY_CLIENT_ID: settings.AUTHY_CLIENT_ID,
+    BACKOFFICE_HOST: origin.host,
+    ASSETS: { fetch: async request => new URL(request.url).pathname === pilotPage
+      ? new Response(request.method === 'HEAD' ? null : page) : missing() },
+  };
+  const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
+  if (env.PLATFORM_CMS_ENABLED === 'true' && (typeof backend !== 'string' ||
+      !/^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backend) ||
+      createHash('sha256').update(backend).digest('hex') !== backendFingerprint))
+    throw new Error('The Azure editor requires the exact private CMS origin.');
+  // The same adapter is used for callback, refresh, and every editor/API request.
+  // Active token and bound-installation checks still happen in the CMS gateway.
+  const ownerAuthy = {
+    get server() { return authy.server; },
+    active(...args) { return authy.active(...args); },
+    redeem(...args) { return authy.redeem(...args); },
+    verify(...args) { return authy.verify(...args); },
+    async validate(token, authSettings) {
+      const identity = await authy.validate(token, authSettings);
+      return identity?.sub === ownerSubject ? identity : null;
+    },
+  };
+  const handleCms = withPlatformCms(missing,
+    { ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
+  async function handle(request) {
+    const { pathname, search } = new URL(request.url);
+    if (env.PLATFORM_CMS_ENABLED === 'true' && !search && ['GET', 'HEAD'].includes(request.method) &&
+        ['/', '/backoffice/cms/live/'].includes(pathname))
+      return new Response(null, { status: 303, headers: { ...privateHeaders, location: pilotPage } });
+    if (pathname.startsWith(assetBase) && !search) {
+      if (env.PLATFORM_CMS_ENABLED !== 'true' || !['GET', 'HEAD'].includes(request.method)) return missing();
+      const name = pathname.slice(assetBase.length);
+      if (!assets.has(name)) return missing();
+      return new Response(request.method === 'HEAD' ? null : await readFile(resolve(bundle, name)),
+        { headers: { ...privateHeaders, 'Content-Type': types[extname(name)] } });
+    }
+    return handleCms(request, env);
+  }
+
+  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (req, res) => {
+    let result;
+    try {
+      if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
+        result = Response.json({ status: 'ok', component: 'platform-cms-browser' }, { headers: privateHeaders });
+      } else if (req.headers.host !== origin.host || !req.url?.startsWith('/') ||
+        req.url.startsWith('//') || req.url.includes('\\')) {
+        result = missing();
+      } else {
+        const url = new URL(req.url, origin);
+        // Keep both the incoming canonical host and exact path. Never trust a forwarded host.
+        if (url.origin !== origin.origin || url.pathname !== req.url.split('?', 1)[0]) result = missing();
+        else {
+          const controller = new AbortController();
+          res.on('close', () => controller.abort());
+          const options = { method: req.method, headers: req.headers, signal: controller.signal };
+          if (!['GET', 'HEAD'].includes(req.method)) Object.assign(options, { body: Readable.toWeb(req), duplex: 'half' });
+          result = await handle(new Request(url, options));
+        }
+      }
+    } catch {
+      result = new Response(null, { status: 503, headers: privateHeaders });
+    }
+    // Fetch headers use lowercase names. Apply the origin-wide privacy policy last,
+    // preserving the route's content type and CSP as well as separate Authy cookies.
+    const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
+    const cookies = result.headers.getSetCookie();
+    delete headers['set-cookie'];
+    if (cookies.length) headers['set-cookie'] = cookies;
+    res.writeHead(result.status, headers);
+    res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const bundle = process.env.MR_CMS_BROWSER_BUNDLE;
+  const port = Number(process.env.PORT ?? '8080');
+  if (!bundle || !Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('Set the CMS browser bundle and valid port.');
+  (await createAzurePlatformCmsOrigin(bundle, process.env)).listen(port, process.env.HOST ?? '127.0.0.1');
+}

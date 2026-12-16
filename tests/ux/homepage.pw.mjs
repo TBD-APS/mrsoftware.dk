@@ -126,9 +126,10 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     await expect(page.locator('body')).not.toContainText(/internal approval|TODO|kr\.|DKK|€/i);
     await expect(page.locator('body')).not.toContainText('—');
 
-    await page.goto(publicBase(app.base) + 'products/workslip/');
-    await expect(page.getByRole('link', { name: /Open Workslip/ })).toHaveAttribute('href', 'https://app.mrsoftware.dk/');
-    await expect(page.locator('.product-hero .status-state')).toHaveText('Live');
+    // Workslip is shown only as a customer story; its old product page leads there.
+    const retired = await context.request.get(`http://127.0.0.1:${new URL(app.base).port}/products/workslip/`, { maxRedirects: 0, headers: { 'x-test-host': 'mrsoftware.dk' } });
+    expect(retired.status()).toBe(301);
+    expect(retired.headers().location).toBe('https://mrsoftware.dk/stories/the-job/');
     await page.goto(publicBase(app.base) + 'products/tradey/');
     await expect(page.getByRole('link', { name: /Open the Tradey walkthrough/ })).toHaveAttribute('href', '/demos/tradey/');
     await expect(page.locator('.product-hero .status-state')).toHaveText('In development · Available to try');
@@ -298,7 +299,7 @@ test('Mobile navigation opens, closes, and returns focus', async ({ page, contex
     await expect(toggle).toBeFocused();
 
     await toggle.click();
-    await page.getByRole('link', { name: 'Use cases', exact: true }).click();
+    await page.getByRole('link', { name: 'Products', exact: true }).click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(page).toHaveURL(/#solutions$/);
   } finally {
@@ -383,7 +384,7 @@ test('Contact shows company details without an external map', async ({ page, con
 test('Images load and reduced motion disables smooth scrolling', async ({ page, context }) => {
   const app = await startSite();
   try {
-    await prepareContext(context, app.base);
+    await prepareContext(context, app.base, { smoothScroll: true });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(publicBase(app.base));
 
@@ -449,26 +450,6 @@ test('The hero keeps its message and actions visible without waiting for media o
     await request.click();
     await expect(page).toHaveURL(/\/contact\/#book-demo$/);
   } finally { await app.close(); }
-});
-
-test('Workslip opens with its step-by-step: six steps on site, the office review, then documentation (SAS-588)', async ({ page, context }) => {
-  const app = await startSite();
-  try {
-    await prepareContext(context, app.base);
-    await page.goto(publicBase(app.base) + 'products/workslip/');
-    // Prices sit between the hero and the step-by-step.
-    await expect(page.locator('#prices + section .flowmap')).toHaveCount(1);
-    const flow = page.locator('.flowmap');
-    await expect(flow.locator('.flow-group h3')).toHaveText(['The job is recorded in six steps', 'The office reviews the same record', 'Documentation and overview']);
-    // The Danish names are Workslip's own: JOB_STEPS and JOB_STATUS_LABELS in the Workslip front end.
-    await expect(flow.locator('.is-field small')).toHaveText(['Sagsdetaljer', 'Anlægstyper', 'Kontrolpunkter', 'Timesedler', 'Afslutning', 'Attestering']);
-    await expect(flow.locator('.is-office small')).toHaveText(['Til gennemsyn', 'Godkendt', 'Afvist', 'Genåbnet']);
-    // Boxes are filled, not outlined.
-    for (const box of await flow.locator('.flow-boxes li').all()) await expect(box).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  } finally {
-    await app.close();
-  }
 });
 
 test('The homepage hero starts with only its responsive poster in each language', async ({ page, context }, testInfo) => {
@@ -554,20 +535,33 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
   try {
     await prepareContext(context, app.base);
     if (testInfo.project.name === 'phone') {
-      // The phone menu stays a flat list: the dropdowns are not shown and cannot be tabbed into.
+      // The phone menu lists the pages under each item, so every product is one tap from the menu.
       await page.goto(publicBase(app.base) + 'stories/');
       await page.getByRole('button', { name: 'Open menu' }).click();
-      await expect(page.locator('.nav-sub').first()).toBeHidden();
+      const subLinks = page.locator('#main-nav .nav-sub a');
+      await expect(subLinks).toHaveCount(12);
+      // Measure once the menu stands still: while its links slide in, Chrome can report 44px as 43.99997px.
+      await page.locator('#main-nav').evaluate(nav =>
+        Promise.allSettled(nav.getAnimations({ subtree: true }).map(animation => animation.finished)));
+      for (const link of await subLinks.all()) {
+        await expect(link).toBeVisible();
+        expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      }
+      const products = page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Products', exact: true }) });
+      await expect(products.locator('.nav-sub a')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await products.getByRole('link', { name: 'Roady', exact: true }).click();
+      await expect(page).toHaveURL(/\/products\/roady\/$/);
       return;
     }
     for (const pathname of ['', 'stories/']) {
       await page.goto(publicBase(app.base) + pathname);
       const nav = page.locator('#main-nav');
-      const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Use cases', exact: true }) });
-      const next = nav.getByRole('link', { name: 'Roadmap', exact: true });
+      const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Products', exact: true }) });
+      const next = nav.getByRole('link', { name: 'Demo', exact: true });
       const before = (await next.boundingBox()).x;
-      await products.getByRole('link', { name: 'Use cases', exact: true }).hover();
-      await expect(products.getByRole('link', { name: 'Use cases', exact: true })).toHaveCSS('font-weight', '600');
+      await products.getByRole('link', { name: 'Products', exact: true }).hover();
+      await expect(products.getByRole('link', { name: 'Products', exact: true })).toHaveCSS('font-weight', '600');
       // Bold text does not push the next item sideways.
       expect(Math.abs((await next.boundingBox()).x - before)).toBeLessThanOrEqual(1);
       const sub = products.locator('.nav-sub');
@@ -587,8 +581,8 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
     await page.keyboard.press('Escape');
     await expect(stories.getByRole('link', { name: 'Stories', exact: true })).toBeFocused();
     await expect(stories.locator('.nav-sub')).toBeHidden();
-    // Items without pages under them, like Contact, get no list.
-    await expect(page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Contact', exact: true }) })).toHaveCount(0);
+    // Items without pages under them, like Demo, get no list.
+    await expect(page.locator('#main-nav .nav-group').filter({ has: page.getByRole('link', { name: 'Demo', exact: true }) })).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -690,7 +684,7 @@ test('Visitors can meet the team from a product page in either language', async 
       ['/da', 'Om MR Software', 'Tal med holdet'],
     ]) {
       const base = publicBase(app.base);
-      await visitor.goto(new URL(language + '/products/workslip/', base).href);
+      await visitor.goto(new URL(language + '/products/shippy/', base).href);
       await visitor.getByRole('link', { name: label, exact: true }).click({ timeout: 8_000 });
       await expect(visitor).toHaveURL(new URL(language + '/#who', base).href);
       const team = visitor.locator('#who');

@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { productionCommercial, productionOwner } from '../helpers/production-commercial.mjs';
+import { fileyPicturesFixture } from '../helpers/filey-pictures.mjs';
 import { acceptLocaleDraftReply, dispatchLocaleDrafts } from '../../cms/editorial-locale-drafts.mjs';
 
 const workerOrigin = 'https://backoffice.mrsoftware.dk';
@@ -22,9 +23,11 @@ const salesOnlySubject = '00000000-0000-4000-8000-0000000000d2';
 const test = base.extend({
   translation: [false, { option: true }],
   argos: [false, { option: true }],
+  filey: [null, { option: true }],
   editorInBackoffice: [false, { option: true }],
-  cms: async ({ context, translation, argos, editorInBackoffice }, use) => {
+  cms: async ({ context, translation, argos, filey, editorInBackoffice }, use) => {
     const cleanup = [];
+    const pictures = filey && await fileyPicturesFixture(filey);
     let translationUnavailable = false;
     try {
       const app = await productionCommercial({ after: callback => cleanup.unshift(callback) }, {
@@ -35,8 +38,10 @@ const test = base.extend({
           CMS_BACKOFFICE_ENABLED: 'true', CMS_AUTHORING_ENABLED: 'true', CMS_PUBLISH_ENABLED: 'true',
           CMS_EDITOR_SUBJECTS: editorSubject, CMS_PUBLISHER_SUBJECTS: productionOwner, CMS_CONFIRMATION_KEY: '01'.repeat(32),
           ...(translation && { CMS_TRANSLATION_ORIGIN: translationOrigin, CMS_TRANSLATION_TOKEN: translationToken }),
+          ...pictures?.settings,
           ...(argos && { CMS_ARGOS_QUEUE_ENABLED: 'true', CMS_ARGOS_CLIENT_ID: editorSubject, CMS_ARGOS_CLIENT_SECRET: 'fixture' }),
         },
+        ...(pictures && { outbound: pictures.transport }),
         ...(translation && { outbound: async request => {
           expect(request.url).toBe(`${translationOrigin}/v1/translate`);
           expect(request.headers.get('Authorization')).toBe(`Bearer ${translationToken}`);
@@ -74,8 +79,7 @@ const test = base.extend({
       };
       let viewer = editor;
       let loseReceipt = false;
-      let beforeBrowserDraft;
-      let beforeBrowserBrief;
+      const beforeNext = new Map();
       const publishRequests = [];
       await context.route('**/*', async route => {
         const request = route.request();
@@ -83,14 +87,9 @@ const test = base.extend({
         if (url.origin !== browserOrigin) return route.abort();
         const method = request.method();
         const body = request.postDataBuffer() ?? undefined;
-        if (method === 'POST' && url.pathname === '/api/cms/v1/draft' && beforeBrowserDraft) {
-          const before = beforeBrowserDraft;
-          beforeBrowserDraft = undefined;
-          await before();
-        }
-        if (method === 'POST' && url.pathname === '/api/cms/v1/change-brief' && beforeBrowserBrief) {
-          const before = beforeBrowserBrief;
-          beforeBrowserBrief = undefined;
+        const before = method === 'POST' && beforeNext.get(url.pathname);
+        if (before) {
+          beforeNext.delete(url.pathname);
           await before();
         }
         const browserHeaders = await request.allHeaders();
@@ -119,10 +118,11 @@ const test = base.extend({
         }
       });
       await use({
-        ...app, editor, publisher, dispatch, read, draft, publishRequests,
+        ...app, editor, publisher, filey: pictures?.state, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
-        beforeNextBrowserDraft(callback) { beforeBrowserDraft = callback; },
-        beforeNextBrowserBrief(callback) { beforeBrowserBrief = callback; },
+        beforeNextBrowserDraft(callback) { beforeNext.set('/api/cms/v1/draft', callback); },
+        beforeNextBrowserBrief(callback) { beforeNext.set('/api/cms/v1/change-brief', callback); },
+        beforeNextBrowserPictures(callback) { beforeNext.set('/api/cms/v1/pictures', callback); },
         loseNextPublicationReceipt() { loseReceipt = true; },
         failNextTranslation() { translationUnavailable = true; },
       });
@@ -273,13 +273,13 @@ test.describe('editor workspace with signed CMS access', () => {
   });
 
   test('a section change brief stays private across reload and is reviewable without a content draft', async ({ page, cms }) => {
-    const product = { ...documentKey, entry: 'workslip-page' };
-    const url = browserOrigin + '/backoffice/?page=workslip&section=flow-field';
+    const product = { ...documentKey, entry: 'home-page' };
+    const url = browserOrigin + '/backoffice/?page=home&section=contact';
     const description = 'Syntetisk forslag om et nyt trin.\nVis en tydelig opsummering.';
     await page.goto(url);
     await page.getByRole('button', { name: 'Beskriv en større ændring' }).click();
     const dialog = page.getByRole('dialog', { name: 'Beskriv en større ændring' });
-    await expect(dialog.locator('[data-brief-context]')).toHaveText('Workslip product page · Steps on site');
+    await expect(dialog.locator('[data-brief-context]')).toHaveText('Homepage · Contact');
     await dialog.getByLabel('Hvad skal ændres?').fill(description);
     await dialog.getByRole('button', { name: 'Gem til gennemgang' }).click();
     await expect(dialog.getByRole('status')).toHaveText('Forslaget er gemt til intern gennemgang.');
@@ -298,8 +298,8 @@ test.describe('editor workspace with signed CMS access', () => {
   });
 
   test('format-only paragraph changes can be saved and cleared without editing the bundled text', async ({ page, cms }) => {
-    const product = { ...documentKey, entry: 'workslip-page' };
-    await page.goto(browserOrigin + '/backoffice/?page=workslip&section=product');
+    const product = { ...documentKey, entry: 'home-page' };
+    await page.goto(browserOrigin + '/backoffice/?page=home&section=hero');
     const intro = page.getByRole('group', { name: /^\d+ Intro text$/ });
     const rich = intro.locator('.inline-field').filter({ has: page.getByRole('textbox', { name: 'English', exact: true }) }).getByRole('button', { name: 'Rich text', exact: true });
     const dialogue = page.getByRole('dialog', { name: 'Rich text' });
@@ -619,9 +619,8 @@ test('live preview switches to the Workslip case and keeps a partial translation
   expect((await cms.read(story)).publishedRevision).toBeNull();
 });
 
-test('named homepage and Workslip text fields share inline and MCP drafts', async ({ page, cms }) => {
+test('named homepage text fields share inline and MCP drafts', async ({ page, cms }) => {
   const home = { ...documentKey, entry: 'home-page' };
-  const product = { ...documentKey, entry: 'workslip-page' };
   const livePath = '/backoffice/cms/live/';
   const field = id => page.frameLocator('#preview-frame').locator('[data-cms-field="' + id + '"]');
   expect((await cms.dispatch(livePath + 'templates/home-page/fields.json', cms.editor)).status).toBe(404);
@@ -636,34 +635,34 @@ test('named homepage and Workslip text fields share inline and MCP drafts', asyn
   }, null, home);
   await expect(homeHeading).toHaveText('Arbejdsgange fra MCP', { timeout: 10_000 });
 
-  await page.getByLabel('Indholdsblok').selectOption('workslip-page');
-  const productHeading = field('hero-heading');
-  await expect(productHeading).toBeVisible();
+  // An inline edit after the MCP draft keeps the MCP text in the same draft.
+  const contactHeading = field('contact-heading');
+  await expect(contactHeading).toBeVisible();
   await page.getByRole('button', { name: 'Redigér', exact: true }).click();
-  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
-  await productHeading.fill('Registrér arbejde undervejs');
+  await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
+  await contactHeading.fill('Fortæl os, hvor det går i stå');
   await page.getByLabel('Sprog', { exact: true }).selectOption('en');
-  await expect(productHeading).toContainText('Record work on site');
-  await expect(productHeading).toHaveAttribute('contenteditable', 'plaintext-only');
-  await productHeading.fill('Capture work at the job site');
+  await expect(contactHeading).toContainText('Tell us where the work gets stuck.');
+  await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
+  await contactHeading.fill('Tell us where work stops');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
   await expect(page.locator('#preview-status')).toHaveText('Kladde');
-  const draft = (await cms.read(product)).draft;
-  expect(draft.content).toEqual({
-    da: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Registrér arbejde undervejs' }] },
-    en: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Capture work at the job site' }] },
-  });
+  const draft = (await cms.read(home)).draft;
+  expect(draft.content.da.fields).toEqual(expect.arrayContaining([
+    { id: 'use-cases-heading', text: 'Arbejdsgange fra MCP' },
+    { id: 'contact-heading', text: 'Fortæl os, hvor det går i stå' },
+  ]));
+  expect(draft.content.en.fields).toEqual([{ id: 'contact-heading', text: 'Tell us where work stops' }]);
 
   cms.signInAsPublisher();
-  await page.goto(browserOrigin + livePath + '?entry=workslip-page');
+  await page.goto(browserOrigin + livePath + '?entry=home-page');
   await page.getByRole('button', { name: 'Udgiv', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Udgiv kladden?' });
-  await expect(dialog).toContainText('Registrér arbejde undervejs');
-  await expect(dialog).toContainText('Capture work at the job site');
+  await expect(dialog).toContainText('Fortæl os, hvor det går i stå');
+  await expect(dialog).toContainText('Tell us where work stops');
   await dialog.getByRole('button', { name: 'Bekræft udgivelse' }).click();
   await expect(dialog).toBeHidden();
-  expect((await cms.read(product)).publishedRevision).toBe(draft.info.id);
-  expect((await cms.read(home)).publishedRevision).toBeNull();
+  expect((await cms.read(home)).publishedRevision).toBe(draft.info.id);
 });
 
 test('every homepage field can be edited bilingually and published from the live preview', async ({ page, cms }, testInfo) => {
@@ -898,5 +897,180 @@ test.describe('editor on the backoffice list', () => {
     expect(draft.content).toEqual(original);
     expect(publishedRevision).toBeNull();
     await expect(picture).toContainText('The saved draft has its own picture.');
+
+    // The guide in Authy has its own button. The link to the saved draft is there again on the way back.
+    const review = page.getByRole('link', { name: 'Review and publish' });
+    await expect(review).toBeVisible();
+    const pages = page.getByRole('navigation', { name: 'Pages' });
+    await pages.getByRole('link', { name: 'Authy', exact: true }).click();
+    await page.locator('[data-section-card="authy/roles"]').getByRole('link', { name: 'Roles' }).click();
+    await expect(page.getByRole('heading', { name: 'Roles' })).toBeVisible();
+    await expect(review).toBeHidden();
+    await page.goBack();
+    await page.goBack();
+    await expect(review).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-hero');
+    await expect(review).toBeVisible();
+  });
+});
+
+test.describe('The guide in Authy', () => {
+  test.use({ editorInBackoffice: true });
+
+  test('A picture and its text are saved and published in Authy from the CMS page', async ({ page, cms }) => {
+    const document = { ...documentKey, entry: 'authy-roles' };
+    const status = page.locator('#cms-status');
+    const picture = page.getByRole('group', { name: '1 Picture' });
+    const publish = page.getByRole('button', { name: 'Publish in Authy' });
+    await page.goto(browserOrigin + '/backoffice/');
+    await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Authy', exact: true }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/?page=authy');
+    await expect(status).toHaveText('0 of 6 parts are published in Authy.');
+    await expect(page.getByRole('button', { name: 'Beskriv en større ændring' })).toBeHidden();
+    const card = page.locator('[data-section-card="authy/roles"]');
+    await expect(card).toContainText('Not in Authy yet');
+    await card.getByRole('link', { name: 'Roles' }).click();
+    await expect(status).toHaveText('Choose a picture and save the draft. Then you can publish it in Authy.');
+    await expect(page.getByRole('link', { name: 'See it in Authy' })).toHaveAttribute('href', 'https://authy.mrsoftware.dk/guide#roles');
+    await expect(page.locator('#cms-shot-image')).toBeHidden();
+
+    // The picture comes with a suggested description, so it can be saved at once.
+    const file = fileURLToPath(new URL('../../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
+    await picture.locator('input[type="file"]').setInputFiles(file);
+    await expect(picture).toContainText('New picture chosen');
+    await expect(picture.getByLabel('Describe the picture in Danish')).toHaveValue(/^Sara har rollen Medarbejder/);
+    await expect(page.locator('#cms-shot-image')).toHaveAttribute('src', /^\/api\/cms\/v1\/media\/authy-roles\/image\//);
+    await expect(page.locator('#cms-shot-image')).toBeVisible();
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(status).toHaveText('The draft is saved. People in Authy see it after you publish it.');
+    await expect(publish).toBeHidden();
+    const saved = await cms.read(document);
+    expect(saved.draft.content.da.heading).toBe('Roller');
+    expect(saved.publishedRevision).toBeNull();
+
+    // A publisher confirms what people will see. Cancel changes nothing.
+    cms.signInAsPublisher();
+    await page.reload();
+    await publish.click();
+    const dialog = page.getByRole('dialog', { name: 'Publish this part in Authy?' });
+    await expect(dialog.locator('img')).toHaveJSProperty('complete', true);
+    await expect(dialog).toContainText('Hver person har én rolle i organisationen.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect((await cms.read(document)).publishedRevision).toBeNull();
+
+    // The answer is lost after the change was made. The page shows what the CMS has.
+    cms.loseNextPublicationReceipt();
+    await publish.click();
+    await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#cms-error')).toBeVisible();
+    await expect(status).toHaveText('People in Authy see this now.');
+    await expect(publish).toBeHidden();
+    expect((await cms.read(document)).publishedRevision).toBe(saved.draft.info.id);
+    await page.getByRole('link', { name: '← All parts of the Authy guide' }).click();
+    await expect(status).toHaveText('1 of 6 parts are published in Authy.');
+    await expect(card).toContainText('Published in Authy');
+    await expect(page.getByText('Changed', { exact: true })).toHaveCount(0);
+    await expect(card.locator('img')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('Pictures from Filey', () => {
+  const document = { ...documentKey, entry: 'authy-roles' };
+  const names = ['authy-2-roller-da.webp', 'authy-2-roller-en.webp', ...Array.from({ length: 5 }, (_, index) => `lager-${index + 1}.webp`)];
+  test.use({ editorInBackoffice: true, filey: { names } });
+  const open = async page => {
+    await page.goto(browserOrigin + '/backoffice/?page=authy&section=roles');
+    const field = page.getByRole('group', { name: '1 Picture' });
+    return { field, log: field.getByRole('log'), wish: field.getByLabel('Which picture do you want?') };
+  };
+  const fits = page => page.evaluate(() => window.document.documentElement.scrollWidth - innerWidth);
+
+  test('An editor asks for a picture in their own words and saves the one they choose', async ({ page, cms }) => {
+    const { field, log, wish } = await open(page);
+    await wish.fill('Jeg vil gerne have et nyt billede af roller');
+    await wish.press('Enter');
+    await expect(log).toContainText('I found 2 approved pictures for “roller”.');
+    await expect(wish).toHaveValue('');
+    const pictures = log.getByRole('listitem');
+    await expect(pictures).toHaveCount(2);
+    // The answer is in view above the bar with Save draft, so it can be used at once.
+    const bar = (await page.getByRole('button', { name: 'Save draft' }).boundingBox()).y;
+    await expect.poll(async () => { const box = await pictures.first().getByRole('button').boundingBox(); return box.y + box.height; }).toBeLessThan(bar);
+    await expect(pictures.first()).toContainText(/1120 × 700 · \d+ KB · approved 14 Dec 2026/);
+    for (const image of await pictures.locator('img').all()) await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+    expect((await cms.read(document)).draft, 'asking saves nothing').toBeNull();
+
+    await pictures.first().getByRole('button', { name: 'Use this picture: authy-2-roller-da.webp' }).click();
+    await expect(log).toContainText('“authy-2-roller-da.webp” is chosen.');
+    await expect(pictures.first().getByRole('button', { name: 'Chosen: authy-2-roller-da.webp' })).toHaveText('Chosen');
+    await expect(pictures.first().getByRole('button')).toBeDisabled();
+    await expect(field).toContainText('New picture chosen: authy-2-roller-da.webp. Save the draft to keep it.');
+    await expect(field.getByLabel('Describe the picture in Danish')).toHaveValue(/^Sara har rollen Medarbejder/);
+    await expect(page.locator('#cms-shot-image')).toHaveAttribute('src', /^\/api\/cms\/v1\/media\/authy-roles\/image\//);
+    expect(await fits(page)).toBeLessThanOrEqual(0);
+
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.locator('#cms-status')).toHaveText('The draft is saved. People in Authy see it after you publish it.');
+    const saved = await cms.read(document);
+    expect(saved.draft.media.image.alt.en).toMatch(/^Sara has the role Employee/);
+    expect(saved.publishedRevision).toBeNull();
+  });
+
+  test('The chat says what it found, what went wrong and lets the person try again', async ({ page, cms }) => {
+    const { log, wish } = await open(page);
+    const ask = page.getByRole('button', { name: 'Find pictures' });
+    const pictures = log.getByRole('listitem');
+
+    cms.filey.offline = true;
+    await wish.fill('lager');
+    await ask.click();
+    await expect(log).toContainText('Filey did not answer. Nothing was changed.');
+    await expect(wish).toHaveValue('lager');
+    cms.filey.offline = false;
+    cms.filey.pictures[2].item.bytes = 12 * 1024 ** 2;
+    cms.filey.pictures[3].item.preview = false;
+    await ask.click();
+    await expect(log).toContainText('I found 5 approved pictures for “lager”.');
+    await expect(pictures).toHaveCount(4);
+    await expect(pictures.first()).toContainText('Too large for the website.');
+    await expect(pictures.first().getByRole('button')).toHaveCount(0);
+    await expect(pictures.nth(1)).toContainText('No preview');
+    await log.getByRole('button', { name: 'Show 1 more' }).click();
+    await expect(pictures).toHaveCount(5);
+    await expect(pictures.last().getByRole('button')).toBeFocused();
+
+    // Nothing is called this, so the answer says so and shows what fits the part.
+    // What the person writes while Filey answers stays in the field.
+    let answer;
+    const answered = new Promise(resolve => { answer = resolve; });
+    cms.beforeNextBrowserPictures(() => answered);
+    await wish.fill('a picture of a cat');
+    await ask.click();
+    await wish.fill('the next question');
+    answer();
+    await expect(log).toContainText('I found no approved picture for “cat”. These approved pictures fit this part.');
+    await expect(pictures).toHaveCount(2);
+    await expect(wish).toHaveValue('the next question');
+
+    // A person withdrew the picture in Filey while it was shown here.
+    const withdrawn = cms.filey.pictures.splice(0, 1);
+    await pictures.first().getByRole('button').click();
+    await expect(log).toContainText('This picture is no longer approved in Filey.');
+    await expect(pictures.first().getByRole('button', { name: 'Use this picture: authy-2-roller-da.webp' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    expect(withdrawn).toHaveLength(1);
+    expect(await fits(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('Without the connection the page says so and a picture can still be uploaded', async ({ page, cms }) => {
+    expect(cms.filey.requests).toEqual([]);
+    await page.route('**/api/backoffice/feature-flags', async route => {
+      await route.fulfill({ json: { editorial: { backoffice: true, authoring: true, publishing: true, media: true, pictures: false, permissions: ['edit', 'read'] } } });
+    });
+    const { field, wish } = await open(page);
+    await expect(field).toContainText('You can ask for approved pictures here when Filey is connected to the CMS.');
+    await expect(field.getByRole('button', { name: 'Choose a new picture' })).toBeVisible();
+    await expect(wish).toHaveCount(0);
   });
 });

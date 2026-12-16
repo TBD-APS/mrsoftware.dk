@@ -14,7 +14,7 @@ for (const { path, team } of pages) {
   test(`Loading the story gallery keeps every section below it in place (/${path})`, async ({ page, context }) => {
     const app = await startSite();
     try {
-      await prepareContext(context, app.base);
+      await prepareContext(context, app.base, { smoothScroll: true });
       // Smooth scrolling is on, as for most visitors, so the jump passes the gallery on its way down.
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await page.goto(publicBase(app) + path);
@@ -33,12 +33,12 @@ for (const { path, team } of pages) {
 
       // A jump from the top lands with the section's top under the header.
       await page.locator('.company-jump-links').getByRole('link', { name: team }).click();
+      // Wait for the landing itself: a browser that stops drawing for a moment also stands still.
+      const distance = () => page.locator('#who').evaluate(section =>
+        Math.abs(section.getBoundingClientRect().top - parseFloat(getComputedStyle(section).scrollMarginTop)));
+      await expect.poll(distance).toBeLessThanOrEqual(2);
       await settled();
-      const landed = await page.locator('#who').evaluate(section => ({
-        top: section.getBoundingClientRect().top,
-        margin: parseFloat(getComputedStyle(section).scrollMarginTop),
-      }));
-      expect(Math.abs(landed.top - landed.margin)).toBeLessThanOrEqual(2);
+      expect(await distance()).toBeLessThanOrEqual(2);
       await expect(page.locator('#who-heading')).toBeInViewport();
 
       // Whether or not that jump woke the gallery, scrolling past it must not move anything below it.

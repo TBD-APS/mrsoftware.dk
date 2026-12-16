@@ -84,8 +84,9 @@ test('formatting and change briefs use private, separately scoped draft writes',
   const savedBrief = await saved.json();
   assert.deepEqual(await (await post('change-brief', brief)).json(), savedBrief);
   assert.equal((await post('change-brief', { ...brief, description: 'Changed' })).status, 409);
-  assert.equal((await post('change-brief', { ...brief, page: 'workslip', section: null })).status, 409);
-  assert.deepEqual(await (await post('change-briefs', { page: 'workslip' })).json(), { briefs: [] });
+  assert.equal((await post('change-brief', { ...brief, section: null })).status, 409);
+  // The retired Workslip product page is no longer a CMS page.
+  assert.equal((await post('change-briefs', { page: 'workslip' })).status, 404);
   assert.deepEqual(await (await post('change-briefs', { page: 'home' }, publisher)).json(), { briefs: [savedBrief.brief] });
   assert.equal((await post('read', { document: { scope: { ...document.scope, site: 'private-change-briefs' }, entry: 'change-briefs' } })).status, 403);
   assert.deepEqual(await (await post('read', { document: story })).json(), storyBeforeBrief);
@@ -227,6 +228,73 @@ test('a visual draft saves its media with the text and only the published revisi
   await commit('withdraw', { expectedVersion: published.version, expectedPublishedRevision: published.publishedRevision,
     idempotencyKey: 'visual-withdraw', reason: 'Finish the synthetic release check' });
   assert.equal((await website.fetch(company + publicPath + imageKey)).status, 404);
+});
+
+test('Authy reads only the published parts of its guide, with their pictures', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
+  const website = workers.get('reader-a');
+  const guide = async (locale = 'da', init) => website.fetch(company + '/cms-content/authy-guide/' + locale + '.json', init);
+  const headers = jwt => ({ 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt) });
+  const api = async (action, entry, args, jwt) => {
+    const response = await workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+      method: 'POST', headers: headers(jwt), body: JSON.stringify({ document: { ...document, entry }, ...args }),
+    });
+    assert.equal(response.status, 200, action + ' ' + await response.clone().text());
+    return response.json();
+  };
+  const publish = async (entry, { version, revision }) => {
+    for (const action of ['approve', 'publish']) {
+      const args = { expectedVersion: version, revision };
+      const { confirmationToken } = await api(action, entry, args, publisher);
+      ({ version } = await api(action, entry, { ...args, confirmationToken, idempotencyKey: `${entry}-${action}` }, publisher));
+    }
+    return version;
+  };
+  const image = await readFile(new URL('../assets/hero/editorial/home-compact.cc7ae4466ecd.webp', import.meta.url));
+  const upload = entry => workers.get('authoring').fetch(backoffice + `/api/cms/v1/media/${entry}/image`, {
+    method: 'POST', body: image, headers: { ...headers(editor), 'Content-Type': 'image/webp', 'Content-Length': String(image.length) },
+  });
+  const content = heading => ({
+    da: { kind: 'story', heading, body: 'En rolle følger med.' }, en: { kind: 'story', heading: 'Roles', body: 'A role goes with you.' },
+  });
+
+  const empty = await guide();
+  assert.equal(empty.status, 200);
+  assert.equal(empty.headers.get('Cache-Control'), 'no-store');
+  assert.equal(empty.headers.get('X-Robots-Tag'), 'noindex');
+  assert.deepEqual(await empty.json(), { version: 1, locale: 'da', parts: [] });
+
+  assert.equal((await upload('constructor')).status, 404);
+  const uploaded = await upload('authy-roles');
+  assert.equal(uploaded.status, 201);
+  const { key } = await uploaded.json();
+  const media = { image: { key, alt: { da: 'Sara er medarbejder', en: 'Sara is an employee' } } };
+  const draft = await api('draft', 'authy-roles', { expectedVersion: null, idempotencyKey: 'roles-draft', content: content('Roller'), media }, editor);
+  assert.deepEqual((await (await guide()).json()).parts, [], 'a draft stays private');
+  assert.equal((await website.fetch(company + '/cms-media/' + key)).status, 404);
+
+  // A part that is published without a picture is left out.
+  const bare = await api('draft', 'authy-hierarchy', { expectedVersion: null, idempotencyKey: 'bare-draft', content: content('Hierarki') }, editor);
+  await publish('authy-hierarchy', bare);
+  const version = await publish('authy-roles', draft);
+  const part = { id: 'roles', revision: draft.revision, heading: 'Roller', body: 'En rolle følger med.', image: { path: '/cms-media/' + key, alt: 'Sara er medarbejder' } };
+  assert.deepEqual((await (await guide()).json()).parts, [part]);
+  const [english] = (await (await guide('en')).json()).parts;
+  assert.deepEqual([english.heading, english.image.alt], ['Roles', 'Sara is an employee']);
+  assert.deepEqual(Buffer.from(await (await website.fetch(company + '/cms-media/' + key)).arrayBuffer()), image);
+
+  // A newer draft does not change what people see.
+  await api('draft', 'authy-roles', { expectedVersion: version, idempotencyKey: 'roles-newer', content: content('Nye roller') }, editor);
+  assert.deepEqual((await (await guide()).json()).parts, [part]);
+
+  assert.equal((await guide('da', { method: 'HEAD' })).status, 200);
+  assert.equal((await guide('da', { method: 'POST' })).status, 405);
+  assert.equal((await guide('de')).status, 404);
+  assert.equal((await guide('da', { headers: { 'X-Fixture-Mode': 'disabled' } })).status, 404);
+  const offline = await guide('da', { headers: { 'X-Fixture-Mode': 'offline' } });
+  assert.equal(offline.status, 503);
+  assert.deepEqual(await offline.json(), { error: { code: 'store_unavailable' } });
 });
 
 test('signed website CMS roles confirm exact revisions across the Worker API, MCP and public D1 readers', { timeout: 30000 }, async t => {
@@ -437,29 +505,29 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   const winner = await concurrent.find(({ status }) => status === 200).json();
   assert.equal((await api('read', {}, editor)).version, winner.version);
 
-  const product = { ...document, entry: 'workslip-page' };
+  const product = { ...document, entry: 'home-page' };
   const fields = {
-    da: { kind: 'fields', fields: [{ id: 'hero-heading', text: 'Tid & opgaver' }] },
+    da: { kind: 'fields', fields: [{ id: 'stories-heading', text: 'Tid & opgaver' }] },
     en: { kind: 'fields', fields: [] },
   };
   const catalog = await mcp('read', { document: product }, editor);
-  assert.equal(catalog.page.fields.da[0].id, 'hero-heading');
+  assert.equal(catalog.page.fields.da[0].id, 'stories-heading');
   const unknown = { ...fields, da: { kind: 'fields', fields: [{ id: 'unknown-field', text: 'Other copy' }] } };
   await expectCode(mcp('draft', { document: product, ...draftArgs(null, 'product-invalid', unknown) }, editor), 'invalid_content');
   assert.equal((await api('read', { document: product }, editor)).version, null);
   const productDraft = await commit(mcp, 'draft', { document: product, ...draftArgs(null, 'product-draft', fields) }, editor);
-  const productPath = '/da/products/workslip/';
+  const productPath = '/da/';
   assert.equal((await page('reader-a', productPath)).headers.get('X-Cms-Page-Revision'), null);
   const productApproval = await commit(api, 'approve', { document: product, ...changeArgs(productDraft.version, productDraft.revision, 'product-approve') });
   const productPublication = await commit(api, 'publish', { document: product, ...changeArgs(productApproval.version, productDraft.revision, 'product-publish') });
   const productHtml = await page('reader-b', productPath, { conditional: true });
   assert.equal(productHtml.headers.get('X-Cms-Page-Revision'), productDraft.revision);
-  assert.match(await productHtml.text(), /<span style="--i:0">Tid<\/span> <span style="--i:1">&amp;<\/span> <span style="--i:2">opgaver<\/span>/u);
-  assert.match(await (await page('reader-a', '/products/workslip/')).text(), /<span style="--i:0">Record<\/span>/u);
-  assert.equal((await page('reader-a', '/da/')).headers.get('X-Cms-Page-Revision'), null);
+  assert.match(await productHtml.text(), /id="stories-heading"[^>]*>Tid &amp; opgaver<\/h2>/u);
+  assert.match(await (await page('reader-a', '/')).text(), /id="stories-heading"[^>]*>Four working days, and the choices behind them\.<\/h2>/u);
+  assert.equal((await page('reader-a', '/stories/the-choices/')).headers.get('X-Cms-Page-Revision'), null);
   await commit(mcp, 'withdraw', {
     document: product, expectedVersion: productPublication.version, expectedPublishedRevision: productDraft.revision,
-    idempotencyKey: 'product-withdraw', reason: 'Restore bundled Workslip copy',
+    idempotencyKey: 'product-withdraw', reason: 'Restore bundled homepage copy',
   });
   assert.equal((await page('reader-cold', productPath)).headers.get('X-Cms-Page-Revision'), null);
 });
@@ -475,7 +543,7 @@ test('translation suggestions share API and MCP permissions and rollback reads t
     return available ? Response.json({ translations: ['A saved translation'] }) : new Response(null, { status: 503 });
   } });
   const [editor, publisher] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher')]);
-  const product = { ...document, entry: 'workslip-page' };
+  const product = { ...document, entry: 'home-page' };
   const post = (path, body, actor, mode) => workers.get('authoring').fetch(backoffice + path, {
     method: 'POST', body: JSON.stringify(body),
     headers: {
@@ -499,7 +567,7 @@ test('translation suggestions share API and MCP permissions and rollback reads t
     assert.equal(prepared.status, 'confirmation_required');
     return api(action, { ...args, confirmationToken: prepared.confirmationToken, idempotencyKey: crypto.randomUUID() }, actor);
   };
-  const translate = { expectedVersion: null, sourceLocale: 'da', fields: [{ id: 'features-heading', text: 'En gemt oversættelse' }] };
+  const translate = { expectedVersion: null, sourceLocale: 'da', fields: [{ id: 'integrations-heading', text: 'En gemt oversættelse' }] };
   const hidden = await mcp('tools/list', {}, 'translation-off');
   assert.ok(!hidden.tools.some(tool => tool.name === 'cms_v1_translate'));
   const advertised = (await mcp('tools/list', {})).tools.find(tool => tool.name === 'cms_v1_translate');
@@ -512,7 +580,7 @@ test('translation suggestions share API and MCP permissions and rollback reads t
   assert.equal(requests.length, 0);
 
   const suggestion = await api('translate', translate);
-  assert.deepEqual(suggestion, { version: null, locale: 'en', fields: [{ id: 'features-heading', text: 'A saved translation' }] });
+  assert.deepEqual(suggestion, { version: null, locale: 'en', fields: [{ id: 'integrations-heading', text: 'A saved translation' }] });
   const proposed = await mcp('tools/call', { name: 'cms_v1_translate', arguments: { document: product, ...translate } });
   assert.deepEqual(JSON.parse(proposed.content[0].text), suggestion);
   assert.deepEqual(requests, Array(2).fill({ from: 'da', to: 'en', texts: ['En gemt oversættelse'] }));
@@ -540,20 +608,20 @@ test('translation suggestions share API and MCP permissions and rollback reads t
   const first = await publish(null, { da: block(translate.fields), en: block(suggestion.fields) });
   assert.deepEqual(await api('translate', translate, editor, { status: 409 }), { error: { code: 'stale_version' } });
   const second = await publish(first.version, {
-    da: block([{ id: 'features-heading', text: 'Nyere dansk tekst' }]),
-    en: block([{ id: 'features-heading', text: 'Newer English copy' }]),
+    da: block([{ id: 'integrations-heading', text: 'Nyere dansk tekst' }]),
+    en: block([{ id: 'integrations-heading', text: 'Newer English copy' }]),
   });
   await change('rollback', {
     expectedVersion: second.version, expectedPublishedRevision: second.revision, revision: first.revision,
     reason: 'Restore the reviewed translation',
   });
   for (const [path, text] of [
-    ['/da/products/workslip/', 'En gemt oversættelse'],
-    ['/products/workslip/', 'A saved translation'],
+    ['/da/', 'En gemt oversættelse'],
+    ['/', 'A saved translation'],
   ]) {
     const response = await workers.get('reader-cold').fetch(company + path);
     assert.equal(response.headers.get('X-Cms-Page-Revision'), first.revision);
-    assert.match(await response.text(), new RegExp('id="features-heading"[^>]*>' + text + '</h2>', 'u'));
+    assert.match(await response.text(), new RegExp('id="integrations-heading"[^>]*>' + text + '</h2>', 'u'));
   }
   assert.equal(requests.length, 3);
 });
@@ -712,8 +780,6 @@ test('one Danish draft creates private locale drafts and stale or duplicate repl
   const pending = await api('read');
   assert.equal(pending.translationDrafts.targets.length, 49);
   assert.deepEqual(pending.translationDrafts.selected, ['de', 'pt-BR']);
-  const product = await api('read', { document: { ...document, entry: 'workslip-page' } });
-  assert.deepEqual(product.translationDrafts.selected, []);
   assert.equal(pending.translationDrafts.drafts.length, 2);
   assert.ok(pending.translationDrafts.drafts.every(row => row.status === 'pending'));
   const env = { EDITORIAL_CMS: db };

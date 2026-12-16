@@ -3,6 +3,23 @@ name: Shared Backoffice release
 on:
   push:
     branches: [main]
+    # CMS-only and workflow-only changes do not publish the incumbent Worker.
+    # This skips the entire legacy workflow, including its validation job.
+    # The independent Dashboard UX workflow (ux-gate.yml) still validates PRs/main.
+    paths-ignore:
+      - 'Dockerfile.azure-platform-cms'
+      - 'Dockerfile.azure-platform-cms.dockerignore'
+      - 'cms/platform-cms.mjs'
+      - 'docs/azure-platform-cms-browser.md'
+      - 'tools/azure-platform-cms-origin.mjs'
+      - 'tools/package-azure-platform-cms.mjs'
+      - 'tests/azure-platform-cms-origin.test.mjs'
+      - 'tests/commercial-ux/azure-platform-cms.pw.mjs'
+      - '.github/workflows/cms-browser-azure.yml'
+      - '.github/workflows/cms-browser-publish.yml'
+      - 'tools/cms-browser-release/**'
+      - '.github/workflows/deploy.yml'
+      - '.github/workflows/release-commercial-shared.yml'
 
 permissions:
   contents: read
@@ -176,6 +193,9 @@ jobs:
           CMS_ARGOS_QUEUE_ENABLED: ${{ vars.CMS_ARGOS_QUEUE_ENABLED }}
           CMS_ARGOS_CLIENT_ID: ${{ vars.CMS_ARGOS_CLIENT_ID }}
           CMS_TRANSLATION_ORIGIN: ${{ vars.CMS_TRANSLATION_ORIGIN }}
+          CMS_FILEY_MACHINE_CLIENT_ID: ${{ vars.CMS_FILEY_MACHINE_CLIENT_ID }}
+          CMS_FILEY_AUDIENCE: ${{ vars.CMS_FILEY_AUDIENCE }}
+          CMS_FILEY_CONNECTION_ID: ${{ vars.CMS_FILEY_CONNECTION_ID }}
           CMS_EDITOR_SUBJECTS: ${{ vars.CMS_EDITOR_SUBJECTS }}
           CMS_PUBLISHER_SUBJECTS: ${{ vars.CMS_PUBLISHER_SUBJECTS }}
           PLATFORM_CMS_ENABLED: ${{ vars.PLATFORM_CMS_ENABLED }}

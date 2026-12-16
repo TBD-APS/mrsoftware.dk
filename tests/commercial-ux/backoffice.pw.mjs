@@ -125,71 +125,69 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await expect(kicker.getByLabel('Danish')).toHaveValue('Softwarehus i Aarhus');
   await expect(kicker.locator('.cms-field-state')).toHaveText('');
 
-  await page.getByRole('link', { name: 'Workslip product page' }).click();
-  await page.getByRole('region', { name: 'Workslip product page' }).getByRole('link', { name: 'Steps on site' }).click();
-  await expect(page).toHaveURL(/\?page=workslip&section=flow-field$/);
-  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
-  await checks.getByLabel('English').fill('Safety checks');
+  await page.getByRole('link', { name: '← All parts of the homepage' }).click();
+  await homepage.getByRole('link', { name: 'Contact', exact: true }).click();
+  await expect(page).toHaveURL(/\?page=home&section=contact$/);
+  const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await checks.getByLabel('English').fill('Book a walkthrough');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
   await page.goBack();
-  await expect(page).toHaveURL(/\?page=workslip$/);
-  await expect(page.locator('[data-section-card="workslip/flow-field"]')).toContainText('1 change from the website');
-  await page.getByRole('link', { name: 'Steps on site' }).click();
+  await expect(page).toHaveURL(/\?page=home$/);
+  await expect(page.locator('[data-section-card="home/contact"]')).toContainText('1 change from the website');
+  await homepage.getByRole('link', { name: 'Contact', exact: true }).click();
   await checks.getByLabel('English').fill(' ');
   await checks.getByLabel('English').press('Tab');
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
   await page.reload();
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
   await expect(checks.locator('.cms-field-state')).toHaveText('');
 });
 
-test('CMS loads a part opened while another page loads and keeps a text changed while its draft saves', async ({ app, page }) => {
-  // The texts arrive late, so the Workslip part is opened while the homepage still loads.
+test('CMS loads a part opened while the texts load and keeps a text changed while its draft saves', async ({ app, page }) => {
+  // The texts arrive late, so the contact part is opened while the homepage still loads.
   let openReads;
   const reads = new Promise(resolve => { openReads = resolve; });
   await page.route('**/api/cms/v1/read', async route => { await reads; await route.continue(); });
   await page.goto(app.privateBase + 'backoffice/');
   await expect(page.locator('#cms-status')).toHaveText('Loading website content…');
-  await page.getByRole('link', { name: 'Workslip product page' }).click();
-  await page.getByRole('region', { name: 'Workslip product page' }).getByRole('link', { name: 'Steps on site' }).click();
-  await expect(page).toHaveURL(/\?page=workslip&section=flow-field$/);
+  await page.getByRole('region', { name: 'Homepage' }).getByRole('link', { name: 'Contact', exact: true }).click();
+  await expect(page).toHaveURL(/\?page=home&section=contact$/);
   openReads();
-  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
+  const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
 
   // A text changed while the draft saves was not sent, so it stays unsaved.
   let openSave;
   const saving = new Promise(resolve => { openSave = resolve; });
   await page.route('**/api/cms/v1/draft', async route => { await saving; await route.continue(); });
-  await checks.getByLabel('English').fill('Safety checks');
+  await checks.getByLabel('English').fill('Book a walkthrough');
   const sent = page.waitForRequest('**/api/cms/v1/draft');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await sent;
-  await checks.getByLabel('English').fill('Site checks');
+  await checks.getByLabel('English').fill('Book a call');
   openSave();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
-  await expect(checks.getByLabel('English')).toHaveValue('Site checks');
+  await expect(checks.getByLabel('English')).toHaveValue('Book a call');
   await expect(checks.locator('.cms-field-state')).toHaveText('Not saved');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeEnabled();
 
   // The click-to-edit field cancels to the text that was sent, even when typing continued during save.
   await checks.getByLabel('English').press('Escape');
-  await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
+  await expect(checks.getByLabel('English')).toHaveValue('Book a walkthrough');
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 });
 
 test('CMS reads back a bilingual draft and marks whitespace-normalized text as saved', async ({ app, page }) => {
   await page.goto(app.privateBase + 'backoffice/');
-  await page.getByRole('link', { name: 'Workslip product page' }).click();
-  await page.getByRole('link', { name: 'Steps on site' }).click();
-  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
-  const da = 'Sikkerhedstjek til kladden';
-  const en = 'Safety checks for the draft';
+  await page.getByRole('region', { name: 'Homepage' }).getByRole('link', { name: 'Contact', exact: true }).click();
+  const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  const da = 'Book en gennemgang til kladden';
+  const en = 'Book a walkthrough for the draft';
   await checks.getByLabel('Danish').fill(da);
   await checks.getByLabel('English').fill(en + '  ');
   await page.getByRole('button', { name: 'Save draft' }).click();
@@ -198,23 +196,23 @@ test('CMS reads back a bilingual draft and marks whitespace-normalized text as s
   await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
 
   const read = page.waitForResponse(response =>
-    response.url().endsWith('/api/cms/v1/read') && response.request().postDataJSON()?.document?.entry === 'workslip-page');
+    response.url().endsWith('/api/cms/v1/read') && response.request().postDataJSON()?.document?.entry === 'home-page');
   await page.reload();
   const response = await read;
   expect(response.ok()).toBe(true);
   const stored = await response.json();
   expect(stored.publishedRevision).toBeNull();
-  expect(stored.draft.content.da.fields).toContainEqual({ id: 'workflow-checks-label', text: da });
-  expect(stored.draft.content.en.fields).toContainEqual({ id: 'workflow-checks-label', text: en });
+  expect(stored.draft.content.da.fields).toContainEqual({ id: 'contact-primary-link', text: da });
+  expect(stored.draft.content.en.fields).toContainEqual({ id: 'contact-primary-link', text: en });
   await expect(checks.getByLabel('Danish')).toHaveValue(da);
   await expect(checks.getByLabel('English')).toHaveValue(en);
 });
 
 test('CMS confirms a draft save after leaving the section for its overview', async ({ app, page }) => {
-  await page.goto(app.privateBase + 'backoffice/?page=workslip&section=flow-field');
-  const checks = page.getByRole('group', { name: /^\d+ Checks: label$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Checkpoints');
-  await checks.getByLabel('English').fill('Safety checks');
+  await page.goto(app.privateBase + 'backoffice/?page=home&section=contact');
+  const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
+  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await checks.getByLabel('English').fill('Book a walkthrough');
 
   let releaseSave;
   const saving = new Promise(resolve => { releaseSave = resolve; });
@@ -223,17 +221,17 @@ test('CMS confirms a draft save after leaving the section for its overview', asy
   await page.getByRole('button', { name: 'Save draft' }).click();
   try {
     await sent;
-    await page.getByRole('link', { name: '← All parts of the workslip product page' }).click();
-    await expect(page).toHaveURL(/\?page=workslip$/);
+    await page.getByRole('link', { name: '← All parts of the homepage' }).click();
+    await expect(page).toHaveURL(/\?page=home$/);
   } finally {
     releaseSave();
   }
 
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
   await expect(page.locator('#cms-error')).toBeHidden();
-  await page.getByRole('link', { name: 'Steps on site' }).click();
-  await expect(checks.getByLabel('English')).toHaveValue('Safety checks');
-  await expect(page.getByRole('link', { name: 'Review and publish' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=workslip-page');
+  await page.getByRole('region', { name: 'Homepage' }).getByRole('link', { name: 'Contact', exact: true }).click();
+  await expect(checks.getByLabel('English')).toHaveValue('Book a walkthrough');
+  await expect(page.getByRole('link', { name: 'Review and publish' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-page');
 });
 
 test('CMS draws an English text that differs from the website on its place in the picture', async ({ app, page }) => {

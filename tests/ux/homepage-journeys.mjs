@@ -22,7 +22,7 @@ export const homepageJourneys = [
   },
   {
     id: 'see-results',
-    task: 'See the Workslip workflow',
+    task: 'See the plumbing customer story',
     budget: 1,
     target: '#results',
     expectedHeading: /From paper jobs to searchable KLS records/,

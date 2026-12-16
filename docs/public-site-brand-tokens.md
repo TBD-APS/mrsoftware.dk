@@ -1,6 +1,6 @@
 # Public-site white-label colors and logos
 
-The default theme is MR Software. A customer theme is opt-in for a page or generated set of pages: set `data-brand="customer-slug"` on the root HTML element. Do not select a theme from URL parameters or change application, tenant, or authorization logic.
+The default theme is MR Software. Its values come from `design-tokens/`, which the FigCraft file holds as variables; see [design-tokens.md](design-tokens.md). Change them there, not in the `:root` rule. A customer theme is opt-in for a page or generated set of pages: set `data-brand="customer-slug"` on the root HTML element. Do not select a theme from URL parameters or change application, tenant, or authorization logic.
 
 The public default takes its bordeaux accent (`#8a1c2c`) from the logo. Use it
 for primary actions, links and selection, with off-white backgrounds and quiet

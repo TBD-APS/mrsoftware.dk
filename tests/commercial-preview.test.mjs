@@ -7,7 +7,7 @@ test('runnable preview is loopback-only, visibly synthetic and uses local CMS st
   const site = await module.startCommercialPreview();
   try {
     assert.equal(site.address, '127.0.0.1');
-    for (const pathname of ['/', '/pricing/', '/workslip/jobs/ws-1042/']) {
+    for (const pathname of ['/', '/pricing/', '/tradey/offers/offer-1048/']) {
       const response = await fetch(new URL(pathname, site.base));
       assert.equal(response.status, 200);
       assert.match(await response.text(), /Local preview · Synthetic examples/);
@@ -17,7 +17,7 @@ test('runnable preview is loopback-only, visibly synthetic and uses local CMS st
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
     assert.equal(new URL(response.headers.get('Location')).pathname, '/backoffice/');
     const flags = await (await fetch(new URL('/api/backoffice/feature-flags', site.privateBase))).json();
-    assert.deepEqual(flags.editorial, { backoffice: true, authoring: true, publishing: false, media: false, permissions: ['edit', 'read'] });
+    assert.deepEqual(flags.editorial, { backoffice: true, authoring: true, publishing: false, media: false, pictures: false, permissions: ['edit', 'read'] });
     const website = { scope: { product: 'website', tenant: 'mr-software', site: 'company' }, entry: 'home-hero' };
     const cms = await fetch(new URL('/api/cms/v1/read', site.privateBase), {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },

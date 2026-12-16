@@ -16,6 +16,7 @@ import { toCsv } from './csv.mjs';
 import { handleNewsletter } from './newsletter.mjs';
 import { customerWorkspace, readCustomerFeatures, CustomerModuleError } from './customer-modules.mjs';
 import { editorialPermissions } from '../../cms/editorial-operations.mjs';
+import { canAskForPictures } from '../../cms/filey-pictures.mjs';
 
 const productionAuthy = authyAdapter();
 const companyOrigin = 'https://mrsoftware.dk';
@@ -72,6 +73,26 @@ async function shopQuoteAuthorized(request, secret) {
   let diff = 0;
   for (let index = 0; index < left.length; index += 1) diff |= left[index] ^ right[index];
   return diff === 0;
+}
+
+// Workslip is no longer a product. Every old demo, install, QR and manifest URL moves
+// permanently to its customer story on the company site. The demos have no Danish pages.
+const retiredWorkslipDemo = /^\/workslip(?:\/|$)/i;
+const workslipStory = `${companyOrigin}/stories/the-job/`;
+// An installed Workslip demo answers from its saved pages and never asks the server.
+// Its next update check gets this worker, which deletes the saved example and
+// unregisters, so the open page loads again and follows the redirect.
+const retiredWorkslipWorker = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const name of await caches.keys()) if (name.startsWith('mrsoftware-workslip-')) await caches.delete(name);
+  await self.registration.unregister();
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url).catch(() => {});
+})()));
+`;
+
+function retiredWorkslipResponse(path) {
+  if (path === '/workslip/sw.js') return protectedResponse(new Response(retiredWorkslipWorker, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } }));
+  return new Response(null, { status: 301, headers: { Location: workslipStory, 'Cache-Control': 'public, max-age=86400' } });
 }
 
 const isoToday = () => new Date().toISOString().slice(0, 10);
@@ -210,6 +231,7 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
               authoring: env.CMS_AUTHORING_ENABLED === 'true',
               publishing: env.CMS_PUBLISH_ENABLED === 'true',
               media: Boolean(env.EDITORIAL_CMS_MEDIA),
+              pictures: canAskForPictures(env, editorialPermissions(env, actor.sub)),
               permissions: editorialPermissions(env, actor.sub),
             },
           });
@@ -431,6 +453,10 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
 
         if (/^\/api(?:\/|$)/i.test(path)) notFound();
         if (!['GET', 'HEAD'].includes(request.method)) methodNotAllowed();
+        if (onDemoHost && retiredWorkslipDemo.test(path)) {
+          const retired = retiredWorkslipResponse(path);
+          return request.method === 'HEAD' ? new Response(null, { status: retired.status, headers: retired.headers }) : retired;
+        }
         if (onPrivateHost && !legacySales) {
           if (path !== '/' && !/^\/(?:backoffice|assets|_astro)(?:\/|$)/.test(path) && path !== '/favicon.ico') notFound();
           if (['/', '/backoffice', '/backoffice/'].includes(path) && url.searchParams.has('view'))

@@ -3,7 +3,10 @@ import { el } from './sales/dom.mjs';
 import { inlineField, inlineInput } from './inline-field.mjs';
 import { bindRichTextShortcut, richTextDialog } from './editorial-rich-text.mjs';
 import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { pictureChat } from './editorial-picture-chat.mjs';
+import { authyGuideUrl } from '../../../cms/authy-guide.mjs';
 import { editorialFieldFormat, hasEditorialFormatting } from '../../../cms/editorial-formatting.mjs';
+import { prepareEditorialAction } from './editorial-publication.mjs';
 
 // The CMS page: every editable text of the public pages, shown on a picture of the
 // part of the page it belongs to. Changes are saved as drafts of the CMS entries.
@@ -24,12 +27,19 @@ const fields = document.querySelector('#cms-fields');
 const formError = document.querySelector('#cms-form-error');
 const save = document.querySelector('#cms-save');
 const review = document.querySelector('#cms-review');
+const publish = document.querySelector('#cms-publish');
+const publishDialog = document.querySelector('#cms-publish-dialog');
+const publishPreview = document.querySelector('#cms-publish-preview');
+const publishConfirm = document.querySelector('#cms-publish-confirm');
+const publishCancel = document.querySelector('#cms-publish-cancel');
+const changeBrief = document.querySelector('#cms-change-brief');
+const shotCaption = document.querySelector('#cms-shot-caption');
+const websiteCaption = shotCaption.textContent;
 
 const locales = { da: 'Danish', en: 'English' };
 // The pictures are taken of the English pages.
 const pictureLocale = 'en';
 const structuredKeys = { hero: ['heading', 'emphasis', 'cta.label', 'cta.path'], story: ['heading', 'body', 'link.label', 'link.path'] };
-const kinds = { 'home-hero': 'hero', 'workslip-case': 'story' };
 const mediaTypes = { image: ['image/jpeg', 'image/png', 'image/webp'], video: ['video/mp4'] };
 const mediaLimits = { image: 10, video: 64 };
 const pathPattern = /^\/(?:[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*(?:\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*)*\/?)?(?:#[a-zA-Z0-9_-]+)?$/u;
@@ -40,6 +50,8 @@ const entries = new Map();
 const loads = new Map();
 let canEdit = false;
 let canUpload = false;
+let canPublish = false;
+let canAskForPictures = false;
 let available = false;
 let busy = false;
 // A part opened while another load or save runs loads once that one ends.
@@ -52,12 +64,16 @@ let focused = null;
 let hovered = null;
 const canHover = matchMedia('(hover: hover)').matches;
 
-const cms = (operation, body) => apiJson('/api/cms/v1/' + operation, { method: 'POST', body });
+const cms = (operation, body, options) => apiJson('/api/cms/v1/' + operation, { ...options, method: 'POST', body });
+const mediaUrl = key => '/api/cms/v1/media/' + key;
+const openPage = () => config.pages.find(item => item.id === current.page);
+// The parts of these pages are not on the website. They are published here, one by one.
+const publishedHere = new Set(config.pages.filter(page => page.publishes).flatMap(page => page.entries));
 const isAccessError = error => error.status === 401 || error.status === 403 && error.code === 'forbidden';
 const openRichText = richTextDialog(document.querySelector('#cms-rich-dialog'));
 const showChangeBriefs = mountChangeBriefs(cms, () => {
   const page = config.pages.find(item => item.id === current.page);
-  return page && { page: page.id, pageTitle: page.title, sections: page.sections,
+  return page && !page.publishes && { page: page.id, pageTitle: page.title, sections: page.sections,
     section: current.section?.id ?? null, sectionTitle: current.section?.title };
 });
 
@@ -65,6 +81,8 @@ function showError(error) {
   const reason = {
     feature_disabled: 'Draft editing is off. Check Feature flags for the current setting.',
     invalid_content: 'A text could not be saved. Texts cannot be empty or contain < or >, and links must go to a page on this website.',
+    approval_required: 'The draft changed before it was published. Look at it again, and publish once more.',
+    stale_revision: 'The draft changed before it was published. Look at it again, and publish once more.',
     stale_version: 'Someone saved a newer draft. Your changes are still here. Reload the page before saving again.',
     write_conflict: 'The content changed while saving. Reload the page before trying again.',
     media_unavailable: 'Picture storage is not set up yet.',
@@ -77,7 +95,7 @@ function showError(error) {
 
 // One CMS entry. Page entries keep only the texts that differ from the website.
 function entryRecord(entry, record) {
-  const kind = kinds[entry] ?? 'fields';
+  const kind = config.kinds[entry];
   const values = {}, defaults = {};
   for (const locale of Object.keys(locales)) {
     if (kind === 'fields') {
@@ -92,7 +110,7 @@ function entryRecord(entry, record) {
   }
   const result = {
     entry, kind, document: { scope: config.scope, entry }, version: record.version, draft: record.draft?.info.id ?? null,
-    published: record.publishedRevision ?? null, values, defaults, media: structuredClone(record.draft?.media ?? {}), mediaChanges: {},
+    published: record.publishedRevision ?? null, approved: record.approvedRevision ?? null, values, defaults, media: structuredClone(record.draft?.media ?? {}), mediaChanges: {},
     catalogue: record.page?.fields,
     formatting: { da: {}, en: {}, ...structuredClone(record.formatting ?? {}) },
   };
@@ -167,9 +185,23 @@ function loadPage(page) {
 
 const pageEntries = page => page.entries.map(entry => entries.get(entry)).filter(Boolean);
 
+const isUnpublished = record => Boolean(record.draft) && record.draft !== record.published;
+
+function describePart(record) {
+  if (isDirty(record)) return 'Not saved yet';
+  if (isUnpublished(record)) return record.published ? 'A newer draft is not published yet' : 'Draft, not published yet';
+  return record.published ? 'Published in Authy' : 'Not in Authy yet';
+}
+
 function describePage(page) {
   const records = pageEntries(page);
   if (records.some(isDirty)) return 'You have changes that are not saved yet.';
+  if (page.publishes) {
+    const record = current.section && entries.get(current.section.items[0].entry);
+    if (!record) return `${records.filter(item => item.published).length} of ${records.length} parts are published in Authy.`;
+    if (!record.media.image) return 'Choose a picture and save the draft. Then you can publish it in Authy.';
+    return isUnpublished(record) ? 'The draft is saved. People in Authy see it after you publish it.' : 'People in Authy see this now.';
+  }
   if (records.some(record => record.draft && record.draft !== record.published)) return 'This page has a saved draft that is not published yet.';
   if (records.some(record => record.published)) return 'These are the published texts.';
   return 'These are the texts on the website now. Changes are saved as a draft first.';
@@ -195,6 +227,15 @@ function updateStates() {
       const card = document.querySelector(`[data-section-card="${page.id}/${section.id}"] [data-card-state]`);
       const states = section.items.map(itemChanges);
       const changed = states.filter(state => state.changed).length;
+      const record = page.publishes && entries.get(section.items[0].entry);
+      if (record) {
+        const picture = card.closest('[data-section-card]').querySelector('[data-card-picture]');
+        const key = record.media.image?.key;
+        picture.hidden = !key;
+        if (key && picture.getAttribute('src') !== mediaUrl(key)) picture.src = mediaUrl(key);
+        card.textContent = describePart(record);
+        continue;
+      }
       card.textContent = states.some(state => state.unsaved) ? 'Not saved yet'
         : changed ? (changed === 1 ? '1 change from the website' : `${changed} changes from the website`) : '';
     }
@@ -203,10 +244,14 @@ function updateStates() {
   if (page && pageEntries(page).length) status.textContent = notice ?? describePage(page);
   const dirty = page ? pageEntries(page).some(isDirty) : false;
   save.disabled = busy || !dirty;
+  const part = page?.publishes && current.section && entries.get(current.section.items[0].entry);
+  publish.hidden = !part || !canPublish || !isUnpublished(part) || !part.media.image;
+  publish.disabled = busy || dirty;
+  if (part) showPicture(part);
   for (const box of fields.querySelectorAll('[data-item]')) {
     const item = current.section?.items[Number(box.dataset.item)];
     const state = item && itemChanges(item);
-    box.querySelector('.cms-field-state').textContent = state?.unsaved ? 'Not saved' : state?.changed ? 'Changed' : '';
+    box.querySelector('.cms-field-state').textContent = state?.unsaved ? 'Not saved' : state?.changed && !page.publishes ? 'Changed' : '';
     const record = item && entries.get(item.entry);
     for (const input of box.querySelectorAll('.inline-field .inline-input')) {
       if (!record) continue;
@@ -219,6 +264,16 @@ function updateStates() {
     for (const button of box.querySelectorAll('.inline-save')) button.disabled = save.disabled;
   }
   renderPatches();
+}
+
+// The drawing people see in Authy, or the new one that is chosen but not saved yet.
+function showPicture(record) {
+  const key = (record.mediaChanges.image?.value ?? record.media.image)?.key;
+  shot.hidden = false;
+  shot.classList.toggle('is-empty', !key);
+  shotImage.hidden = !key;
+  shotCaption.textContent = key ? 'How the picture looks in Authy.' : 'The picture shows here when you have chosen one.';
+  if (key && shotImage.getAttribute('src') !== mediaUrl(key)) shotImage.src = mediaUrl(key);
 }
 
 // The pictures show the texts the website was built with. A text the CMS changes, published,
@@ -344,7 +399,7 @@ function textField(record, item, locale, number) {
   }
   const original = el('p', { className: 'cms-original' });
   const showOriginal = () => {
-    const changed = isChanged(record, locale, item.field);
+    const changed = !publishedHere.has(record.entry) && isChanged(record, locale, item.field);
     original.replaceChildren(...(changed ? [
       el('span', {}, `Website text: “${record.defaults[locale].get(item.field) ?? ''}”`),
       canEdit ? el('button', { type: 'button', onClick: () => {
@@ -387,6 +442,8 @@ async function uploadMedia(entry, kind, file) {
   return result.key;
 }
 
+const suggestedAlt = entry => Object.fromEntries(Object.keys(locales).map(locale => [locale, config.baseline[locale][entry]?.alt ?? '']));
+
 function mediaField(record, item) {
   const kind = item.field.split('.')[1];
   const parts = [];
@@ -395,6 +452,7 @@ function mediaField(record, item) {
   const sync = () => {
     describe.textContent = pending() ? `New ${kind === 'image' ? 'picture' : 'film'} chosen: ${pending().name}. Save the draft to keep it.`
       : record.media[kind] ? `The saved draft has its own ${kind === 'image' ? 'picture' : 'film'}.`
+        : publishedHere.has(record.entry) ? 'No picture yet. Authy shows this part when it has one.'
         : `The ${kind === 'image' ? 'picture' : 'film'} on the website now.`;
     altFields.hidden = kind !== 'image' || !pending();
   };
@@ -408,29 +466,41 @@ function mediaField(record, item) {
     });
     return el('label', { className: 'field' }, el('span', {}, `Describe the picture in ${name}`), input);
   }));
+  const choose = (name, key) => {
+    notice = null;
+    record.mediaChanges[kind] = { name, value: kind === 'image' ? { key, alt: suggestedAlt(record.entry) } : { key } };
+    // A save that ended in the meantime has drawn the part again.
+    if (!describe.isConnected && current.section?.items.includes(item)) renderSection(openPage(), current.section);
+    for (const alt of altFields.querySelectorAll('input')) alt.value = record.mediaChanges[kind].value.alt?.[alt.lang] ?? '';
+    sync();
+    updateStates();
+  };
   parts.push(describe);
   if (canUpload) {
+    const chat = kind === 'image' && canAskForPictures && pictureChat({
+      find: wish => cms('pictures', { document: record.document, wish }, { timeoutMs: 45_000 }),
+      copy: picture => cms('picture-copy', { document: record.document, picture }, { timeoutMs: 60_000 }),
+      onChosen: ({ name, key }) => choose(name, key),
+    });
+    if (chat) parts.push(chat.element);
+    else if (kind === 'image') parts.push(el('p', { className: 'field-help' }, 'You can ask for approved pictures here when Filey is connected to the CMS.'));
     const input = el('input', { type: 'file', accept: mediaTypes[kind].join(','), hidden: true });
-    const choose = el('button', { type: 'button', className: 'button secondary' }, kind === 'image' ? 'Choose a new picture' : 'Choose a new film');
-    choose.addEventListener('click', () => { if (!busy) input.click(); });
+    const upload = el('button', { type: 'button', className: 'button secondary' }, chat ? 'Upload a picture instead' : kind === 'image' ? 'Choose a new picture' : 'Choose a new film');
+    upload.addEventListener('click', () => { if (!busy) input.click(); });
     input.addEventListener('change', async () => {
       const [file] = input.files;
       input.value = '';
       if (!file || busy) return;
-      choose.disabled = true;
-      choose.setAttribute('aria-busy', 'true');
+      upload.disabled = true;
+      upload.setAttribute('aria-busy', 'true');
       errorBox.hidden = true;
       try {
-        const key = await uploadMedia(record.entry, kind, file);
-        notice = null;
-        record.mediaChanges[kind] = { name: file.name, value: kind === 'image' ? { key, alt: { da: '', en: '' } } : { key } };
-        for (const alt of altFields.querySelectorAll('input')) alt.value = '';
-        sync();
-        updateStates();
+        choose(file.name, await uploadMedia(record.entry, kind, file));
+        if (chat) chat.forget();
       } catch (error) { showError(error); }
-      finally { choose.disabled = false; choose.removeAttribute('aria-busy'); }
+      finally { upload.disabled = false; upload.removeAttribute('aria-busy'); }
     });
-    parts.push(el('div', { className: 'cms-media-actions' }, choose, input), altFields);
+    parts.push(el('div', { className: 'cms-media-actions' }, upload, input), altFields);
   } else {
     parts.push(el('p', { className: 'field-help' }, canEdit ? 'Changing pictures is not set up yet. Live preview shows when it is.' : 'You can look at this part, but not change it.'));
   }
@@ -441,14 +511,25 @@ function mediaField(record, item) {
 function renderSection(page, section) {
   sectionTitle.textContent = section.title;
   back.href = '/backoffice/?page=' + encodeURIComponent(page.id);
-  back.textContent = '← All parts of the ' + page.title.toLowerCase();
+  back.textContent = '← All parts of the ' + (page.publishes ? page.title + ' guide' : page.title.toLowerCase());
   const draftItem = section.items.find(item => {
     const record = entries.get(item.entry);
     return record?.draft && record.draft !== record.published && itemChanges(item).changed;
   });
-  live.href = '/backoffice/cms/live/?entry=' + encodeURIComponent((draftItem ?? section.items[0]).entry);
-  const card = document.querySelector(`[data-section-card="${page.id}/${section.id}"] img`);
+  live.href = page.publishes ? authyGuideUrl + '#' + encodeURIComponent(section.id)
+    : '/backoffice/cms/live/?entry=' + encodeURIComponent((draftItem ?? section.items[0]).entry);
+  live.textContent = page.publishes ? 'See it in Authy' : 'See it on the page';
+  shotCaption.textContent = websiteCaption;
+  shot.classList.remove('is-empty');
+  shotImage.hidden = false;
+  const card = page.publishes ? null : document.querySelector(`[data-section-card="${page.id}/${section.id}"] img`);
   shot.hidden = !card;
+  if (page.publishes) {
+    marks.replaceChildren();
+    shotImage.removeAttribute('width');
+    shotImage.removeAttribute('height');
+    shotImage.alt = `The drawing for “${section.title}”`;
+  }
   if (card) {
     shotImage.src = card.getAttribute('src');
     shotImage.width = section.width;
@@ -463,7 +544,7 @@ function renderSection(page, section) {
     const box = el('fieldset', { className: 'cms-field', id: `cms-field-${index + 1}`, 'data-item': index },
       el('legend', {}, el('span', { className: 'cms-field-number' }, index + 1), ' ', el('span', {}, item.label)),
       el('p', { className: 'cms-field-state', 'aria-live': 'polite' }),
-      item.box ? null : el('p', { className: 'field-help' }, 'Not in the picture: it is further along a moving band or a slider.'),
+      item.box || page.publishes ? null : el('p', { className: 'field-help' }, 'Not in the picture: it is further along a moving band or a slider.'),
       item.kind === 'path' ? el('p', { className: 'field-help' }, 'A page on this website, such as /contact/ or /da/contact/.') : null,
       ...(media ? mediaField(record, item) : Object.keys(locales).map(locale => textField(record, item, locale, index + 1))));
     box.addEventListener('focusin', () => { focused = index; setActive(); });
@@ -489,6 +570,9 @@ function render({ scroll = false } = {}) {
     else link.removeAttribute('aria-current');
   }
   const ready = pageEntries(page).length === page.entries.length;
+  changeBrief.hidden = Boolean(page.publishes) || !available;
+  // It opens the draft that was saved last on the website. The guide is published on its own page.
+  review.hidden = Boolean(page.publishes) || !review.dataset.saved;
   for (const node of document.querySelectorAll('[data-page]')) node.hidden = Boolean(section) || node.dataset.page !== page.id;
   sectionView.hidden = !section || !ready;
   if (section && ready) renderSection(page, section);
@@ -602,14 +686,62 @@ form.addEventListener('submit', event => {
     }
     const stillEditing = section && current.page === page.id && current.section === section;
     if (stillEditing) renderSection(page, section);
-    review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
-    review.hidden = false;
+    if (!page.publishes) {
+      review.href = '/backoffice/cms/live/?entry=' + encodeURIComponent(changed[0].entry);
+      review.dataset.saved = 'true';
+      review.hidden = false;
+    }
     notice = pageEntries(page).some(isDirty)
       ? 'Draft saved. Newer changes are still unsaved.'
-      : 'Draft saved. Readers see the change after it is published.';
+      : page.publishes ? null : 'Draft saved. Readers see the change after it is published.';
     if (stillEditing) status.scrollIntoView({ block: 'nearest' });
   });
 });
+
+publish.addEventListener('click', () => {
+  const record = entries.get(current.section.items[0].entry);
+  publishPreview.replaceChildren(
+    el('img', { src: mediaUrl(record.media.image.key), alt: record.media.image.alt.da }),
+    el('strong', {}, valueOf(record, 'da', 'heading')),
+    el('p', {}, valueOf(record, 'da', 'body')));
+  publishDialog.showModal();
+});
+
+// One confirmation covers both recorded steps, the approval and the publication, of the same draft.
+async function publishDraft(record) {
+  const execute = (action, args) => cms(action, { document: record.document, ...args });
+  for (const action of record.approved === record.draft ? ['publish'] : ['approve', 'publish']) {
+    const { body } = await prepareEditorialAction(execute, action, { revision: record.draft, expectedVersion: record.version });
+    const result = await execute(action, body);
+    Object.assign(record, { version: result.version, published: result.publishedRevision, approved: action === 'approve' ? record.draft : null });
+  }
+}
+
+publishConfirm.addEventListener('click', async () => {
+  if (busy) return;
+  const { section } = current;
+  const { entry } = section.items[0];
+  publishConfirm.disabled = publishCancel.disabled = true;
+  publishConfirm.setAttribute('aria-busy', 'true');
+  await run(async () => {
+    try {
+      await publishDraft(entries.get(entry));
+      notice = 'Published. Authy shows it within a few minutes.';
+      publishDialog.close();
+    } catch (error) {
+      // The answer may be lost after the change was made. Show what the CMS has now.
+      await loadEntry(entry).catch(() => {});
+      if (current.section === section) renderSection(openPage(), section);
+      publishDialog.close();
+      throw error;
+    }
+  });
+  publishConfirm.disabled = publishCancel.disabled = false;
+  publishConfirm.removeAttribute('aria-busy');
+  status.scrollIntoView({ block: 'nearest' });
+});
+publishCancel.addEventListener('click', () => publishDialog.close());
+publishDialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 
 await run(async () => {
   render();
@@ -623,6 +755,8 @@ await run(async () => {
   canEdit = editorial.authoring && editorial.permissions.includes('edit');
   showChangeBriefs(canEdit);
   canUpload = canEdit && editorial.media === true;
+  canAskForPictures = canUpload && editorial.pictures === true;
+  canPublish = editorial.publishing && editorial.permissions.includes('publish');
   save.hidden = !canEdit;
   available = true;
   const page = config.pages.find(item => item.id === current.page);

@@ -35,6 +35,11 @@
     "da": "/da/demo/operations/"
   },
   {
+    "source": "demo/roady-live/index.html",
+    "en": "/demo/roady-live/",
+    "da": "/da/demo/roady-live/"
+  },
+  {
     "source": "demo/roady/index.html",
     "en": "/demo/roady/",
     "da": "/da/demo/roady/"
@@ -48,11 +53,6 @@
     "source": "demo/tradey/index.html",
     "en": "/demo/tradey/",
     "da": "/da/demo/tradey/"
-  },
-  {
-    "source": "demo/workslip/index.html",
-    "en": "/demo/workslip/",
-    "da": "/da/demo/workslip/"
   },
   {
     "source": "foodtrader/index.html",
@@ -93,11 +93,6 @@
     "source": "products/tradey/index.html",
     "en": "/products/tradey/",
     "da": "/da/products/tradey/"
-  },
-  {
-    "source": "products/workslip/index.html",
-    "en": "/products/workslip/",
-    "da": "/da/products/workslip/"
   },
   {
     "source": "research/index.html",

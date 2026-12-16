@@ -1,0 +1,23 @@
+[
+  {
+    "name": "mrsoftware.dk",
+    "group": "Site",
+    "description": "Public site, Danish pages and product pages",
+    "isSource": false,
+    "selectedTokenSets": {
+      "mr-software/base": "enabled",
+      "mr-software/colours": "enabled",
+      "mr-software/public-site": "enabled"
+    }
+  },
+  {
+    "name": "demos.mrsoftware.dk",
+    "group": "Site",
+    "description": "Demos, pricing and backoffice",
+    "isSource": false,
+    "selectedTokenSets": {
+      "mr-software/base": "enabled",
+      "mr-software/colours": "enabled"
+    }
+  }
+]

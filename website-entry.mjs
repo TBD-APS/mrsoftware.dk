@@ -2,19 +2,30 @@ import { initialCatalog } from './commercial/shared/catalog.mjs';
 
 const demoRoutes = {
   '/demos': '/',
-  '/demos/workslip': '/workslip/jobs/ws-1042/',
   '/demos/tradey': '/tradey/offers/offer-1048/',
   '/demos/shippy': '/shippy/shipments/shp-2048/',
-  '/demos/workslip/install': '/workslip/install/',
   '/demos/tradey/install': '/tradey/install/',
   '/demos/shippy/install': '/shippy/install/',
 };
-const products = new Set(['workslip', 'tradey', 'shippy']);
+const products = new Set(['tradey', 'shippy']);
+// Workslip is no longer offered as a product. Its old addresses lead to the
+// plumbing customer story, which is where Workslip is shown now.
+const workslipCase = '/stories/the-job/';
+const retiredWorkslip = {
+  '/products/workslip': workslipCase,
+  '/da/products/workslip': '/da' + workslipCase,
+  '/demo/workslip': workslipCase,
+  '/da/demo/workslip': '/da' + workslipCase,
+  '/demos/workslip': workslipCase,
+  '/demos/workslip/install': workslipCase,
+  '/pricing/workslip': workslipCase,
+  '/features': '/da' + workslipCase,
+};
 
 export function publicCommercialEntry(request, url = new URL(request.url)) {
   if (url.hostname !== 'mrsoftware.dk') return null;
   const pathname = url.pathname.replace(/\/$/, '');
-  const pricing = /^\/pricing(?:\/(workslip|tradey|shippy))?$/.exec(pathname);
+  const pricing = /^\/pricing(?:\/(tradey|shippy))?$/.exec(pathname);
   if (!Object.hasOwn(demoRoutes, pathname) && !pricing) return null;
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
   const target = new URL(pricing ? '/pricing/' : demoRoutes[pathname], 'https://demos.mrsoftware.dk');
@@ -31,10 +42,9 @@ export function publicCommercialEntry(request, url = new URL(request.url)) {
 
 export function publicWebsiteEntry(request) {
   const url = new URL(request.url);
-  if (/^\/features\/?$/.test(url.pathname)
-    && ['mrsoftware.dk', 'www.mrsoftware.dk'].includes(url.hostname)
-    && ['GET', 'HEAD'].includes(request.method)) {
-    return Response.redirect('https://mrsoftware.dk/da/products/workslip/' + url.search, 301);
+  const retired = retiredWorkslip[url.pathname.replace(/\/$/, '')];
+  if (retired && ['mrsoftware.dk', 'www.mrsoftware.dk'].includes(url.hostname) && ['GET', 'HEAD'].includes(request.method)) {
+    return Response.redirect('https://mrsoftware.dk' + retired + url.search, 301);
   }
   return publicCommercialEntry(request, url);
 }
