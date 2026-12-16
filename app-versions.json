@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-14T06:53:54Z",
+  "checkedAt": "2026-12-16T06:52:27Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
     },
     "authy": {
       "status": "released",
-      "version": "1.3.3",
-      "publishedAt": "2026-12-13T18:54:20Z"
+      "version": "1.5.2",
+      "publishedAt": "2026-12-15T20:48:36Z"
     },
     "boney": {
       "status": "released",
-      "version": "1.6.0",
-      "publishedAt": "2026-12-12T19:36:25Z"
+      "version": "1.7.0",
+      "publishedAt": "2026-12-14T12:45:32Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -49,8 +49,8 @@
     },
     "roady": {
       "status": "released",
-      "version": "1.7.15",
-      "publishedAt": "2026-12-14T06:30:30Z"
+      "version": "1.7.17",
+      "publishedAt": "2026-12-14T12:37:40Z"
     },
     "saley": {
       "status": "unreleased"
@@ -76,8 +76,8 @@
     },
     "website": {
       "status": "released",
-      "version": "1.38.0",
-      "publishedAt": "2026-12-14T06:15:04Z"
+      "version": "1.42.0",
+      "publishedAt": "2026-12-15T23:34:14Z"
     },
     "workslip": {
       "status": "unreleased"
@@ -88,6 +88,46 @@
   },
   "history": {
     "authy": [
+      {
+        "version": "1.5.2",
+        "publishedAt": "2026-12-15T20:48:36Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.5.1",
+        "publishedAt": "2026-12-15T16:40:17Z",
+        "notes": {
+          "da": [
+            "Filey følger nu dit valg i Authy om at vise billedforslag fra Pexels."
+          ],
+          "en": [
+            "Filey now uses your choice in Authy to decide whether to show image suggestions from Pexels."
+          ]
+        }
+      },
+      {
+        "version": "1.5.0",
+        "publishedAt": "2026-12-15T10:36:55Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.4.0",
+        "publishedAt": "2026-12-14T12:49:37Z",
+        "notes": {
+          "da": [
+            "I Authy kan du slå Accounty til eller fra for hver enkelt Shoppy-butik."
+          ],
+          "en": [
+            "You can turn Accounty on or off for each Shoppy store in Authy."
+          ]
+        }
+      },
       {
         "version": "1.3.3",
         "publishedAt": "2026-12-13T18:54:20Z",
@@ -202,6 +242,18 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.7.0",
+        "publishedAt": "2026-12-14T12:45:32Z",
+        "notes": {
+          "da": [
+            "I skabelonen til nye produkter vises MR Softwares ikon nu på hvid baggrund."
+          ],
+          "en": [
+            "The starter template for new products now shows the MR Software icon on a white background."
+          ]
+        }
+      },
       {
         "version": "1.6.0",
         "publishedAt": "2026-12-12T19:36:25Z",
@@ -352,6 +404,22 @@
       }
     ],
     "roady": [
+      {
+        "version": "1.7.17",
+        "publishedAt": "2026-12-14T12:37:40Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.7.16",
+        "publishedAt": "2026-12-14T12:14:04Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.7.15",
         "publishedAt": "2026-12-14T06:30:30Z",
@@ -828,6 +896,158 @@
       }
     ],
     "website": [
+      {
+        "version": "1.42.0",
+        "publishedAt": "2026-12-15T23:34:14Z",
+        "notes": {
+          "da": [
+            "Redaktører kan nu anmode om et godkendt billede fra Filey i CMS’et."
+          ],
+          "en": [
+            "Editors can now request an approved image from Filey in the CMS."
+          ]
+        }
+      },
+      {
+        "version": "1.41.6",
+        "publishedAt": "2026-12-15T22:51:39Z",
+        "notes": {
+          "da": [
+            "Linket til gennemgang vises igen, når du har besøgt Authy-guiden."
+          ],
+          "en": [
+            "The review link is visible again after you visit the Authy guide."
+          ]
+        }
+      },
+      {
+        "version": "1.41.5",
+        "publishedAt": "2026-12-15T22:04:14Z",
+        "notes": {
+          "da": [
+            "Redaktører kan nu redigere og udgive Authy-guiden i CMS’et."
+          ],
+          "en": [
+            "Editors can now update and publish the Authy guide in the CMS."
+          ]
+        }
+      },
+      {
+        "version": "1.41.4",
+        "publishedAt": "2026-12-15T17:04:13Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.41.3",
+        "publishedAt": "2026-12-15T16:15:08Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.41.2",
+        "publishedAt": "2026-12-15T15:31:37Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.41.1",
+        "publishedAt": "2026-12-15T14:54:43Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.41.0",
+        "publishedAt": "2026-12-15T08:08:12Z",
+        "notes": {
+          "da": [
+            "Du kan nu prøve Roady i en interaktiv demo.",
+            "Workslip er fjernet fra produktoversigten."
+          ],
+          "en": [
+            "You can now try Roady in an interactive demo.",
+            "Workslip no longer appears in the product list."
+          ]
+        }
+      },
+      {
+        "version": "1.40.0",
+        "publishedAt": "2026-12-14T21:51:18Z",
+        "notes": {
+          "da": [
+            "Alle sider har nu samme topmenu. På mobilen kan du se alle menupunkter.",
+            "Når en fortælling indlæses, vises kun første trin i starten."
+          ],
+          "en": [
+            "Every page now has the same navigation menu, with all menu items available on mobile.",
+            "Only the first step of a story appears while it loads."
+          ]
+        }
+      },
+      {
+        "version": "1.39.4",
+        "publishedAt": "2026-12-14T21:08:41Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.39.3",
+        "publishedAt": "2026-12-14T18:22:02Z",
+        "notes": {
+          "da": [
+            "Workslip vises nu som en kundehistorie og er fjernet fra oversigten over demoer og priser."
+          ],
+          "en": [
+            "Workslip now appears as a customer story and has been removed from the demo and pricing listings."
+          ]
+        }
+      },
+      {
+        "version": "1.39.2",
+        "publishedAt": "2026-12-14T17:57:05Z",
+        "notes": {
+          "da": [
+            "Gamle links til siderne om privatliv og sikkerhed fører nu videre til de aktuelle sider."
+          ],
+          "en": [
+            "Old privacy and security links now take you to the current pages."
+          ]
+        }
+      },
+      {
+        "version": "1.39.1",
+        "publishedAt": "2026-12-14T17:19:35Z",
+        "notes": {
+          "da": [
+            "Statussiden viser kun produkter, der sælges, og viser ikke længere automatisk grøn status."
+          ],
+          "en": [
+            "The status page now lists only products for sale and no longer shows a green status by default."
+          ]
+        }
+      },
+      {
+        "version": "1.39.0",
+        "publishedAt": "2026-12-14T07:54:32Z",
+        "notes": {
+          "da": [
+            "Ansigtet i demoen har fået et nyt udtryk."
+          ],
+          "en": [
+            "The face in the demo has a new look."
+          ]
+        }
+      },
       {
         "version": "1.38.0",
         "publishedAt": "2026-12-14T06:15:04Z",
