@@ -89,6 +89,7 @@ test('the shared release runs no job until it is enabled, and a rehearsal never 
   const rehearsal = "vars.COMMERCIAL_SHARED_RELEASE_REHEARSAL == 'true'";
   assert(condition('prepare').endsWith(` && (${enabled} || ${rehearsal})`));
   for (const job of ['website-ready', 'release']) {
+    assert(condition(job).startsWith('false && '), `${job} cannot reach the incumbent Worker`);
     assert(condition(job).endsWith(` && ${enabled}`));
     // No rehearsal signal under any name or case, and no job output that could carry one.
     assert.doesNotMatch(condition(job), /rehearsal|needs\.|inputs\.|env\./i);
