@@ -90,8 +90,8 @@
         <h2 id="mini-demo-title">Se en arbejdsgang i to trin.</h2>
         <p class="mini-demo-notice">En illustreret visning med opdigtede data. Intet her ændrer en rigtig opgave, afgiver en ordre eller opdaterer en forsendelse. Hver visning linker til et eksempel, du kan afprøve uden at booke et møde.</p>
         <ol class="mini-demo-progress" aria-label="Gennemgangens trin" hidden>
-          <li data-mini-progress="1">Vælg arbejdsgang</li>
-          <li data-mini-progress="2">Se resultatet</li>
+          <li data-mini-progress="1" data-mr-delight="step">Vælg arbejdsgang</li>
+          <li data-mini-progress="2" data-mr-delight="step">Se resultatet</li>
         </ol>
         <p class="mini-demo-status" role="status" hidden><span data-mini-status="1">Trin 1 af 2</span><span data-mini-status="2" hidden>Trin 2 af 2</span></p>
         <fieldset class="mini-demo-choices" hidden>
@@ -129,7 +129,7 @@
         </div>
         <div class="mini-demo-controls" hidden>
           <button type="button" class="button button-secondary" data-variant="outline" data-mini-back hidden>Tilbage til opgaven</button>
-          <button type="button" class="button button-primary" data-mini-next>Se, hvad der ændrer sig</button>
+          <button type="button" class="button button-primary" data-mr-delight="press" data-mini-next>Se, hvad der ændrer sig</button>
           <button type="button" class="mini-demo-restart" data-mr-button="plain" data-mini-restart>Start forfra</button>
         </div>
         <noscript>De illustrerede eksempler vises nedenfor uden JavaScript. Linkene til de interaktive eksempler kan stadig bruges.</noscript>

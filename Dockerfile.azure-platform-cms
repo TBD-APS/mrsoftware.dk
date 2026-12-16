@@ -5,6 +5,7 @@ WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
 COPY vendor/authy-standard/*.tgz vendor/authy-standard/
 COPY vendor/boney/*.tgz vendor/boney/
+COPY vendor/delight/*.tgz vendor/delight/
 COPY vendor/whitelabel/*.tgz vendor/whitelabel/
 RUN npm ci --no-audit --no-fund
 COPY . .
