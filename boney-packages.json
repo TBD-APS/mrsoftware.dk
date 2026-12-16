@@ -7,17 +7,17 @@
     {
       "ecosystem": "npm",
       "id": "@mr-software/content",
-      "version": "0.1.0",
-      "file": "vendor/boney/mr-software-content-0.1.0.tgz",
-      "integrity": "sha512-Zp8QbRyW6hY/s2vOJV74q/ly+5xMgEi51S5ryTrGziOlCSAgAc0hwPtrENQZ4/LVt4/dtakWglE0oFz6l/A4Iw==",
+      "version": "0.1.1",
+      "file": "vendor/boney/mr-software-content-0.1.1.tgz",
+      "integrity": "sha512-YxzzW3nOmuNUzyJoVDl9CmDan5VDYuOJsbOUY0N5eZD08OJw9ijtCe4mHnUJy/Onc2upjE8q1O3jzB4runlDfw==",
       "source": {
         "repository": "https://github.com/TBD-APS/boney",
-        "commit": "72092b56984ae4ea816953666f01362c822ca0a1",
-        "treeSha256": "13d84d1ff794ee79feeaf2df4091da370379c28e5626a22556f1ccdd6567c580",
+        "commit": "ad94af7982e8c1e55df0fc1128cc39905c78b3ff",
+        "treeSha256": "306b5e30c08bdf95bb71e70b31a7e939d7abda583ad85d9f946d4a00d7375e31",
         "dirty": false,
         "releaseEligible": true
       },
-      "sourceManifestIntegrity": "sha512-n+zE8IZhhKt7xcAmU7KsUuJyRiTuHrIL/KJgCcp1+CnAhfDOThwieYhGOexMqBZtUcDg/95kt4xTK0hbdbbo/Q=="
+      "sourceManifestIntegrity": "sha512-MYw8zxmej4i1nX7lGmIkhjaXmqi3bkdRfyH3/yxlEaKio055UN39Yzx0REF3howzQf0lKQ8L5j71Ja3Dzfhbtg=="
     },
     {
       "ecosystem": "npm",
