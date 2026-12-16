@@ -55,6 +55,9 @@ test('the exact Boney release-version snapshot is pinned and its upstream regres
 test('only a verified new live release can reach the isolated GitHub writer, including after cleanup fails', () => {
   const workflow = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
   const publish = workflow.slice(workflow.indexOf('\n  publish-release:'));
+  const deploy = workflow.split('\n  deploy:\n')[1].split('\n  publish-release:\n')[0];
+  assert.doesNotMatch(workflow, /^ {2}push:/m);
+  assert.match(deploy, /^ {4}if: false && /m);
   const condition = /\n    if: (.+)/.exec(publish)[1];
   const terms = condition.split(' && ');
   for (const verified of ['', 'false', 'true']) for (const shouldPublish of ['', 'false', 'true']) {
