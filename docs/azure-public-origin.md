@@ -15,3 +15,12 @@ The generated bundle admits only enumerated public assets. Health, static EN/DA 
 - Keep the separate private dashboard and commercial app on their current hosts while their own Azure paths are prepared. Do not disable or move their DNS or data as a side effect of a public-origin test.
 - Verify public mobility feeds, signed ElevenLabs delivery, public version endpoints and generated roadmap-download links. Do not turn a missing route into a silent production cutover.
 - Review an immutable image, the existing Azure environment, scoped registry pull rights, TLS, DNS and rollback separately under the owner release controls. This change contains no automatic release or live hostname binding. Do not merge homepage PR #331 into a path that would publish a new Worker.
+
+## Minimal public recovery profile
+
+The default Docker profile is now `minimum`. It exposes Danish and English landing pages, email contact, the existing legal content and a health endpoint. Pricing/contact paths redirect to the local sections. Retired demo, dashboard, API and Backoffice paths do not serve an app. The larger historical candidate remains buildable with `--build-arg MR_PUBLIC_PROFILE=candidate` and is not the first production release.
+
+- The CI workflow `azure-public-image.yml` builds an amd64 image, runs it without Azure credentials and retains the exact verified main artifact. It does not publish to a registry or change traffic.
+- Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
+- Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
+- Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
