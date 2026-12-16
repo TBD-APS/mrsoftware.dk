@@ -180,8 +180,8 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
       const root = getComputedStyle(document.documentElement);
       return {
         ink: root.getPropertyValue('--ink').trim(),
-        paper: root.getPropertyValue('--paper').trim(),
-        accent: root.getPropertyValue('--accent').trim(),
+        paper: root.getPropertyValue('--paper').trim().toLowerCase(),
+        accent: root.getPropertyValue('--accent').trim().toLowerCase(),
         radius: root.getPropertyValue('--radius').trim(),
         heroBackground: getComputedStyle(document.querySelector('.hero')).backgroundColor,
         footerBackground: getComputedStyle(document.querySelector('.site-footer')).backgroundColor,
@@ -200,9 +200,9 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
       };
     });
 
-    expect(tokens.ink).toBe('#211d1e');
-    expect(tokens.paper).toBe('#fcfbfa');
-    expect(tokens.accent).toBe('#8a1c2c');
+    expect(tokens.ink).toBe('#000000');
+    expect(tokens.paper).toBe('#ffffff');
+    expect(tokens.accent).toBe('#c60018');
     expect(tokens.radius).toBe('8px');
     expect(tokens.bodyBackground).toBe('rgb(255, 255, 255)');
     expect(tokens.headerBackground).toBe(tokens.bodyBackground);
@@ -214,7 +214,7 @@ test('Homepage uses the approved visual tokens and responsive layout', async ({ 
       expect(section.background, `${section.id} has a white surface`).toBe('rgb(255, 255, 255)');
     }
     // Shared whitelabel buttons rest in ink and slide to the colour of what they do on hover.
-    expect(tokens.primaryBackground).toBe('rgb(33, 29, 30)');
+    expect(tokens.primaryBackground).toBe('rgb(0, 0, 0)');
     expect(tokens.heroPrimaryBackground).toBe(tokens.primaryBackground);
     expect(tokens.fontLoaded).toBe(true);
     expect(tokens.overflow).toBeLessThanOrEqual(1);
@@ -242,7 +242,7 @@ test('Homepage keeps white surfaces in English and Danish', async ({ page, conte
       }));
       expect(result.sections).toBe(true);
       expect(result.theme).toBe('#ffffff');
-      expect(result.storyText).toBe('rgb(33, 29, 30)');
+      expect(result.storyText).toBe('rgb(0, 0, 0)');
       expect(result.storyPaper).toBe('rgb(255, 255, 255)');
       expect(result.useCaseSurfaces).toBe(true);
     }
@@ -258,10 +258,10 @@ test('Buttons rest in ink, slide to what they do on hover and say where they go,
     await prepareContext(context, app.base);
     await page.goto(publicBase(app.base));
     const walkthrough = page.locator('.hero').getByRole('link', { name: 'Request a walkthrough' });
-    await expect(walkthrough).toHaveCSS('background-color', 'rgb(33, 29, 30)');
-    await expect(walkthrough).toHaveCSS('color', 'rgb(252, 251, 250)');
+    await expect(walkthrough).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await expect(walkthrough).toHaveCSS('color', 'rgb(255, 255, 255)');
     await walkthrough.hover();
-    await expect(walkthrough).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+    await expect(walkthrough).toHaveCSS('border-top-color', 'rgb(0, 87, 216)');
     const line = page.locator('.mr-hint');
     await expect(line).toBeVisible();
     await expect(line).toContainText('Navigation');
@@ -269,9 +269,9 @@ test('Buttons rest in ink, slide to what they do on hover and say where they go,
 
     await page.goto(publicBase(app.base) + 'da/');
     const danish = page.locator('.hero .button-primary').first();
-    await expect(danish).toHaveCSS('background-color', 'rgb(33, 29, 30)');
+    await expect(danish).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     await danish.hover();
-    await expect(danish).toHaveCSS('border-top-color', 'rgb(37, 99, 235)');
+    await expect(danish).toHaveCSS('border-top-color', 'rgb(0, 87, 216)');
     const danishLine = page.locator('.mr-hint');
     await expect(danishLine).toBeVisible();
     await expect(danishLine).toContainText('Navigation');
