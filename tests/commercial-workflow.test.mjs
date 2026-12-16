@@ -15,7 +15,10 @@ for (const job of ['validate', 'release']) {
 
   test(`${job} independently admits only a fresh owner dispatch from canonical main`, () => {
     assert.ok(admission, `Missing job admission for ${job}`);
-    const predicates = admission.split(' && ').map(clause => {
+    const clauses = admission.split(' && ');
+    // The historical owner checks remain, but the retired Worker release cannot run.
+    if (job === 'release') assert.equal(clauses.shift(), 'false');
+    const predicates = clauses.map(clause => {
       const match = clause.match(/^github\.([a-z_]+) == '([^']+)'$/);
       assert.ok(match, `Unexpected admission clause: ${clause}`);
       return match.slice(1);
