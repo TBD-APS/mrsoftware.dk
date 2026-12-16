@@ -122,10 +122,22 @@ test('old Workslip demo links move permanently to the plumbing story', async ({ 
     expect(response.status(), route).toBe(301);
     expect(response.headers().location, route).toBe('https://mrsoftware.dk/stories/the-job/');
   }
-  // A browser that opens an old link lands on the story, not on a demo page.
-  await page.route('https://mrsoftware.dk/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>The job</h1>' }));
-  await page.goto(app.base + 'workslip/jobs/ws-1042/');
-  await expect(page).toHaveURL('https://mrsoftware.dk/stories/the-job/');
+  // Playwright routes only the first URL in a redirect chain. Serve just the
+  // final document in Chrome so the real local 301 works without public DNS.
+  const story = 'https://mrsoftware.dk/stories/the-job/';
+  const session = await page.context().newCDPSession(page);
+  try {
+    await session.send('Fetch.enable', { patterns: [{ urlPattern: story, resourceType: 'Document' }] });
+    session.once('Fetch.requestPaused', ({ requestId }) => session.send('Fetch.fulfillRequest', {
+      requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }],
+      body: Buffer.from('<h1>The job</h1>').toString('base64'),
+    }));
+    const oldLink = app.base + 'workslip/jobs/ws-1042/';
+    const response = await page.goto(oldLink);
+    expect(response.request().redirectedFrom()?.url()).toBe(oldLink);
+    await expect(page).toHaveURL(story);
+    await expect(page.getByRole('heading', { name: 'The job' })).toBeVisible();
+  } finally { await session.detach(); }
 });
 
 test('an installed Workslip demo removes its saved example and lets go of its pages', async ({ page, app }) => {

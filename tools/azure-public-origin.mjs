@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
+import { securityHeaders } from '../security-headers.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
 const origin = 'https://mrsoftware.dk';
@@ -12,7 +13,7 @@ const legacyPolicyPages = new Map([
 ]);
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+  '.xml': 'application/xml; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
@@ -22,7 +23,14 @@ const mime = {
 };
 const notFound = () => new Response('Not found', { status: 404 });
 
-export function createAzurePublicOrigin(bundle) {
+const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/da/terms-of-service/']
+  .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
+const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
+
+export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision } = {}) {
+  if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public origin profile.');
+  if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid public image revision.');
+  const minimum = profile === 'minimum';
   const root = resolve(bundle) + sep;
   // Reuse public 404, asset and media behavior, never a private sign-in or fixture.
   const publicAssets = createDashboardHandler({ files: {}, verifyAccess: async () => false });
@@ -50,6 +58,8 @@ export function createAzurePublicOrigin(bundle) {
 
   return createServer(async (req, res) => {
     let result;
+    // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
+    const indexable = minimum && indexPublic && req.headers.host?.toLowerCase() === 'mrsoftware.dk';
     try {
       // A backslash would turn into a slash in the URL parser, so /\admin/x would be read as host
       // "admin" with path /x and skip the blocked-prefix check below. Refuse it before parsing.
@@ -63,11 +73,20 @@ export function createAzurePublicOrigin(bundle) {
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       else if (policyPage) result = Response.redirect(new URL(policyPage + url.search, origin), 301);
-      else if (decoded === '/health') result = Response.json({ status: 'ok', site: 'mrsoftware', mode: 'azure-public-candidate' });
-      else if (decoded === '/robots.txt') result = new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      else {
+      else if (decoded === '/health') result = Response.json({
+        status: 'ok', site: 'mrsoftware', mode: minimum ? 'azure-public-minimum' : 'azure-public-candidate',
+        ...(revision ? { revision } : {}),
+      });
+      else if (decoded === '/robots.txt') result = new Response(indexable
+        ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
+      { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
+      else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey))?)\/?$/.test(publicPath)) {
+        const section = publicPath.startsWith('/contact') ? '#contact' : '#pricing';
+        result = new Response(null, { status: 307, headers: { Location: (decoded.startsWith('/da/') ? '/da/' : '/') + section } });
+      } else {
         const request = new Request(url, { method: req.method, headers: req.headers });
-        result = publicWebsiteEntry(request) ?? await publicAssets(request, { ASSETS: { fetch: asset } });
+        result = minimum ? await asset(request) : publicWebsiteEntry(request) ?? await publicAssets(request, { ASSETS: { fetch: asset } });
       }
     } catch (error) {
       result = new Response(error instanceof URIError ? 'Bad request' : 'Website unavailable', { status: error instanceof URIError ? 400 : 500 });
@@ -75,7 +94,9 @@ export function createAzurePublicOrigin(bundle) {
     const headers = Object.fromEntries(result.headers);
     delete headers['content-length'];
     res.writeHead(result.status, {
-      'Cache-Control': 'no-store', ...headers, 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
+      ...Object.fromEntries(new Headers(securityHeaders)),
+      'cache-control': 'no-store', ...headers,
+      ...(!indexable || result.status >= 400 || req.url === '/health' ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
   });
@@ -86,5 +107,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!bundle) throw new Error('Set MR_PUBLIC_BUNDLE to the built public asset directory.');
   const port = Number(process.env.PORT ?? '8080');
   if (!Number.isInteger(port) || port < 1 || port > 65_535) throw new Error('Invalid public port.');
-  createAzurePublicOrigin(bundle).listen(port, process.env.HOST ?? '127.0.0.1');
+  createAzurePublicOrigin(bundle, {
+    profile: process.env.MR_PUBLIC_PROFILE ?? 'candidate',
+    indexPublic: process.env.MR_PUBLIC_INDEXING === 'true',
+    revision: process.env.MR_PUBLIC_REVISION || undefined,
+  }).listen(port, process.env.HOST ?? '127.0.0.1');
 }
