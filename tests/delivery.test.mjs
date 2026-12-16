@@ -28,6 +28,9 @@ test('Delivery uses the full inventory once, including shared and unmatched work
   assert.equal(projection(daily.rows[0], daily.date, 30, false).gap, 6);
   assert.equal(projection(daily.rows[1], daily.date, 30), null);
   assert.equal(projection(daily.rows[2], daily.date, 30).fixed, 'No completions');
+  const stalled = projection({ ...daily.rows[2], new: 4 }, daily.date, 60);
+  assert.equal(stalled.fixed, 'No completions');
+  assert.equal(stalled.net, 'Growing');
 });
 
 test('Do not promise a date from a thin, idle or already empty backlog', () => {
@@ -88,6 +91,10 @@ test('An optional digest-covered delivery file survives unpacking, personal file
   const root = await mkdtemp(join(tmpdir(), 'delivery-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   assert.equal(await readDelivery(root), null);
+  for (const invalid of ['', 'null', '{}', '{"version":1}']) {
+    await writeFile(join(root, 'delivery.json'), invalid);
+    await assert.rejects(() => readDelivery(root), /Invalid delivery/);
+  }
   const delivery = sampleDelivery();
   const pack = () => {
     const json = JSON.stringify({ data: { snapshotAt: 'test', projects: [{}] }, graphs: { repositories: [{}] }, delivery });

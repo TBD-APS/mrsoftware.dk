@@ -3,7 +3,7 @@ import { startSite } from '../../tools/ux-site.mjs';
 import { prepareContext } from './fixtures.mjs';
 import { sampleDelivery } from './delivery-fixture.mjs';
 
-test('Delivery preserves the repository and scenario through reload, Back, full view and weekly review', async ({ context, page }) => {
+test('Delivery preserves the repository and scenario through reload, Back, full view and weekly review', async ({ context, page, isMobile }) => {
   const app = await startSite({ syntheticDelivery: sampleDelivery() });
   try {
     await prepareContext(context, app.base);
@@ -12,7 +12,10 @@ test('Delivery preserves the repository and scenario through reload, Back, full 
     const frame = page.frameLocator('#development-frame');
     await expect(frame.locator('#open-total')).toHaveText('32');
     await expect(frame.locator('#repo-list a')).toHaveCount(4);
-    if (await frame.locator('.jump').isVisible()) {
+    await expect(page.getByRole('heading', { name: 'Delivery', exact: true })).toHaveCount(1);
+    await expect(frame.locator('#burndown svg text').filter({ hasText: 'Opening' })).toHaveCount(1);
+    if (isMobile) {
+      await expect(frame.locator('.jump')).toBeVisible();
       await frame.locator('.jump').click();
       await expect(frame.locator('#capacity-gap')).toBeInViewport();
     }
@@ -44,10 +47,14 @@ test('A missing report is not zero. A private import stays on the device and inv
   try {
     await prepareContext(context, app.base);
     const requests = [];
+    page.on('request', request => requests.push([request.method(), request.url()]));
     await page.goto(app.base + '_development/delivery.html');
     await expect(page.locator('#notice')).toContainText('No delivery report');
     await expect(page.locator('#open-total')).toHaveCount(0);
-    page.on('request', request => requests.push(request.method()));
+    const allowed = ['delivery.html', 'delivery.css', 'styles.css', 'delivery.js', 'delivery-model.js', 'delivery.json'];
+    expect(requests.map(([method, url]) => method + ' ' + url).sort())
+      .toEqual(allowed.map(name => 'GET ' + app.base + '_development/' + name).sort());
+    const loaded = requests.length;
     const choose = data => page.locator('input[type=file]').setInputFiles({
       name: 'report.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
     });
@@ -68,9 +75,36 @@ test('A missing report is not zero. A private import stays on the device and inv
     await expect(page.locator('#notice')).toContainText('Could not read');
     await expect(page.locator('#open-total')).toHaveText('30');
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-    expect(requests).toEqual([]);
+    expect(requests).toHaveLength(loaded);
     await page.reload();
     await expect(page.locator('#notice')).toContainText('No delivery report');
+    await expect(page.locator('#open-total')).toHaveCount(0);
+  } finally { await app.close(); }
+});
+
+test('Delivery distinguishes a failed request, invalid counts and a display failure', async ({ context, page }) => {
+  const app = await startSite({ syntheticDelivery: sampleDelivery() });
+  try {
+    await prepareContext(context, app.base);
+    const url = app.base + '_development/delivery.html';
+    const endpoint = app.base + '_development/delivery.json';
+    const notice = page.locator('#notice');
+    await page.route(endpoint, route => route.fulfill({ status: 503 }), { times: 1 });
+    await page.goto(url);
+    await expect(notice).toContainText('unavailable');
+    await page.route(endpoint, route => route.fulfill({ json: {} }), { times: 1 });
+    await page.reload();
+    await expect(notice).toContainText('Invalid delivery report');
+    await page.addInitScript(() => {
+      const create = document.createElementNS.bind(document);
+      document.createElementNS = (...args) => {
+        if (args[1] === 'svg') throw new Error('Simulated drawing failure');
+        return create(...args);
+      };
+    });
+    await page.reload();
+    await expect(notice).toContainText('could not be displayed');
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
     await expect(page.locator('#open-total')).toHaveCount(0);
   } finally { await app.close(); }
 });

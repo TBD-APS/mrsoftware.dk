@@ -51,7 +51,8 @@
     section.append(element('p', 'Tasks, delivery forecasts, code connections and production errors across MR Software.', { id: 'development-description', class: 'development-help' }));
     var heading = element('h2', '', { id: 'development-view-title' });
     if (view.lang) heading.lang = view.lang;
-    heading.append(element('a', view.label, { href: address(selected) }));
+    if (selected === 'delivery') heading.textContent = view.label;
+    else heading.append(element('a', view.label, { href: address(selected) }));
     section.append(heading);
     var frame = element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + (view.lang === 'da' ? ' — MR Software-oversigt' : ' — MR Software overview'), 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' });
     if (view.lang) frame.lang = view.lang;

@@ -3,8 +3,8 @@ import { checkDelivery, projection, portfolio, offset } from './delivery-model.j
 const byId = id => document.getElementById(id);
 const notice = byId('notice');
 const report = byId('report');
-const host = window.parent !== window && window.parent.document.getElementById('development-frame') === window.frameElement
-  ? window.parent : window;
+// frameElement is null in a standalone tab or a cross-origin frame.
+const host = window.frameElement?.id === 'development-frame' ? window.parent : window;
 const day = (date, year = false) => new Date(date).toLocaleDateString('en-GB', {
   timeZone: 'UTC', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}),
 });
@@ -91,8 +91,9 @@ function plot(row, start, end, mini = false) {
         svgElement('text', { x: x0 - 7, y: y(n) + 4, 'text-anchor': 'end' }, String(n)));
     }
     const mid = Math.floor(open.length / 2);
-    for (const [i, date, anchor] of [[0, start, 'start'], [mid, offset(start, mid - 1), 'middle'], [open.length - 1, end, 'end']]) {
-      svg.append(svgElement('text', { x: x(i), y: h - 4, 'text-anchor': anchor }, day(date)));
+    const labels = [[0, 'Opening', 'start'], [mid, day(offset(start, mid - 1)), 'middle'], [open.length - 1, day(end), 'end']];
+    for (const [i, label, anchor] of labels) {
+      svg.append(svgElement('text', { x: x(i), y: h - 4, 'text-anchor': anchor }, label));
     }
   }
   for (const [series, cls] of [[open, 'all-line'], [left, 'original-line']]) {
@@ -196,6 +197,14 @@ function inventory(rows, period, start, project) {
 
 function render() {
   if (!data) return;
+  try { drawReport(); }
+  catch {
+    report.replaceChildren();
+    notice.textContent = 'The report loaded but could not be displayed. Try another report file.';
+  }
+}
+
+function drawReport() {
   const params = new URLSearchParams(host.location.hash.slice(1));
   const weekly = params.get('period') === 'weekly';
   const period = weekly ? data.weekly : data.daily;
@@ -269,19 +278,27 @@ function privateFile(value) {
 }
 
 async function start() {
+  let response;
   try {
-    const response = await fetch('delivery.json', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    response = await fetch('delivery.json', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error();
-    const snapshot = await response.json();
-    if (snapshot === null) notice.textContent = 'No delivery report in this snapshot. Open a report file below.';
-    else {
-      data = checkDelivery(snapshot);
-      notice.textContent = '';
-      render();
-    }
   } catch {
     notice.textContent = 'Delivery report unavailable. Reload to check your sign-in or open a report file.';
+    return;
   }
+  try {
+    const snapshot = await response.json();
+    if (snapshot === null) {
+      notice.textContent = 'No delivery report in this snapshot. Open a report file below.';
+      return;
+    }
+    data = checkDelivery(snapshot);
+  } catch {
+    notice.textContent = 'Invalid delivery report. Open a verified report file below.';
+    return;
+  }
+  notice.textContent = '';
+  render();
 }
 host.addEventListener('hashchange', navigate);
 const compact = matchMedia('(max-width: 609px)');

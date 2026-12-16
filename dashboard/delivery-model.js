@@ -75,8 +75,9 @@ export function projection(row, date, days, intake = true) {
   const thin = done < 3 || row.weeks.filter(Boolean).length < 2 || !recent;
   function estimate(n, window) {
     if (!open) return 'Clear';
+    if (n < 0) return 'Growing';
     if (!done) return 'No completions';
-    if (n <= 0) return n < 0 ? 'Growing' : 'Flat';
+    if (n === 0) return 'Flat';
     const duration = Math.ceil(open * window / n);
     if (duration > 365000) return 'Over 1,000 years';
     if (thin) return '≈' + Math.ceil(duration / 7) + ' weeks';
