@@ -65,16 +65,3 @@ jobs:
           path: .browser-tests/commercial/
           include-hidden-files: true
           if-no-files-found: error
-
-  # The branch rule on main requires this name. The owner removes this job once the rule requires `test`.
-  ux-gate:
-    needs: test
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require the test job to have passed
-        run: '[[ "$RESULT" == success ]]'
-        env:
-          RESULT: ${{ needs.test.result }}
