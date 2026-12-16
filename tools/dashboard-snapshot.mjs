@@ -5,6 +5,18 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeErrorSnapshot } from '../dashboard/error-snapshot.mjs';
+import { checkDelivery } from '../dashboard/delivery-model.js';
+
+export async function readDelivery(directory) {
+  let text;
+  try { text = await readFile(join(directory, 'delivery.json'), 'utf8'); }
+  catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  try { return checkDelivery(JSON.parse(text)); }
+  catch { throw new Error('Invalid delivery snapshot'); }
+}
 
 const CHUNK_SIZE = 45000;
 const MAX_ARCHIVE = CHUNK_SIZE * 4;
@@ -56,6 +68,7 @@ export async function unpackSnapshot({ archive, digest, parent = tmpdir() } = {}
     snapshot = JSON.parse(json);
     if (!snapshot.data?.snapshotAt || !Array.isArray(snapshot.data.projects) || !snapshot.data.projects.length || !Array.isArray(snapshot.graphs?.repositories) || !snapshot.graphs.repositories.length) throw Error();
     errors = normalizeErrorSnapshot(snapshot.errors);
+    if (snapshot.delivery !== undefined) checkDelivery(snapshot.delivery);
   } catch { throw Error('Private dashboard snapshot is absent, invalid, oversized or does not match its approved SHA-256'); }
   await mkdir(parent, { recursive: true });
   const directory = await mkdtemp(join(parent, 'mrsoftware-dashboard-'));
@@ -63,6 +76,7 @@ export async function unpackSnapshot({ archive, digest, parent = tmpdir() } = {}
     await writeFile(join(directory, 'data.json'), JSON.stringify(snapshot.data), { mode: 0o600, flag: 'wx' });
     await writeFile(join(directory, 'graphs.json'), JSON.stringify(snapshot.graphs), { mode: 0o600, flag: 'wx' });
     if (errors) await writeFile(join(directory, 'errors.json'), JSON.stringify(errors), { mode: 0o600, flag: 'wx' });
+    if (snapshot.delivery) await writeFile(join(directory, 'delivery.json'), JSON.stringify(snapshot.delivery), { mode: 0o600, flag: 'wx' });
     return directory;
   } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
 }
@@ -75,6 +89,8 @@ async function main() {
     const snapshot = { data: JSON.parse(await readFile(join(source, 'data.json'), 'utf8')), graphs: JSON.parse(await readFile(join(source, 'graphs.json'), 'utf8')) };
     const errors = await readErrorSnapshot(source);
     if (errors) snapshot.errors = errors;
+    const delivery = await readDelivery(source);
+    if (delivery) snapshot.delivery = delivery;
     const json = JSON.stringify(snapshot);
     const archive = gzipSync(json).toString('base64');
     const digest = sha256(json);

@@ -15,6 +15,7 @@
     var origin = window.location.origin + '/_development';
     var views = {
       tasks: { label: 'Task progress', source: origin + '/' },
+      delivery: { label: 'Delivery', source: origin + '/delivery.html' },
       'mr-saasy': { label: 'MR SAASy', source: origin + '/?view=code' },
       tradey: { label: 'Tradey', source: origin + '/?view=code&repo=tradey' },
       errors: { label: 'Fejloversigt', source: origin + '/errors.html', lang: 'da' }
@@ -47,13 +48,20 @@
       nav.append(link);
     });
     section.append(nav);
-    section.append(element('p', 'Tasks, code connections and production errors across MR Software.', { id: 'development-description', class: 'development-help' }));
+    section.append(element('p', 'Tasks, delivery forecasts, code connections and production errors across MR Software.', { id: 'development-description', class: 'development-help' }));
     var heading = element('h2', '', { id: 'development-view-title' });
     if (view.lang) heading.lang = view.lang;
     heading.append(element('a', view.label, { href: address(selected) }));
     section.append(heading);
     var frame = element('iframe', '', { id: 'development-frame', src: view.source, title: view.label + (view.lang === 'da' ? ' — MR Software-oversigt' : ' — MR Software overview'), 'aria-describedby': 'development-description', referrerpolicy: 'same-origin' });
     if (view.lang) frame.lang = view.lang;
+    if (selected === 'delivery') {
+      section.classList.add('delivery-view');
+      // The fragment stays in this browser. Keep the same selection when opening a full view.
+      var syncFullView = function () { header.querySelector('#development-open').href = view.source + window.location.hash; };
+      window.addEventListener('hashchange', syncFullView);
+      syncFullView();
+    }
     section.append(frame);
 
     // Keep the existing company information below the overview, with one main heading.

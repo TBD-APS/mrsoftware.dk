@@ -7,7 +7,7 @@ import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { dashboardCookies, dashboardSite, withDashboardSignIn } from '../dashboard/sign-in.mjs';
 import { dashboardClientId, dashboardEnv, introspections, revokeToken, sessionCookie, setAuthyAvailable, testToken, verifyTestAccess } from './ux/sign-in-fixture.mjs';
 
-const files = { 'index.html': '<h1>Private overview</h1>', 'graphs.js': 'private graph', 'data.js': 'private data' };
+const files = { 'index.html': '<h1>Private overview</h1>', 'graphs.js': 'private graph', 'data.js': 'private data', 'delivery.json': 'null' };
 const handle = createDashboardHandler({ files, verifyAccess: verifyTestAccess });
 const assets = { ...dashboardEnv, ASSETS: { fetch: () => new Response('Public homepage') } };
 const signedIn = token => token ? { Cookie: sessionCookie(token) } : {};
@@ -19,7 +19,7 @@ const page = { 'Sec-Fetch-Dest': 'document', Accept: 'text/html' };
 test('Private content requires both the dashboard host and a valid Authy sign-in', async () => {
   const valid = await testToken();
   for (const host of ['mrsoftware.dk', 'mrsoftware.rasmusvm6.workers.dev', 'preview-mrsoftware.rasmusvm6.workers.dev']) {
-    for (const path of ['/_development/', '/_development/data.js', '/_development/graphs.js', '/_development/errors.html', '/_development/errors.json']) assert.equal((await request(host, path, valid)).status, 404);
+    for (const path of ['/_development/', '/_development/data.js', '/_development/graphs.js', '/_development/errors.html', '/_development/errors.json', '/_development/delivery.json', '/_development/delivery.html']) assert.equal((await request(host, path, valid)).status, 404);
   }
   const parts = valid.split('.');
   parts[2] = (parts[2][0] === 'A' ? 'B' : 'A') + parts[2].slice(1);
@@ -32,6 +32,13 @@ test('Private content requires both the dashboard host and a valid Authy sign-in
     await testToken({ sub: 'synthetic-user' }), await testToken({ sub: undefined })]) {
     assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', token)).status, 401);
   }
+  const deliveryPath = '/_development/delivery.json';
+  assert.equal((await request('dashboard.mrsoftware.dk', deliveryPath)).status, 401);
+  const report = await request('dashboard.mrsoftware.dk', deliveryPath, valid);
+  assert.equal(report.status, 200);
+  assert.equal(report.headers.get('Cache-Control'), 'private, no-store');
+  assert.match(report.headers.get('Content-Type'), /^application\/json/);
+  assert.equal(await report.json(), null);
   // A Cloudflare Access assertion and the backoffice cookie are no longer a dashboard sign-in.
   assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', null, 'GET', { 'Cf-Access-Jwt-Assertion': valid })).status, 401);
   assert.equal((await request('dashboard.mrsoftware.dk', '/_development/graphs.js', null, 'GET', { Cookie: `__Host-mr-backoffice=${valid}` })).status, 401);
