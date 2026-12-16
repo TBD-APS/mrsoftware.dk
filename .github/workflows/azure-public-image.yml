@@ -61,11 +61,14 @@ jobs:
           docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" \
             -f Dockerfile.azure-public -t mrsoftware-public:ci .
           test "$(docker image inspect -f '{{.Config.User}}' mrsoftware-public:ci)" = node
-          docker run --detach --rm --name mrsoftware-front -p 127.0.0.1:8080:8080 mrsoftware-public:ci
-          trap 'docker stop mrsoftware-front >/dev/null' EXIT
+          docker run --detach --name mrsoftware-front -p 127.0.0.1:8080:8080 mrsoftware-public:ci
+          trap 'docker rm -f mrsoftware-front >/dev/null' EXIT
           base=http://127.0.0.1:8080
-          curl --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 -fsS "$base/health" |
-            jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha'
+          if ! curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "$base/health" > "$RUNNER_TEMP/front-health.json"; then
+            docker logs mrsoftware-front
+            exit 1
+          fi
+          jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha' "$RUNNER_TEMP/front-health.json"
           for page in / /da/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
