@@ -36,7 +36,7 @@ jobs:
         github.event.workflow_run.head_branch == 'main' &&
         github.event.workflow_run.head_sha == github.sha))
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 65
     environment: ${{ github.event_name == 'workflow_run' && 'cms-browser-image-automatic' || 'cms-browser-image-production' }}
     permissions:
       contents: read
