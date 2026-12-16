@@ -25,6 +25,26 @@ import '../../../../styles/editorial.css';
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/platform-cms/sign-in" hidden>Log ind i Platform CMS igen</a>
       <form id="cms-draft" class="editorial-card" hidden>
+        <button id="cms-visual-toggle" class="button secondary" type="button" aria-controls="cms-visual" aria-expanded="false" hidden>Redigér i preview</button>
+        <section id="cms-visual" aria-labelledby="cms-visual-title" hidden>
+          <div class="editorial-toolbar">
+            <h2 id="cms-visual-title">Forsidens top</h2>
+            <label for="cms-visual-lang">Sprog</label>
+            <select id="cms-visual-lang"><option value="da">Dansk</option><option value="en">English</option></select>
+          </div>
+          <p>Vælg en tekst for at redigere den. Knappernes links ændres ikke.</p>
+          <div class="editorial-hero">
+            <div id="cms-visual-hero">
+              <h3><button type="button" data-hero-field="cms_jdkypb8x"></button> <em><button type="button" data-hero-field="cms_rynpf8hf"></button></em></h3>
+              <p class="editorial-lead"><button type="button" data-hero-field="cms_576fhrpp"></button></p>
+              <div class="editorial-tools">
+                <button class="editorial-cta" type="button" data-hero-field="cms_yatv9vd9"></button>
+                <button type="button" data-hero-field="cms_kjr9aq8k"></button>
+              </div>
+            </div>
+          </div>
+          <div id="cms-visual-field"></div>
+        </section>
         <div id="cms-fields"></div>
         <button id="cms-save" type="submit" class="button primary">Gem og se kladde</button>
       </form>
@@ -40,4 +60,16 @@ import '../../../../styles/editorial.css';
 <style>
   #cms-draft, #cms-preview { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); overflow: visible; }
   #cms-draft > button { justify-self: start; }
+  #cms-draft > button[hidden], #cms-visual[hidden], #cms-fields[hidden] { display: none; }
+  #cms-visual .editorial-toolbar { justify-content: flex-start; }
+  #cms-visual-lang { width: auto; }
+  #cms-visual .editorial-hero { grid-template-columns: minmax(0, 1fr); background: var(--paper-raised); border-radius: var(--radius); }
+  #cms-visual-hero button { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
+  #cms-visual-hero button:not(.editorial-cta) {
+    display: inline; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: start;
+  }
+  #cms-visual-hero button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+    outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius);
+  }
+  #cms-visual-field:not(:empty) { padding-block-start: var(--s2); }
 </style>

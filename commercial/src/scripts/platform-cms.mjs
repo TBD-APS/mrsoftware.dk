@@ -7,6 +7,51 @@ const preview = byId('cms-preview'), previewValues = byId('cms-preview-value');
 const languages = { da: 'Dansk', en: 'English' };
 let active, currentRecord, activeInputs = [], pending;
 
+const visual = byId('cms-visual'), visualToggle = byId('cms-visual-toggle');
+const visualLang = byId('cms-visual-lang'), visualField = byId('cms-visual-field');
+const hero = byId('cms-visual-hero');
+const heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
+let selected;
+
+function closeVisualField() {
+  if (!selected) return;
+  selected.anchor.after(selected.field);
+  selected = undefined;
+}
+
+function renderVisual() {
+  const locale = visualLang.value;
+  hero.lang = locale;
+  for (const control of heroButtons) {
+    const row = activeInputs.find(item => item.locale === locale && item.id === control.dataset.heroField);
+    control.textContent = row?.input.value || '–';
+    control.setAttribute('aria-label', row ? row.label + ': ' + (row.input.value || 'Tom tekst') : 'Felt ikke tilgængeligt');
+    control.setAttribute('aria-pressed', String(row === selected));
+  }
+}
+
+for (const control of heroButtons) control.addEventListener('click', () => {
+  if (visual.hidden || !active) return;
+  const row = activeInputs.find(item => item.locale === visualLang.value && item.id === control.dataset.heroField);
+  if (!row) return;
+  closeVisualField();
+  selected = row;
+  visualField.append(row.field);
+  renderVisual();
+  row.input.focus();
+});
+visualLang.addEventListener('change', () => { closeVisualField(); renderVisual(); });
+visualToggle.addEventListener('click', () => {
+  if (!active) return;
+  closeVisualField();
+  const opening = visual.hidden;
+  fields.hidden = opening;
+  visual.hidden = !opening;
+  visualToggle.setAttribute('aria-expanded', String(opening));
+  visualToggle.textContent = opening ? 'Vis alle felter' : 'Redigér i preview';
+  if (opening) renderVisual();
+});
+
 async function request(operation, input) {
   const response = await fetch('/api/cms/platform/' + operation, {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
@@ -23,6 +68,10 @@ function notify(error) {
   if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(code)) {
     button.disabled = true;
     active = null;
+    closeVisualField();
+    fields.hidden = false;
+    visual.hidden = true;
+    visualToggle.hidden = true;
   }
   byId('cms-signin').hidden = code !== 'sign_in_required';
   failure.textContent = ({
@@ -47,6 +96,7 @@ function showForm(info) {
   contextLabel.textContent = info.domain + ' · Installation ' + active.installationId + ' · Feltversion ' + active.catalogueVersion.slice(0, 12);
   contextLabel.hidden = false;
   const specs = currentRecord.fields.filter(field => field.kind === 'plain' && /^cms_[2-9a-hjkmnp-tv-z]{8}$/.test(field.id));
+  closeVisualField();
   fields.replaceChildren();
   activeInputs = [];
   if (!info.canEdit || !specs.length) {
@@ -72,13 +122,18 @@ function showForm(info) {
         saveLabel: 'Gem',
         value: localeFields(currentRecord, locale)[spec.id]?.text ?? spec.defaults?.[locale]?.text ?? '',
       });
-      group.append(field);
-      activeInputs.push({ input, locale, id: spec.id });
+      const anchor = document.createComment('field ' + spec.id);
+      group.append(anchor, field);
+      activeInputs.push({ input, field, anchor, locale, id: spec.id, label: spec.label || spec.id });
+      input.addEventListener('input', () => { if (!visual.hidden) renderVisual(); });
     }
     fields.append(group);
   }
   status.textContent = '';
   form.hidden = false;
+  visualToggle.hidden = !Object.keys(languages).every(locale => heroButtons.every(control =>
+    activeInputs.some(row => row.locale === locale && row.id === control.dataset.heroField)));
+  renderVisual();
 }
 
 form.addEventListener('submit', async event => {
