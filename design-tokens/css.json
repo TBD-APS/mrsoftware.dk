@@ -28,6 +28,38 @@
       }
     },
     {
+      "file": "css/brand-tokens.css",
+      "selector": ":root[data-mr-design=\"v05\"]:not([data-brand])",
+      "theme": "Site/mrsoftware.dk",
+      "variables": {
+        "--paper": "{pilot.white}",
+        "--paper-raised": "{pilot.white}",
+        "--rose": "{pilot.white}",
+        "--surface-dark": "{pilot.white}",
+        "--accent-ink": "{pilot.white}",
+        "--on-night": "{pilot.white}",
+        "--ink": "{pilot.black}",
+        "--night": "{pilot.black}",
+        "--muted-on-light": "{pilot.black}",
+        "--muted-on-rose": "{pilot.black}",
+        "--hairline-light": "{pilot.black}",
+        "--hairline-dark": "{pilot.black}",
+        "--hairline-dark-strong": "{pilot.black}",
+        "--ok": "{pilot.black}",
+        "--warn": "{pilot.black}",
+        "--accent": "{pilot.red}",
+        "--accent-hover": "{pilot.red}",
+        "--accent-tint": "{pilot.red}",
+        "--bad": "{pilot.red}",
+        "--mr-kind-nav": "{pilot.navigation}",
+        "--mr-kind-buy": "{pilot.conversion}",
+        "--mr-kind-nav-text": "{pilot.white}",
+        "--mr-kind-buy-text": "{pilot.white}",
+        "--mr-kind-info": "{pilot.black}",
+        "--mr-kind-info-text": "{pilot.white}"
+      }
+    },
+    {
       "file": "css/site.css",
       "selector": ":root",
       "theme": "Site/mrsoftware.dk",
