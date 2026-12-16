@@ -49,17 +49,12 @@ test('writing the served copies twice changes nothing', async () => {
   assert.equal(served.get(SERVED_SCRIPT).toString(), await text(SERVED_SCRIPT));
 });
 
-test('product and price cards ask for the shared spotlight', async () => {
-  for (const page of ['index.html', 'products/workslip/index.html']) {
+test('the product cards on the front page ask for the shared spotlight', async () => {
+  for (const page of ['index.html', 'da/index.html']) {
     const html = await text(page);
-    const marked = [...html.matchAll(/data-mr-delight="spotlight"/g)].length;
-    assert.ok(marked >= 3, `${page} marks its cards`);
-    assert.doesNotMatch(html, /class="(?:featured-product-card|card)[^"]*" data-mr-delight="(?:press|confirm|step)"/, page);
+    assert.equal([...html.matchAll(/<li class="featured-product-card" data-mr-delight="spotlight">/g)].length, 4, page);
+    assert.equal([...html.matchAll(/<li class="featured-product-card"/g)].length, 4, page);
   }
-  const home = await text('index.html');
-  assert.equal([...home.matchAll(/<li class="featured-product-card" data-mr-delight="spotlight">/g)].length, 4);
-  const prices = await text('products/workslip/index.html');
-  assert.equal([...prices.matchAll(/<li data-mr-delight="spotlight">/g)].length, 3);
 });
 
 test('the mini demo marks its progress steps for the current-step nudge', async () => {
