@@ -1,25 +1,7 @@
 name: Deploy owner-merged website
 
 on:
-  push:
-    branches: [main]
-    # CMS-only and workflow-only changes do not publish the incumbent Worker.
-    # This skips the entire legacy workflow, including its validation job.
-    # The independent Tests workflow (tests.yml) still validates PRs/main.
-    paths-ignore:
-      - 'Dockerfile.azure-platform-cms'
-      - 'Dockerfile.azure-platform-cms.dockerignore'
-      - 'cms/platform-cms.mjs'
-      - 'docs/azure-platform-cms-browser.md'
-      - 'tools/azure-platform-cms-origin.mjs'
-      - 'tools/package-azure-platform-cms.mjs'
-      - 'tests/azure-platform-cms-origin.test.mjs'
-      - 'tests/commercial-ux/azure-platform-cms.pw.mjs'
-      - '.github/workflows/cms-browser-azure.yml'
-      - '.github/workflows/cms-browser-publish.yml'
-      - 'tools/cms-browser-release/**'
-      - '.github/workflows/deploy.yml'
-      - '.github/workflows/release-commercial-shared.yml'
+  # Incumbent Worker stays serving until the verified Azure cutover; no new publishes.
   workflow_dispatch:
 
 permissions:
@@ -41,6 +23,10 @@ jobs:
       # Reads the PR test run that already tested this tree (README, "Reusing the PR test run").
       actions: read
     steps:
+      - name: Reject retired Worker release
+        run: |
+          echo "::error::This legacy Worker release is retired. Use the verified Azure Container Apps release path."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -65,7 +51,7 @@ jobs:
 
   deploy:
     needs: validate
-    if: github.ref == 'refs/heads/main'
+    if: false && github.ref == 'refs/heads/main'
     environment: mrsoftware-production
     runs-on: ubuntu-latest
     timeout-minutes: 15

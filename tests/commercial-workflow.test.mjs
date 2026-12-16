@@ -15,7 +15,10 @@ for (const job of ['validate', 'release']) {
 
   test(`${job} independently admits only a fresh owner dispatch from canonical main`, () => {
     assert.ok(admission, `Missing job admission for ${job}`);
-    const predicates = admission.split(' && ').map(clause => {
+    const clauses = admission.split(' && ');
+    // The historical owner checks remain, but the retired Worker release cannot run.
+    if (job === 'release') assert.equal(clauses.shift(), 'false');
+    const predicates = clauses.map(clause => {
       const match = clause.match(/^github\.([a-z_]+) == '([^']+)'$/);
       assert.ok(match, `Unexpected admission clause: ${clause}`);
       return match.slice(1);
@@ -42,6 +45,7 @@ for (const job of ['validate', 'release']) {
       assert.ok(credentialStep > definition.indexOf('run: node tools/release-eligibility.mjs'));
     } else {
       assert.doesNotMatch(definition, /^    environment:|secrets\.|id-token: write/m);
+      assert.match(definition, /steps:\n {6}- name: Reject retired Worker release\n {8}run: \|\n {10}echo "::error::This legacy Worker release is retired\.[^\n]+\n {10}exit 1\n {6}- uses: actions\/checkout/);
     }
   });
 }
