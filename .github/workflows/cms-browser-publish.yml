@@ -19,6 +19,7 @@ on:
 permissions: {}
 concurrency:
   group: cms-browser-image-production
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -26,10 +27,10 @@ jobs:
     if: >-
       github.repository == 'TBD-APS/mrsoftware.dk' &&
       github.repository_id == '1367464772' && github.repository_owner_id == '286907234' &&
-      github.ref == 'refs/heads/main' && github.run_attempt == 1 &&
-      ((github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && github.run_attempt == 1 && github.actor_id == '31623093' &&
         github.triggering_actor == 'rasm105k') ||
-       (github.event_name == 'workflow_run' && vars.CMS_BROWSER_AUTOMATIC_ENABLED == 'true' &&
+       (github.event_name == 'workflow_run' && github.triggering_actor == github.actor && vars.CMS_BROWSER_AUTOMATIC_ENABLED == 'true' &&
         github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.repository.id == 1367464772 &&
         github.event.workflow_run.head_repository.id == 1367464772 &&

@@ -15,7 +15,7 @@ RUN = dict(id=10, workflow_id=WORKFLOW, head_sha=SHA, head_branch="main", event=
 
 
 class MainUxAdmissionTest(unittest.TestCase):
-    def run_gate(self, runs, main=SHA, repo="TBD-APS/mrsoftware.dk", transient=""):
+    def run_gate(self, runs, main=SHA, repo="TBD-APS/mrsoftware.dk", transient="", advance=False):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
             gh = folder / "gh"
@@ -26,7 +26,15 @@ if [[ "$2" == *"$MOCK_TRANSIENT"* && -n "$MOCK_TRANSIENT" && ! -f "$MOCK_MARKER"
 fi
 case "$2" in
   */workflows/ux-gate.yml) printf '%s\\n' 395122280 ;;
-  */git/ref/heads/main) printf '%s\\n' "$MOCK_MAIN" ;;
+  */git/ref/heads/main)
+    if [[ "$MOCK_ADVANCE" == 1 ]]; then
+      if [[ -f "$MOCK_MARKER-main" ]]; then
+        printf '%s\\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+        exit 0
+      fi
+      touch "$MOCK_MARKER-main"
+    fi
+    printf '%s\\n' "$MOCK_MAIN" ;;
   */workflows/ux-gate.yml/runs*) printf '%s\\n' "$MOCK_RUNS" ;;
   *) exit 99 ;;
 esac
@@ -36,7 +44,7 @@ esac
             gh.chmod(0o700)
             sleep.chmod(0o700)
             env = dict(os.environ, PATH=f"{work}:{os.environ['PATH']}", GITHUB_REPOSITORY=repo,
-                       MOCK_MAIN=main, MOCK_TRANSIENT=transient, MOCK_MARKER=str(folder / "retry"), MOCK_RUNS=json.dumps({"workflow_runs": runs}))
+                       MOCK_MAIN=main, MOCK_ADVANCE=str(int(advance)), MOCK_TRANSIENT=transient, MOCK_MARKER=str(folder / "retry"), MOCK_RUNS=json.dumps({"workflow_runs": runs}))
             return subprocess.run(["bash", SCRIPT, SHA], env=env, capture_output=True, text=True, timeout=12)
 
     def test_accepts_exact_green_main_push(self):
@@ -68,6 +76,11 @@ esac
         result = self.run_gate([dict(RUN, status="in_progress", conclusion=None)])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Timed out", result.stderr)
+
+    def test_main_moving_after_green_check_does_not_admit(self):
+        result = self.run_gate([RUN], advance=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Main advanced", result.stderr)
 
     def test_wrong_repository_never_admits(self):
         self.assertNotEqual(self.run_gate([RUN], repo="outside/mrsoftware.dk").returncode, 0)
