@@ -28,7 +28,7 @@
       }
     },
     {
-      "file": "css/brand-tokens.css",
+      "file": "css/homepage-design-v05.css",
       "selector": ":root[data-mr-design=\"v05\"]:not([data-brand])",
       "theme": "Site/mrsoftware.dk",
       "variables": {
