@@ -59,6 +59,17 @@ test('the light follows the mouse on the product cards that open a page, and onl
   }
 });
 
+test('every image that installs the packages copies each vendored archive first', async () => {
+  const { dependencies, devDependencies } = JSON.parse(await text('package.json'));
+  const folders = new Set(Object.values({ ...dependencies, ...devDependencies })
+    .filter(value => value.startsWith('file:vendor/')).map(value => value.slice('file:'.length).replace(/[^/]+$/, '')));
+  assert.ok(folders.has('vendor/delight/'));
+  for (const file of ['Dockerfile.azure-platform-cms', 'Dockerfile.azure-backoffice']) {
+    const before = (await text(file)).split('RUN npm ci')[0];
+    for (const folder of folders) assert.ok(before.includes(`COPY ${folder}*.tgz ${folder}\n`) || before.includes('COPY vendor/ vendor/\n'), `${file} copies ${folder}`);
+  }
+});
+
 test('the mini demo marks its progress steps for the current-step nudge', async () => {
   for (const page of ['demo/index.html', 'da/demo/index.html']) {
     const html = await text(page);
