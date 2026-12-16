@@ -2,15 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// A main revision whose tree is exactly the tree a green PR run of ux-gate.yml
+// A main revision whose tree is exactly the tree a green PR run of tests.yml
 // already tested does not run `npm test` again. Anything unproven runs the full
 // tests, as before. See README, "Reusing the PR test run".
 
-// The PR run of ux-gate.yml uploads this artifact from the checkout it tested,
+// The PR run of tests.yml uploads this artifact from the checkout it tested,
 // after `npm test` passed.
 export const testedTreeArtifact = tree => `mrsoftware-tested-tree-${tree}`;
 
-const workflow = 'ux-gate.yml';
+const workflow = 'tests.yml';
 const workflowPath = `.github/workflows/${workflow}`;
 const sha = value => /^[a-f0-9]{40}$/.test(value ?? '');
 const retest = reason => ({ reuse: false, reason });

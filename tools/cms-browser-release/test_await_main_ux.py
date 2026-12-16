@@ -25,7 +25,7 @@ if [[ "$2" == *"$MOCK_TRANSIENT"* && -n "$MOCK_TRANSIENT" && ! -f "$MOCK_MARKER"
   exit 1
 fi
 case "$2" in
-  */workflows/ux-gate.yml) printf '%s\\n' 395122280 ;;
+  */workflows/tests.yml) printf '%s\\n' 395122280 ;;
   */git/ref/heads/main)
     if [[ "$MOCK_ADVANCE" == 1 ]]; then
       if [[ -f "$MOCK_MARKER-main" ]]; then
@@ -35,7 +35,7 @@ case "$2" in
       touch "$MOCK_MARKER-main"
     fi
     printf '%s\\n' "$MOCK_MAIN" ;;
-  */workflows/ux-gate.yml/runs*) printf '%s\\n' "$MOCK_RUNS" ;;
+  */workflows/tests.yml/runs*) printf '%s\\n' "$MOCK_RUNS" ;;
   *) exit 99 ;;
 esac
 """)
@@ -59,7 +59,7 @@ esac
         self.assertIn("Main advanced", stale.stderr)
 
     def test_recovers_from_transient_read_failures(self):
-        for endpoint in ("git/ref/heads/main", "workflows/ux-gate.yml", "workflows/ux-gate.yml/runs"):
+        for endpoint in ("git/ref/heads/main", "workflows/tests.yml", "workflows/tests.yml/runs"):
             with self.subTest(endpoint=endpoint):
                 result = self.run_gate([RUN], transient=endpoint)
                 self.assertEqual(result.returncode, 0, result.stderr)

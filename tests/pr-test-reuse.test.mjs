@@ -9,11 +9,11 @@ const head = 'b'.repeat(40);
 const tree = 'e'.repeat(40);
 const other = 'f'.repeat(40);
 const artifacts = `/repos/${repository}/actions/artifacts?name=mrsoftware-tested-tree-${tree}&per_page=20`;
-const runsForHead = `/repos/${repository}/actions/workflows/ux-gate.yml/runs?event=pull_request&head_sha=${head}&per_page=20`;
+const runsForHead = `/repos/${repository}/actions/workflows/tests.yml/runs?event=pull_request&head_sha=${head}&per_page=20`;
 const jobsPage = (id, page = 1) => `/repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100&page=${page}`;
 const workflow = name => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
 
-// GitHub's answers for a PR whose up-to-date head passed ux-gate.yml, which
+// GitHub's answers for a PR whose up-to-date head passed tests.yml, which
 // recorded the tested tree, and that tree is now the tree on main.
 function fixture() {
   return {
@@ -22,11 +22,11 @@ function fixture() {
     [`/repos/${repository}/actions/runs/9`]: run(9, 'success'),
     [`/repos/${repository}/git/commits/${head}`]: { sha: head, tree: { sha: tree } },
     [runsForHead]: { workflow_runs: [run(7, 'failure'), run(9, 'success')] },
-    [jobsPage(9)]: { total_count: 1, jobs: [{ name: 'ux-gate', status: 'completed', conclusion: 'success' }] },
+    [jobsPage(9)]: { total_count: 1, jobs: [{ name: 'test', status: 'completed', conclusion: 'success' }] },
   };
 }
 const artifact = id => ({ name: testedTreeArtifact(tree), expired: false, workflow_run: { id, head_sha: head } });
-const run = (id, conclusion) => ({ id, head_sha: head, event: 'pull_request', path: '.github/workflows/ux-gate.yml',
+const run = (id, conclusion) => ({ id, head_sha: head, event: 'pull_request', path: '.github/workflows/tests.yml',
   status: 'completed', conclusion, head_repository: { full_name: repository } });
 const inspect = answers => inspectMain({ repository, commit, tree, api: async path => {
   if (!(path in answers)) throw Error(`unexpected ${path}`);
@@ -108,7 +108,7 @@ test('the GitHub client sends the token and the API version without following re
 const reuseStep = /- name: Reuse the green PR test run that tested this exact tree\n {8}id: reuse\n(?: {8}if: github\.event_name == 'push'\n)? {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n {8}run: node tools\/release\/pr-test-reuse\.mjs >> "\$GITHUB_OUTPUT"\n/;
 
 test('the PR test run records its tree only after npm test passed, and main skips only through the reuse step', () => {
-  const source = workflow('ux-gate.yml');
+  const source = workflow('tests.yml');
   assert.match(source, /^permissions:\n {2}contents: read\n(?: {2}#.*\n)? {2}actions: read\n/m);
   assert.match(source, reuseStep);
   assert.match(source, /if: github\.event_name == 'push'\n {8}env:/);
@@ -156,14 +156,14 @@ const concurrency = (source, key, github) => {
 };
 
 test('a newer first attempt cancels the older one on a PR and on main, never a re-run', () => {
-  const source = workflow('ux-gate.yml');
+  const source = workflow('tests.yml');
   const pr = attempt => ({ event_name: 'pull_request', run_attempt: attempt, run_id: 70, event: { pull_request: { number: 5 } } });
   const main = attempt => ({ event_name: 'push', run_attempt: attempt, run_id: 71, event: {} });
   const cases = [
-    [pr('1'), 'ci-ux-gate-pr-5', true],
-    [main('1'), 'ci-ux-gate-main', true],
-    [pr('2'), 'ci-ux-gate-run-70', false],
-    [main('2'), 'ci-ux-gate-run-71', false],
+    [pr('1'), 'ci-tests-pr-5', true],
+    [main('1'), 'ci-tests-main', true],
+    [pr('2'), 'ci-tests-run-70', false],
+    [main('2'), 'ci-tests-run-71', false],
   ];
   for (const [github, group, cancel] of cases) {
     assert.equal(concurrency(source, 'group', github), group);

@@ -5,7 +5,7 @@ on:
     branches: [main]
     # CMS-only and workflow-only changes do not publish the incumbent Worker.
     # This skips the entire legacy workflow, including its validation job.
-    # The independent Dashboard UX workflow (ux-gate.yml) still validates PRs/main.
+    # The independent Tests workflow (tests.yml) still validates PRs/main.
     paths-ignore:
       - 'Dockerfile.azure-platform-cms'
       - 'Dockerfile.azure-platform-cms.dockerignore'

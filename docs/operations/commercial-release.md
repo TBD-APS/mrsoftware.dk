@@ -207,8 +207,8 @@ content. A newer main SHA needs a newly eligible release.
 ## Verification
 
 `npm test` builds once, runs Node/domain/real-D1/packaging/release tests, the
-upstream link editor, the company/dashboard browser gate and the integrated
-public/private commercial gate once each. Pinned CI actions retain company and
+upstream link editor, the company/dashboard browser tests and the integrated
+public/private commercial browser tests once each. Pinned CI actions retain company and
 commercial reports. Conflicting inherited color settings are normalized before
 browser subprocesses. See the [visual QA report](../qa/commercial-sales-2026-11-19/README.md)
 for selected highlighted desktop/phone views and database-checked amounts/counts.
@@ -248,9 +248,9 @@ automatic email. Do not smoke-test the public POST against live sales data.
 
 Tracking [SAS-724](https://linear.app/workslip/issue/SAS-724/replace-duplicate-github-production-approvals-with-owner-only-dispatch).
 
-The new **Shared Backoffice release** workflow follows an owner merge to `main`. It builds the pinned Boney Delivery snapshot, waits up to 45 minutes for the exact canonical `Dashboard UX gate` main-push run, and verifies the owner merge with Boney before building the commercial asset archive. While `COMMERCIAL_SHARED_RELEASE_ENABLED` is unset, the existing commercial release remains the production path and the shared workflow runs no job. Set `COMMERCIAL_SHARED_RELEASE_REHEARSAL` to `true` for an unprivileged run that only admits and builds. It retains its admission receipt and immutable assets for 30 days and never reaches the production jobs. Each rehearsal waits for the UX gate on a paid runner. As a standing rehearsal on every push it used 383 billed minutes in about 33 hours on 12–13 December 2026, and nothing was released, so unset the variable again after the review.
+The new **Shared Backoffice release** workflow follows an owner merge to `main`. It builds the pinned Boney Delivery snapshot, waits up to 45 minutes for the exact canonical `Tests` main-push run (`tests.yml`), and verifies the owner merge with Boney before building the commercial asset archive. While `COMMERCIAL_SHARED_RELEASE_ENABLED` is unset, the existing commercial release remains the production path and the shared workflow runs no job. Set `COMMERCIAL_SHARED_RELEASE_REHEARSAL` to `true` for an unprivileged run that only admits and builds. It retains its admission receipt and immutable assets for 30 days and never reaches the production jobs. Each rehearsal waits for the tests on a paid runner. As a standing rehearsal on every push it used 383 billed minutes in about 33 hours on 12–13 December 2026, and nothing was released, so unset the variable again after the review.
 
-The 45 minutes cover the gate's 35-minute limit and up to 10 minutes in the queue; the `prepare` job has 75 minutes for the build, the wait, admission and upload. A newer push to `main` cancels the gate run of the older commit, and that commit's release stops with `RELEASE_SOURCE_STALE`, as it did before. See [the newest `main` push wins](../../README.md#the-newest-main-push-wins).
+The 45 minutes cover the tests' 35-minute limit and up to 10 minutes in the queue; the `prepare` job has 75 minutes for the build, the wait, admission and upload. A newer push to `main` cancels the test run of the older commit, and that commit's release stops with `RELEASE_SOURCE_STALE`, as it did before. See [the newest `main` push wins](../../README.md#the-newest-main-push-wins).
 
 When production delivery is enabled, a separate credential-free job waits for the canonical public website workflow on the same current `main` SHA. It verifies the successful deployment and smoke step, the retained receipt's artifact digest and workflow attempt, the receipt's successful smoke results, and the live website version. Editorial D1, R2 and feature flags alone can also match a previous website revision. The production job rechecks the public proof before requesting its broker identity, and the commercial adapter checks it before uploading and again before changing traffic. A missing, expired, failed, stale or mismatched receipt stops the release.
 

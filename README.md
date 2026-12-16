@@ -84,7 +84,7 @@ product availability and integrations still follow the agreed setup.
   operation, the no-JavaScript fallback, browser errors, missing resources and
   horizontal overflow at 375, 768, 1024 and 1440 pixels.
 
-Run `npm test` or the focused gate with
+Run `npm test` or the focused test with
 `npx playwright test tests/ux/supply-chain-story.pw.mjs` before opening a website
 release pull request.
 
@@ -111,7 +111,7 @@ npm run dev
 ```
 
 `npm test` builds the commercial app and the roadmap report, then runs the Node
-tests and the Playwright gates. `npm run dev` builds the report and locales,
+tests and the browser tests. `npm run dev` builds the report and locales,
 then starts the development Worker at `http://localhost:7100/`. Use that URL
 for the company site; `/da/` verifies the Danish pages. The private dashboard
 still requires its own hostname and authorized setup.
@@ -197,24 +197,24 @@ approval.
 
 ### Reusing the PR test run
 
-A merged PR has already run `npm test` in `ux-gate.yml`. When the code on `main`
+A merged PR has already run `npm test` in `tests.yml`. When the code on `main`
 is exactly the code that PR run tested, `main` does not run the same tests again.
 The release then goes from merge to live in about two minutes instead of about
 thirteen, and uses far fewer GitHub Actions minutes.
 
-1. After `npm test` passes on a PR, `ux-gate.yml` uploads a small artifact named
+1. After `npm test` passes on a PR, `tests.yml` uploads a small artifact named
    `mrsoftware-tested-tree-<tree>`. `<tree>` is the Git tree hash of the code the
    run tested. A failed or cancelled test run uploads nothing.
 2. On `main`, `tools/release/pr-test-reuse.mjs` looks for that artifact under
    `main`'s own tree. It reuses the run only when all of these hold:
-   - the run is a `pull_request` run of `ux-gate.yml` from this repository;
+   - the run is a `pull_request` run of `tests.yml` from this repository;
    - the run finished, and every job in its latest attempt passed;
    - the PR head commit has exactly `main`'s tree, so the code and workflow that
      ran are the ones that landed;
-   - it is the newest `ux-gate.yml` run for that PR head.
+   - it is the newest `tests.yml` run for that PR head.
 3. When the run is reused, the `validate` job in the deploy workflow skips
    `npm ci` and `npm test`. It still checks first that Rasmus merged the exact
-   current `main`. The `ux-gate` run on `main` also skips its tests and passes,
+   current `main`. The `tests.yml` run on `main` also skips its tests and passes,
    so the shared commercial release still sees green `main` CI.
 
 Anything not proven runs the full tests as before. This includes a PR branch that
@@ -225,16 +225,16 @@ says whether the tests ran or which PR run was reused.
 
 ### The newest `main` push wins
 
-A push to `main` cancels the `ux-gate.yml` run that is still testing an older
+A push to `main` cancels the `tests.yml` run that is still testing an older
 `main` commit. The newer commit contains the older one, and the shared
 commercial release refuses a revision that is no longer `main`, so the older run
 could not lead to a release. A re-run keeps its own group, so a new push never
 cancels it. On a PR, a new push cancels the older first attempt as before.
 
-The shared release waits up to 45 minutes for the `ux-gate.yml` run of its
-commit: the gate's 35-minute limit plus 10 minutes in the queue. Change both numbers
+The shared release waits up to 45 minutes for the `tests.yml` run of its
+commit: the tests' 35-minute limit plus 10 minutes in the queue. Change both numbers
 together; `tests/shared-commercial-delivery.test.mjs` fails when the release
-would give up before the gate can finish.
+would give up before the tests can finish.
 
 ### App release versions
 
@@ -335,14 +335,14 @@ ignored `.local/private-dashboard.json`; it is bundled into the Worker, never
 uploaded as a static asset. Upload fails if the source is absent or incomplete.
 `dashboard/` contains rendering code and is also excluded from static assets.
 
-Run `npm ci` and `npm test` before pushing. The gate covers desktop and
+Run `npm ci` and `npm test` before pushing. The browser tests cover desktop and
 phone navigation, deep links, tap sizes, layout, the public homepage and the
 sign-in behavior. Tests render the real child application with synthetic Authy
 sign-ins on loopback. CI uses synthetic task/graph data; setting
 `DASHBOARD_SNAPSHOT_DIR` runs browser tests against the reviewed private snapshot.
 Worker tests reject forged, expired, revoked and incorrectly scoped tokens,
 Cloudflare Access assertions and public hosts.
-The report is `.ux-gate/report/index.html` and is also retained in CI.
+The report is `.browser-tests/report/index.html` and is also retained in CI.
 
 ### Error overview snapshot
 

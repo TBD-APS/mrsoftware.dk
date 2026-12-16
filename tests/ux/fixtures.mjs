@@ -25,7 +25,7 @@ export async function prepareContext(context, base, { signedIn = true, tagChoice
   }
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
-    // The public site asks for this container. The gate answers locally and does not call Google.
+    // The public site asks for this container. The tests answer locally and do not call Google.
     if (url.hostname === 'www.googletagmanager.com' && url.pathname === '/gtm.js' && url.searchParams.get('id') === 'GTM-NXM5QX56') {
       return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: '' });
     }

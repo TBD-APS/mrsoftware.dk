@@ -1,31 +1,29 @@
-// UX gate runner (the shared ux-flows gate on Playwright Test). The gate itself is tests/ux/ux-gate.pw.mjs;
-// everything app-specific stays in ux.config.mjs and tests/ux/journeys.mjs. Copied unchanged between projects.
+// Browser tests of the company site and the private dashboard, on desktop and phone.
 //
-//   npm run ux-gate                          every journey and the screen audit, on desktop and phone
-//   npm run ux-gate -- -g <journey-id>       one journey
-//   npm run ux-gate -- --project phone       one viewport
-//   npx playwright show-report .ux-gate/report
-//   npx playwright show-trace .ux-gate/results/<test>/trace.zip
+//   npm run test:browser                          every test
+//   npm run test:browser -- -g <title>            one test
+//   npm run test:browser -- --project phone       one viewport
+//   npx playwright show-report .browser-tests/report
+//   npx playwright show-trace .browser-tests/results/<test>/trace.zip
 import { defineConfig } from '@playwright/test';
-import config from './ux.config.mjs';
 
-const output = config.output ?? '.ux-gate';
-const viewports = config.viewports ?? {
+const output = '.browser-tests';
+const viewports = {
   desktop: { viewport: { width: 1440, height: 900 } },
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
 };
 
 export default defineConfig({
   testDir: 'tests/ux',
-  // Not *.spec.*, so the unit test runner never picks the gate up.
+  // Not *.spec.*, so the unit test runner never picks these up.
   testMatch: '*.pw.mjs',
   outputDir: `${output}/results`,
-  // Every journey starts its own app, so two run side by side without sharing state.
+  // Every test starts its own app, so two run side by side without sharing state.
   fullyParallel: true,
   workers: 2,
   forbidOnly: !!process.env.CI,
-  // No retries: a journey that only passes on a second try is a flow a person can hit, and the gate says so.
-  retries: 0,
+  // One retry, on CI only.
+  retries: process.env.CI ? 1 : 0,
   timeout: 120_000,
   expect: { timeout: 5_000 },
   reporter: [

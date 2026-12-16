@@ -8,4 +8,4 @@
 .wrangler
 playwright-report
 test-results
-.ux-gate
+.browser-tests

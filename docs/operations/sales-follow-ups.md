@@ -14,7 +14,7 @@ Referenced customer names accompany opportunity results, including customers out
 
 ## Journeys and verification
 
-The existing journeys stay within their click budgets: Today to a due opportunity takes one click, saving a customer takes two, saving a follow-up takes three, and preparing a quote takes three. No budget or gate exemption increases.
+Today to a due opportunity takes one click, saving a customer takes two, saving a follow-up takes three, and preparing a quote takes three.
 
 Verify an older due opportunity, unanswered enquiry and open quote after more than 100 newer nonmatching records. Verify more than one page of matching work, equal ordering dates, customer links, reload and Back, local-date boundaries, invalid cursors and private-host authorization. Saving an opportunity to a future date or closing it must remove it from the due queue; closing a quote must remove it from open quotes without altering its saved amounts.
 

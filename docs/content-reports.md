@@ -30,7 +30,7 @@ directory is ignored by Git and regenerated for tests and the deploy job. It
 contains only the public projection and its exports. It must exist before Wrangler
 uploads assets; no private dashboard files are copied into this directory.
 
-The normal `npm test`, `npm run ux-gate` and `npm run dev` commands prepare these
+The normal `npm test`, `npm run test:browser` and `npm run dev` commands prepare these
 files. Test the standalone builder with `npm run build:reports`. GitHub's existing
 owner-merge release gate remains the production path.
 

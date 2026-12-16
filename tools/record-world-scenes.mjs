@@ -67,7 +67,7 @@ async function main() {
     configFile: join(repo, 'tools/world-map-film/vite.config.mjs'),
     server: { port: 0, strictPort: false },
   });
-  // Same browser as the UX gate (playwright.config.mjs): installed Chrome, or UX_CHROME.
+  // Same browser as the browser tests (playwright.config.mjs): installed Chrome, or UX_CHROME.
   const browser = await chromium.launch(process.env.UX_CHROME ? { executablePath: process.env.UX_CHROME } : { channel: 'chrome' });
   try {
     await server.listen();
