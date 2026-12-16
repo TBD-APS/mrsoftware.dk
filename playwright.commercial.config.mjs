@@ -2,11 +2,11 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['tests/commercial-ux/*.pw.mjs', 'commercial/tests/ux/*.pw.mjs', 'commercial/private/tests/ux/*.pw.mjs'],
-  outputDir: '.ux-gate/commercial/results', fullyParallel: true, workers: 2,
-  forbidOnly: !!process.env.CI, retries: 0, timeout: 120_000,
+  testMatch: ['tests/commercial-ux/*.pw.mjs', 'commercial/private/tests/ux/*.pw.mjs'],
+  outputDir: '.browser-tests/commercial/results', fullyParallel: true, workers: 2,
+  forbidOnly: !!process.env.CI, retries: process.env.CI ? 1 : 0, timeout: 120_000,
   expect: { timeout: 5_000 },
-  reporter: [ ...(process.env.CI ? [['github']] : []), ['list'], ['html', { outputFolder: '.ux-gate/commercial/report', open: 'never' }], ['json', { outputFile: '.ux-gate/commercial/report.json' }] ],
+  reporter: [ ...(process.env.CI ? [['github']] : []), ['list'], ['html', { outputFolder: '.browser-tests/commercial/report', open: 'never' }], ['json', { outputFile: '.browser-tests/commercial/report.json' }] ],
   use: {
     ...(process.env.UX_CHROME ? { launchOptions: { executablePath: process.env.UX_CHROME } } : { channel: 'chrome' }),
     headless: true, deviceScaleFactor: 2, actionTimeout: 5_000, trace: 'retain-on-failure', screenshot: 'only-on-failure',

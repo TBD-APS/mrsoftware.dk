@@ -11,8 +11,12 @@ import { fileURLToPath } from 'node:url';
 // by Rasmus as 9e3f6c1 and 4929bcc) through the pinned Boney Delivery snapshot,
 // built by the same script as the Shared Backoffice release.
 const root = fileURLToPath(new URL('..', import.meta.url));
-const fixture = JSON.parse(await readFile(new URL('./fixtures/boney-admission/stack-290.json', import.meta.url), 'utf8'));
 const profile = JSON.parse(await readFile(new URL('../commercial.delivery.json', import.meta.url), 'utf8'));
+// The CI workflow was ux-gate.yml and its job ux-gate when GitHub recorded this. The replay reads them
+// under the names in the profile, so it is the released profile that Boney admits or refuses.
+const recorded = await readFile(new URL('./fixtures/boney-admission/stack-290.json', import.meta.url), 'utf8');
+const fixture = JSON.parse(recorded.replaceAll('workflows/ux-gate.yml', `workflows/${profile.ci.workflow}`)
+  .replaceAll('"name": "ux-gate"', `"name": "${profile.ci.requiredJobs[0]}"`));
 const repository = 'TBD-APS/mrsoftware.dk';
 const base = `/repos/${repository}`;
 const top = fixture.release;

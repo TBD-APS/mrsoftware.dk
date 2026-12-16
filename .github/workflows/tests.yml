@@ -1,4 +1,4 @@
-name: Dashboard UX gate
+name: Tests
 
 on:
   pull_request:
@@ -13,11 +13,11 @@ permissions:
 # The newest first attempt wins, on a PR and on main (README, "The newest main push wins").
 # A re-run keeps its own group, so a new push never cancels it.
 concurrency:
-  group: ${{ github.run_attempt != '1' && format('ci-ux-gate-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('ci-ux-gate-pr-{0}', github.event.pull_request.number) || 'ci-ux-gate-main' }}
+  group: ${{ github.run_attempt != '1' && format('ci-tests-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('ci-tests-pr-{0}', github.event.pull_request.number) || 'ci-tests-main' }}
   cancel-in-progress: ${{ github.run_attempt == '1' }}
 
 jobs:
-  ux-gate:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -55,13 +55,26 @@ jobs:
         if: always() && steps.reuse.outputs.reuse != 'true'
         with:
           name: dashboard-ux-report
-          path: .ux-gate/
+          path: .browser-tests/
           include-hidden-files: true
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.reuse.outputs.reuse != 'true'
         with:
           name: commercial-ux-report
-          path: .ux-gate/commercial/
+          path: .browser-tests/commercial/
           include-hidden-files: true
           if-no-files-found: error
+
+  # The branch rule on main requires this name. The owner removes this job once the rule requires `test`.
+  ux-gate:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the test job to have passed
+        run: '[[ "$RESULT" == success ]]'
+        env:
+          RESULT: ${{ needs.test.result }}

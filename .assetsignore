@@ -5,7 +5,7 @@ wrangler.jsonc
 .git/**
 .github/**
 .wrangler/**
-.ux-gate/**
+.browser-tests/**
 .local/**
 .evidence/**
 .dev.vars*
@@ -16,7 +16,6 @@ tools/**
 package.json
 package-lock.json
 playwright.config.mjs
-ux.config.mjs
 AGENTS.md
 worker.mjs
 security-headers.mjs

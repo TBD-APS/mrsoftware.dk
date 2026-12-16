@@ -24,4 +24,4 @@ Add one reviewed rule to `css/brand-tokens.css` for each real customer. Keep the
 
 New UI uses the existing semantic tokens, not ad hoc hex values. Themes may override colors and the mark only; spacing, typography, components, and behavior stay shared. Omitted values inherit the default palette. The header and footer mark share the same logo hook; link accessibility labels are not set by CSS. When authoring a branded page, use the customer’s approved accessible home-link name and keep a correct fallback image in the HTML. The public-site tokens do not theme the private product apps or admin.
 
-Run `node --test tests/brand-tokens.test.mjs`, `npm run check:locales` and `npm run ux-gate`. Check both English and Danish pages on desktop and mobile before publishing a theme.
+Run `node --test tests/brand-tokens.test.mjs`, `npm run check:locales` and `npm run test:browser`. Check both English and Danish pages on desktop and mobile before publishing a theme.

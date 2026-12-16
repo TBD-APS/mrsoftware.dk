@@ -51,7 +51,7 @@ checks the HTTP health response and the disabled editor’s private response on
 loopback, without a network or Azure credentials.
 The incumbent website and shared Backoffice workflows deliberately do not
 publish on CMS-only or deployment-workflow-only changes. The regular
-Dashboard UX gate still validates every PR and main push; a workflow edit
+Tests workflow still validates every PR and main push; a workflow edit
 alone is not a request to publish the existing site to the Worker.
 
 
@@ -69,7 +69,7 @@ credentials, remove protection from the existing manual environment, or add
 permissions to operate Container Apps, DNS, Authy or Cosmos.
 
 The automatic route requires the exact same-repository `main` push image and
-a successful exact-main Dashboard UX run before Azure sign-in. It publishes only
+a successful exact-main Tests run before Azure sign-in. It publishes only
 the editor image; it does not mirror a proxy image, start an Azure revision,
 change access settings or publish editorial content. Leave the existing pinned
 proxy digest in place. To pause future automatic publishing, disable the opt-in
