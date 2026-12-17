@@ -5,9 +5,43 @@ import { editorialFormatTypes, formattedEditorialHtml, richBodyType, usesEditori
 export const livePreviewPath = '/backoffice/cms/live/';
 export const liveTemplatePrefix = livePreviewPath + 'templates/';
 export const homePageEntry = 'home-page';
-export const editorialPages = Object.freeze({
-  [homePageEntry]: { title: 'Øvrige forsidetekster', paths: { da: '/da/', en: '/' } },
-});
+
+// Every public page with a Danish and an English version can be edited.
+// The entry name is stable and used as the stored document key.
+const page = (entry, title, da, en) => [entry, { title, paths: { da, en } }];
+export const editorialPages = Object.freeze(Object.fromEntries([
+  page(homePageEntry, 'Forside', '/da/', '/'),
+  page('contact-page', 'Kontakt', '/da/contact/', '/contact/'),
+  page('pricing-page', 'Priser', '/da/pricing/', '/pricing/'),
+  page('integrations-page', 'Integrationer', '/da/integrations/', '/integrations/'),
+  page('stories-page', 'Kundehistorier', '/da/stories/', '/stories/'),
+  page('story-job-page', 'Historie: Jobbet', '/da/stories/the-job/', '/stories/the-job/'),
+  page('story-shipment-page', 'Historie: Forsendelsen', '/da/stories/the-shipment/', '/stories/the-shipment/'),
+  page('story-offer-page', 'Historie: Tilbuddet', '/da/stories/the-offer/', '/stories/the-offer/'),
+  page('story-choices-page', 'Historie: Valgene', '/da/stories/the-choices/', '/stories/the-choices/'),
+  page('product-shippy-page', 'Produkt: Shippy', '/da/products/shippy/', '/products/shippy/'),
+  page('product-roady-page', 'Produkt: Roady', '/da/products/roady/', '/products/roady/'),
+  page('product-tradey-page', 'Produkt: Tradey', '/da/products/tradey/', '/products/tradey/'),
+  page('product-producey-page', 'Produkt: Producey', '/da/products/producey/', '/products/producey/'),
+  page('demo-page', 'Demo', '/da/demo/', '/demo/'),
+  page('demo-shippy-page', 'Demo: Shippy', '/da/demo/shippy/', '/demo/shippy/'),
+  page('demo-roady-page', 'Demo: Roady', '/da/demo/roady/', '/demo/roady/'),
+  page('demo-tradey-page', 'Demo: Tradey', '/da/demo/tradey/', '/demo/tradey/'),
+  page('demo-operations-page', 'Demo: Drift', '/da/demo/operations/', '/demo/operations/'),
+  page('demo-mobility-page', 'Demo: Mobilitet', '/da/demo/mobility/', '/demo/mobility/'),
+  page('demo-roady-live-page', 'Demo: Roady live', '/da/demo/roady-live/', '/demo/roady-live/'),
+  page('research-page', 'Research', '/da/research/', '/research/'),
+  page('roadmap-page', 'Roadmap', '/da/roadmap/', '/roadmap/'),
+  page('roadmap-report-page', 'Roadmap-rapport', '/da/roadmap/report/', '/roadmap/report/'),
+  page('status-page', 'Status', '/da/status/', '/status/'),
+  page('privacy-page', 'Privatlivspolitik', '/da/privacy-policy/', '/privacy-policy/'),
+  page('terms-page', 'Vilkår', '/da/terms-of-service/', '/terms-of-service/'),
+  page('data-deletion-page', 'Datasletning', '/da/data-deletion/', '/data-deletion/'),
+  page('security-page', 'Sikkerhed og dataprivatliv', '/da/sikkerhed-og-dataprivatliv/', '/sikkerhed-og-dataprivatliv/'),
+  page('security-validation-page', 'Sådan validerer vi os selv', '/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/', '/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/'),
+  page('case-dansk-auto-logik-page', 'Case: Dansk Auto Logik', '/da/cases/dansk-auto-logik/', '/cases/dansk-auto-logik/'),
+  page('foodtrader-page', 'Foodtrader', '/da/foodtrader/', '/foodtrader/'),
+]));
 
 export function editorialRoute(pathname) {
   for (const [entry, page] of Object.entries(editorialPages)) {

@@ -27,7 +27,9 @@ test('reads the bound catalogue, saves both languages and previews that exact re
   const open = await request(post('open', {}), env);
   assert.equal(open.status, 200);
   assert.equal(open.headers.get('Cache-Control'), 'private, no-store');
-  assert.deepEqual((await open.json()).context, context);
+  const opened = await open.json();
+  assert.deepEqual(opened.context, context);
+  assert.equal(opened.document, 'home-page');
   const saved = await request(post('draft', draft), env);
   assert.equal(saved.status, 200);
   const { revision, publishedRevision } = await saved.json();
@@ -44,6 +46,19 @@ test('reads the bound catalogue, saves both languages and previews that exact re
   }
   assert.equal((await request(post('publish', { context, revision }), env)).status, 404);
   assert.equal(peer.calls.length, 6);
+});
+
+test('opens and saves a non-home page document', async () => {
+  const { request, peer } = setup();
+  const open = await request(post('open', { document: 'contact-page' }), env);
+  assert.equal(open.status, 200);
+  assert.equal((await open.json()).document, 'contact-page');
+  const saved = await request(post('draft', { ...draft, document: 'contact-page' }), env);
+  assert.equal(saved.status, 200);
+  const read = peer.calls.find(c => c.operation === 'read');
+  const write = peer.calls.find(c => c.operation === 'draft');
+  assert.equal(read.input.document, 'contact-page');
+  assert.equal(write.input.document, 'contact-page');
 });
 
 test('refuses a stale tab for both a sibling installation and a different organization', async () => {

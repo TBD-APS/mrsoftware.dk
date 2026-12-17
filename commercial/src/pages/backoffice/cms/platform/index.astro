@@ -18,9 +18,12 @@ import '../../../../styles/editorial.css';
       <a class="button secondary" href="/auth/platform-cms/sign-out">Log ud</a>
     </header>
     <main id="main" class="editorial-workspace" tabindex="-1">
-      <h1>Redigér forsiden</h1>
-      <p>Tekstkladder gemmes i Platform. At gemme eller se en kladde ændrer ikke den offentlige forside.</p>
+      <h1>Redigér webstedet</h1>
+      <p>Vælg en side, ret teksten, og gem en kladde i Platform. Den offentlige side ændres ikke.</p>
       <p id="cms-site" hidden></p>
+      <label class="cms-page-picker">Side
+        <select id="cms-page"></select>
+      </label>
       <p id="cms-status" role="status">Slå JavaScript til for at åbne kladden.</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/platform-cms/sign-in" hidden>Log ind i Platform CMS igen</a>
@@ -76,18 +79,6 @@ import '../../../../styles/editorial.css';
 <style>
   #cms-draft, #cms-preview { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); overflow: visible; }
   #cms-draft > button { justify-self: start; }
-  #cms-draft > button[hidden], #cms-visual[hidden], #cms-fields[hidden] { display: none; }
-  #cms-visual .editorial-toolbar { justify-content: flex-start; }
-  #cms-visual-lang { width: auto; }
-  #cms-suggestion:not([hidden]) { display: grid; gap: var(--s2); margin-block: var(--s2); }
-  #cms-visual .editorial-hero { grid-template-columns: minmax(0, 1fr); background: var(--paper-raised); border-radius: var(--radius); }
-  #cms-visual-hero button { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
-  #cms-visual-hero button:not(.editorial-cta) {
-    display: inline; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: start;
-  }
-  #cms-visual-hero button:is(:hover, :focus-visible, [aria-pressed="true"]) {
-    outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius);
-  }
-  #cms-visual-hero .cms-home-module + .cms-home-module { border-top: 1px solid currentColor; margin-top: var(--s2); padding-top: var(--s2); }
-  #cms-visual-field:not(:empty) { padding-block-start: var(--s2); }
+  .cms-page-picker { display: grid; gap: 0.35rem; max-width: 28rem; margin-top: var(--s2); font-weight: 600; }
+  .cms-page-picker select { font: inherit; padding: 0.6rem 0.75rem; }
 </style>

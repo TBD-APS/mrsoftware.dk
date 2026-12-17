@@ -8,7 +8,8 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
   try {
     await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
     await page.goto(app.privateBase + 'backoffice/cms/platform/');
-    await expect(page.getByRole('heading', { name: 'Redigér forsiden' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Redigér webstedet' })).toBeVisible();
+    await expect(page.getByLabel('Side')).toBeVisible();
     await expect(page.locator('#cms-site')).toContainText(target.installationId);
     await page.getByRole('group', { name: 'Dansk' }).getByLabel('Overskrift').fill('Forside til kladden');
     await page.getByRole('group', { name: 'English' }).getByLabel('Overskrift').fill('Draft homepage');

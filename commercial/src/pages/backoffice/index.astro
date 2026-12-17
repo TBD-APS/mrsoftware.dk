@@ -18,9 +18,11 @@ const picture = name => {
 };
 const suggestions = locale => Object.fromEntries(authyGuideParts.map(({ entry, suggestion }) => [entry, suggestion[locale]]));
 const baseline = { da: { ...editorialBaseline(danishHome), ...suggestions('da') }, en: { ...editorialBaseline(englishHome), ...suggestions('en') } };
-const pages = [...cmsSnapshotPages.map(config => {
-  const { sections } = snapshots.pages.find(page => page.id === config.id);
-  return {
+const pages = [...cmsSnapshotPages.flatMap(config => {
+  const found = snapshots.pages.find(page => page.id === config.id);
+  if (!found) return []; // no picture set yet; still editable in /backoffice/cms/platform/
+  const { sections } = found;
+  return [{
     ...config,
     sections: sections.map(section => ({
       ...section,
@@ -29,7 +31,7 @@ const pages = [...cmsSnapshotPages.map(config => {
       src: section.image ? picture(section.image).src : null,
       media: section.items.some(item => item.field.startsWith('media.')),
     })),
-  };
+  }];
 }), authyGuidePage];
 const config = { scope: editorialScope, baseline, kinds: editorialEntries, pages };
 const texts = count => count === 1 ? '1 text' : count + ' texts';

@@ -151,12 +151,23 @@ export async function buildCommercial() {
   for (const [entry, page] of Object.entries(editorialPages)) {
     const directory = liveTemplatePrefix + entry + '/';
     const fields = {};
+    let hasFields = false;
     for (const [locale, route] of Object.entries(page.paths)) {
-      const html = await readFile(path.join(root, route, 'index.html'), 'utf8');
-      fields[locale] = collectEditorialFields(html);
+      const file = path.join(root, route, 'index.html');
+      let html;
+      try { html = await readFile(file, 'utf8'); } catch { html = null; }
+      if (!html) { fields[locale] = []; continue; }
       await save(diskPath(directory + locale + '.txt'), html);
+      try {
+        fields[locale] = collectEditorialFields(html);
+        hasFields = hasFields || fields[locale].length > 0;
+      } catch {
+        // Pages without CMS field markers are not field-editable yet; keep them listed.
+        fields[locale] = [];
+      }
     }
-    const ids = locale => fields[locale].map(field => field.id).sort().join(' ');
+    if (!hasFields) continue;
+    const ids = locale => (fields[locale] || []).map(field => field.id).sort().join(' ');
     if (ids('da') !== ids('en')) throw new Error('CMS fields differ between languages for ' + entry);
     await save(diskPath(directory + 'fields.json'), JSON.stringify({ ...page, fields }));
   }
