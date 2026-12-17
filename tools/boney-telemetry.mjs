@@ -11,7 +11,8 @@ function destination(env, role) {
   if (env.OTEL_EXPORTER_OTLP_PROTOCOL && env.OTEL_EXPORTER_OTLP_PROTOCOL !== 'grpc') return;
   try {
     const url = new URL(env.OTEL_EXPORTER_OTLP_ENDPOINT || env.CONTAINERAPP_OTEL_TRACING_GRPC_ENDPOINT);
-    if (!['otel.service.k8se-apps', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+    const clusterAgent = url.hostname === 'k8se-otel.k8se-apps.svc.cluster.local' && url.port === '4317';
+    if ((!clusterAgent && !['otel.service.k8se-apps', '127.0.0.1', '[::1]'].includes(url.hostname)) ||
         !['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
         url.search || url.hash || !['/', '/v1/traces', '/v1/traces/'].includes(url.pathname)) return;
     return url.origin;
