@@ -7,7 +7,7 @@ import test from 'node:test';
 import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
 import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../tools/package-azure-public.mjs';
-import { createPublicHomeReader, createPublicHomeRelay, homeRevisionHeader, projectPlatformPublicHome, publishedHomeVisible } from '../tools/azure-home-publication.mjs';
+import { createPublicHomeReader, createPublicHomeRelay, homeRevisionHeader, projectPlatformPublicHome, PublicHomeUnavailable, publishedHomeVisible } from '../tools/azure-home-publication.mjs';
 
 const seed = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
 const specs = buildAzureHomeCatalogue(seed).documents['home-page'].fields;
@@ -24,6 +24,51 @@ test('the public projection cannot leak a draft or other private fields', () => 
   assert.throws(() => projectPlatformPublicHome(value, catalogueVersion), /text/);
   value.fields.da[field] = {kind: 'plain', text: '<em>No markup</em>'};
   assert.throws(() => projectPlatformPublicHome(value, catalogueVersion), /text/);
+});
+
+test('a relay outage and an explicit withdrawal remain distinct, including on cold start', async () => {
+  let now = 0, current = 503;
+  const options = {now: () => now, ttl: 3, maxStale: 12};
+  const relay = createPublicHomeRelay('https://private.cms.invalid', catalogueVersion,
+    async () => current === 200 ? Response.json(payload()) : new Response(null, {status: current}), options);
+  const reader = createPublicHomeReader(catalogueVersion, () => relay(), options);
+
+  await assert.rejects(reader('en'), PublicHomeUnavailable);
+  current = 404;
+  now = 3;
+  assert.equal(await reader('en'), null);
+  current = 503;
+  now = 6;
+  assert.equal((await relay()).status, 503, 'a stale 404 must not be replayed as a withdrawal');
+  await assert.rejects(reader('en'), PublicHomeUnavailable);
+  current = 200;
+  now = 9;
+  assert.equal((await reader('en')).revision, revision);
+  current = 503;
+  now = 13;
+  assert.equal((await relay()).status, 200, 'the relay retains the last published value past its refresh TTL');
+  assert.equal((await reader('da')).revision, revision);
+  now = 20;
+  const coldReader = createPublicHomeReader(catalogueVersion, () => relay(), options);
+  assert.equal((await coldReader('en')).revision, revision);
+  now = 22;
+  await assert.rejects(coldReader('en'), PublicHomeUnavailable, 'reading a stale relay must not renew its age');
+  assert.equal((await relay()).status, 503, 'the relay stale window is bounded');
+  current = 404;
+  now = 23;
+  assert.equal((await relay()).status, 404);
+  assert.equal(await reader('en'), null);
+});
+
+test('both CMS browser image triggers cover the renderer copied to the runtime image', async () => {
+  const renderer = 'tools/azure-minimum-pages.mjs';
+  const dockerfile = await readFile(new URL('../Dockerfile.azure-platform-cms', import.meta.url), 'utf8');
+  assert.ok(dockerfile.split('\n').some(line => line.startsWith('COPY ') && line.split(' ').includes(renderer)));
+  const workflow = await readFile(new URL('../.github/workflows/cms-browser-azure.yml', import.meta.url), 'utf8');
+  for (const event of ['pull_request', 'push']) {
+    const trigger = workflow.split(`\n  ${event}:\n`)[1]?.split(/\n(?:  \w+:|\w+:)/)[0];
+    assert.ok(trigger?.includes(`\n      - '${renderer}'\n`), `${event} must build and check the CMS image`);
+  }
 });
 
 test('both public routes serve the published CMS revision, with bounded fallback and withdrawal', async t => {
