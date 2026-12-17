@@ -44,9 +44,14 @@ function attribute(field, name, value) {
 }
 function frame(role, start, method, status) {
   const span = bytes(2, bytes(1, randomBytes(16)), bytes(2, randomBytes(8)),
-    bytes(5, method ? 'HTTP ' + method : 'job.run'), number(6, method ? 2 : 5),
+    bytes(5, method ? 'request' : 'job.run'), number(6, method ? 2 : 5),
     timestamp(7, start.wall), timestamp(8, start.wall + process.hrtime.bigint() - start.tick),
-    ...(method ? [attribute(9, 'http.request.method', method), attribute(9, 'http.response.status_code', status)] : []),
+    ...(method ? [
+      attribute(9, 'http.request.method', method),
+      attribute(9, 'http.method', method),
+      attribute(9, 'http.response.status_code', status),
+      attribute(9, 'http.status_code', status),
+    ] : []),
     ...(status >= 500 ? [bytes(15, number(3, 2))] : []));
   const scope = bytes(2, bytes(1, bytes(1, 'Boney.Observability')), span);
   const message = bytes(1, bytes(1, attribute(1, 'service.name', role)), scope);
