@@ -1,16 +1,19 @@
 import { inlineField } from './inline-field.mjs';
+import { homepageFields, homepageModuleTitles } from '../../../cms/azure-homepage-fields.mjs';
 
 const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
 const status = byId('cms-status'), failure = byId('cms-error'), contextLabel = byId('cms-site');
 const preview = byId('cms-preview'), previewValues = byId('cms-preview-value');
 const languages = { da: 'Dansk', en: 'English' };
-let active, currentRecord, activeInputs = [], pending;
+let active, currentRecord, activeInputs = [], pending, reviewed, publication, publishedSignature;
+const publishPanel = byId('cms-publish-controls'), publishButton = byId('cms-publish'), publishStatus = byId('cms-publish-status');
 
 const visual = byId('cms-visual'), visualToggle = byId('cms-visual-toggle');
 const visualLang = byId('cms-visual-lang'), visualField = byId('cms-visual-field');
 const hero = byId('cms-visual-hero');
-const heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
+const legacyVisual = [...hero.children];
+let heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
 let selected;
 
 function closeVisualField() {
@@ -30,8 +33,9 @@ function renderVisual() {
   }
 }
 
-for (const control of heroButtons) control.addEventListener('click', () => {
-  if (visual.hidden || !active) return;
+hero.addEventListener('click', event => {
+  const control = event.target.closest('button[data-hero-field]');
+  if (!control || visual.hidden || !active) return;
   const row = activeInputs.find(item => item.locale === visualLang.value && item.id === control.dataset.heroField);
   if (!row) return;
   closeVisualField();
@@ -40,6 +44,30 @@ for (const control of heroButtons) control.addEventListener('click', () => {
   renderVisual();
   row.input.focus();
 });
+
+function buildModularVisual(enabled) {
+  byId('cms-visual-title').textContent = enabled ? 'Forsidens sektioner' : 'Forsidens top';
+  hero.replaceChildren();
+  if (!enabled) hero.append(...legacyVisual);
+  else for (const [module, title] of Object.entries(homepageModuleTitles)) {
+    const section = document.createElement('section');
+    section.className = 'cms-home-module';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    section.append(heading);
+    for (const spec of homepageFields.filter(field => field.module === module)) {
+      const row = document.createElement('p');
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.dataset.heroField = spec.id;
+      if (spec.key === 'cta') control.className = 'editorial-cta';
+      row.append(control);
+      section.append(row);
+    }
+    hero.append(section);
+  }
+  heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
+}
 visualLang.addEventListener('change', () => { closeVisualField(); renderVisual(); });
 visualToggle.addEventListener('click', () => {
   if (!active) return;
@@ -50,6 +78,59 @@ visualToggle.addEventListener('click', () => {
   visualToggle.setAttribute('aria-expanded', String(opening));
   visualToggle.textContent = opening ? 'Vis alle felter' : 'Redigér i preview';
   if (opening) renderVisual();
+});
+
+const suggestionPanel = byId('cms-suggestion');
+const suggestionModule = byId('cms-suggestion-module');
+const suggestionText = byId('cms-suggestion-description');
+const suggestionButton = byId('cms-suggestion-run');
+const suggestionStatus = byId('cms-suggestion-status');
+for (const [module, label] of Object.entries(homepageModuleTitles)) {
+  const option = document.createElement('option');
+  option.value = module;
+  option.textContent = label;
+  suggestionModule.append(option);
+}
+suggestionButton.addEventListener('click', async () => {
+  if (!active || suggestionPanel.hidden || suggestionButton.disabled) return;
+  const description = suggestionText.value.trim();
+  if (!description) {
+    suggestionStatus.textContent = 'Beskriv først, hvad der skal ændres.';
+    suggestionText.focus();
+    return;
+  }
+  const context = active;
+  const expectedVersion = currentRecord.version;
+  const locale = visualLang.value;
+  const module = suggestionModule.value;
+  const scope = (row) => row.locale === locale && homepageFields.some(field => field.id === row.id && field.module === module);
+  const candidates = activeInputs.filter(scope);
+  if (candidates.some(({input}) => input.value !== input.dataset.savedValue)) {
+    suggestionStatus.textContent = 'Gem eller fortryd først dine ændringer i sektionen.';
+    return;
+  }
+  const baseline = new Map(candidates.map(({input, id}) => [id, input.value]));
+  suggestionButton.disabled = true;
+  suggestionStatus.textContent = 'Laver forslag…';
+  try {
+    const result = await request('suggest', {context, expectedVersion, locale, module, description});
+    if (active !== context || currentRecord.version !== expectedVersion || result.version !== expectedVersion ||
+        result.locale !== locale || visual.hidden || visualLang.value !== locale || suggestionModule.value !== module ||
+        candidates.some(({id, input}) => input.value !== baseline.get(id))) {
+      suggestionStatus.textContent = 'Preview er ændret. Bed om et nyt forslag.';
+      return;
+    }
+    const applied = result.changes.map(change => ({change, row: candidates.find(item => item.id === change.id)}));
+    if (applied.some(({row}) => !row)) throw new Error('invalid_suggestion');
+    for (const {row, change} of applied) {
+      row.input.value = change.text;
+      row.input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    suggestionStatus.textContent = applied.length ? 'Forslaget vises i preview. Det er ikke gemt.' : 'Der kom ingen ændringer til sektionen.';
+  } catch (issue) {
+    if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
+    suggestionStatus.textContent = 'Kunne ikke lave et forslag. Intet er ændret.';
+  } finally { suggestionButton.disabled = false; }
 });
 
 async function request(operation, input) {
@@ -65,18 +146,20 @@ async function request(operation, input) {
 
 function notify(error) {
   const code = error.message;
-  if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(code)) {
+  if (['stale_installation', 'stale_version', 'stale_catalogue', 'stale_revision', 'sign_in_required', 'forbidden'].includes(code)) {
     button.disabled = true;
     active = null;
     closeVisualField();
     fields.hidden = false;
     visual.hidden = true;
     visualToggle.hidden = true;
+    publishPanel.hidden = true;
   }
   byId('cms-signin').hidden = code !== 'sign_in_required';
   failure.textContent = ({
     stale_installation: 'Webstedet er skiftet. Genindlæs siden, før du gemmer på ny.',
     stale_version: 'Der er en nyere kladde. Genindlæs siden for at se den.',
+    stale_revision: 'En anden version er nu aktiv. Genindlæs og tjek kladden.',
     stale_catalogue: 'Webstedets felter har ændret sig. Genindlæs siden, før du gemmer.',
     forbidden: 'Din konto kan ikke redigere denne installation.',
     sign_in_required: 'Din session til Platform CMS er udløbet.',
@@ -87,7 +170,8 @@ function notify(error) {
 }
 
 function localeFields(record, locale) {
-  return record.draft?.content?.[locale]?.fields ?? {};
+  const content = record.draft?.content;
+  return content?.catalogueVersion === record.catalogueVersion ? (content?.[locale]?.fields ?? {}) : {};
 }
 
 function showForm(info) {
@@ -99,6 +183,11 @@ function showForm(info) {
   closeVisualField();
   fields.replaceChildren();
   activeInputs = [];
+  const modular = specs.length === homepageFields.length && homepageFields.every(field =>
+    specs.some(spec => spec.id === field.id && spec.maxLength === field.maxLength));
+  buildModularVisual(modular);
+  suggestionPanel.hidden = !modular || !info.canSuggest;
+  publishPanel.hidden = !modular || !info.canPublish;
   if (!info.canEdit || !specs.length) {
     status.textContent = info.canEdit ? 'Der er endnu ingen tekstfelter i denne version.' : 'Du har kun læseadgang til denne installation.';
     return;
@@ -136,47 +225,149 @@ function showForm(info) {
   renderVisual();
 }
 
+function snapshotDraft() {
+  const content = { schemaVersion: 'v2', catalogueVersion: active.catalogueVersion };
+  for (const locale of Object.keys(languages)) content[locale] = { fields: { ...localeFields(currentRecord, locale) } };
+  for (const { locale, id, input } of activeInputs) content[locale].fields[id] = { kind: 'plain', text: input.value };
+  return content;
+}
+
+async function saveAndPreview(content) {
+  // Retry a lost receipt with the exact key and content. Changed input is a distinct draft.
+  const signature = JSON.stringify(content);
+  if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
+  pending.result ??= await request('draft', {
+    context: active, content, expectedVersion: currentRecord.version, idempotencyKey: pending.id,
+  });
+  const mutation = pending.result;
+  currentRecord = { ...currentRecord, version: mutation.version, draft: { content } };
+  for (const { locale, id, input } of activeInputs) {
+    input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
+  }
+  const result = await request('preview', { context: active, revision: mutation.revision });
+  previewValues.replaceChildren();
+  for (const diff of result.locales ?? []) {
+    if (!Object.hasOwn(languages, diff.locale)) continue;
+    const title = document.createElement('h3');
+    title.textContent = languages[diff.locale];
+    previewValues.append(title);
+    for (const field of Object.values(diff.proposed ?? {})) {
+      if (field.kind !== 'plain') continue;
+      const line = document.createElement('p');
+      line.textContent = field.text;
+      previewValues.append(line);
+    }
+  }
+  pending = null;
+  preview.hidden = false;
+  const exactCopy = Object.keys(languages).every(locale => {
+    const matches = (result.locales ?? []).filter(diff => diff.locale === locale);
+    const proposed = matches[0]?.proposed;
+    const expected = content[locale].fields;
+    return matches.length === 1 && proposed && Object.keys(proposed).length === Object.keys(expected).length &&
+      Object.entries(expected).every(([id, field]) => proposed[id]?.kind === field.kind && proposed[id]?.text === field.text);
+  });
+  reviewed = {signature, revision: result.revision, version: result.version, catalogueVersion: result.catalogueVersion,
+    exactCopy: result.revision === mutation.revision && exactCopy};
+  return reviewed;
+}
+
+function busy(value) {
+  button.disabled = value;
+  publishButton.disabled = value;
+}
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (!active || button.disabled) return;
-  button.disabled = true;
+  busy(true);
   failure.hidden = true;
   status.textContent = 'Gemmer kladden…';
   try {
-    const content = { schemaVersion: 'v2', catalogueVersion: active.catalogueVersion };
-    for (const locale of Object.keys(languages)) content[locale] = { fields: { ...localeFields(currentRecord, locale) } };
-    for (const { locale, id, input } of activeInputs) content[locale].fields[id] = { kind: 'plain', text: input.value };
-    // Retry a lost receipt with the exact key and content. A changed input is a distinct draft.
-    const signature = JSON.stringify(content);
-    if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
-    pending.result ??= await request('draft', {
-      context: active, content, expectedVersion: currentRecord.version, idempotencyKey: pending.id,
-    });
-    const mutation = pending.result;
-    currentRecord = { ...currentRecord, version: mutation.version, draft: { content } };
-    // The draft is stored, so its text is the saved point even if the preview below fails.
-    // Text typed while it saved stays unsaved.
-    for (const { locale, id, input } of activeInputs) input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
-    const result = await request('preview', { context: active, revision: mutation.revision });
-    previewValues.replaceChildren();
-    for (const diff of result.locales ?? []) {
-      if (!Object.hasOwn(languages, diff.locale)) continue;
-      const title = document.createElement('h3');
-      title.textContent = languages[diff.locale];
-      previewValues.append(title);
-      for (const field of Object.values(diff.proposed ?? {})) {
-        if (field.kind !== 'plain') continue;
-        const line = document.createElement('p');
-        line.textContent = field.text;
-        previewValues.append(line);
-      }
-    }
-    pending = null;
-    preview.hidden = false;
+    await saveAndPreview(snapshotDraft());
+    suggestionStatus.textContent = '';
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }
-  finally { if (active) button.disabled = false; }
+  finally { if (active) busy(false); }
 });
 
+publishButton.addEventListener('click', async () => {
+  if (!active || publishPanel.hidden || visual.hidden || button.disabled || suggestionButton.disabled) return;
+  const content = snapshotDraft();
+  const signature = JSON.stringify(content);
+  if (signature === publishedSignature) {
+    publishStatus.textContent = 'Denne tekst er allerede udgivet i CMS.';
+    return;
+  }
+  if (!window.confirm('Udgiv den viste forside offentligt på dansk og engelsk?')) return;
+  const context = active;
+  busy(true);
+  failure.hidden = true;
+  publishStatus.textContent = 'Udgiver den viste version…';
+  try {
+    const exact = reviewed?.signature === signature && reviewed.version === currentRecord.version
+      ? reviewed : await saveAndPreview(content);
+    if (active !== context || JSON.stringify(snapshotDraft()) !== signature ||
+        exact.catalogueVersion !== context.catalogueVersion || exact.version !== currentRecord.version || !exact.exactCopy) {
+      publishStatus.textContent = 'Kladden ændrede sig. Tjek preview og prøv igen. Intet er udgivet.';
+      return;
+    }
+    if (publication?.revision !== exact.revision || publication?.version !== exact.version) {
+      publication = {revision: exact.revision, version: exact.version, key: crypto.randomUUID()};
+    }
+    const result = await request('publish-preview', {
+      context, revision: exact.revision, expectedVersion: exact.version, idempotencyKey: publication.key, confirmed: true,
+    });
+    currentRecord = {...currentRecord, version: result.version};
+    publishedSignature = signature;
+    status.textContent = '';
+    publishStatus.textContent = 'CMS har udgivet. Tjekker den offentlige forside…';
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const confirmation = await request('publish-status', {context, revision: result.revision});
+      if (confirmation.revision === result.revision && confirmation.live === true) {
+        publishStatus.textContent = 'Udgivet og verificeret på mrsoftware.dk på begge sprog.';
+        return;
+      }
+      if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 1800));
+    }
+    publishStatus.textContent = 'Udgivet i CMS. Forsiden er ikke bekræftet endnu.';
+  } catch (issue) {
+    notify(issue);
+    publishStatus.textContent = currentRecord.version !== reviewed?.version && publication
+      ? 'CMS har svaret, men vi kunne ikke bekræfte den offentlige forside.'
+      : 'Udgivelsen er ikke bekræftet. Genindlæs og tjek den nyeste kladde.';
+  } finally { if (active) busy(false); }
+});
+
+// Keep the private preview in sync with a confirmed MCP draft. Never replace local unsaved edits.
+let refreshingPreview = false;
+function cleanPreview() {
+  return active && !visual.hidden && !document.hidden && !button.disabled && !suggestionButton.disabled &&
+    !pending && !activeInputs.some(({input}) => input.value !== input.dataset.savedValue);
+}
+async function refreshPreview() {
+  if (!cleanPreview() || refreshingPreview) return;
+  const before = currentRecord.version;
+  const context = active;
+  refreshingPreview = true;
+  try {
+    const next = await request('open', {});
+    if (active !== context || !cleanPreview() || currentRecord.version !== before) return;
+    if (next.context.catalogueVersion !== context.catalogueVersion ||
+        next.context.organizationId !== context.organizationId ||
+        next.context.applicationId !== context.applicationId ||
+        next.context.installationId !== context.installationId) throw new Error('stale_catalogue');
+    if (!next.canEdit) throw new Error('forbidden');
+    if (next.record.version !== before) {
+      publishedSignature = undefined;
+      showForm(next);
+      status.textContent = 'Preview viser den nyeste gemte kladde. Intet er udgivet.';
+    }
+  } catch (issue) {
+    if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
+  } finally { refreshingPreview = false; }
+}
+window.setInterval(refreshPreview, 6000);
+document.addEventListener('visibilitychange', refreshPreview);
 status.textContent = 'Henter webstedets felter…';
 request('open', {}).then(showForm).catch(notify);

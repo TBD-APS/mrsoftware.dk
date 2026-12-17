@@ -10,27 +10,34 @@ export const settings = { PLATFORM_CMS_ENABLED: 'true', PLATFORM_CMS_AUTHY_CLIEN
   PLATFORM_CMS_ORGANIZATION_ID: target.organizationId, PLATFORM_CMS_INSTALLATION_ID: target.installationId,
   PLATFORM_CMS_CATALOGUE_VERSION: catalogueVersion };
 
-export function platformFixture() {
+export function platformFixture(specs, {canPublish = false} = {}) {
   const calls = [];
   let draft;
-  let revision = null;
+  let revision = null, publishedRevision = null, version = null;
   let site = target;
   let status = 200;
-  return { calls, switch(target) { site = target; }, status(value) { status = value; }, fetcher: async (url, request) => {
+  return { calls, replaceDraft(content, next) { draft = content; revision = version = next; }, switch(target) { site = target; }, status(value) { status = value; }, fetcher: async (url, request) => {
     const operation = url.pathname.split('/').at(-1);
     const input = JSON.parse(request.body);
     calls.push({ operation, input, url: url.href, redirect: request.redirect, authorization: request.headers.Authorization });
     if (status !== 200) return Response.json({ error: { code: 'forbidden' } }, { status });
-    if (operation === 'sites') return Response.json({ sites: [{ target: site, domains: ['mrsoftware.dk'], catalogueVersion, permissions: ['read', 'edit'] }] });
-    if (operation === 'read') return Response.json({ fields: [{ id: field, kind: 'plain', label: 'Overskrift', maxLength: 100,
+    if (operation === 'sites') return Response.json({ sites: [{ target: site, domains: ['mrsoftware.dk'], catalogueVersion, permissions: ['read', 'edit', ...(canPublish ? ['publish'] : [])] }] });
+    if (operation === 'read') return Response.json({ fields: specs ?? [{ id: field, kind: 'plain', label: 'Overskrift', maxLength: 100,
       defaults: { da: { text: 'Den offentlige overskrift' }, en: { text: 'Public heading' } } }],
-      catalogueVersion, version: revision, publishedRevision: null, draft: draft ? { content: draft } : null });
+      catalogueVersion, version, publishedRevision, draft: draft ? { content: draft } : null });
     if (operation === 'draft') {
       draft = input.content;
-      revision = fixtureRevision;
+      revision = version = fixtureRevision;
       return Response.json({ revision, version: revision, publishedRevision: null });
     }
-    if (operation === 'preview') return Response.json({ revision, locales: Object.keys(draft).filter(locale => ['da', 'en'].includes(locale))
+    if (operation === 'publish-preview') {
+      if (!canPublish || !input.confirmed || input.expectedVersion !== version || input.revision !== revision)
+        return Response.json({error: {code: 'stale_revision'}}, {status: 409});
+      publishedRevision = revision;
+      version = '55555555-5555-4555-8555-555555555503';
+      return Response.json({revision, publishedRevision, version});
+    }
+    if (operation === 'preview') return Response.json({ revision, version, catalogueVersion, locales: Object.keys(draft).filter(locale => ['da', 'en'].includes(locale))
       .map(locale => ({ locale, proposed: draft[locale].fields })) });
     return new Response(null, { status: 404 });
   } };

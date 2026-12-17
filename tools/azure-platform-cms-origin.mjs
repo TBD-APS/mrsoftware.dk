@@ -6,6 +6,8 @@ import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
+import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
+import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
 
 // Keep the Azure editor separate from the incumbent Backoffice Worker.
@@ -52,10 +54,17 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       return identity?.sub === ownerSubject ? identity : null;
     },
   };
+  const relay = env.PLATFORM_CMS_ENABLED === 'true' && settings.MR_CMS_PUBLIC_HOME_RELAY === 'true'
+    ? createPublicHomeRelay(backend, env.PLATFORM_CMS_CATALOGUE_VERSION, dependencies.fetcher) : undefined;
+  const verifyPublication = relay && settings.MR_CMS_BROWSER_PUBLISH === 'true' ? publishedHomeVisible : undefined;
   const handleCms = withPlatformCms(missing,
-    { ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
+    { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
+    if (pathname === publicHomeProjectionPath) {
+      if (!relay || search || request.method !== 'GET') return missing();
+      return relay();
+    }
     if (env.PLATFORM_CMS_ENABLED === 'true' && !search && ['GET', 'HEAD'].includes(request.method) &&
         ['/', '/backoffice/cms/live/'].includes(pathname))
       return new Response(null, { status: 303, headers: { ...privateHeaders, location: pilotPage } });

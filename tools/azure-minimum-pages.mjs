@@ -1,30 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 
 const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
 const origin = 'https://mrsoftware.dk';
+const publicHomeFile = 'tools/azure-homepage-content.json';
 const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
 const copy = {
   en: {
-    title: 'Software for orders, inventory and delivery', intro: 'Keep purchasing, stock and shipments in view. Start with the one workflow you want to improve.',
-    products: 'Products', cards: [
-      ['Tradey', 'Keep purchasing, supplier quotes and purchase orders in one place.'],
-      ['Producey', 'Record goods received and keep track of stock.'],
-      ['Shippy', 'Keep orders, shipments and tracking updates together.'],
-      ['Roady', 'See transport stops and follow delivery progress.'],
-    ], price: 'Pricing', offer: 'Price on request. Tell us which workflow you need and we can scope it with you.',
-    contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', security: 'Security &amp; data privacy', skip: 'Skip to content',
+    alt: 'Dansk', privacy: 'Privacy', security: 'Security &amp; data privacy', skip: 'Skip to content',
     missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
   },
   da: {
-    title: 'Software til ordre, lager og levering', intro: 'Få overblik over indkøb, lager og forsendelser. Start med den arbejdsgang, I helst vil forbedre.',
-    products: 'Produkter', cards: [
-      ['Tradey', 'Saml indkøb, leverandørtilbud og indkøbsordrer.'],
-      ['Producey', 'Registrér lagerindgang, og hold styr på beholdningen.'],
-      ['Shippy', 'Saml ordrer, forsendelser og sporingsopdateringer.'],
-      ['Roady', 'Se transportstop, og følg leveringen undervejs.'],
-    ], price: 'Priser', offer: 'Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen.',
-    contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
+    alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
     missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
   },
 };
@@ -68,6 +56,72 @@ const privacyCopy = {
   },
 };
 
+const productIds = ['tradey', 'producey', 'shippy', 'roady'];
+const homeFields = Map.groupBy(homepageFields, spec => spec.module);
+const homeFieldIds = new Map(homepageFields.map(spec => [spec.module + '.' + spec.key, spec.id]));
+
+const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+function exactKeys(value, keys, path) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key))) {
+    throw new Error('Unsupported homepage content at ' + path);
+  }
+}
+
+// The public renderer only accepts a complete, explicitly projected bilingual snapshot.
+export function validateAzureHomepageContent(snapshot) {
+  exactKeys(snapshot, ['version', 'locales'], 'root');
+  if (snapshot.version !== 1) throw new Error('Unsupported homepage content version');
+  exactKeys(snapshot.locales, ['da', 'en'], 'locales');
+  for (const [locale, modules] of Object.entries(snapshot.locales)) {
+    exactKeys(modules, [...homeFields.keys()], locale);
+    for (const [module, fields] of homeFields) {
+      exactKeys(modules[module], fields.map(spec => spec.key), locale + '.' + module);
+      for (const {key: field, maxLength: max} of fields) {
+        const value = modules[module][field];
+        if (typeof value !== 'string' || !value.trim() || value.length > max) {
+          throw new Error('Invalid homepage text at ' + [locale, module, field].join('.'));
+        }
+      }
+    }
+  }
+  return snapshot.locales;
+}
+
+function renderHome(locale, modules) {
+  const local = locale === 'da' ? '/da/' : '/';
+  const field = (module, key) => escapeText(modules[module][key]);
+  const editable = (tag, module, key, attrs = '') =>
+    `<${tag}${attrs} data-home-field="${module}.${key}" data-cms-id="${homeFieldIds.get(module + '.' + key)}">${field(module, key)}</${tag}>`;
+  const section = (module, styles, body, aliases = []) =>
+    `<section id="${module}" class="${styles}" data-home-module="${module}" aria-labelledby="home-${module}-title">
+      ${aliases.map(id => `<span id="${id}" class="minimum-anchor" aria-hidden="true"></span>`).join('')}
+      ${editable(module === 'hero' ? 'h1' : 'h2', module, 'title', ` id="home-${module}-title"`)}
+      ${body}
+    </section>`;
+  const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav" href="${href}"`);
+  const nav = `<nav class="minimum-nav" aria-label="${locale === 'da' ? 'Hovednavigation' : 'Main navigation'}">
+    <ul>${['products', 'demo', 'pricing', 'contact'].map(module =>
+      `<li><a href="${local}#${module}">${field(module, 'title')}</a></li>`).join('')}</ul>
+  </nav>`;
+  const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
+  const cards = productIds.map(id => `<li id="${id}"><h3>${productNames[id]}</h3>
+      ${editable('p', 'products', id)}</li>`).join('\n');
+  const proof = ['before', 'after'].map(key =>
+    `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
+  return { nav, main: `<main id="main">
+    ${section('hero', 'minimum-hero', `${editable('p', 'hero', 'intro')}
+      <a class="button button-primary" data-kind="nav" href="#products">${field('products', 'title')}</a>`)}
+    ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
+    ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}<div class="minimum-proof">${proof}</div>`, ['results'])}
+    ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
+      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(locale === 'da' ? 'Roady-demo' : 'Roady demo'))}`, ['mini-demo'])}
+    ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
+    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${action('contact', 'mailto:' + contact)}`, ['kontakt'])}
+  </main>` };
+}
+
 function minimumPrivacy(locale, source) {
   const t = privacyCopy[locale];
   const saley = source.match(/<section id="saley-email">[\s\S]*?<\/section>/)?.[0];
@@ -103,7 +157,7 @@ function minimumPrivacy(locale, source) {
   </main>`;
 }
 
-function page(locale, slug, heading, content, { missing = false } = {}) {
+function page(locale, slug, heading, content, { missing = false, nav = '' } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -125,8 +179,9 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
 </head>
 <body class="minimum-site">
   <a class="skip-link" href="#main">${c.skip}</a>
-  <header class="minimum-bar"><a aria-label="MR Software" href="${local}"${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
+  <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software" href="${local}"${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
     <a lang="${locale === 'da' ? 'en' : 'da'}" href="${locale === 'da' ? '/' : '/da/'}${suffix}">${c.alt}</a>
+    ${nav}
   </header>
   ${content}
   <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a href="${local}privacy-policy/">${c.privacy}</a></nav></footer>
@@ -135,19 +190,23 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
 `;
 }
 
-export async function renderAzureMinimumPages(root) {
+function homepage(locale, content) {
+  const rendered = renderHome(locale, content);
+  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav });
+}
+
+export function renderAzureHomepage(locale, snapshot) {
+  const home = validateAzureHomepageContent(snapshot);
+  if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
+  return homepage(locale, home[locale]);
+}
+
+export async function renderAzureMinimumPages(root, snapshot) {
+  const home = validateAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
-    pages.set(prefix + 'index.html', page(locale, '', c.title, `<main id="main">
-    <section class="minimum-hero"><p class="minimum-eyebrow">MR SOFTWARE</p><h1>${c.title}</h1><p>${c.intro}</p>
-      <a class="button button-primary" data-kind="nav" href="mailto:${contact}">${c.contact}</a>
-    </section>
-    <section id="products" class="minimum-products" aria-labelledby="minimum-products"><h2 id="minimum-products">${c.products}</h2><ul>
-      ${c.cards.map(([name, text]) => `<li id="${name.toLowerCase()}"><h3>${name}</h3><p>${text}</p></li>`).join('\n      ')}
-    </ul></section>
-    <section id="pricing" class="minimum-contact"><h2>${c.price}</h2><p>${c.offer}</p><p><a id="contact" href="mailto:${contact}">${contact}</a></p></section>
-  </main>`));
+    pages.set(prefix + 'index.html', homepage(locale, home[locale]));
     // An unknown address can come from either language, so the page also says it in the other one.
     const [otherLocale, other, otherHome] = locale === 'da' ? ['en', copy.en, '/'] : ['da', copy.da, '/da/'];
     pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">

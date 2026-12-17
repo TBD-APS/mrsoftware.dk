@@ -24,3 +24,48 @@ The default Docker profile is now `minimum`. It exposes Danish and English landi
 - Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
 - Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
+
+### Homepage modules and editorial handoff
+
+The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
+Workslip case, with no demo), `demo`, `pricing` and `contact`. It keeps
+`#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as bookmark
+targets. The Roady call to action requests a walkthrough by email for now.
+It must not promise a live demo until the direct Roady destination is verified.
+
+The checked-in bilingual copy in `tools/azure-homepage-content.json` is the
+offline content source. `renderAzureMinimumPages(root, snapshot)` can also
+consume the same versioned shape directly; it fails the build on missing locales,
+unknown fields or invalid text. `data-home-module` and `data-home-field` identify
+stable template slots such as `proof.after` in either language; navigation
+labels reuse section titles rather than creating duplicate content fields.
+Markup, destinations, product IDs and section order stay in the template.
+
+The shared 21-slot registry in `cms/azure-homepage-fields.mjs` is used by the
+Platform CMS catalogue exporter and the private editor. Export it with
+`node tools/platform-azure-home-catalogue.mjs`. The current legacy catalogue
+and the legacy editor view are unchanged until an approved catalogue transition.
+The six-section private preview is available only when the exact new field
+registry is loaded.
+
+A protected release can run `projectPublishedAzureHome(record, preview,
+expectedCatalogue, expectedRevision)` on authoritative CMS reads bound to the
+website installation. It verifies the current *published* pointer, catalogue,
+document version and both locales, then projects only the approved text. Pass
+that result as `homepageSnapshot` to the minimum Azure packager. It must not
+receive an editor-supplied response or release a draft. The public image never
+receives a CMS credential or raw record. The current build continues using the
+bundled fallback until the protected release has an approved CMS revision.
+
+
+For direct publication, enable `MR_PUBLIC_HOME_ENABLED=true` on the existing
+public Azure app with `MR_PUBLIC_HOME_CATALOGUE_VERSION` pinned to the same
+reviewed catalogue as Platformy and the CMS browser relay. The app reads
+published text only from `https://cms.mrsoftware.dk/api/website/published-home`;
+it forwards no headers or credentials from visitors. It validates both
+languages and renders only the known slots. A short in-memory cache protects
+the private service; an explicitly absent publication falls back to the
+bundled page, and transient errors only keep the last published value for a
+bounded time. Validate both languages with the `X-MR-Home-Revision` response
+header. Never activate the relay and publish switch in advance of the reviewed
+catalogue and host rollout.

@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createAzurePlatformCmsOrigin } from '../../tools/azure-platform-cms-origin.mjs';
+import { buildAzureHomeCatalogue } from '../../tools/platform-azure-home-catalogue.mjs';
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
 import { fakeAuthy, fixtureOwner, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
 
@@ -71,5 +72,108 @@ test('the Azure-only browser bundle saves and reopens a private bilingual draft'
         });
       } finally { await rm(temp, { recursive: true, force: true }); }
     }
+  }
+});
+
+test('the modular homepage catalogue opens the six private sections and saves the selected field', async ({ context, page }) => {
+  const temp = await mkdtemp(join(tmpdir(), 'platform-cms-modules-'));
+  const root = join(temp, 'bundle');
+  const source = JSON.parse(await readFile(new URL('../../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const specs = buildAzureHomeCatalogue(source).documents['home-page'].fields;
+  const platform = platformFixture(specs);
+  const suggestions = [];
+  const spec = specs.find(field => field.label === 'Kundecase · Efter · tekst');
+  let server;
+  try {
+    await packageAzurePlatformCms('.commercial-dist', root);
+    server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, suggest: async input => {
+        suggestions.push(input);
+        return {changes: [{id: spec.id, text: 'Ny privat tekst til kundecasen.'}]};
+      }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    await routeOnlyToLocalOrigin(context, server.address().port);
+    await context.addCookies([cookie]);
+    await page.goto(editor);
+    await page.getByRole('button', { name: 'Redigér i preview' }).click();
+    await expect(page.getByRole('heading', { name: 'Forsidens sektioner' })).toBeVisible();
+    await expect(page.locator('.cms-home-module h3')).toHaveText(['Intro', 'Produkter', 'Kundecase', 'Demo', 'Priser', 'Kontakt']);
+    await page.getByLabel('Sektion', {exact: true}).selectOption('proof');
+    await page.getByLabel('Hvad skal ændres?').fill('Gør kundecasen mere konkret.');
+    await page.getByRole('button', {name: 'Vis forslag i preview'}).click();
+    await expect(page.locator('#cms-suggestion-status')).toHaveText('Forslaget vises i preview. Det er ikke gemt.');
+    await expect(page.getByRole('button', {name: /Kundecase · Efter · tekst: Ny privat tekst/})).toBeVisible();
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]).toMatchObject({locale: 'da', module: 'proof', description: 'Gør kundecasen mere konkret.'});
+    expect(suggestions[0].fields).toHaveLength(6);
+    expect(platform.calls.some(call => call.operation === 'draft')).toBe(false);
+    await page.getByRole('button', { name: 'Gem og se kladde' }).click();
+    await expect(page.locator('#cms-status')).toHaveText('Kladden er gemt. Intet er udgivet.');
+    const saved = platform.calls.find(call => call.operation === 'draft');
+    expect(saved.input.content.da.fields[spec.id].text).toBe('Ny privat tekst til kundecasen.');
+    expect(saved.input.content.en.fields[spec.id]).toEqual(spec.defaults.en);
+    await page.reload();
+    await expect(page.getByRole('group', {name: 'Dansk'}).getByLabel(spec.label, {exact: true})).toHaveValue('Ny privat tekst til kundecasen.');
+    await page.getByRole('button', {name: 'Redigér i preview'}).click();
+    const alternateDraft = structuredClone(saved.input.content);
+    alternateDraft.da.fields[spec.id].text = 'Gemt af samme CMS fra en anden klient.';
+    platform.replaceDraft(alternateDraft, '55555555-5555-4555-8555-555555555502');
+    await expect(page.getByRole('button', {name: /Kundecase · Efter · tekst: Gemt af samme CMS/})).toBeVisible({timeout: 10000});
+    expect(platform.calls.some(call => call.operation === 'publish')).toBe(false);
+  } finally {
+    try {
+      if (server) await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    } finally { await rm(temp, { recursive: true, force: true }); }
+  }
+});
+
+test('owner publishes the exact bilingual preview, including an unsaved change, and verifies public receipt', async ({ context, page }) => {
+  const temp = await mkdtemp(join(tmpdir(), 'platform-cms-publish-'));
+  const root = join(temp, 'bundle');
+  const source = JSON.parse(await readFile(new URL('../../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const specs = buildAzureHomeCatalogue(source).documents['home-page'].fields;
+  const platform = platformFixture(specs, {canPublish: true});
+  const verified = [];
+  let server;
+  try {
+    await packageAzurePlatformCms('.commercial-dist', root);
+    server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, verifyPublication: async revision => {
+        verified.push(revision);
+        return true;
+      }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    await routeOnlyToLocalOrigin(context, server.address().port);
+    await context.addCookies([cookie]);
+    await page.goto(editor);
+    await page.getByRole('button', { name: 'Redigér i preview' }).click();
+    await page.getByRole('button', {name: /^Intro · Overskrift:/}).click();
+    await page.locator('#cms-visual-field').getByRole('textbox').fill('Forside klar til udgivelse');
+    const publish = page.getByRole('button', {name: 'Udgiv nu'});
+    page.once('dialog', dialog => dialog.dismiss());
+    await publish.click();
+    expect(platform.calls.some(call => call.operation === 'draft')).toBe(false);
+    page.once('dialog', dialog => dialog.accept());
+    await publish.click();
+    await expect(page.locator('#cms-publish-status')).toHaveText('Udgivet og verificeret på mrsoftware.dk på begge sprog.');
+    const draft = platform.calls.find(call => call.operation === 'draft');
+    const request = platform.calls.find(call => call.operation === 'publish-preview');
+    const field = specs.find(field => field.label === 'Intro · Overskrift');
+    expect(draft.input.content.da.fields[field.id].text).toBe('Forside klar til udgivelse');
+    expect(draft.input.content.en.fields[field.id]).toEqual(field.defaults.en);
+    expect(request.input).toMatchObject({confirmed: true, revision: verified[0], expectedVersion: verified[0]});
+    expect(platform.calls.filter(call => call.operation === 'publish-preview')).toHaveLength(1);
+  } finally {
+    try {
+      if (server) await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    } finally { await rm(temp, { recursive: true, force: true }); }
   }
 });

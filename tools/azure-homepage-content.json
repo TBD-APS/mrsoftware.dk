@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "locales": {
+    "en": {
+      "hero": {
+        "title": "Software for orders, inventory and delivery",
+        "intro": "Keep purchasing, stock and shipments in view. Start with the one workflow you want to improve."
+      },
+      "products": {
+        "title": "Products",
+        "tradey": "Keep purchasing, supplier quotes and purchase orders in one place.",
+        "producey": "Record goods received and keep track of stock.",
+        "shippy": "Keep orders, shipments and tracking updates together.",
+        "roady": "See transport stops and follow delivery progress."
+      },
+      "proof": {
+        "kicker": "Workslip · Customer story",
+        "title": "From paper job records to searchable documentation",
+        "beforeLabel": "Before",
+        "before": "The plumbing business kept job records on paper and typed the same information again at the office.",
+        "afterLabel": "After",
+        "after": "Technicians log work, hours and checks on the job. The office can search for the record and its quality documentation."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "See how Roady follows a delivery across stops and handovers. Ask us for a walkthrough.",
+        "cta": "Request a Roady demo"
+      },
+      "pricing": {
+        "title": "Pricing",
+        "intro": "Price on request. Tell us which workflow you need and we can scope it with you."
+      },
+      "contact": {
+        "title": "Contact",
+        "intro": "Tell us what you want to improve. We’ll start with that workflow.",
+        "cta": "Contact MR Software"
+      }
+    },
+    "da": {
+      "hero": {
+        "title": "Software til ordre, lager og levering",
+        "intro": "Få overblik over indkøb, lager og forsendelser. Start med den arbejdsgang, I helst vil forbedre."
+      },
+      "products": {
+        "title": "Produkter",
+        "tradey": "Saml indkøb, leverandørtilbud og indkøbsordrer.",
+        "producey": "Registrér lagerindgang, og hold styr på beholdningen.",
+        "shippy": "Saml ordrer, forsendelser og sporingsopdateringer.",
+        "roady": "Se transportstop, og følg leveringen undervejs."
+      },
+      "proof": {
+        "kicker": "Workslip · Kundecase",
+        "title": "Fra papirsager til søgbar KLS-dokumentation",
+        "beforeLabel": "Før",
+        "before": "VVS-virksomheden havde sagerne på papir og tastede oplysningerne igen på kontoret.",
+        "afterLabel": "Efter",
+        "after": "Montøren registrerer arbejdet, timerne og kontrollerne på opgaven. På kontoret kan de søge efter sagen og dens KLS-dokumentation."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Se, hvordan Roady følger en levering gennem stop og overdragelser. Bed os om en gennemgang.",
+        "cta": "Bed om en Roady-demo"
+      },
+      "pricing": {
+        "title": "Priser",
+        "intro": "Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen."
+      },
+      "contact": {
+        "title": "Kontakt",
+        "intro": "Fortæl os, hvad I gerne vil forbedre. Så tager vi udgangspunkt i den arbejdsgang.",
+        "cta": "Kontakt MR Software"
+      }
+    }
+  }
+}

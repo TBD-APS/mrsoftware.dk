@@ -53,9 +53,13 @@
 !stories/**
 !terms-of-service/
 !terms-of-service/**
+!cms/
+!cms/azure-homepage-fields.mjs
 !tools/
 !tools/package-azure-public.mjs
 !tools/azure-minimum-pages.mjs
+!tools/azure-home-publication.mjs
+!tools/azure-homepage-content.json
 !tools/azure-public-origin.mjs
 !tools/boney-telemetry.mjs
 !dashboard/

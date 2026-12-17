@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
+import { renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
 const SHIPPY_PRICING = 'https://demos.mrsoftware.dk/pricing/?product=shippy';
@@ -185,6 +187,26 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const [, address] of sitemap.matchAll(/<loc>https:\/\/mrsoftware\.dk([^<]+)<\/loc>/g)) {
     assert.equal((await get(address)).status, 200, address);
   }
+});
+
+test('homepage modules accept only bilingual text snapshots and do not render markup from content', async () => {
+  const snapshot = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  snapshot.locales.da.hero.title = 'Nova <em>lager</em> & ordre';
+  const pages = await renderAzureMinimumPages(root, snapshot);
+  const html = pages.get('da/index.html');
+  assert.match(html, /Nova &lt;em&gt;lager&lt;\/em&gt; &amp; ordre/);
+  assert.doesNotMatch(html, /<em>lager/);
+  assert.doesNotMatch(pages.get('index.html'), /Nova/);
+  assert.match(html, /data-home-field="hero.title"/);
+  await assert.rejects(renderAzureMinimumPages(root, null), /root/);
+  assert.throws(() => validateAzureHomepageContent({...snapshot, version: 2}), /version/);
+  assert.throws(() => validateAzureHomepageContent({...snapshot, locales: {da: snapshot.locales.da}}), /locales/);
+  snapshot.locales.da.demo.href = 'https://staging.invalid/';
+  assert.throws(() => validateAzureHomepageContent(snapshot), /da.demo/);
+  delete snapshot.locales.da.demo.href;
+  snapshot.locales.da.demo.cta = ' ';
+  assert.throws(() => validateAzureHomepageContent(snapshot), /da.demo.cta/);
 });
 
 test('the minimum privacy policy describes the minimum site, not the former one', async t => {

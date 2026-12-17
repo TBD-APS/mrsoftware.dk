@@ -13,9 +13,9 @@ const fields = [
   ['cms_23456789', 'Other field', 'Behold mig', 'Keep me'],
 ].map(([id, label, da, en]) => ({ id, label, kind: 'plain', maxLength: 100, defaults: { da: { text: da }, en: { text: en } } }));
 
-async function serveEditor(page, { missingField = false } = {}) {
+async function serveEditor(page, { missingField = false, initialDraft } = {}) {
   const calls = [];
-  let draft, version = null;
+  let draft = initialDraft, version = initialDraft ? 'previous-draft' : null;
   await page.route(origin + '/**', async route => {
     const { pathname } = new URL(route.request().url());
     const prefix = '/api/cms/platform/';
@@ -23,7 +23,7 @@ async function serveEditor(page, { missingField = false } = {}) {
       const operation = pathname.slice(prefix.length), input = route.request().postDataJSON();
       calls.push(operation);
       if (operation === 'open') return route.fulfill({ json: { domain: 'mrsoftware.dk', context, canEdit: true,
-        record: { fields: missingField ? fields.slice(1) : fields, version, draft } } });
+        record: { catalogueVersion: context.catalogueVersion, fields: missingField ? fields.slice(1) : fields, version, draft } } });
       if (operation === 'draft') {
         expect(input.expectedVersion).toBe(version);
         draft = { content: input.content };
@@ -79,4 +79,23 @@ test('the current list stays usable when a hero field is not in the catalogue', 
   await expect(page.getByRole('button', { name: 'Gem og se kladde' })).toBeVisible();
   await expect(page.locator('#cms-visual-toggle')).toBeHidden();
   await expect(page.locator('#da-cms_23456789')).toBeVisible();
+});
+
+test('opening a draft from another catalogue keeps its version but not its obsolete text', async ({ page }) => {
+  const fixture = await serveEditor(page, { initialDraft: { content: {
+    schemaVersion: 'v2',
+    catalogueVersion: 'b'.repeat(64),
+    da: { fields: { cms_jdkypb8x: { kind: 'plain', text: 'Tidligere overskrift' } } },
+    en: { fields: { cms_3456789a: { kind: 'plain', text: 'Retired field' } } },
+  } } });
+  await page.goto(origin + pagePath);
+  await page.getByRole('button', { name: 'Redigér i preview' }).click();
+  const hero = page.locator('#cms-visual-hero');
+  await hero.getByRole('button', { name: 'Hero heading: Spar tid' }).click();
+  await page.locator('#cms-visual-field').getByRole('textbox').fill('Ny overskrift');
+  await page.getByRole('button', { name: 'Gem og se kladde' }).click();
+  await expect(page.getByRole('status')).toHaveText('Kladden er gemt. Intet er udgivet.');
+  expect(fixture.draft().content.catalogueVersion).toBe(context.catalogueVersion);
+  expect(fixture.draft().content.da.fields.cms_jdkypb8x.text).toBe('Ny overskrift');
+  expect(fixture.draft().content.en.fields.cms_3456789a).toBeUndefined();
 });

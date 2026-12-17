@@ -17,3 +17,17 @@
 .minimum-footer { border-block: 1px solid var(--hairline-light); }
 .minimum-footer nav { display: flex; flex-wrap: wrap; column-gap: var(--s2); }
 .minimum-site :focus-visible { outline: 2px solid var(--mr-kind-nav); outline-offset: 3px; }
+
+.minimum-nav ul { display: flex; flex-wrap: wrap; gap: 0 var(--s2); list-style: none; margin: 0; padding: 0; }
+.minimum-nav a { font-family: var(--sans); font-weight: 600; text-decoration: none; }
+.minimum-nav a:hover { color: var(--mr-kind-nav); text-decoration: underline; }
+.minimum-bar-home [aria-current="page"] { border-bottom: 2px solid currentColor; }
+.minimum-site [data-home-module] { scroll-margin-block-start: var(--s2); }
+.minimum-anchor { display: block; position: relative; scroll-margin-block-start: var(--s4); }
+.minimum-proof { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--s2); }
+.minimum-proof > div { border: 1px solid var(--hairline-light); padding: var(--s2); }
+.minimum-proof h3 { font-family: var(--serif); }
+@media (max-width: 39rem) {
+  .minimum-bar-home { gap: 0 var(--s2); }
+  .minimum-nav { flex-basis: 100%; }
+}

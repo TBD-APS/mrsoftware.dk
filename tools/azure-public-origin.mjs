@@ -1,3 +1,4 @@
+import { createPublicHomeReader, homeRevisionHeader } from './azure-home-publication.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -43,7 +44,7 @@ const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', 
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
-export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision } = {}) {
+export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public origin profile.');
   if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid public image revision.');
   const minimum = profile === 'minimum';
@@ -99,6 +100,11 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       else if (decoded === '/robots.txt') result = new Response(indexable
         ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      else if (minimum && homepage && (url.pathname === '/' || url.pathname === '/da/')) {
+        const published = await homepage(url.pathname === '/da/' ? 'da' : 'en');
+        result = published ? new Response(published.html, {headers: {'Content-Type': mime['.html'], [homeRevisionHeader]: published.revision}}) :
+          await asset(new Request(url, {method: req.method}));
+      }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
       else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey|workslip))?)\/?$/.test(publicPath)) {
         const section = publicPath.startsWith('/contact') ? '#contact' : '#pricing';
@@ -137,5 +143,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     profile: process.env.MR_PUBLIC_PROFILE ?? 'candidate',
     indexPublic: process.env.MR_PUBLIC_INDEXING === 'true',
     revision: process.env.MR_PUBLIC_REVISION || undefined,
+    homepage: process.env.MR_PUBLIC_HOME_ENABLED === 'true'
+      ? createPublicHomeReader(process.env.MR_PUBLIC_HOME_CATALOGUE_VERSION) : undefined,
   }).listen(port, process.env.HOST ?? '127.0.0.1');
 }
