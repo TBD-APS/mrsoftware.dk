@@ -48,6 +48,16 @@ test('reads the bound catalogue, saves both languages and previews that exact re
   assert.equal(peer.calls.length, 6);
 });
 
+test('refuses an open query string before it can choose a document', async () => {
+  const { request, peer } = setup();
+  const response = await request(new Request(origin + '/api/cms/platform/open?document=contact-page', {
+    method: 'POST', body: JSON.stringify({}), headers: { Origin: origin, 'X-Requested-With': 'MRSoftware',
+      'Content-Type': 'application/json', Cookie: '__Host-mr-platform-cms=cms-fixture-token' },
+  }), env);
+  assert.equal(response.status, 403);
+  assert.equal(peer.calls.length, 0);
+});
+
 test('opens and saves a non-home page document', async () => {
   const { request, peer } = setup();
   const open = await request(post('open', { document: 'contact-page' }), env);

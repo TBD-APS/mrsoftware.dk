@@ -9,7 +9,7 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
     await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
     await page.goto(app.privateBase + 'backoffice/cms/platform/');
     await expect(page.getByRole('heading', { name: 'Redigér webstedet' })).toBeVisible();
-    await expect(page.getByLabel('Side')).toBeVisible();
+    await expect(page.locator('#cms-page')).toBeVisible();
     await expect(page.locator('#cms-site')).toContainText(target.installationId);
     await page.getByRole('group', { name: 'Dansk' }).getByLabel('Overskrift').fill('Forside til kladden');
     await page.getByRole('group', { name: 'English' }).getByLabel('Overskrift').fill('Draft homepage');
@@ -23,6 +23,43 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
     expect(drafts).toHaveLength(1);
     expect(drafts[0].input.target).toEqual(target);
     expect(platform.calls.some(call => call.operation === 'publish')).toBe(false);
+    expect(drafts[0].input.document).toBe('home-page');
+  } finally { await app.close(); }
+});
+
+test('a slower open does not replace the page selected afterwards', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  let releaseHome;
+  const homeHeld = new Promise(resolve => { releaseHome = resolve; });
+  let homeArrived;
+  const homeSeen = new Promise(resolve => { homeArrived = resolve; });
+  await page.route('**/api/cms/platform/open', async route => {
+    const documentName = route.request().postDataJSON()?.document;
+    if (documentName === 'home-page') {
+      homeArrived();
+      await homeHeld;
+    }
+    await route.continue();
+  });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    const opening = page.goto(app.privateBase + 'backoffice/cms/platform/');
+    await homeSeen;
+    await page.locator('#cms-page').selectOption('contact-page');
+    await expect(page.locator('#cms-site')).toContainText('Kontakt');
+    const stale = page.waitForResponse(response => response.url().includes('/api/cms/platform/open') && response.request().postDataJSON()?.document === 'home-page');
+    releaseHome();
+    await stale;
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 0)));
+    await expect(page).toHaveURL(/document=contact-page/);
+    await expect(page.locator('#cms-page')).toHaveValue('contact-page');
+    await expect(page.locator('#cms-site')).toContainText('Kontakt');
+    await opening;
+    const reads = platform.calls.filter(call => call.operation === 'read').map(call => call.input.document);
+    expect(reads).toContain('home-page');
+    expect(reads).toContain('contact-page');
+    expect(reads.at(-1)).toBe('home-page');
   } finally { await app.close(); }
 });
 
@@ -124,6 +161,7 @@ test.describe('when JavaScript is disabled', () => {
       await page.goto(app.privateBase + 'backoffice/cms/platform/');
       await expect(page.getByText('Slå JavaScript til for at åbne kladden.')).toBeVisible();
       await expect(page.getByText('Henter webstedets felter…')).toBeHidden();
+      await expect(page.locator('.cms-page-picker')).toBeHidden();
       await expect(page.getByRole('button', { name: 'Gem og se kladde' })).toHaveCount(0);
     } finally { await app.close(); }
   });

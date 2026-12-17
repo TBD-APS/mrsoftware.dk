@@ -1,6 +1,13 @@
 import { parse } from 'parse5';
 import { richBodyType } from '../cms/editorial-formatting.mjs';
 
+export class MissingEditorialFields extends Error {
+  constructor() {
+    super('An editorial page needs 1–128 text fields');
+    this.name = 'MissingEditorialFields';
+  }
+}
+
 const fieldId = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/u;
 const textContent = node => node.nodeName === '#text' ? node.value : (node.childNodes ?? []).map(textContent).join('');
 
@@ -31,6 +38,7 @@ export function collectEditorialFields(source, { marker = 'data-cms-field' } = {
     for (const child of node.childNodes ?? []) visit(child);
   }
   visit(parse(source));
-  if (!fields.size || fields.size > 128) throw new Error('An editorial page needs 1–128 text fields');
+  if (!fields.size) throw new MissingEditorialFields();
+  if (fields.size > 128) throw new Error('An editorial page needs 1–128 text fields');
   return [...fields.values()];
 }

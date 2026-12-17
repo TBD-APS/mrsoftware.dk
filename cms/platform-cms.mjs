@@ -161,8 +161,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const site = matching[0];
       if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
       // Only a browser with a page pattern may pick its document; The Room stays bound to its one page.
-      const requested = !browser.documents ? browser.document
-        : (operation === 'open' ? (body?.document || url.searchParams.get('document')) : body?.document) || browser.document;
+      // API calls that carry a query string are refused above, so the document comes from the body.
+      const requested = !browser.documents ? browser.document : (body?.document || browser.document);
       const document = typeof requested === 'string' && (requested === browser.document || browser.documents?.test(requested)) ? requested : null;
       if (!document) return error('invalid_request', 400);
       const bound = { target: config.target, document };
