@@ -193,17 +193,16 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   await once(server, 'listening');
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
-  const danish = [/Siderne indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster dette website/];
   for (const [path, expected] of [
-    ['/privacy-policy/', [/The public pages load no scripts and set no cookies/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, ...danish]],
-    ['/da/privacy-policy/', [/De offentlige sider indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, ...danish]],
+    ['/privacy-policy/', [/The public pages load no scripts and set no cookies/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/De offentlige sider indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
-    assert.doesNotMatch(html, /Google|GTM-|Reddit|22 November 2026|22\. november 2026/, path);
-    assert.doesNotMatch(html, /form on the site|use a form|formular på websitet|bruger en formular|en formular bruges/, path);
-    assert.doesNotMatch(html, /Cloudflare hosts the site|desk and this website|Cloudflare hoster websitet|skrivebordet og dette website|Cloudflare kan gemme/, path);
-    assert.match(html, /id="saley-email"/, path);
+    // Tags, website forms, Cloudflare hosting and the closed WhatsApp desk belong to the former website.
+    assert.doesNotMatch(html, /Google|GTM-|Reddit|Cloudflare|foodtrader|WhatsApp|form on the site|formular på websitet/i, path);
+    assert.equal(html.match(/<section id="saley-email">/g)?.length, 1, path);
+    assert.equal(html.match(/<h1>/g)?.length, 1, path);
   }
   // The policy promises this for every public page.
   for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/data-deletion/', '/sikkerhed-og-dataprivatliv/', '/unknown/']) {

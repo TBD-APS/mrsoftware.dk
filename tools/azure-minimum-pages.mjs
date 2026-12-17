@@ -29,44 +29,78 @@ const copy = {
   },
 };
 
-// The privacy source describes the former website, with tags, forms and Cloudflare hosting. These edits describe this one.
-// Every edit must match, so a changed source stops the build instead of publishing an old claim.
-const danishSummary = [
-  [/Afsnittet om de offentlige sider gælder fra 22\. november 2026/g, 'Afsnittet om de offentlige sider gælder fra 17. december 2026'],
-  [/Siderne indlæser Google Tag Manager[^<]*?Cloudflare kan gemme en teknisk forbindelseslog\. En e-mail eller en formular bruges/g, 'Siderne indlæser ingen scripts og sætter ingen cookies. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog. En e-mail bruges'],
-  [/ De offentlige sider på mrsoftware\.dk indlæser Google Tag Manager, container GTM-NXM5QX56, når du tillader det\./g, ''],
-  [/Cloudflare hoster skrivebordet og dette website\./g, 'Cloudflare hoster skrivebordet, og Microsoft Azure hoster dette website.'],
-];
-const privacyEdits = {
-  en: [
-    [/The public-site section applies from 22 November 2026/g, 'The public-site section applies from 17 December 2026'],
-    [/The public pages load Google Tag Manager, container GTM-NXM5QX56, after you allow it, and we/g, 'The public pages load no scripts and set no cookies, and we'],
-    [/If you email us or use a form, we/g, 'If you email us, we'],
-    [/The public pages load Google Tag Manager, container GTM-NXM5QX56, from 5 December 2026[^<]*?Cloudflare hosts the site and/g, 'The public pages load no scripts and set no cookies. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and'],
-    [/\s*<p>After you allow it, the public pages also load the Reddit Pixel\.[^<]*<\/p>/g, ''],
-    [/If you email us, or send a message through a form on the site, we/g, 'If you email us, we'],
-    [/ The public pages on mrsoftware\.dk load Google Tag Manager, container GTM-NXM5QX56, after you allow it\./g, ''],
-    [/Cloudflare hosts the desk and this website\./g, 'Cloudflare hosts the desk, and Microsoft Azure hosts this website.'],
-    ...danishSummary,
-  ],
-  da: [
-    [/De offentlige sider indlæser Google Tag Manager, container GTM-NXM5QX56, når du tillader det, og vi/g, 'De offentlige sider indlæser ingen scripts og sætter ingen cookies, og vi'],
-    [/Hvis du skriver til os eller bruger en formular, bruger/g, 'Hvis du skriver til os, bruger'],
-    [/De offentlige sider indlæser Google Tag Manager, container GTM-NXM5QX56, fra 5\. december 2026[^<]*?Cloudflare hoster websitet og/g, 'De offentlige sider indlæser ingen scripts og sætter ingen cookies. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og'],
-    [/\s*<p>Når du tillader det, indlæser de offentlige sider også Reddit Pixel\.[^<]*<\/p>/g, ''],
-    [/Hvis du sender os en e-mail eller en besked via en formular på websitet, bruger/g, 'Hvis du sender os en e-mail, bruger'],
-    ...danishSummary,
-  ],
+const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
+const mail = `<a href="mailto:${contact}">${contact}</a>`;
+// The privacy source describes the former website: tags, forms, Cloudflare hosting and the closed foodtrader desk.
+// This site has none of them, so only the Saley section comes from the source. Review this text when the site starts to load a script.
+const privacyCopy = {
+  en: {
+    lead: 'This policy covers the public pages on mrsoftware.dk and campaign emails sent by MR software I/S through Saley. The public-site section applies from 17 December 2026.',
+    short: 'In short', points: [
+      'The public pages load no scripts and set no cookies, and we do not sell your information.',
+      'If you email us, we use what you send to answer you.',
+      'We send Saley campaign emails with your consent. You can unsubscribe using the link in each campaign email.',
+      `You can ask to see, correct or delete what we hold. Write to ${contact}.`,
+    ],
+    site: 'The public website', siteText: [
+      `${company}, Denmark, VAT DK46743091, is the controller for the public pages. Write to ${mail}.`,
+      'The public pages load no scripts and set no cookies. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
+      'If you email us, we use the name, email address, company, product and message to answer you. The legal basis is Article 6(1)(b) of the General Data Protection Regulation when the message is part of answering your enquiry, and Article 6(1)(f) when we keep it long enough to follow up. We keep it while the enquiry is open and delete it when we no longer need it for that purpose. You can ask for deletion at the address above.',
+    ],
+    rights: 'Your rights', rightsText: 'You can ask for access, rectification, erasure and restriction, and you can object. You can complain to the Danish Data Protection Agency, Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
+    home: 'Home', title: 'Privacy policy',
+  },
+  da: {
+    lead: 'Denne politik gælder de offentlige sider på mrsoftware.dk og de kampagnemails, som MR software I/S sender via Saley. Afsnittet om de offentlige sider gælder fra 17. december 2026.',
+    short: 'Kort fortalt', points: [
+      'De offentlige sider indlæser ingen scripts og sætter ingen cookies, og vi sælger ikke dine oplysninger.',
+      'Hvis du skriver til os, bruger vi det, du sender, til at svare dig.',
+      'Vi sender kampagnemails via Saley med dit samtykke. Du kan afmelde dig via linket i hver kampagnemail.',
+      `Du kan bede om at se, rette eller slette det, vi har. Skriv til ${contact}.`,
+    ],
+    site: 'Det offentlige website', siteText: [
+      `${company}, Danmark, momsnr. DK46743091, er dataansvarlig for de offentlige sider. Skriv til ${mail}.`,
+      'De offentlige sider indlæser ingen scripts og sætter ingen cookies. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
+      'Hvis du sender os en e-mail, bruger vi navn, e-mailadresse, virksomhed, produkt og besked til at svare dig. Retsgrundlaget er databeskyttelsesforordningens artikel 6, stk. 1, litra b, når beskeden indgår i besvarelsen af din henvendelse, og artikel 6, stk. 1, litra f, når vi opbevarer den længe nok til at følge op. Vi opbevarer den, mens henvendelsen er åben, og sletter den, når vi ikke længere har brug for den til det formål. Du kan bede om sletning på adressen ovenfor.',
+    ],
+    rights: 'Dine rettigheder', rightsText: 'Du kan bede om indsigt, berigtigelse, sletning og begrænsning, og du kan gøre indsigelse. Du kan klage til Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
+    home: 'Forside', title: 'Privatlivspolitik',
+  },
 };
 
-function minimumPrivacy(locale, html) {
-  for (const [from, to] of privacyEdits[locale]) {
-    const next = html.replace(from, to);
-    if (next === html) throw new Error('Privacy source changed, review the minimum policy: ' + from);
-    html = next;
-  }
-  if (/Google|GTM-|Reddit/.test(html)) throw new Error('The minimum privacy policy names a tag that the site does not load: ' + locale);
-  return html;
+function minimumPrivacy(locale, source) {
+  const t = privacyCopy[locale];
+  const saley = source.match(/<section id="saley-email">[\s\S]*?<\/section>/)?.[0];
+  if (!saley || /foodtrader|WhatsApp|Cloudflare|Google|Reddit/i.test(saley)) throw new Error('Review the Saley section of the privacy policy: ' + locale);
+  return `<main id="main">
+    <div class="page-hero on-dark">
+      <div class="page-width">
+      <p class="breadcrumbs"><a href="${locale === 'da' ? '/da/' : '/'}">${t.home}</a> · ${t.title}</p>
+      <p class="label">${copy[locale].privacy}</p>
+      <h1>${t.title}</h1>
+      <p class="lead">${t.lead}</p>
+      </div>
+    </div>
+    <div class="page-body page-width">
+    <div class="note">
+      <p><strong>${t.short}</strong></p>
+      <ul>
+        ${t.points.map(text => `<li>${text}</li>`).join('\n        ')}
+      </ul>
+    </div>
+    <section>
+      <h2>${t.site}</h2>
+      ${t.siteText.map(text => `<p>${text}</p>`).join('\n      ')}
+    </section>
+
+    ${saley}
+
+    <section>
+      <h2>${t.rights}</h2>
+      <p>${t.rightsText}</p>
+    </section>
+    </div>
+  </main>`;
 }
 
 function page(locale, slug, heading, content, { missing = false } = {}) {
@@ -127,12 +161,12 @@ export async function renderAzureMinimumPages(root) {
       const source = await readFile(join(root, file), 'utf8');
       const original = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
       if (!original || /<\/?(?:script|iframe|form)\b/i.test(original)) throw new Error('Unsupported legal content: ' + file);
-      // Preserve legal wording, except the website facts in minimumPrivacy; the retired product in the breadcrumb is still the subject of these pages.
+      // Preserve legal wording, except in the privacy policy; the retired product in the breadcrumb is still the subject of these pages.
       const main = original
         .replace(/<a href="\/(?:da\/)?foodtrader\/">foodtrader<\/a>/g, 'foodtrader')
         // The separate validation artefact is outside the minimum site.
         .replace(/<section>(?:(?!<\/section>)[\s\S])*?<a href="\/(?:da\/)?sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/">[\s\S]*?<\/section>/g, '');
-      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], slug === 'privacy-policy' ? minimumPrivacy(locale, main) : main));
+      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], slug === 'privacy-policy' ? minimumPrivacy(locale, original) : main));
     }
   }
   return pages;
