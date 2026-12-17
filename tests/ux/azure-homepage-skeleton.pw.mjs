@@ -47,7 +47,12 @@ for (const [locale, path, labels] of [
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
     } finally {
-      if (server) await new Promise(resolve => server.close(resolve));
+      if (server) await new Promise(resolve => {
+        server.close(resolve);
+        // Chromium may leave a connection active after the accessibility scan.
+        // This per-test server owns only loopback fixture traffic.
+        server.closeAllConnections();
+      });
       await rm(temp, { recursive: true, force: true });
     }
   });
