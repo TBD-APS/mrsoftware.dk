@@ -249,9 +249,12 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
         let data = '';
         response.setEncoding('utf8');
         response.on('data', chunk => { data += chunk; });
-        response.on('end', () => resolve(new Response(data || null, {
-          status:response.statusCode, headers:response.headers,
-        })));
+        response.on('end', () => {
+          const headers = new Headers();
+          for (let i = 0; i < response.rawHeaders.length; i += 2)
+            headers.append(response.rawHeaders[i], response.rawHeaders[i + 1]);
+          resolve(new Response(data || null, { status:response.statusCode, headers }));
+        });
       });
       req.on('error', reject);
       req.end();

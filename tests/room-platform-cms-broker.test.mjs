@@ -85,7 +85,7 @@ test('rejects website cookies and scopes, wrong owner, callbacks and client reus
     assert.equal((await handler(post('open', {}), { ...env, ...update })).status, 503);
   }
   assert.equal(calls.length, 0);
-  assert.throws(() => withRoomTextCms(() => {}, { backendOrigin: 'https://api.mrsoftware.dk' }));
+  assert.throws(() => withRoomTextCms(() => {}, { backendOrigin: 'https://api.mrsoftware.dk' }), /dedicated private Azure CMS origin/);
   const login = await handler(new Request(roomCmsOrigin + '/auth/room-cms/sign-in'), env);
   const url = new URL(login.headers.get('Location'));
   assert.equal(url.searchParams.get('redirect_uri'), roomCmsOrigin + '/auth/room-cms/callback');
