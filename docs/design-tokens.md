@@ -29,6 +29,7 @@ The other way, `npm run tokens:export -- --to <file>.figcraft` writes the tokens
 ## Rules
 
 - `npm run tokens:check` (and `tests/design-tokens.test.mjs`) fails when a CSS value differs from its token. Change a mapped value in the tokens, then run `npm run tokens:build`; editing the CSS by hand is undone by the next build.
+- `base.json` and `colours.json` are identical copies in TBD-APS/shoppy. `design-tokens/mr-software/shared-tokens.lock` stores the sha256 of each file's raw bytes. The same test fails when a hash no longer matches. Update `base.json`, `colours.json` and `shared-tokens.lock` together in both repositories.
 - Every token in this site's sets must write a CSS variable. A new token needs an entry in `css.json`. `pull` skips variables this repository has no token for (the shops' tokens, or one added only in FigCraft) and lists them: add a new token here first.
 - A token both sites take from one set (most of `mr-software/colours`) must have the same value in both modes. `pull` stops when they differ. To give one site its own value, add the token to that site's set, such as `mr-software/public-site`.
 - Customer themes (`:root[data-brand="…"]` in `css/brand-tokens.css`) stay hand-written; see [public-site-brand-tokens.md](public-site-brand-tokens.md).

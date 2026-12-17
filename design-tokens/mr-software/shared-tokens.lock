@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "consumers": ["TBD-APS/mrsoftware.dk", "TBD-APS/shoppy"],
+  "files": {
+    "base.json": "2c8555d659a217cd838fb97f78ba2ff16de55efb28e21807ec2a415e8750abf2",
+    "colours.json": "5bd9cc03a817cb308fd97cd0cf0f45ccaf068337bbecf5bb500113052939e74e"
+  }
+}

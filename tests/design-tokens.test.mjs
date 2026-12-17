@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -108,4 +109,19 @@ test('a shared token changed for one site only stops the pull', async () => {
   const doc = toFigcraft(tokens);
   Object.values(doc.meta.variables).find(v => v.name === 'color/accent').valuesByMode[modeOf(doc, 'demos.mrsoftware.dk')] = accent;
   assert.throws(() => fromFigcraft(tokens, doc), /mr-software\/colours gives "color.accent" to mrsoftware.dk and demos.mrsoftware.dk, but their modes in FigCraft differ/);
+});
+
+const sharedTokenReminder = 'base.json, colours.json and shared-tokens.lock must stay identical in both TBD-APS/mrsoftware.dk and TBD-APS/shoppy.';
+
+test('the shared mr-software tokens match the lock held with shoppy', async () => {
+  const directory = join(root, 'design-tokens/mr-software');
+  const lock = JSON.parse(await readFile(join(directory, 'shared-tokens.lock'), 'utf8'));
+  assert.equal(lock.schemaVersion, 1, `shared-tokens.lock schemaVersion must be 1. ${sharedTokenReminder}`);
+  assert.deepEqual(lock.consumers, ['TBD-APS/mrsoftware.dk', 'TBD-APS/shoppy'], `shared-tokens.lock must name both consumers. ${sharedTokenReminder}`);
+  const mismatches = [];
+  for (const name of ['base.json', 'colours.json']) {
+    const hash = createHash('sha256').update(await readFile(join(directory, name))).digest('hex');
+    if (hash !== lock.files?.[name]) mismatches.push(`${name} sha256 ${hash} does not match shared-tokens.lock (${lock.files?.[name] ?? 'missing'})`);
+  }
+  assert.deepEqual(mismatches, [], `${mismatches.join('\n')}\n${sharedTokenReminder}`);
 });
