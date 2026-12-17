@@ -1,0 +1,30 @@
+name: Public origin health
+
+# Hourly GET of the live Azure origin between deploys. A failed run is the alert.
+# No secrets and no deploy.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-origin-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: GET /health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.5'
+      - name: GET https://mrsoftware.dk/health
+        run: node tools/public-origin-health.mjs
