@@ -57,6 +57,7 @@
 !tools/package-azure-public.mjs
 !tools/azure-minimum-pages.mjs
 !tools/azure-public-origin.mjs
+!tools/boney-telemetry.mjs
 !dashboard/
 !dashboard/handler.mjs
 !dashboard/error-snapshot.mjs

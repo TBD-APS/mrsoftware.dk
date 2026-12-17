@@ -1,3 +1,4 @@
+import { observeHttp } from './boney-telemetry.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -56,7 +57,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     }
   }
 
-  return createServer(async (req, res) => {
+  return observeHttp(createServer(async (req, res) => {
     let result;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
@@ -100,7 +101,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       ...(!indexable || result.status >= 400 || req.url === '/health' ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
-  });
+  }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -10,6 +10,7 @@ WORKDIR /app
 COPY --from=public-assets /public-site/ /srv/public/
 COPY package.json website-entry.mjs security-headers.mjs ./
 COPY tools/azure-public-origin.mjs tools/
+COPY tools/boney-telemetry.mjs tools/
 COPY dashboard/handler.mjs dashboard/error-snapshot.mjs dashboard/
 COPY commercial/shared/catalog.mjs commercial/shared/
 COPY js/linking.js js/

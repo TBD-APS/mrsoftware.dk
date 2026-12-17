@@ -1,3 +1,4 @@
+import { observeHttp } from './boney-telemetry.mjs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -68,7 +69,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     return handleCms(request, env);
   }
 
-  return createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (req, res) => {
+  return observeHttp(createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (req, res) => {
     let result;
     try {
       if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
@@ -99,7 +100,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     if (cookies.length) headers['set-cookie'] = cookies;
     res.writeHead(result.status, headers);
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
-  });
+  }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
