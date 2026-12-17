@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -103,4 +103,168 @@ test('public files with an uppercase extension are packaged and served with thei
   const response = await fetch('http://127.0.0.1:' + server.address().port + '/assets/Overview.HTML');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
+});
+
+test('minimum public website has only supported routes, without auth, CMS or the old commercial host', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-minimum-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo', 'js']) {
+    await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
+  }
+  const revision = 'a'.repeat(40);
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const get = (path, opts = {}) => fetch(base + path, { redirect: 'manual', ...opts });
+  const raw = (path, host) => new Promise((resolve, reject) => {
+    request(base + path, { headers: { Host: host } }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject).end();
+  });
+  assert.deepEqual(await (await get('/health')).json(), {
+    status: 'ok', site: 'mrsoftware', mode: 'azure-public-minimum', revision,
+  });
+  for (const [path, lang] of [['/', 'en'], ['/da/', 'da']]) {
+    const page = await get(path);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('x-robots-tag'), /noindex/);
+    const html = await page.text();
+    assert.match(html, new RegExp('<html lang="' + lang + '"'));
+    assert.match(html, /mailto:wp@mrsoftware\.dk/);
+    assert.doesNotMatch(html, /demos\.mrsoftware|<script|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
+    assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
+    assert.doesNotMatch(html, /<\/li>\\n/);
+    const security = 'sikkerhed-og-dataprivatliv/';
+    const securityRedirect = await get(path + 'security?source=legacy');
+    assert.equal(securityRedirect.status, 301);
+    assert.equal(securityRedirect.headers.get('location'), 'https://mrsoftware.dk' + path + security + '?source=legacy');
+    for (const slug of ['privacy-policy/', 'terms-of-service/', 'data-deletion/', security]) {
+      const legal = await get(path + slug);
+      assert.equal(legal.status, 200, path + slug);
+      const html = await legal.text();
+      assert.match(html, /<main id="main">/);
+      if (slug === 'terms-of-service/' || slug === 'data-deletion/') assert.match(html, /· foodtrader ·/);
+      if (slug === security) assert.match(html, /id="security"/);
+      for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+        const response = await get(href);
+        assert.ok(response.status === 200 || (response.status === 307 && response.headers.get('location') === path + '#contact'), href);
+      }
+    }
+  }
+  assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
+  assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
+  assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
+  for (const path of ['/backoffice/', '/dashboard/', '/api/version', '/js/book-demo.js']) {
+    const response = await get(path);
+    assert.equal(response.status, 404, path);
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  }
+  assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
+  assert.match((await raw('/robots.txt', 'mrsoftware.dk')).body, /Sitemap: https:\/\/mrsoftware\.dk\/sitemap.xml/);
+  for (const host of ['mrsoftware.dk:443', 'MRSOFTWARE.DK:8080']) {
+    assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
+    assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
+  }
+  for (const host of ['www.mrsoftware.dk:443', 'mrsoftware.dk.evil.example:443', 'mrsoftware.dk:invalid']) {
+    assert.match((await raw('/robots.txt', host)).body, /Disallow: \//);
+    assert.match((await raw('/', host)).headers['x-robots-tag'], /noindex/);
+  }
+  const canonical = await raw('/', 'mrsoftware.dk');
+  assert.equal(canonical.headers['x-robots-tag'], undefined);
+  assert.equal(canonical.headers['strict-transport-security'], 'max-age=31536000');
+  assert.equal((await raw('/contact/', 'mrsoftware.dk')).headers['x-frame-options'], 'SAMEORIGIN');
+  assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
+});
+
+test('every page of the former website leads to a page of the minimum site', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-former-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const former = join(temp, 'former');
+  await packageAzurePublic(former);
+  const pages = (await readdir(former, { recursive: true }))
+    .filter(file => /(?:^|\/)index\.html$/.test(file) && !file.startsWith('assets/'))
+    .map(file => '/' + file.slice(0, -'index.html'.length));
+  assert.ok(pages.length >= 58 && pages.includes('/da/products/shippy/'));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const get = (path, opts = {}) => fetch(base + path, { redirect: 'manual', ...opts });
+
+  for (const path of pages) {
+    const response = await get(path);
+    if (response.status === 200) continue;
+    assert.ok([301, 307].includes(response.status), path + ' ' + response.status);
+    const location = response.headers.get('location');
+    assert.match(location, path.startsWith('/da/') ? /^\/da\// : /^\/(?!da\/)/, path);
+    const [target, anchor] = location.split('#');
+    const landing = await get(target);
+    assert.equal(landing.status, 200, path + ' ' + location);
+    if (anchor) assert.match(await landing.text(), new RegExp(' id="' + anchor + '"'), path + ' ' + location);
+  }
+  for (const [path, location] of [
+    ['/products/shippy/', '/#shippy'], ['/da/products/shippy', '/da/#shippy'], ['/da/products/producey/', '/da/#producey'],
+    ['/demo/roady-live/', '/#roady'], ['/da/cases/dansk-auto-logik/', '/da/#roady'],
+    ['/stories/the-offer/', '/#tradey'], ['/stories/the-choices/', '/#tradey'], ['/da/stories/the-shipment/', '/da/#shippy'],
+    ['/da/roadmap/', '/da/#products'], ['/foodtrader/', '/#products'],
+    ['/da/sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/', '/da/sikkerhed-og-dataprivatliv/'],
+    // Addresses without a page of their own, still linked from other apps and old emails.
+    ['/demos/', '/#products'], ['/demos/shippy/install/', '/#shippy'], ['/da/products/workslip/', '/da/#products'],
+    ['/products/greeny/', '/#products'], ['/features', '/#products'],
+    ['/da/products/tradey/?utm_source=mail', '/da/?utm_source=mail#tradey'],
+  ]) {
+    const response = await get(path);
+    assert.equal(response.status, 301, path);
+    assert.equal(response.headers.get('location'), location, path);
+  }
+  assert.equal((await get('/pricing/workslip/')).headers.get('location'), '/#pricing');
+  assert.equal((await get('/products/shippy/', { method: 'POST' })).status, 405);
+  for (const path of ['/products/shippy/photo.webp', '/productsx/', '/stories/../dashboard/']) assert.equal((await get(path)).status, 404, path);
+});
+
+test('an unknown address on the minimum site shows a page with a way back', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-missing-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const open = (path, opts = {}) => fetch(base + path, { redirect: 'manual', headers: { Accept: 'text/html,*/*;q=0.8' }, ...opts });
+  for (const [path, lang, heading, home, other] of [
+    ['/unknown/', 'en', 'Page not found', '/', '/da/'],
+    ['/da/ukendt/', 'da', 'Siden findes ikke', '/da/', '/'],
+    ['/dashboard/', 'en', 'Page not found', '/', '/da/'],
+    ['/404.html', 'en', 'Page not found', '/', '/da/'],
+  ]) {
+    const response = await open(path);
+    assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8', path);
+    assert.match(response.headers.get('x-robots-tag'), /noindex/);
+    const html = await response.text();
+    assert.match(html, new RegExp('<html lang="' + lang + '"'));
+    assert.match(html, new RegExp('<h1>' + heading + '</h1>'));
+    const main = html.match(/<main id="main">[\s\S]+<\/main>/)[0];
+    assert.deepEqual([...main.matchAll(/ href="([^"]+)"/g)].map(match => match[1]), [home, other], path);
+    assert.doesNotMatch(html, /rel="canonical"|hreflang|aria-current|<script/);
+  }
+  assert.equal(await (await open('/unknown/', { method: 'HEAD' })).text(), '');
+  // A missing picture or an API call gets the short answer, not a page.
+  for (const accept of ['image/avif,image/webp,*/*;q=0.8', 'application/json']) {
+    const response = await open('/unknown', { headers: { Accept: accept } });
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), 'Not found');
+  }
 });

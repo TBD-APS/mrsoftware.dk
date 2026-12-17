@@ -5,7 +5,7 @@
   "branch": "main",
   "mergerIds": [31623093],
   "events": ["push"],
-  "ci": { "workflow": "ux-gate.yml", "events": ["push"], "requiredJobs": ["ux-gate"] },
+  "ci": { "workflow": "tests.yml", "events": ["push"], "requiredJobs": ["test"] },
   "environments": {
     "production": { "githubEnvironment": "mrsoftware-commercial-production", "migration": "none", "recovery": "manual" }
   }

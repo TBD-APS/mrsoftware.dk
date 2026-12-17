@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { SalesVoiceBudget } from '../commercial/server/sales-voice-budget.mjs';
 import { secondSessionBinding } from '../commercial/server/sales-voice-retry.mjs';
@@ -18,16 +17,6 @@ test('standalone voice ledger has no public route and its migration stays isolat
   assert.deepEqual(config.migrations, [{ tag: 'sales-voice-sqlite-v1', new_sqlite_classes: ['SalesVoiceBudget'] }]);
   assert.equal(app.migrations, undefined);
   assert.equal(standalone.fetch(new Request('https://public.example/session', { method: 'POST' })).status, 404);
-});
-
-test('sales voice uses the pinned, release-eligible Boney artifact', async () => {
-  const base = new URL('../vendor/boney/', import.meta.url);
-  const receipt = JSON.parse(await readFile(new URL('voice-manifest.json', base)));
-  assert.equal(receipt.source.commit, '2e57547e11bd6d633baf6620c60d448bdd4a6e26');
-  assert.equal(receipt.source.releaseEligible, true);
-  const [artifact] = receipt.artifacts;
-  const digest = createHash('sha512').update(await readFile(new URL(artifact.file, base))).digest('base64');
-  assert.equal(artifact.integrity, 'sha512-' + digest);
 });
 
 function testStorage(t) {

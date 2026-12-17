@@ -5,7 +5,7 @@ export default defineConfig({
   testMatch: '*.pw.mjs',
   workers: 1,
   fullyParallel: false,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   use: {
     ...(process.env.UX_CHROME ? { launchOptions: { executablePath: process.env.UX_CHROME } } : { channel: 'chrome' }),

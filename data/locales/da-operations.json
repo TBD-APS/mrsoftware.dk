@@ -740,7 +740,6 @@
   "Release and browser checks": "Release- og browserkontroller",
   "Test desktop and phone journeys and tie release evidence to the exact source revision.": "Test brugerrejser på computer og telefon, og knyt releasedokumentation til den præcise kildekoderevision.",
   "Boney.Deploy": "Boney.Deploy",
-  "@mr-software/ux-gate": "@mr-software/ux-gate",
   "Where we use Boney": "Her bruger vi Boney",
   "Shared sign-in, transport and shipment tracking.": "Fælles login, transport og forsendelsessporing.",
   "MR SAAS’y": "MR SAAS’y",

@@ -1,12 +1,9 @@
 # Authy customer modules
 
-The website consumes the original published Boney Node feature-flags SDK 0.3.0
-from `packages-2026.12.06` (source
-`a1e181063992108739c877d23a178d0f53ab121a`). The complete producer manifest,
-original package archive and publication selection live in
-`vendor/authy-standard/`. `tools/verify-authy-standard.mjs` verifies those bytes
-and the actual dependency/lock before every commercial build. The existing
-`vendor/boney/` packages keep their original provenance.
+The website uses the published Boney feature flags package for Node. Its version,
+hash and source are listed with the other vendored Boney packages in
+`boney-packages.json`. `tools/verify-boney-packages.mjs` checks the archives and
+the lockfile against that list before every commercial build.
 
 ## Installed capability and native access
 

@@ -82,7 +82,7 @@ test('the tokens come back from FigCraft unchanged, references included', async 
 test('a colour changed in FigCraft is written into its token set and both stylesheets', async () => {
   const copy = await mkdtemp(join(tmpdir(), 'design-tokens-'));
   try {
-    for (const path of ['design-tokens', 'css/brand-tokens.css', 'css/site.css', 'commercial/src/styles/tokens.css']) {
+    for (const path of ['design-tokens', 'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'commercial/src/styles/tokens.css']) {
       await cp(join(root, path), join(copy, path), { recursive: true });
     }
     const doc = toFigcraft(await loadTokens(root));

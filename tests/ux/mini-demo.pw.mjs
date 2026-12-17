@@ -36,10 +36,13 @@ for (const language of ['en', 'da']) {
         const radio = viewer.locator(`input[value="${product}"]`);
         await radio.check();
         await expect(viewer.locator('[data-mini-status]:visible')).toHaveText(copy.first);
+        await expect(viewer.locator('[data-mini-progress="1"]')).toHaveAttribute('data-mr-current', '');
         await expect(viewer.locator('[data-mini-product]:visible')).toHaveCount(1);
         await viewer.getByRole('button', { name: copy.next, exact: true }).click();
         await expect(page).toHaveURL(base + `demo/#mini-demo-${product}-2`);
         await expect(viewer.locator('[data-mini-status]:visible')).toHaveText(copy.second);
+        await expect(viewer.locator('[data-mini-progress="2"]')).toHaveAttribute('data-mr-current', '');
+        await expect(viewer.locator('[data-mini-progress="1"]')).not.toHaveAttribute('data-mr-current', '');
         const panel = viewer.locator(`[data-mini-product="${product}"][data-mini-step="2"]`);
         await expect(panel).toBeVisible();
         await expect(panel.getByRole('heading', { level: 3 })).toBeFocused();

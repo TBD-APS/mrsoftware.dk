@@ -5,8 +5,10 @@ wrangler.jsonc
 .git/**
 .github/**
 .wrangler/**
-.ux-gate/**
+.browser-tests/**
 .local/**
+**/delivery.json
+**/my-delivery.json
 .evidence/**
 .dev.vars*
 .env*
@@ -15,8 +17,8 @@ tests/**
 tools/**
 package.json
 package-lock.json
+boney-packages.json
 playwright.config.mjs
-ux.config.mjs
 AGENTS.md
 worker.mjs
 security-headers.mjs

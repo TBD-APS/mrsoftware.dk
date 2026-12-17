@@ -63,7 +63,8 @@
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
       var button = event.target.closest('button, .button, [data-mr-button]');
       clearPress();
-      if (!button || button.matches(':disabled, [aria-disabled="true"], [data-mr-button="plain"]')) return;
+      if (!button || button.matches(':disabled, [aria-disabled="true"], [data-mr-button="plain"]') ||
+          button.closest('[data-mr-delight~="press"]')) return;
       pressedButton = button;
       pressedPointer = event.pointerId;
       button.setAttribute('data-touch-pressed', '');
@@ -78,6 +79,10 @@
       sheet.rel = 'stylesheet';
       sheet.href = '/css/whitelabel.css';
       document.head.appendChild(sheet);
+      var delightSheet = document.createElement('link');
+      delightSheet.rel = 'stylesheet';
+      delightSheet.href = '/css/delight.css';
+      document.head.appendChild(delightSheet);
     });
     var danishPageNames = {
       contact: 'Kontakt',
@@ -99,6 +104,7 @@
     import('/js/whitelabel/hints.js').then(function (whitelabel) {
       whitelabel.installButtonHints(root.lang === 'da' ? { pageNames: danishPageNames } : {});
     }, function () {});
+    import('/js/delight/index.js').then(function (delight) { delight.installDelight(); }, function () {});
   }
 
   function ready(run) {

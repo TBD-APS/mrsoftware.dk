@@ -48,6 +48,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Reject retired Worker release
+        run: |
+          echo "::error::This legacy Worker release is retired. Use the verified Azure Container Apps release path."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -71,14 +75,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: commercial-release-validation
-          path: .ux-gate/
+          path: .browser-tests/
           include-hidden-files: true
           if-no-files-found: error
 
   release:
     needs: validate
     # A job-only rerun can reuse a successful validation from the original attempt.
-    if: ${{ github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == '1' }}
+    if: ${{ false && github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == '1' }}
     environment: mrsoftware-commercial-production
     permissions:
       contents: read

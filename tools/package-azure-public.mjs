@@ -1,6 +1,8 @@
-import { copyFile, mkdir, readdir, lstat, rm } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 export const publicTrees = [
@@ -20,7 +22,13 @@ const publicTypes = new Set([
 
 // Only copy explicit public web assets. Do not copy the checkout, a private build directory,
 // or a symlink out of an approved directory. The destination must be new.
-export async function packageAzurePublic(output, source = sourceRoot) {
+const minimumAssets = [
+  'assets/fonts', 'assets/images/brand/mr-mark.svg', 'assets/images/brand/favicon.svg',
+  'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
+];
+
+export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate' } = {}) {
+  if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public bundle profile.');
   const root = resolve(source);
   const target = resolve(output);
   if (target === root || target.startsWith(root + sep)) throw new Error('Package outside the source checkout.');
@@ -43,7 +51,17 @@ export async function packageAzurePublic(output, source = sourceRoot) {
     }
   }
   try {
-    for (const relative of [...publicTrees, ...publicFiles]) await copy(relative);
+    if (profile === 'minimum') {
+      for (const relative of minimumAssets) await copy(relative);
+      for (const [relative, html] of await renderAzureMinimumPages(root)) {
+        const to = join(target, relative);
+        await mkdir(dirname(to), { recursive: true });
+        await writeFile(to, html, { flag: 'wx' });
+        files += 1;
+      }
+    } else {
+      for (const relative of [...publicTrees, ...publicFiles]) await copy(relative);
+    }
     if (!files) throw new Error('Empty website bundle.');
   } catch (error) {
     // The destination was created above, so a failed run removes its partial bundle and a retry can start again.
@@ -54,5 +72,5 @@ export async function packageAzurePublic(output, source = sourceRoot) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) throw new Error('Provide a new bundle destination.');
-  console.log('Packaged public website assets:', await packageAzurePublic(process.argv[2]));
+  console.log('Packaged public website assets:', await packageAzurePublic(process.argv[2], undefined, { profile: process.env.MR_PUBLIC_PROFILE ?? 'candidate' }));
 }

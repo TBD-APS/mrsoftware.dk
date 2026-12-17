@@ -1,0 +1,47 @@
+/* Served copy of @mr-software/delight 0.1.0: src/delight.css, from vendor/delight.
+   Written by `node tools/delight.mjs --write`. tests/delight.test.mjs keeps it equal to the
+   vendored archive, so do not edit it here. The site's own colours are in css/site.css. */
+/* @mr-software/delight 0.1.0. Load after the host sheet; nothing here holds first paint.
+   Every rule is opt-in through data-mr-delight and stops at data-mr-delight~="off". */
+
+[data-mr-delight~="spotlight"]:not([data-mr-delight~="off"]) { position: relative; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-mr-delight~="spotlight"]:not([data-mr-delight~="off"])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(200px circle at var(--mr-delight-x, 50%) var(--mr-delight-y, 50%),
+      color-mix(in srgb, currentColor 12%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+  [data-mr-delight~="spotlight"]:not([data-mr-delight~="off"]):hover::after { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-mr-delight~="press"]:not([data-mr-delight~="off"]):active,
+  [data-mr-delight~="press"][data-mr-pressed]:not([data-mr-delight~="off"]) {
+    translate: 0 1px;
+    scale: 0.985;
+  }
+
+  [data-mr-delight~="confirm"][data-mr-confirmed]:not([data-mr-delight~="off"]) {
+    animation: mr-delight-confirm 700ms ease-out both;
+  }
+  @keyframes mr-delight-confirm {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mr-accent, currentColor) 45%, transparent); }
+    60% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--mr-accent, currentColor) 12%, transparent); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+}
+
+/* The current step is information, not motion, so it stays under reduced motion. */
+[data-mr-delight~="step"][data-mr-current]:not([data-mr-delight~="off"]) {
+  outline: 2px solid var(--mr-accent, currentColor);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--mr-accent, currentColor) 8%, transparent);
+}

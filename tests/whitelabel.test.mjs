@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, cp, readFile, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkFirstPaint, checkServed, criticalCss, withFirstPaint, SERVED_CSS, SERVED_SCRIPTS } from '../tools/whitelabel.mjs';
@@ -16,28 +16,29 @@ test('the site serves exact copies of the original published whitelabel package'
   assert.match(served.get('js/whitelabel/hints.js').toString(), /export function installButtonHints/);
 });
 
-for (const corruption of ['archive', 'symlink', 'manifest', 'publication', 'reference', 'lock', 'served']) {
+for (const corruption of ['archive', 'register', 'served', 'lock', 'unpublished']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-whitelabel-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/whitelabel/', root), join(copy, 'vendor/whitelabel'), { recursive: true });
-    for (const file of ['package.json', 'package-lock.json', SERVED_CSS, ...SERVED_SCRIPTS]) {
+    for (const file of ['boney-packages.json', 'package.json', 'package-lock.json', SERVED_CSS, ...SERVED_SCRIPTS]) {
       await mkdir(join(copy, file, '..'), { recursive: true });
       await cp(new URL(file, root), join(copy, file));
     }
     await checkServed(copy);
-    const archive = join(copy, 'vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz');
-    if (corruption === 'archive') await writeFile(archive, 'another build of the same version');
-    if (corruption === 'symlink') { await rm(archive); await symlink(join(copy, 'package.json'), archive); }
-    if (corruption === 'manifest') await writeFile(join(copy, 'vendor/whitelabel/manifest.json'), '{}');
-    if (corruption === 'publication') await writeFile(join(copy, 'vendor/whitelabel/provenance.json'), '{}');
-    if (corruption === 'reference') {
-      const path = join(copy, 'package.json'), value = JSON.parse(await readFile(path));
-      value.dependencies['@mr-software/whitelabel'] = '0.1.1'; await writeFile(path, JSON.stringify(value));
-    }
+    const path = join(copy, 'boney-packages.json'), register = JSON.parse(await readFile(path));
+    const item = register.artifacts.find(artifact => artifact.id === '@mr-software/whitelabel');
+    if (corruption === 'archive') await writeFile(join(copy, item.file), 'another build of the same version');
     if (corruption === 'lock') {
-      const path = join(copy, 'package-lock.json'), value = JSON.parse(await readFile(path));
-      value.packages['node_modules/@mr-software/whitelabel'].integrity = 'rewritten'; await writeFile(path, JSON.stringify(value));
+      const lock = JSON.parse(await text('package-lock.json'));
+      lock.packages['node_modules/' + item.id].integrity = 'sha512-wrong';
+      await writeFile(join(copy, 'package-lock.json'), JSON.stringify(lock));
     }
+    if (corruption === 'unpublished') {
+      item.source.releaseEligible = false;
+      item.unpublished = true;
+      await writeFile(path, JSON.stringify(register));
+    }
+    if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_CSS), (await readFile(join(copy, SERVED_CSS), 'utf8')).replace('#dc2626', '#000000'));
     await assert.rejects(checkServed(copy));
   });
@@ -67,7 +68,12 @@ test('every public page turns on the shared buttons and keeps menus and media co
   for (const page of [...pages, ...danish]) {
     const html = await text(page);
     if (!html.includes('href="/css/site.css"')) continue; // standalone report downloads carry their own styles
-    assert.match(html, /<html lang="(?:en|da)" data-mr-theme="white" data-mr-buttons="kinds">/, page);
+    const htmlTag = html.match(/<html\b[^>]*>/i)?.[0] ?? '';
+    assert.match(htmlTag, /\slang="(?:en|da)"(?=\s|>)/, page);
+    assert.match(htmlTag, /\sdata-mr-theme="white"(?=\s|>)/, page);
+    assert.match(htmlTag, /\sdata-mr-buttons="kinds"(?=\s|>)/, page);
+    const isPilotHomepage = page === 'index.html' || page === 'da/index.html';
+    assert.equal(/\sdata-mr-design="v05"(?=\s|>)/.test(htmlTag), isPilotHomepage, page + ': scope the design pilot to the homepages');
     assert.match(html, /<link rel="preload" href="\/css\/brand-tokens\.css" as="style">\s*<link rel="stylesheet" href="\/css\/site\.css">/, `${page}: brand tokens start with the page`);
     assert.doesNotMatch(html, /class="button button-(?:secondary|light)"(?! data-variant="outline")/, `${page}: quiet buttons keep an outline`);
     assert.doesNotMatch(html, /class="(?:nav-toggle|button hero-media-play|mini-demo-restart)"(?! data-mr-button="plain")/, `${page}: menu and media controls keep their own look`);

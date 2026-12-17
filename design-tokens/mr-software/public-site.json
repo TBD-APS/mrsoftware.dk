@@ -62,5 +62,27 @@
       "$type": "fontSizes",
       "$description": ""
     }
+  },
+  "pilot": {
+    "white": {
+      "$value": "#FFFFFF",
+      "$type": "color"
+    },
+    "black": {
+      "$value": "#000000",
+      "$type": "color"
+    },
+    "red": {
+      "$value": "#C60018",
+      "$type": "color"
+    },
+    "navigation": {
+      "$value": "#0057D8",
+      "$type": "color"
+    },
+    "conversion": {
+      "$value": "#007A36",
+      "$type": "color"
+    }
   }
 }

@@ -113,8 +113,8 @@
 .scene-message { padding: 8px var(--s2); font-size: .875rem; }
 .scene-message b { display: block; margin-block-end: 2px; color: var(--scene-muted); font-size: .75rem; font-weight: 600; }
 .scene-message p { margin: 0; }
-.scene-message[data-from="shippy"] { border-color: transparent; background: var(--accent); }
-.scene-message[data-from="shippy"] b { color: rgba(255, 255, 255, .78); }
+.scene-message[data-from="shippy"] { border-color: transparent; background: var(--accent); color: var(--accent-ink); }
+.scene-message[data-from="shippy"] b { color: inherit; }
 .scene-message[data-from="person"] { margin-inline-start: var(--s4); background: rgba(252, 251, 250, .1); }
 
 .scene-bar {

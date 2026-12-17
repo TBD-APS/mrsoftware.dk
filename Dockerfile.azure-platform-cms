@@ -5,6 +5,7 @@ WORKDIR /src
 COPY package.json package-lock.json .npmrc ./
 COPY vendor/authy-standard/*.tgz vendor/authy-standard/
 COPY vendor/boney/*.tgz vendor/boney/
+COPY vendor/delight/*.tgz vendor/delight/
 COPY vendor/whitelabel/*.tgz vendor/whitelabel/
 RUN npm ci --no-audit --no-fund
 COPY . .
@@ -18,6 +19,7 @@ WORKDIR /app
 COPY --from=cms-browser /cms-browser/ /srv/cms-browser/
 COPY --from=cms-browser /src/node_modules/jose/ node_modules/jose/
 COPY tools/azure-platform-cms-origin.mjs tools/
+COPY tools/boney-telemetry.mjs tools/
 COPY cms/platform-cms.mjs cms/
 COPY commercial/server/identity.mjs commercial/server/authy-session.mjs commercial/server/validation.mjs commercial/server/
 COPY commercial/shared/lead-presets.mjs commercial/shared/municipalities.mjs commercial/shared/

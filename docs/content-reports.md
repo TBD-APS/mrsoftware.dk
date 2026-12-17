@@ -6,7 +6,7 @@ private Control Center data, provider credentials or Linear descriptions.
 Only already published package names and feature stages are aggregated.
 
 The input projection supplies one source version, timestamp and snapshot hash
-to `@mr-software/content` 0.1.0 (`mr.content`). Every displayed metric, SVG,
+to `@mr-software/content` (`mr.content`). Every displayed metric, SVG,
 PDF, DOCX, XLSX, PPTX and CSV uses that projection. Developed means implemented;
 it is not customer activation or percentage complete. Pipeline is the sum of
 in-development and planned features. The data changes when the reviewed roadmap
@@ -14,12 +14,11 @@ changes, rather than being described as a live feed.
 
 ## Producer admission
 
-The npm archive is retained in `vendor/boney` with its original Boney artifact
-manifest and a recorded successful producer main run. `verify-content-module.mjs`
-checks the source identity, clean/release-eligible manifest, exact run, archive
-integrity and package lock before a production build imports the shared renderer.
-Do not replace the archive with a local rebuild of the same version. Future
-upgrades require a new admitted producer version and updated integrity evidence.
+The npm archive is kept in `vendor/boney`, and `boney-packages.json` lists its
+version, hash and Boney source. `tools/verify-boney-packages.mjs` checks the archive
+and the package lock against that list before a build imports the shared renderer.
+Do not replace the archive with a local rebuild of the same version. Platformy opens
+a pull request when Boney publishes a newer version.
 
 ## Build and hosting
 
@@ -30,7 +29,7 @@ directory is ignored by Git and regenerated for tests and the deploy job. It
 contains only the public projection and its exports. It must exist before Wrangler
 uploads assets; no private dashboard files are copied into this directory.
 
-The normal `npm test`, `npm run ux-gate` and `npm run dev` commands prepare these
+The normal `npm test`, `npm run test:browser` and `npm run dev` commands prepare these
 files. Test the standalone builder with `npm run build:reports`. GitHub's existing
 owner-merge release gate remains the production path.
 

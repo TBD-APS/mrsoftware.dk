@@ -141,7 +141,7 @@ html:root[data-mr-buttons="kinds"] :is(button, .button, [data-mr-button])[data-t
   background: color-mix(in srgb, var(--ok) 9%, var(--paper));
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-feedback="confirmed"] { animation: confirmation-arrive .25s var(--ease) both; }
+  [data-feedback="confirmed"]:not([data-mr-delight~="confirm"]) { animation: confirmation-arrive .25s var(--ease) both; }
   @keyframes confirmation-arrive {
     from { opacity: .7; translate: 0 3px; }
     to { opacity: 1; translate: none; }
@@ -1445,4 +1445,24 @@ body.home {
 }
 @media (min-width: 861px) {
   .shop-package-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* FigCraft v0.5. A visually current destination is not the same as hover. */
+:root[data-mr-design="v05"]:not([data-brand]) .nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .35em;
+}
+:root[data-mr-design="v05"]:not([data-brand]) .site-header .brand a[aria-current="page"] .brand-logo {
+  border-block-end: 2px solid currentColor;
+  padding-block-end: 2px;
+}
+:root[data-mr-design="v05"]:not([data-brand]) .nav a:focus-visible,
+:root[data-mr-design="v05"]:not([data-brand]) :is(.button, .story-walkthrough-cta a):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 3px var(--paper);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-mr-design="v05"]:not([data-brand]) :is(.button, .story-walkthrough-cta a) { transition: none; }
 }

@@ -6,6 +6,7 @@
 !ping.json
 !package.json
 !website-entry.mjs
+!security-headers.mjs
 !assets/
 !assets/**
 !cases/
@@ -54,7 +55,9 @@
 !terms-of-service/**
 !tools/
 !tools/package-azure-public.mjs
+!tools/azure-minimum-pages.mjs
 !tools/azure-public-origin.mjs
+!tools/boney-telemetry.mjs
 !dashboard/
 !dashboard/handler.mjs
 !dashboard/error-snapshot.mjs

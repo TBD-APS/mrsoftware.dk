@@ -5,7 +5,7 @@ on:
     branches: [main]
     # CMS-only and workflow-only changes do not publish the incumbent Worker.
     # This skips the entire legacy workflow, including its validation job.
-    # The independent Dashboard UX workflow (ux-gate.yml) still validates PRs/main.
+    # The independent Tests workflow (tests.yml) still validates PRs/main.
     paths-ignore:
       - 'Dockerfile.azure-platform-cms'
       - 'Dockerfile.azure-platform-cms.dockerignore'
@@ -59,12 +59,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          # The gate may run for 35 minutes (ux-gate.yml timeout-minutes) after up to 10 minutes in the queue.
+          # The tests may run for 35 minutes (tests.yml timeout-minutes) after up to 10 minutes in the queue.
           deadline=$((SECONDS + 2700))
           while :; do
             current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
             [[ "$current" == "$GITHUB_SHA" ]] || { echo 'RELEASE_SOURCE_STALE' >&2; exit 1; }
-            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ux-gate.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=20" --jq '
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=20" --jq '
               (.workflow_runs | sort_by(.id, .run_attempt) | last) as $run |
               if $run == null then "pending" elif $run.status == "completed" then $run.conclusion else "pending" end')
             if [[ "$state" == success ]]; then break; fi
@@ -96,7 +96,7 @@ jobs:
 
   website-ready:
     needs: prepare
-    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
+    if: false && github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -114,7 +114,7 @@ jobs:
 
   release:
     needs: [prepare, website-ready]
-    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
+    if: false && github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
     environment: mrsoftware-commercial-production
     permissions:
       contents: read

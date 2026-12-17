@@ -5,9 +5,11 @@
 .env*
 !.env.example
 node_modules/
-.ux-gate/
+.browser-tests/
 test-results/
 .local/
+delivery.json
+my-delivery.json
 .evidence/
 .commercial-dist/
 .astro/

@@ -2,17 +2,22 @@
 FROM node:22.23.5-bookworm-slim AS public-assets
 WORKDIR /src
 COPY . .
-RUN node tools/package-azure-public.mjs /public-site
+ARG MR_PUBLIC_PROFILE=minimum
+RUN MR_PUBLIC_PROFILE="$MR_PUBLIC_PROFILE" node tools/package-azure-public.mjs /public-site
 
 FROM node:22.23.5-bookworm-slim
 WORKDIR /app
 COPY --from=public-assets /public-site/ /srv/public/
-COPY package.json website-entry.mjs ./
+COPY package.json website-entry.mjs security-headers.mjs ./
 COPY tools/azure-public-origin.mjs tools/
+COPY tools/boney-telemetry.mjs tools/
 COPY dashboard/handler.mjs dashboard/error-snapshot.mjs dashboard/
 COPY commercial/shared/catalog.mjs commercial/shared/
 COPY js/linking.js js/
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 MR_PUBLIC_BUNDLE=/srv/public
+ARG MR_PUBLIC_PROFILE=minimum
+ARG SOURCE_REVISION
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 MR_PUBLIC_BUNDLE=/srv/public MR_PUBLIC_PROFILE=$MR_PUBLIC_PROFILE MR_PUBLIC_REVISION=$SOURCE_REVISION MR_PUBLIC_INDEXING=false
 USER node
 EXPOSE 8080
 CMD ["node", "tools/azure-public-origin.mjs"]
