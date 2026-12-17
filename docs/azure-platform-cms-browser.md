@@ -92,8 +92,30 @@ The feature sends the instruction and only the selected locale/section's
 editable text to Cerebras, never other sections, published metadata, Authy
 IDs, cookies, or storage credentials. It asks for bounded structured output
 and validates the returned slot IDs and plain text before offering a preview.
-It has no publish operation and does not log prompts or answers.
+The text assistant has no publish operation and does not log prompts or answers.
 
 An open, visible preview refreshes the draft in the background. A confirmed
 MCP edit appears in that same view on the next check; the browser never
 replaces unsaved local edits with another client's draft.
+
+
+## Owner publication from preview
+
+For the versioned homepage catalogue, a separately enabled button can save the
+currently displayed bilingual copy, verify the returned preview matches the
+same text, and publish that exact draft after the owner confirms the public
+action. It does not publish a later draft after a race. The browser reports
+“verified on the website” only after the canonical public homepage and Danish
+homepage both return the immutable published content revision.
+
+This needs the reviewed Platformy owner-only publish capability (no grant to
+MCP) plus an explicitly enabled published projection on the private backend,
+`MR_CMS_BROWSER_PUBLISH=true` and `MR_CMS_PUBLIC_HOME_RELAY=true` on this
+browser origin. The relay exposes only a fixed, validated snapshot of already
+public homepage copy. It does not forward credentials or expose arbitrary
+document reads. The browser authoring/API routes still require the existing
+Authy owner and installation protections.
+
+Media is a separate follow-up: Filey can supply versioned, explicitly approved
+images or videos for named CMS slots. Never project Filey credentials or private
+originals. Text preview and publication do not depend on Filey availability.

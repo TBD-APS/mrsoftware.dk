@@ -56,3 +56,16 @@ that result as `homepageSnapshot` to the minimum Azure packager. It must not
 receive an editor-supplied response or release a draft. The public image never
 receives a CMS credential or raw record. The current build continues using the
 bundled fallback until the protected release has an approved CMS revision.
+
+
+For direct publication, enable `MR_PUBLIC_HOME_ENABLED=true` on the existing
+public Azure app with `MR_PUBLIC_HOME_CATALOGUE_VERSION` pinned to the same
+reviewed catalogue as Platformy and the CMS browser relay. The app reads
+published text only from `https://cms.mrsoftware.dk/api/website/published-home`;
+it forwards no headers or credentials from visitors. It validates both
+languages and renders only the known slots. A short in-memory cache protects
+the private service; an explicitly absent publication falls back to the
+bundled page, and transient errors only keep the last published value for a
+bounded time. Validate both languages with the `X-MR-Home-Revision` response
+header. Never activate the relay and publish switch in advance of the reviewed
+catalogue and host rollout.

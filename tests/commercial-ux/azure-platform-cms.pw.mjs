@@ -130,3 +130,50 @@ test('the modular homepage catalogue opens the six private sections and saves th
     } finally { await rm(temp, { recursive: true, force: true }); }
   }
 });
+
+test('owner publishes the exact bilingual preview, including an unsaved change, and verifies public receipt', async ({ context, page }) => {
+  const temp = await mkdtemp(join(tmpdir(), 'platform-cms-publish-'));
+  const root = join(temp, 'bundle');
+  const source = JSON.parse(await readFile(new URL('../../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const specs = buildAzureHomeCatalogue(source).documents['home-page'].fields;
+  const platform = platformFixture(specs, {canPublish: true});
+  const verified = [];
+  let server;
+  try {
+    await packageAzurePlatformCms('.commercial-dist', root);
+    server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, verifyPublication: async revision => {
+        verified.push(revision);
+        return true;
+      }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    await routeOnlyToLocalOrigin(context, server.address().port);
+    await context.addCookies([cookie]);
+    await page.goto(editor);
+    await page.getByRole('button', { name: 'Redigér i preview' }).click();
+    await page.getByRole('button', {name: /^Intro · Overskrift:/}).click();
+    await page.locator('#cms-visual-field').getByRole('textbox').fill('Forside klar til udgivelse');
+    const publish = page.getByRole('button', {name: 'Udgiv nu'});
+    page.once('dialog', dialog => dialog.dismiss());
+    await publish.click();
+    expect(platform.calls.some(call => call.operation === 'draft')).toBe(false);
+    page.once('dialog', dialog => dialog.accept());
+    await publish.click();
+    await expect(page.locator('#cms-publish-status')).toHaveText('Udgivet og verificeret på mrsoftware.dk på begge sprog.');
+    const draft = platform.calls.find(call => call.operation === 'draft');
+    const request = platform.calls.find(call => call.operation === 'publish-preview');
+    const field = specs.find(field => field.label === 'Intro · Overskrift');
+    expect(draft.input.content.da.fields[field.id].text).toBe('Forside klar til udgivelse');
+    expect(draft.input.content.en.fields[field.id]).toEqual(field.defaults.en);
+    expect(request.input).toMatchObject({confirmed: true, revision: verified[0], expectedVersion: verified[0]});
+    expect(platform.calls.filter(call => call.operation === 'publish-preview')).toHaveLength(1);
+  } finally {
+    try {
+      if (server) await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    } finally { await rm(temp, { recursive: true, force: true }); }
+  }
+});

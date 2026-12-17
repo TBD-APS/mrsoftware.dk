@@ -43,7 +43,7 @@ class CmsProblem extends Error {
 const admittedCodes = new Map([
   ['forbidden', 403], ['feature_disabled', 403], ['stale_catalogue', 409], ['catalogue_unavailable', 409],
   ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
-  ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404],
+  ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404], ['stale_revision', 409], ['invalid_transition', 409], ['write_conflict', 409],
 ]);
 async function sendOperation(fetcher, backendOrigin, operation, input, token, signal) {
   const response = await fetcher(new URL('/api/cms/v2/' + operation, backendOrigin), {
@@ -68,7 +68,7 @@ async function sendOperation(fetcher, backendOrigin, operation, input, token, si
 }
 
 export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication } = {}) {
   return async (request, env, context) => {
     const url = new URL(request.url);
     const page = [pilotPage, pilotPage.slice(0, -1), pilotPage + 'index.html'].includes(url.pathname);
@@ -101,7 +101,8 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
       }
 
       const operation = url.pathname.slice(apiPrefix.length);
-      if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest)) return error('unknown_operation', 404);
+      if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
+          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication)) return error('unknown_operation', 404);
       const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
       // Never rebind a page posted from an earlier org, installation, or release catalogue.
       // Resolve an explicit mismatch before even calling the Platform API.
@@ -120,8 +121,25 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
           context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: 'mrsoftware.dk',
-          canEdit: site.permissions.includes('edit'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record,
+          canEdit: site.permissions.includes('edit'), canPublish: Boolean(verifyPublication) && site.permissions.includes('publish'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record,
         });
+      }
+      if (operation === 'publish-preview' || operation === 'publish-status') {
+        if (!site.permissions.includes('publish')) return error('forbidden', 403);
+        if (!uuid(body.revision)) return error('invalid_request', 400);
+        if (operation === 'publish-status') {
+          const record = await call('read', bound);
+          if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
+          if (record.publishedRevision !== body.revision) return error('stale_revision', 409);
+          return json({revision: body.revision, live: await verifyPublication(body.revision)});
+        }
+        if (body.confirmed !== true || !uuid(body.expectedVersion) || typeof body.idempotencyKey !== 'string' ||
+          !/^[-_a-zA-Z0-9]{8,100}$/.test(body.idempotencyKey)) return error('invalid_request', 400);
+        const result = await call('publish-preview', { ...bound, catalogueVersion: config.catalogueVersion,
+          revision: body.revision, expectedVersion: body.expectedVersion, idempotencyKey: body.idempotencyKey, confirmed: true });
+        if (result?.revision !== body.revision || result.publishedRevision !== body.revision || !uuid(result.version))
+          return error('platform_unavailable', 503);
+        return json({revision: result.revision, version: result.version});
       }
       if (operation === 'suggest') {
         if (!site.permissions.includes('edit')) return error('forbidden', 403);

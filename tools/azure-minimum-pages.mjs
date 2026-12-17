@@ -190,13 +190,23 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
 `;
 }
 
+function homepage(locale, content) {
+  const rendered = renderHome(locale, content);
+  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav });
+}
+
+export function renderAzureHomepage(locale, snapshot) {
+  const home = validateAzureHomepageContent(snapshot);
+  if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
+  return homepage(locale, home[locale]);
+}
+
 export async function renderAzureMinimumPages(root, snapshot) {
   const home = validateAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
-    const rendered = renderHome(locale, home[locale]);
-    pages.set(prefix + 'index.html', page(locale, '', escapeText(home[locale].hero.title), rendered.main, { nav: rendered.nav }));
+    pages.set(prefix + 'index.html', homepage(locale, home[locale]));
     // An unknown address can come from either language, so the page also says it in the other one.
     const [otherLocale, other, otherHome] = locale === 'da' ? ['en', copy.en, '/'] : ['da', copy.da, '/da/'];
     pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">
