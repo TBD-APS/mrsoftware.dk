@@ -29,6 +29,46 @@ const copy = {
   },
 };
 
+// The privacy source describes the former website, with tags, forms and Cloudflare hosting. These edits describe this one.
+// Every edit must match, so a changed source stops the build instead of publishing an old claim.
+const danishSummary = [
+  [/Afsnittet om de offentlige sider gælder fra 22\. november 2026/g, 'Afsnittet om de offentlige sider gælder fra 17. december 2026'],
+  [/Siderne indlæser Google Tag Manager[^<]*?Cloudflare kan gemme en teknisk forbindelseslog\. En e-mail eller en formular bruges/g, 'Siderne indlæser ingen scripts og sætter ingen cookies. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog. En e-mail bruges'],
+  [/ De offentlige sider på mrsoftware\.dk indlæser Google Tag Manager, container GTM-NXM5QX56, når du tillader det\./g, ''],
+  [/Cloudflare hoster skrivebordet og dette website\./g, 'Cloudflare hoster skrivebordet, og Microsoft Azure hoster dette website.'],
+];
+const privacyEdits = {
+  en: [
+    [/The public-site section applies from 22 November 2026/g, 'The public-site section applies from 17 December 2026'],
+    [/The public pages load Google Tag Manager, container GTM-NXM5QX56, after you allow it, and we/g, 'The public pages load no scripts and set no cookies, and we'],
+    [/If you email us or use a form, we/g, 'If you email us, we'],
+    [/The public pages load Google Tag Manager, container GTM-NXM5QX56, from 5 December 2026[^<]*?Cloudflare hosts the site and/g, 'The public pages load no scripts and set no cookies. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and'],
+    [/\s*<p>After you allow it, the public pages also load the Reddit Pixel\.[^<]*<\/p>/g, ''],
+    [/If you email us, or send a message through a form on the site, we/g, 'If you email us, we'],
+    [/ The public pages on mrsoftware\.dk load Google Tag Manager, container GTM-NXM5QX56, after you allow it\./g, ''],
+    [/Cloudflare hosts the desk and this website\./g, 'Cloudflare hosts the desk, and Microsoft Azure hosts this website.'],
+    ...danishSummary,
+  ],
+  da: [
+    [/De offentlige sider indlæser Google Tag Manager, container GTM-NXM5QX56, når du tillader det, og vi/g, 'De offentlige sider indlæser ingen scripts og sætter ingen cookies, og vi'],
+    [/Hvis du skriver til os eller bruger en formular, bruger/g, 'Hvis du skriver til os, bruger'],
+    [/De offentlige sider indlæser Google Tag Manager, container GTM-NXM5QX56, fra 5\. december 2026[^<]*?Cloudflare hoster websitet og/g, 'De offentlige sider indlæser ingen scripts og sætter ingen cookies. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og'],
+    [/\s*<p>Når du tillader det, indlæser de offentlige sider også Reddit Pixel\.[^<]*<\/p>/g, ''],
+    [/Hvis du sender os en e-mail eller en besked via en formular på websitet, bruger/g, 'Hvis du sender os en e-mail, bruger'],
+    ...danishSummary,
+  ],
+};
+
+function minimumPrivacy(locale, html) {
+  for (const [from, to] of privacyEdits[locale]) {
+    const next = html.replace(from, to);
+    if (next === html) throw new Error('Privacy source changed, review the minimum policy: ' + from);
+    html = next;
+  }
+  if (/Google|GTM-|Reddit/.test(html)) throw new Error('The minimum privacy policy names a tag that the site does not load: ' + locale);
+  return html;
+}
+
 function page(locale, slug, heading, content, { missing = false } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
@@ -87,12 +127,12 @@ export async function renderAzureMinimumPages(root) {
       const source = await readFile(join(root, file), 'utf8');
       const original = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
       if (!original || /<\/?(?:script|iframe|form)\b/i.test(original)) throw new Error('Unsupported legal content: ' + file);
-      // Preserve legal wording; the retired product in the breadcrumb is still the subject of these pages.
+      // Preserve legal wording, except the website facts in minimumPrivacy; the retired product in the breadcrumb is still the subject of these pages.
       const main = original
         .replace(/<a href="\/(?:da\/)?foodtrader\/">foodtrader<\/a>/g, 'foodtrader')
         // The separate validation artefact is outside the minimum site.
         .replace(/<section>(?:(?!<\/section>)[\s\S])*?<a href="\/(?:da\/)?sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/">[\s\S]*?<\/section>/g, '');
-      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], main));
+      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], slug === 'privacy-policy' ? minimumPrivacy(locale, main) : main));
     }
   }
   return pages;

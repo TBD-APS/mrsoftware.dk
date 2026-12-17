@@ -183,6 +183,36 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
 });
 
+test('the minimum privacy policy describes the minimum site, not the former one', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-privacy-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const danish = [/Siderne indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster dette website/];
+  for (const [path, expected] of [
+    ['/privacy-policy/', [/The public pages load no scripts and set no cookies/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, ...danish]],
+    ['/da/privacy-policy/', [/De offentlige sider indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, ...danish]],
+  ]) {
+    const html = await (await fetch(base + path)).text();
+    for (const pattern of expected) assert.match(html, pattern, path);
+    assert.doesNotMatch(html, /Google|GTM-|Reddit|22 November 2026|22\. november 2026/, path);
+    assert.doesNotMatch(html, /form on the site|use a form|formular på websitet|bruger en formular|en formular bruges/, path);
+    assert.doesNotMatch(html, /Cloudflare hosts the site|desk and this website|Cloudflare hoster websitet|skrivebordet og dette website|Cloudflare kan gemme/, path);
+    assert.match(html, /id="saley-email"/, path);
+  }
+  // The policy promises this for every public page.
+  for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/data-deletion/', '/sikkerhed-og-dataprivatliv/', '/unknown/']) {
+    const response = await fetch(base + path, { headers: { accept: 'text/html' } });
+    assert.equal(response.headers.get('set-cookie'), null, path);
+    assert.doesNotMatch(await response.text(), /<script|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\//i, path);
+  }
+});
+
 test('every page of the former website leads to a page of the minimum site', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-former-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
