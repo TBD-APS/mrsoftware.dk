@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "locks": [
+    "package-lock.json"
+  ],
+  "artifacts": [
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/content",
+      "version": "0.1.1",
+      "file": "vendor/boney/mr-software-content-0.1.1.tgz",
+      "integrity": "sha512-YxzzW3nOmuNUzyJoVDl9CmDan5VDYuOJsbOUY0N5eZD08OJw9ijtCe4mHnUJy/Onc2upjE8q1O3jzB4runlDfw==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "ad94af7982e8c1e55df0fc1128cc39905c78b3ff",
+        "treeSha256": "306b5e30c08bdf95bb71e70b31a7e939d7abda583ad85d9f946d4a00d7375e31",
+        "dirty": false,
+        "releaseEligible": true
+      },
+      "sourceManifestIntegrity": "sha512-MYw8zxmej4i1nX7lGmIkhjaXmqi3bkdRfyH3/yxlEaKio055UN39Yzx0REF3howzQf0lKQ8L5j71Ja3Dzfhbtg=="
+    },
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/delight",
+      "version": "0.1.0",
+      "file": "vendor/delight/mr-software-delight-0.1.0.tgz",
+      "integrity": "sha512-eGtt8tyc/IYKObplQQNu1XJml+EEDGktRWfwmqmlybMmVnpvqiUHcS3jWiZ1TRth9tgK//pvre0C1Ruc+8t2dQ==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "e12ffbe0e42c8611b2d821eba53371e45f415ec1",
+        "treeSha256": "6f7728146c60a9693a53ef98f97269addffa95b3dac65f59e655e4edbf6f1719",
+        "dirty": false,
+        "releaseEligible": false
+      },
+      "sourceManifestIntegrity": "sha512-PXy9ZTwOeTfmOf1z1gbZ1Hh2vMF5pzOZ1ztAH2t5ylyiVyXbz+2AaEiXXH1vkAwlMpE3qVw6UFolTHlPbPHt6Q==",
+      "unpublished": true
+    },
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/elevenlabs",
+      "version": "0.1.0",
+      "file": "vendor/boney/mr-software-elevenlabs-0.1.0.tgz",
+      "integrity": "sha512-R9ZE7vRtHju2QYv6G09SOtA5DypZYZGA9FQoIrN+tUeIEH463seldMAIzbvMwUQu9C30A8FqN5+skDZ+lfz4IA==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "83bbec751a2fec5deb210c0cc84b34159922d825",
+        "treeSha256": "203b5de306cc67d719a4800e82d94eb54258170d8c05895bca85d79bd9df4fd7",
+        "dirty": false,
+        "releaseEligible": true
+      },
+      "sourceManifestIntegrity": null
+    },
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/feature-flags",
+      "version": "0.3.0",
+      "file": "vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz",
+      "integrity": "sha512-wfLEkjyiaAn3UwO8baeH3LELigiuoBrEq53Vz4RaI/vnlvAvLeFN8GHAbAdWHS/2D41ruaKjH1stv9lWzS8ZxQ==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "a1e181063992108739c877d23a178d0f53ab121a",
+        "treeSha256": "767a6b6bf8f246f931e05e6d0299fdb20cf74d5a19b6d11a4bb7077b8e93de1e",
+        "dirty": false,
+        "releaseEligible": true
+      },
+      "sourceManifestIntegrity": "sha512-Lce3PwDQNq2lfHdrvF5yQQcSouq7/7aDmFwrxL/xkk2jPXEMpzm84d1gy3+xAJ21+krfHbxpyjtteAlgj5ayvA=="
+    },
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/voice",
+      "version": "0.2.0",
+      "file": "vendor/boney/mr-software-voice-0.2.0.tgz",
+      "integrity": "sha512-L3oyTqrevJt52HgqXy3YI0Shg+VlkgIF1cOIFFbgcLNTjaWweGAg4D9bMZYywwr3lo5WwQdeutRvziZCBRq3zw==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "72092b56984ae4ea816953666f01362c822ca0a1",
+        "treeSha256": "13d84d1ff794ee79feeaf2df4091da370379c28e5626a22556f1ccdd6567c580",
+        "dirty": false,
+        "releaseEligible": true
+      },
+      "sourceManifestIntegrity": "sha512-n+zE8IZhhKt7xcAmU7KsUuJyRiTuHrIL/KJgCcp1+CnAhfDOThwieYhGOexMqBZtUcDg/95kt4xTK0hbdbbo/Q=="
+    },
+    {
+      "ecosystem": "npm",
+      "id": "@mr-software/whitelabel",
+      "version": "0.2.0",
+      "file": "vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz",
+      "integrity": "sha512-F6OetXdmRgpjopMJB6gIerFxyuBj2Nl4KJLVhtRn1CBcERqVyVwxf0zetvAPJPIZBJ9lWXInEe4ioAPQ9npxeQ==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "8d9bad2d6f7d1eb30e0ddb393f752362453994d9",
+        "treeSha256": "c85cf9a8b8f7389ec2750001929bb5ab188343e8d615caa5583a155a6e8908e2",
+        "dirty": false,
+        "releaseEligible": true
+      },
+      "sourceManifestIntegrity": "sha512-h//mBGSbiOvWio1OzpkgzEIMLtDJEdUww+2NWUdX7ceNlYzZvkdts2MpK3ApsjukK8KO3WUhKrCTob+Alb8gaA=="
+    }
+  ]
+}

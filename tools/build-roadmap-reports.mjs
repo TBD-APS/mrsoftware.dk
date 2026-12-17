@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { parseFragment } from 'parse5';
 import { roadmapReport } from './roadmap-report.mjs';
-import { verifyContentModule } from './verify-content-module.mjs';
+import { vendoredPackage, verifyWebsitePackages } from './vendored-package.mjs';
 import { danishRoadmapReport, danishRenderedRoadmap, danishRoadmapCsv, danishOfficeExport } from './roadmap-report-locale.mjs';
 
 function findElement(node, attribute, value) {
@@ -19,11 +19,22 @@ function findElement(node, attribute, value) {
 export async function buildRoadmapReports({ locales = ['en', 'da'] } = {}) {
   if (!locales.length || locales.some(locale => !['en', 'da'].includes(locale)) || new Set(locales).size !== locales.length) throw Error('Expected unique supported report locales');
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const admission = await verifyContentModule(root);
+  await verifyWebsitePackages(root);
+  // The implementation version is independent of the npm version. Check the
+  // actual entry points before loading code from a potentially stale install.
+  const { files } = await vendoredPackage('@mr-software/content', root);
+  const { exports } = JSON.parse(files.get('package.json'));
+  for (const subpath of ['.', './office', './pdf']) {
+    const entry = exports[subpath].default.slice(2);
+    const installed = await readFile(new URL(import.meta.resolve('@mr-software/content' + subpath.slice(1))));
+    if (!installed.equals(files.get(entry))) throw Error('Reinstall @mr-software/content: stale ' + entry);
+  }
   const [{ renderReport, toCsv, sha256, moduleInfo }, { exportXlsx, exportPptx, exportDocx }, { exportPdf, renderChartImages }] = await Promise.all([
     import('@mr-software/content'), import('@mr-software/content/office'), import('@mr-software/content/pdf'),
   ]);
-  if (moduleInfo.moduleId !== 'mr.content' || moduleInfo.implementationVersion !== admission.artifact.version) throw Error('Loaded content module does not match its admitted identity');
+  const manifest = JSON.parse(files.get('module-manifest.json'));
+  if (moduleInfo.moduleId !== 'mr.content' || moduleInfo.implementationVersion !== manifest.implementationVersion)
+    throw Error('Loaded a different content implementation than the registered archive');
   const [source, template] = await Promise.all([
     readFile(join(root, 'roadmap/index.html'), 'utf8'), readFile(join(root, 'tools/roadmap-report-template.html'), 'utf8'),
   ]);
