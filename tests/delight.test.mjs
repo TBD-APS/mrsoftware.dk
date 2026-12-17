@@ -16,11 +16,11 @@ test('the site serves exact copies of the vendored delight package', async () =>
   assert.match(served.get(SERVED_SCRIPT).toString(), /export function installDelight/);
 });
 
-for (const corruption of ['archive', 'register', 'served']) {
+for (const corruption of ['archive', 'register', 'served', 'dependency', 'source']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-delight-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/delight/', root), join(copy, 'vendor/delight'), { recursive: true });
-    for (const file of ['boney-packages.json', SERVED_CSS, SERVED_SCRIPT]) {
+    for (const file of ['boney-packages.json', 'package.json', 'package-lock.json', SERVED_CSS, SERVED_SCRIPT]) {
       await mkdir(join(copy, file, '..'), { recursive: true });
       await cp(new URL(file, root), join(copy, file));
     }
@@ -28,6 +28,15 @@ for (const corruption of ['archive', 'register', 'served']) {
     const path = join(copy, 'boney-packages.json'), register = JSON.parse(await readFile(path));
     const item = register.artifacts.find(artifact => artifact.id === '@mr-software/delight');
     if (corruption === 'archive') await writeFile(join(copy, item.file), 'another build of the same version');
+    if (corruption === 'dependency') {
+      const pkg = JSON.parse(await text('package.json'));
+      pkg.dependencies[item.id] = item.version;
+      await writeFile(join(copy, 'package.json'), JSON.stringify(pkg));
+    }
+    if (corruption === 'source') {
+      item.source.dirty = true;
+      await writeFile(path, JSON.stringify(register));
+    }
     if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function installDelight() {}\n');
     await assert.rejects(checkServed(copy));
