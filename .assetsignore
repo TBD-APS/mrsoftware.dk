@@ -7,6 +7,8 @@ wrangler.jsonc
 .wrangler/**
 .browser-tests/**
 .local/**
+**/delivery.json
+**/my-delivery.json
 .evidence/**
 .dev.vars*
 .env*

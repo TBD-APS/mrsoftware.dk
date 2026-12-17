@@ -78,7 +78,7 @@ test('the job block helper ignores a later job\'s keys', () => {
   assert.match(jobBlock(sample, 'second'), /timeout-minutes: 9/);
 });
 
-test('the shared release runs no job until it is enabled, and a rehearsal never reaches production', async () => {
+test('shared preparation is opt-in and legacy Worker publication stays blocked', async () => {
   const source = await readFile(new URL(`../${workflow}`, import.meta.url), 'utf8');
   const condition = job => {
     const match = jobBlock(source, job).match(/^ {4}if: (.+)$/m);
@@ -89,6 +89,7 @@ test('the shared release runs no job until it is enabled, and a rehearsal never 
   const rehearsal = "vars.COMMERCIAL_SHARED_RELEASE_REHEARSAL == 'true'";
   assert(condition('prepare').endsWith(` && (${enabled} || ${rehearsal})`));
   for (const job of ['website-ready', 'release']) {
+    assert(condition(job).startsWith('false && '), `${job} cannot reach the incumbent Worker`);
     assert(condition(job).endsWith(` && ${enabled}`));
     // No rehearsal signal under any name or case, and no job output that could carry one.
     assert.doesNotMatch(condition(job), /rehearsal|needs\.|inputs\.|env\./i);

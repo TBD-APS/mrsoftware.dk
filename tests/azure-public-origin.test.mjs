@@ -104,3 +104,81 @@ test('public files with an uppercase extension are packaged and served with thei
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
 });
+
+test('minimum public website has only supported routes, without auth, CMS or the old commercial host', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-minimum-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo', 'js']) {
+    await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
+  }
+  const revision = 'a'.repeat(40);
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const get = (path, opts = {}) => fetch(base + path, { redirect: 'manual', ...opts });
+  const raw = (path, host) => new Promise((resolve, reject) => {
+    request(base + path, { headers: { Host: host } }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject).end();
+  });
+  assert.deepEqual(await (await get('/health')).json(), {
+    status: 'ok', site: 'mrsoftware', mode: 'azure-public-minimum', revision,
+  });
+  for (const [path, lang] of [['/', 'en'], ['/da/', 'da']]) {
+    const page = await get(path);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('x-robots-tag'), /noindex/);
+    const html = await page.text();
+    assert.match(html, new RegExp('<html lang="' + lang + '"'));
+    assert.match(html, /mailto:wp@mrsoftware\.dk/);
+    assert.doesNotMatch(html, /demos\.mrsoftware|<script|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
+    assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
+    assert.doesNotMatch(html, /<\/li>\\n/);
+    const security = 'sikkerhed-og-dataprivatliv/';
+    const securityRedirect = await get(path + 'security?source=legacy');
+    assert.equal(securityRedirect.status, 301);
+    assert.equal(securityRedirect.headers.get('location'), 'https://mrsoftware.dk' + path + security + '?source=legacy');
+    for (const slug of ['privacy-policy/', 'terms-of-service/', 'data-deletion/', security]) {
+      const legal = await get(path + slug);
+      assert.equal(legal.status, 200, path + slug);
+      const html = await legal.text();
+      assert.match(html, /<main id="main">/);
+      if (slug === 'terms-of-service/' || slug === 'data-deletion/') assert.match(html, /· foodtrader ·/);
+      if (slug === security) assert.match(html, /id="security"/);
+      for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+        const response = await get(href);
+        assert.ok(response.status === 200 || (response.status === 307 && response.headers.get('location') === path + '#contact'), href);
+      }
+    }
+  }
+  assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
+  assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
+  assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
+  for (const path of ['/demo/', '/demos/', '/backoffice/', '/dashboard/', '/api/version', '/js/book-demo.js']) {
+    const response = await get(path);
+    assert.equal(response.status, 404, path);
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+  }
+  assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
+  assert.match((await raw('/robots.txt', 'mrsoftware.dk')).body, /Sitemap: https:\/\/mrsoftware\.dk\/sitemap.xml/);
+  for (const host of ['mrsoftware.dk:443', 'MRSOFTWARE.DK:8080']) {
+    assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
+    assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
+  }
+  for (const host of ['www.mrsoftware.dk:443', 'mrsoftware.dk.evil.example:443', 'mrsoftware.dk:invalid']) {
+    assert.match((await raw('/robots.txt', host)).body, /Disallow: \//);
+    assert.match((await raw('/', host)).headers['x-robots-tag'], /noindex/);
+  }
+  const canonical = await raw('/', 'mrsoftware.dk');
+  assert.equal(canonical.headers['x-robots-tag'], undefined);
+  assert.equal(canonical.headers['strict-transport-security'], 'max-age=31536000');
+  assert.equal((await raw('/contact/', 'mrsoftware.dk')).headers['x-frame-options'], 'SAMEORIGIN');
+  assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
+});

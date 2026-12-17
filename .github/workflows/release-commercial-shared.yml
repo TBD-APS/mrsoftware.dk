@@ -96,7 +96,7 @@ jobs:
 
   website-ready:
     needs: prepare
-    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
+    if: false && github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -114,7 +114,7 @@ jobs:
 
   release:
     needs: [prepare, website-ready]
-    if: github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
+    if: false && github.repository == 'TBD-APS/mrsoftware.dk' && github.ref == 'refs/heads/main' && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k' && github.run_attempt == 1 && vars.COMMERCIAL_SHARED_RELEASE_ENABLED == 'true'
     environment: mrsoftware-commercial-production
     permissions:
       contents: read
