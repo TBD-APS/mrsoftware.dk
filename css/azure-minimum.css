@@ -10,6 +10,6 @@
 .minimum-products ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s2); }
 .minimum-products li { border: 1px solid var(--hairline-light); padding: var(--s2); }
 .minimum-products h3 { font-family: var(--serif); }
-.minimum-footer { border-block: 1px solid var(--hairline-light) 0; }
+.minimum-footer { border-block: 1px solid var(--hairline-light); }
 .minimum-footer nav { display: flex; flex-wrap: wrap; column-gap: var(--s2); }
 .minimum-site :focus-visible { outline: 2px solid var(--mr-kind-nav); outline-offset: 3px; }

@@ -140,8 +140,22 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
     assert.doesNotMatch(html, /demos\.mrsoftware|<script|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
-    for (const slug of ['privacy-policy', 'terms-of-service', 'data-deletion']) {
-      assert.equal((await get(path + slug + '/')).status, 200);
+    assert.doesNotMatch(html, /<\/li>\\n/);
+    const security = 'sikkerhed-og-dataprivatliv/';
+    const securityRedirect = await get(path + 'security?source=legacy');
+    assert.equal(securityRedirect.status, 301);
+    assert.equal(securityRedirect.headers.get('location'), 'https://mrsoftware.dk' + path + security + '?source=legacy');
+    for (const slug of ['privacy-policy/', 'terms-of-service/', 'data-deletion/', security]) {
+      const legal = await get(path + slug);
+      assert.equal(legal.status, 200, path + slug);
+      const html = await legal.text();
+      assert.match(html, /<main id="main">/);
+      if (slug === 'terms-of-service/' || slug === 'data-deletion/') assert.match(html, /· foodtrader ·/);
+      if (slug === security) assert.match(html, /id="security"/);
+      for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
+        const response = await get(href);
+        assert.ok(response.status === 200 || (response.status === 307 && response.headers.get('location') === path + '#contact'), href);
+      }
     }
   }
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
@@ -154,6 +168,14 @@ test('minimum public website has only supported routes, without auth, CMS or the
   }
   assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
   assert.match((await raw('/robots.txt', 'mrsoftware.dk')).body, /Sitemap: https:\/\/mrsoftware\.dk\/sitemap.xml/);
+  for (const host of ['mrsoftware.dk:443', 'MRSOFTWARE.DK:8080']) {
+    assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
+    assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
+  }
+  for (const host of ['www.mrsoftware.dk:443', 'mrsoftware.dk.evil.example:443', 'mrsoftware.dk:invalid']) {
+    assert.match((await raw('/robots.txt', host)).body, /Disallow: \//);
+    assert.match((await raw('/', host)).headers['x-robots-tag'], /noindex/);
+  }
   const canonical = await raw('/', 'mrsoftware.dk');
   assert.equal(canonical.headers['x-robots-tag'], undefined);
   assert.equal(canonical.headers['strict-transport-security'], 'max-age=31536000');

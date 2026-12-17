@@ -4,6 +4,15 @@ on:
   pull_request:
     paths:
       - 'Dockerfile.azure-public*'
+      - '.dockerignore'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'dashboard/handler.mjs'
+      - 'dashboard/error-snapshot.mjs'
+      - 'commercial/shared/catalog.mjs'
+      - 'js/linking.js'
+      - 'sikkerhed-og-dataprivatliv/**'
+      - 'da/sikkerhed-og-dataprivatliv/**'
       - '.github/workflows/azure-public-image.yml'
       - 'tools/*azure-public*.mjs'
       - 'tools/azure-minimum-pages.mjs'
@@ -23,6 +32,15 @@ on:
     branches: [main]
     paths:
       - 'Dockerfile.azure-public*'
+      - '.dockerignore'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'dashboard/handler.mjs'
+      - 'dashboard/error-snapshot.mjs'
+      - 'commercial/shared/catalog.mjs'
+      - 'js/linking.js'
+      - 'sikkerhed-og-dataprivatliv/**'
+      - 'da/sikkerhed-og-dataprivatliv/**'
       - '.github/workflows/azure-public-image.yml'
       - 'tools/*azure-public*.mjs'
       - 'tools/azure-minimum-pages.mjs'
@@ -61,11 +79,12 @@ jobs:
           docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" \
             -f Dockerfile.azure-public -t mrsoftware-public:ci .
           test "$(docker image inspect -f '{{.Config.User}}' mrsoftware-public:ci)" = node
-          docker run --detach --name mrsoftware-front -p 127.0.0.1:8080:8080 mrsoftware-public:ci
-          trap 'docker rm -f mrsoftware-front >/dev/null' EXIT
+          front="mrsoftware-front-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$front" >/dev/null 2>&1 || true' EXIT
+          docker run --detach --name "$front" -p 127.0.0.1:8080:8080 mrsoftware-public:ci
           base=http://127.0.0.1:8080
           if ! curl --retry 10 --retry-all-errors --retry-delay 1 --max-time 5 -fsS "$base/health" > "$RUNNER_TEMP/front-health.json"; then
-            docker logs mrsoftware-front
+            docker logs "$front"
             exit 1
           fi
           jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha' "$RUNNER_TEMP/front-health.json"
@@ -73,6 +92,10 @@ jobs:
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
             ! grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' "$RUNNER_TEMP/front.html" || exit 1
+          done
+          for page in /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /terms-of-service/ /da/terms-of-service/; do
+            curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
+            ! grep -Eq 'href="/(da/)?foodtrader/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"

@@ -23,7 +23,7 @@ const mime = {
 };
 const notFound = () => new Response('Not found', { status: 404 });
 
-const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/da/terms-of-service/']
+const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/da/terms-of-service/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
@@ -59,7 +59,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   return createServer(async (req, res) => {
     let result;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
-    const indexable = minimum && indexPublic && req.headers.host?.toLowerCase() === 'mrsoftware.dk';
+    const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
       // A backslash would turn into a slash in the URL parser, so /\admin/x would be read as host
       // "admin" with path /x and skip the blocked-prefix check below. Refuse it before parsing.
@@ -67,12 +67,13 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const url = new URL(req.url, origin);
       const decoded = decodeURIComponent(url.pathname).toLowerCase();
       const publicPath = decoded.replace(/^\/da(?=\/)/, '');
-      const policyPage = legacyPolicyPages.get(url.pathname.replace(/\/$/, ''));
+      const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
+      const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const blocked = /^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || decoded.split('/').some(part => part.startsWith('.'));
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-      else if (policyPage) result = Response.redirect(new URL(policyPage + url.search, origin), 301);
+      else if (policyPage) result = Response.redirect(new URL((minimum ? localePrefix : '') + policyPage + url.search, origin), 301);
       else if (decoded === '/health') result = Response.json({
         status: 'ok', site: 'mrsoftware', mode: minimum ? 'azure-public-minimum' : 'azure-public-candidate',
         ...(revision ? { revision } : {}),

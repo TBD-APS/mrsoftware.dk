@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
 const origin = 'https://mrsoftware.dk';
-const legal = ['privacy-policy', 'terms-of-service', 'data-deletion'];
+const legal = ['privacy-policy', 'terms-of-service', 'data-deletion', 'sikkerhed-og-dataprivatliv'];
 const copy = {
   en: {
     title: 'Software for orders, inventory and delivery', intro: 'Keep purchasing, stock and shipments in view. Start with the one workflow you want to improve.',
@@ -13,7 +13,7 @@ const copy = {
       ['Shippy', 'Keep orders, shipments and tracking updates together.'],
       ['Roady', 'See transport stops and follow delivery progress.'],
     ], price: 'Pricing', offer: 'Price on request. Tell us which workflow you need and we can scope it with you.',
-    contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', terms: 'Terms', deletion: 'Data deletion', skip: 'Skip to content',
+    contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', terms: 'Terms', deletion: 'Data deletion', security: 'Security &amp; data privacy', skip: 'Skip to content',
   },
   da: {
     title: 'Software til ordre, lager og levering', intro: 'Få overblik over indkøb, lager og forsendelser. Start med den arbejdsgang, I helst vil forbedre.',
@@ -23,7 +23,7 @@ const copy = {
       ['Shippy', 'Saml ordrer, forsendelser og sporingsopdateringer.'],
       ['Roady', 'Se transportstop, og følg leveringen undervejs.'],
     ], price: 'Priser', offer: 'Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen.',
-    contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', terms: 'Vilkår', deletion: 'Sletning af data', skip: 'Hop til indhold',
+    contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', terms: 'Vilkår', deletion: 'Sletning af data', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
   },
 };
 
@@ -75,9 +75,14 @@ export async function renderAzureMinimumPages(root) {
     for (const [i, slug] of legal.entries()) {
       const file = prefix + slug + '/index.html';
       const source = await readFile(join(root, file), 'utf8');
-      const main = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
-      if (!main || /<\/?(?:script|iframe|form)\b/i.test(main)) throw new Error('Unsupported legal content: ' + file);
-      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion][i], main));
+      const original = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
+      if (!original || /<\/?(?:script|iframe|form)\b/i.test(original)) throw new Error('Unsupported legal content: ' + file);
+      // Preserve legal wording; the retired product in the breadcrumb is still the subject of these pages.
+      const main = original
+        .replace(/<a href="\/(?:da\/)?foodtrader\/">foodtrader<\/a>/g, 'foodtrader')
+        // The separate validation artefact is outside the minimum site.
+        .replace(/<section>(?:(?!<\/section>)[\s\S])*?<a href="\/(?:da\/)?sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/">[\s\S]*?<\/section>/g, '');
+      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], main));
     }
   }
   return pages;
