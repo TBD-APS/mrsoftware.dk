@@ -103,6 +103,16 @@ test('a colour changed in FigCraft is written into its token set and both styles
   }
 });
 
+test('the public Azure image rebuilds when design tokens change', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/azure-public-image.yml', import.meta.url), 'utf8');
+  for (const event of ['pull_request', 'push']) {
+    const trigger = workflow.split(`\n  ${event}:\n`)[1]?.split(/\n(?:  \w+:|\w+:)/)[0];
+    for (const path of ['design-tokens/**', 'tools/design-tokens.mjs']) {
+      assert.ok(trigger?.includes(`\n      - '${path}'\n`), `${event} must rebuild the public image when ${path} changes`);
+    }
+  }
+});
+
 test('a shared token changed for one site only stops the pull', async () => {
   const tokens = await loadTokens(root);
   const doc = toFigcraft(tokens);
