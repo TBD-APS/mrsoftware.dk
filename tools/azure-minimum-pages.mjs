@@ -14,6 +14,7 @@ const copy = {
       ['Roady', 'See transport stops and follow delivery progress.'],
     ], price: 'Pricing', offer: 'Price on request. Tell us which workflow you need and we can scope it with you.',
     contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', terms: 'Terms', deletion: 'Data deletion', security: 'Security &amp; data privacy', skip: 'Skip to content',
+    missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
   },
   da: {
     title: 'Software til ordre, lager og levering', intro: 'Få overblik over indkøb, lager og forsendelser. Start med den arbejdsgang, I helst vil forbedre.',
@@ -24,10 +25,11 @@ const copy = {
       ['Roady', 'Se transportstop, og følg leveringen undervejs.'],
     ], price: 'Priser', offer: 'Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen.',
     contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', terms: 'Vilkår', deletion: 'Sletning af data', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
+    missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
   },
 };
 
-function page(locale, slug, heading, content) {
+function page(locale, slug, heading, content, { missing = false } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -37,11 +39,11 @@ function page(locale, slug, heading, content) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${heading} | MR Software</title>
-  <link rel="canonical" href="${origin + local + suffix}">
+${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
   <link rel="alternate" hreflang="en" href="${origin}/${suffix}">
   <link rel="alternate" hreflang="da" href="${origin}/da/${suffix}">
   <link rel="alternate" hreflang="x-default" href="${origin}/${suffix}">
-  <meta name="theme-color" content="#ffffff">
+`}  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/homepage-design-v05.css">
@@ -49,7 +51,7 @@ function page(locale, slug, heading, content) {
 </head>
 <body class="minimum-site">
   <a class="skip-link" href="#main">${c.skip}</a>
-  <header class="minimum-bar"><a aria-label="MR Software" href="${local}"${slug ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
+  <header class="minimum-bar"><a aria-label="MR Software" href="${local}"${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
     <a lang="${locale === 'da' ? 'en' : 'da'}" href="${locale === 'da' ? '/' : '/da/'}${suffix}">${c.alt}</a>
   </header>
   ${content}
@@ -67,11 +69,19 @@ export async function renderAzureMinimumPages(root) {
     <section class="minimum-hero"><p class="minimum-eyebrow">MR SOFTWARE</p><h1>${c.title}</h1><p>${c.intro}</p>
       <a class="button button-primary" data-kind="nav" href="mailto:${contact}">${c.contact}</a>
     </section>
-    <section class="minimum-products" aria-labelledby="minimum-products"><h2 id="minimum-products">${c.products}</h2><ul>
-      ${c.cards.map(([name, text]) => `<li><h3>${name}</h3><p>${text}</p></li>`).join('\n      ')}
+    <section id="products" class="minimum-products" aria-labelledby="minimum-products"><h2 id="minimum-products">${c.products}</h2><ul>
+      ${c.cards.map(([name, text]) => `<li id="${name.toLowerCase()}"><h3>${name}</h3><p>${text}</p></li>`).join('\n      ')}
     </ul></section>
     <section id="pricing" class="minimum-contact"><h2>${c.price}</h2><p>${c.offer}</p><p><a id="contact" href="mailto:${contact}">${contact}</a></p></section>
   </main>`));
+    // An unknown address can come from either language, so the page also says it in the other one.
+    const [otherLocale, other, otherHome] = locale === 'da' ? ['en', copy.en, '/'] : ['da', copy.da, '/da/'];
+    pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">
+    <section class="minimum-hero"><p class="minimum-eyebrow">MR SOFTWARE</p><h1>${c.missing}</h1><p>${c.missingText}</p>
+      <a class="button button-primary" data-kind="nav" href="${locale === 'da' ? '/da/' : '/'}">${c.home}</a>
+      <p class="minimum-other" lang="${otherLocale}">${other.missing}. <a href="${otherHome}">${other.home}</a></p>
+    </section>
+  </main>`, { missing: true }));
     for (const [i, slug] of legal.entries()) {
       const file = prefix + slug + '/index.html';
       const source = await readFile(join(root, file), 'utf8');

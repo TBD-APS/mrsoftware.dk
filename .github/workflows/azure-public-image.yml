@@ -98,6 +98,9 @@ jobs:
             ! grep -Eq 'href="/(da/)?foodtrader/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
+          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/products/shippy/")" = "301 $base/da/#shippy"
+          test "$(curl -sS -H 'Accept: text/html' -o "$RUNNER_TEMP/front.html" -w '%{http_code}' "$base/unknown/")" = 404
+          grep -q '<h1>Page not found</h1>' "$RUNNER_TEMP/front.html"
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
           grep -qi '^content-security-policy:' "$RUNNER_TEMP/headers.txt"

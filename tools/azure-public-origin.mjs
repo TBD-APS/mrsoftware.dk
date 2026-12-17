@@ -11,6 +11,19 @@ const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
 ]);
+// Former website addresses lead to the product they were about, otherwise to the product list.
+const formerPage = /^\/(?:cases|demos?|features|foodtrader|integrations|products|research|roadmap|stories|status)(?:\/[a-z0-9-]+)*\/?$/;
+const formerProducts = new Map([
+  ['tradey', 'tradey'], ['the-offer', 'tradey'], ['the-choices', 'tradey'],
+  ['producey', 'producey'],
+  ['shippy', 'shippy'], ['the-shipment', 'shippy'],
+  ['roady', 'roady'], ['roady-live', 'roady'], ['dansk-auto-logik', 'roady'],
+]);
+function formerPageTarget(path) {
+  if (/^\/sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/?$/.test(path)) return '/sikkerhed-og-dataprivatliv/';
+  if (!formerPage.test(path)) return null;
+  return '/#' + (path.split('/').map(part => formerProducts.get(part)).find(Boolean) ?? 'products');
+}
 const mime = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
@@ -70,7 +83,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const blocked = /^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
+        || (minimum && publicPath === '/404.html')
         || decoded.split('/').some(part => part.startsWith('.'));
+      const former = minimum ? formerPageTarget(publicPath) : null;
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       else if (policyPage) result = Response.redirect(new URL((minimum ? localePrefix : '') + policyPage + url.search, origin), 301);
@@ -82,12 +97,19 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
-      else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey))?)\/?$/.test(publicPath)) {
+      else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey|workslip))?)\/?$/.test(publicPath)) {
         const section = publicPath.startsWith('/contact') ? '#contact' : '#pricing';
         result = new Response(null, { status: 307, headers: { Location: (decoded.startsWith('/da/') ? '/da/' : '/') + section } });
+      } else if (former) {
+        const target = new URL(localePrefix + former, origin);
+        result = new Response(null, { status: 301, headers: { Location: target.pathname + url.search + target.hash } });
       } else {
         const request = new Request(url, { method: req.method, headers: req.headers });
         result = minimum ? await asset(request) : publicWebsiteEntry(request) ?? await publicAssets(request, { ASSETS: { fetch: asset } });
+      }
+      // People get a page with a way back; pictures and API calls keep the short answer.
+      if (minimum && result.status === 404 && req.headers.accept?.includes('text/html')) {
+        result = new Response(await readFile(resolve(root, '.' + localePrefix, '404.html')), { status: 404, headers: { 'Content-Type': mime['.html'] } });
       }
     } catch (error) {
       result = new Response(error instanceof URIError ? 'Bad request' : 'Website unavailable', { status: error instanceof URIError ? 400 : 500 });
