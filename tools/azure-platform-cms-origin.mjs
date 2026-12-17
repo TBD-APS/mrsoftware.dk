@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, roomCmsOrigin, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -15,32 +15,43 @@ const origin = new URL('https://cms.mrsoftware.dk');
 // Authy's workforce subject for the closed MR Software pilot. No email or proxy header grants access.
 const cmsPilotOwner = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 const privateBackendFingerprint = '4168b7c0b7f95af6a849707e0316d0fec5ad14231b05085cbd0dc2e612c6cc56';
-const assetBase = pilotPage + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
+const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' });
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp' });
 const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
   'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
   authy = authyAdapter(), ownerSubject = cmsPilotOwner, ...dependencies } = {}) {
+  const room = settings.ROOM_CMS_BROWSER === 'true';
+  const siteOrigin = room ? new URL(roomCmsOrigin) : origin;
+  const editorPage = room ? '/cms/' : pilotPage;
+  const assetBase = editorPage + 'assets/';
   const page = await readFile(resolve(bundle, 'index.html'));
+  if (room && !page.includes('data-room-cms-bundle="text-v1"'))
+    throw new Error('The Room editor requires its own bundle, not the MR Software editor.');
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
-  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !safeAsset.test(name)))
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(room ? roomAsset : safeAsset).test(name)))
     throw new Error('Invalid Platform CMS bundle.');
   const assets = new Set(manifest);
   const env = {
     ...Object.fromEntries(platformCmsBindings.map(name => [name, settings[name]])),
     AUTHY_CLIENT_ID: settings.AUTHY_CLIENT_ID,
-    BACKOFFICE_HOST: origin.host,
-    ASSETS: { fetch: async request => new URL(request.url).pathname === pilotPage
+    BACKOFFICE_HOST: siteOrigin.host,
+    ROOM_CMS_BROWSER: settings.ROOM_CMS_BROWSER,
+    ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
+    ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
   const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
-  if (env.PLATFORM_CMS_ENABLED === 'true' && (typeof backend !== 'string' ||
-      !/^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backend) ||
-      createHash('sha256').update(backend).digest('hex') !== backendFingerprint))
+  const backendHost = room
+    ? /^https:\/\/ca-the-room-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/
+    : /^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
+  const expectedFingerprint = room ? settings.ROOM_CMS_PRIVATE_BACKEND_SHA256 : backendFingerprint;
+  if ((room || env.PLATFORM_CMS_ENABLED === 'true') && (typeof backend !== 'string' ||
+      !backendHost.test(backend) || createHash('sha256').update(backend).digest('hex') !== expectedFingerprint))
     throw new Error('The Azure editor requires the exact private CMS origin.');
   // The same adapter is used for callback, refresh, and every editor/API request.
   // Active token and bound-installation checks still happen in the CMS gateway.
@@ -54,11 +65,15 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       return identity?.sub === ownerSubject ? identity : null;
     },
   };
-  const relay = env.PLATFORM_CMS_ENABLED === 'true' && settings.MR_CMS_PUBLIC_HOME_RELAY === 'true'
+  if (room && (settings.MR_CMS_PUBLIC_HOME_RELAY === 'true' || settings.MR_CMS_BROWSER_PUBLISH === 'true' ||
+      settings.MR_CMS_SUGGEST_ENABLED === 'true')) throw new Error('Room text preview must not enable release or suggestion controls.');
+  const relay = !room && env.PLATFORM_CMS_ENABLED === 'true' && settings.MR_CMS_PUBLIC_HOME_RELAY === 'true'
     ? createPublicHomeRelay(backend, env.PLATFORM_CMS_CATALOGUE_VERSION, dependencies.fetcher) : undefined;
   const verifyPublication = relay && settings.MR_CMS_BROWSER_PUBLISH === 'true' ? publishedHomeVisible : undefined;
-  const handleCms = withPlatformCms(missing,
-    { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
+  const handleCms = room
+    ? withRoomTextCms(missing, { ...dependencies, authy, backendOrigin: backend })
+    : withPlatformCms(missing,
+      { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (pathname === publicHomeProjectionPath) {
@@ -66,8 +81,8 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       return relay();
     }
     if (env.PLATFORM_CMS_ENABLED === 'true' && !search && ['GET', 'HEAD'].includes(request.method) &&
-        ['/', '/backoffice/cms/live/'].includes(pathname))
-      return new Response(null, { status: 303, headers: { ...privateHeaders, location: pilotPage } });
+        (room ? ['/'] : ['/', '/backoffice/cms/live/']).includes(pathname))
+      return new Response(null, { status: 303, headers: { ...privateHeaders, location: editorPage } });
     if (pathname.startsWith(assetBase) && !search) {
       if (env.PLATFORM_CMS_ENABLED !== 'true' || !['GET', 'HEAD'].includes(request.method)) return missing();
       const name = pathname.slice(assetBase.length);
@@ -83,13 +98,13 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     try {
       if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
         result = Response.json({ status: 'ok', component: 'platform-cms-browser' }, { headers: privateHeaders });
-      } else if (req.headers.host !== origin.host || !req.url?.startsWith('/') ||
+      } else if (req.headers.host !== siteOrigin.host || !req.url?.startsWith('/') ||
         req.url.startsWith('//') || req.url.includes('\\')) {
         result = missing();
       } else {
-        const url = new URL(req.url, origin);
+        const url = new URL(req.url, siteOrigin);
         // Keep both the incoming canonical host and exact path. Never trust a forwarded host.
-        if (url.origin !== origin.origin || url.pathname !== req.url.split('?', 1)[0]) result = missing();
+        if (url.origin !== siteOrigin.origin || url.pathname !== req.url.split('?', 1)[0]) result = missing();
         else {
           const controller = new AbortController();
           res.on('close', () => controller.abort());
