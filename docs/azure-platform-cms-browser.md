@@ -3,7 +3,7 @@
 Reuses the existing Astro editor, Authy PKCE session and Platform API
 adapter without running the commercial Worker or moving the public website.
 The container serves only the editor, its own build assets, its Authy
-callback and its three browser API operations; it does not serve the
+callback and its scoped browser API operations; it does not serve the
 legacy /live/ preview, a public homepage, a publish operation, or API
 traffic for other products. It is disabled without the existing
 PLATFORM_CMS_ENABLED and scoped binding configuration.
@@ -75,3 +75,25 @@ change access settings or publish editorial content. Leave the existing pinned
 proxy digest in place. To pause future automatic publishing, disable the opt-in
 variable; inspect and cancel any in-progress automatic run separately. Deploying
 the verified editor digest still uses the approved CMS host rollout.
+
+## Optional copy suggestions in the private preview
+
+With the modular 21-field catalogue active, the owner can select a language and
+section, describe an edit, and see suggested text immediately in the private
+preview. This changes neither the stored draft nor the public website.
+Saving still uses the existing version-checked draft operation. The browser
+and MCP work on the same Platform CMS document; this browser feature is not
+a second draft store and does not send an Authy token to the model.
+
+Off by default. Review the provider, data handling and cost before enabling
+`MR_CMS_SUGGEST_ENABLED=true` on the Azure browser origin with the reviewed
+`MR_CMS_CEREBRAS_MODEL` and a Key Vault-backed `MR_CMS_CEREBRAS_KEY`.
+The feature sends the instruction and only the selected locale/section's
+editable text to Cerebras, never other sections, published metadata, Authy
+IDs, cookies, or storage credentials. It asks for bounded structured output
+and validates the returned slot IDs and plain text before offering a preview.
+It has no publish operation and does not log prompts or answers.
+
+An open, visible preview refreshes the draft in the background. A confirmed
+MCP edit appears in that same view on the next check; the browser never
+replaces unsaved local edits with another client's draft.

@@ -31,3 +31,15 @@ installation together in the release evidence. Only that release-side writer
 may install the verified catalogue; the browser is not a catalogue writer.
 Do not use the generated defaults to overwrite v1 live content. The first
 pilot saves and previews a separate draft, not a public revision.
+
+
+## Azure homepage catalogue
+
+`node tools/platform-azure-home-catalogue.mjs` exports the new 21-field layout,
+with stable IDs and safe plain-text defaults for both locales. It is an
+alternative catalogue, not a bulk import from the old page. Keep existing
+private revisions and do not run the initial installer against an installation
+with a different active catalogue. Activation requires a reviewed catalogue
+transition that preserves the earlier revision history, plus matching catalogue
+pins for the private browser and the website release. See
+[Azure homepage modules](./azure-public-origin.md#homepage-modules-and-editorial-handoff).

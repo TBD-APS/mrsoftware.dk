@@ -6,6 +6,7 @@ import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { pilotPage, platformCmsBindings, withPlatformCms } from '../cms/platform-cms.mjs';
+import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
 
 // Keep the Azure editor separate from the incumbent Backoffice Worker.
@@ -53,7 +54,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     },
   };
   const handleCms = withPlatformCms(missing,
-    { ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
+    { suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: origin.origin, backendOrigin: backend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (env.PLATFORM_CMS_ENABLED === 'true' && !search && ['GET', 'HEAD'].includes(request.method) &&

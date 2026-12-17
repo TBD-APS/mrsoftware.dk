@@ -1,4 +1,5 @@
 import { inlineField } from './inline-field.mjs';
+import { homepageFields, homepageModuleTitles } from '../../../cms/azure-homepage-fields.mjs';
 
 const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
@@ -10,7 +11,8 @@ let active, currentRecord, activeInputs = [], pending;
 const visual = byId('cms-visual'), visualToggle = byId('cms-visual-toggle');
 const visualLang = byId('cms-visual-lang'), visualField = byId('cms-visual-field');
 const hero = byId('cms-visual-hero');
-const heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
+const legacyVisual = [...hero.children];
+let heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
 let selected;
 
 function closeVisualField() {
@@ -30,8 +32,9 @@ function renderVisual() {
   }
 }
 
-for (const control of heroButtons) control.addEventListener('click', () => {
-  if (visual.hidden || !active) return;
+hero.addEventListener('click', event => {
+  const control = event.target.closest('button[data-hero-field]');
+  if (!control || visual.hidden || !active) return;
   const row = activeInputs.find(item => item.locale === visualLang.value && item.id === control.dataset.heroField);
   if (!row) return;
   closeVisualField();
@@ -40,6 +43,30 @@ for (const control of heroButtons) control.addEventListener('click', () => {
   renderVisual();
   row.input.focus();
 });
+
+function buildModularVisual(enabled) {
+  byId('cms-visual-title').textContent = enabled ? 'Forsidens sektioner' : 'Forsidens top';
+  hero.replaceChildren();
+  if (!enabled) hero.append(...legacyVisual);
+  else for (const [module, title] of Object.entries(homepageModuleTitles)) {
+    const section = document.createElement('section');
+    section.className = 'cms-home-module';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    section.append(heading);
+    for (const spec of homepageFields.filter(field => field.module === module)) {
+      const row = document.createElement('p');
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.dataset.heroField = spec.id;
+      if (spec.key === 'cta') control.className = 'editorial-cta';
+      row.append(control);
+      section.append(row);
+    }
+    hero.append(section);
+  }
+  heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
+}
 visualLang.addEventListener('change', () => { closeVisualField(); renderVisual(); });
 visualToggle.addEventListener('click', () => {
   if (!active) return;
@@ -50,6 +77,59 @@ visualToggle.addEventListener('click', () => {
   visualToggle.setAttribute('aria-expanded', String(opening));
   visualToggle.textContent = opening ? 'Vis alle felter' : 'Redigér i preview';
   if (opening) renderVisual();
+});
+
+const suggestionPanel = byId('cms-suggestion');
+const suggestionModule = byId('cms-suggestion-module');
+const suggestionText = byId('cms-suggestion-description');
+const suggestionButton = byId('cms-suggestion-run');
+const suggestionStatus = byId('cms-suggestion-status');
+for (const [module, label] of Object.entries(homepageModuleTitles)) {
+  const option = document.createElement('option');
+  option.value = module;
+  option.textContent = label;
+  suggestionModule.append(option);
+}
+suggestionButton.addEventListener('click', async () => {
+  if (!active || suggestionPanel.hidden || suggestionButton.disabled) return;
+  const description = suggestionText.value.trim();
+  if (!description) {
+    suggestionStatus.textContent = 'Beskriv først, hvad der skal ændres.';
+    suggestionText.focus();
+    return;
+  }
+  const context = active;
+  const expectedVersion = currentRecord.version;
+  const locale = visualLang.value;
+  const module = suggestionModule.value;
+  const scope = (row) => row.locale === locale && homepageFields.some(field => field.id === row.id && field.module === module);
+  const candidates = activeInputs.filter(scope);
+  if (candidates.some(({input}) => input.value !== input.dataset.savedValue)) {
+    suggestionStatus.textContent = 'Gem eller fortryd først dine ændringer i sektionen.';
+    return;
+  }
+  const baseline = new Map(candidates.map(({input, id}) => [id, input.value]));
+  suggestionButton.disabled = true;
+  suggestionStatus.textContent = 'Laver forslag…';
+  try {
+    const result = await request('suggest', {context, expectedVersion, locale, module, description});
+    if (active !== context || currentRecord.version !== expectedVersion || result.version !== expectedVersion ||
+        result.locale !== locale || visual.hidden || visualLang.value !== locale || suggestionModule.value !== module ||
+        candidates.some(({id, input}) => input.value !== baseline.get(id))) {
+      suggestionStatus.textContent = 'Preview er ændret. Bed om et nyt forslag.';
+      return;
+    }
+    const applied = result.changes.map(change => ({change, row: candidates.find(item => item.id === change.id)}));
+    if (applied.some(({row}) => !row)) throw new Error('invalid_suggestion');
+    for (const {row, change} of applied) {
+      row.input.value = change.text;
+      row.input.dispatchEvent(new Event('input', {bubbles: true}));
+    }
+    suggestionStatus.textContent = applied.length ? 'Forslaget vises i preview. Det er ikke gemt.' : 'Der kom ingen ændringer til sektionen.';
+  } catch (issue) {
+    if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
+    suggestionStatus.textContent = 'Kunne ikke lave et forslag. Intet er ændret.';
+  } finally { suggestionButton.disabled = false; }
 });
 
 async function request(operation, input) {
@@ -87,7 +167,8 @@ function notify(error) {
 }
 
 function localeFields(record, locale) {
-  return record.draft?.content?.[locale]?.fields ?? {};
+  const content = record.draft?.content;
+  return content?.catalogueVersion === record.catalogueVersion ? (content?.[locale]?.fields ?? {}) : {};
 }
 
 function showForm(info) {
@@ -99,6 +180,10 @@ function showForm(info) {
   closeVisualField();
   fields.replaceChildren();
   activeInputs = [];
+  const modular = specs.length === homepageFields.length && homepageFields.every(field =>
+    specs.some(spec => spec.id === field.id && spec.maxLength === field.maxLength));
+  buildModularVisual(modular);
+  suggestionPanel.hidden = !modular || !info.canSuggest;
   if (!info.canEdit || !specs.length) {
     status.textContent = info.canEdit ? 'Der er endnu ingen tekstfelter i denne version.' : 'Du har kun læseadgang til denne installation.';
     return;
@@ -173,10 +258,40 @@ form.addEventListener('submit', async event => {
     }
     pending = null;
     preview.hidden = false;
+    suggestionStatus.textContent = '';
     status.textContent = 'Kladden er gemt. Intet er udgivet.';
   } catch (issue) { notify(issue); }
   finally { if (active) button.disabled = false; }
 });
 
+// Keep the private preview in sync with a confirmed MCP draft. Never replace local unsaved edits.
+let refreshingPreview = false;
+function cleanPreview() {
+  return active && !visual.hidden && !document.hidden && !button.disabled && !suggestionButton.disabled &&
+    !pending && !activeInputs.some(({input}) => input.value !== input.dataset.savedValue);
+}
+async function refreshPreview() {
+  if (!cleanPreview() || refreshingPreview) return;
+  const before = currentRecord.version;
+  const context = active;
+  refreshingPreview = true;
+  try {
+    const next = await request('open', {});
+    if (active !== context || !cleanPreview() || currentRecord.version !== before) return;
+    if (next.context.catalogueVersion !== context.catalogueVersion ||
+        next.context.organizationId !== context.organizationId ||
+        next.context.applicationId !== context.applicationId ||
+        next.context.installationId !== context.installationId) throw new Error('stale_catalogue');
+    if (!next.canEdit) throw new Error('forbidden');
+    if (next.record.version !== before) {
+      showForm(next);
+      status.textContent = 'Preview viser den nyeste gemte kladde. Intet er udgivet.';
+    }
+  } catch (issue) {
+    if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
+  } finally { refreshingPreview = false; }
+}
+window.setInterval(refreshPreview, 6000);
+document.addEventListener('visibilitychange', refreshPreview);
 status.textContent = 'Henter webstedets felter…';
 request('open', {}).then(showForm).catch(notify);

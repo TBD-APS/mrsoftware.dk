@@ -27,8 +27,9 @@ const minimumAssets = [
   'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
 ];
 
-export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate' } = {}) {
+export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public bundle profile.');
+  if (homepageSnapshot !== undefined && profile !== 'minimum') throw new Error('Homepage content requires the minimum profile.');
   const root = resolve(source);
   const target = resolve(output);
   if (target === root || target.startsWith(root + sep)) throw new Error('Package outside the source checkout.');
@@ -53,7 +54,7 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of await renderAzureMinimumPages(root)) {
+      for (const [relative, html] of await renderAzureMinimumPages(root, homepageSnapshot)) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
         await writeFile(to, html, { flag: 'wx' });

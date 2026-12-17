@@ -33,6 +33,16 @@ import '../../../../styles/editorial.css';
             <select id="cms-visual-lang"><option value="da">Dansk</option><option value="en">English</option></select>
           </div>
           <p>Vælg en tekst for at redigere den. Knappernes links ændres ikke.</p>
+          <fieldset id="cms-suggestion" hidden>
+            <legend>Beskriv en ændring</legend>
+            <p>Kun dit ønske og teksten i den valgte sektion sendes til tekstassistenten. Skriv ikke personoplysninger. Forslaget gemmes først, når du selv vælger at gemme kladden.</p>
+            <label for="cms-suggestion-module">Sektion</label>
+            <select id="cms-suggestion-module"></select>
+            <label for="cms-suggestion-description">Hvad skal ændres?</label>
+            <textarea id="cms-suggestion-description" maxlength="1200" rows="3" placeholder="Gør introen kortere og mere konkret"></textarea>
+            <button id="cms-suggestion-run" type="button" class="button secondary">Vis forslag i preview</button>
+            <p id="cms-suggestion-status" role="status"></p>
+          </fieldset>
           <div class="editorial-hero">
             <div id="cms-visual-hero">
               <h3><button type="button" data-hero-field="cms_jdkypb8x"></button> <em><button type="button" data-hero-field="cms_rynpf8hf"></button></em></h3>
@@ -63,6 +73,7 @@ import '../../../../styles/editorial.css';
   #cms-draft > button[hidden], #cms-visual[hidden], #cms-fields[hidden] { display: none; }
   #cms-visual .editorial-toolbar { justify-content: flex-start; }
   #cms-visual-lang { width: auto; }
+  #cms-suggestion:not([hidden]) { display: grid; gap: var(--s2); margin-block: var(--s2); }
   #cms-visual .editorial-hero { grid-template-columns: minmax(0, 1fr); background: var(--paper-raised); border-radius: var(--radius); }
   #cms-visual-hero button { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; cursor: pointer; }
   #cms-visual-hero button:not(.editorial-cta) {
@@ -71,5 +82,6 @@ import '../../../../styles/editorial.css';
   #cms-visual-hero button:is(:hover, :focus-visible, [aria-pressed="true"]) {
     outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius);
   }
+  #cms-visual-hero .cms-home-module + .cms-home-module { border-top: 1px solid currentColor; margin-top: var(--s2); padding-top: var(--s2); }
   #cms-visual-field:not(:empty) { padding-block-start: var(--s2); }
 </style>

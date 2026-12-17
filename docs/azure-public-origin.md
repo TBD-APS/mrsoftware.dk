@@ -41,9 +41,18 @@ stable template slots such as `proof.after` in either language; navigation
 labels reuse section titles rather than creating duplicate content fields.
 Markup, destinations, product IDs and section order stay in the template.
 
-To connect Platformy later, project an explicitly published revision for the
-website into this contract in the build/publish path. In the private CMS, MCP
-can propose draft field changes in that same schema; it must not write or publish
-directly to the public site. Never hand a draft, auth token or raw CMS record to
-the public build. This skeleton does not add a CMS fetcher, preview integration
-or MCP tool, and the Azure origin does not require either service at runtime.
+The shared 21-slot registry in `cms/azure-homepage-fields.mjs` is used by the
+Platform CMS catalogue exporter and the private editor. Export it with
+`node tools/platform-azure-home-catalogue.mjs`. The current legacy catalogue
+and the legacy editor view are unchanged until an approved catalogue transition.
+The six-section private preview is available only when the exact new field
+registry is loaded.
+
+A protected release can run `projectPublishedAzureHome(record, preview,
+expectedCatalogue, expectedRevision)` on authoritative CMS reads bound to the
+website installation. It verifies the current *published* pointer, catalogue,
+document version and both locales, then projects only the approved text. Pass
+that result as `homepageSnapshot` to the minimum Azure packager. It must not
+receive an editor-supplied response or release a draft. The public image never
+receives a CMS credential or raw record. The current build continues using the
+bundled fallback until the protected release has an approved CMS revision.

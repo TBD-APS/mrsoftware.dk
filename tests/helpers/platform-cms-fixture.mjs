@@ -10,19 +10,19 @@ export const settings = { PLATFORM_CMS_ENABLED: 'true', PLATFORM_CMS_AUTHY_CLIEN
   PLATFORM_CMS_ORGANIZATION_ID: target.organizationId, PLATFORM_CMS_INSTALLATION_ID: target.installationId,
   PLATFORM_CMS_CATALOGUE_VERSION: catalogueVersion };
 
-export function platformFixture() {
+export function platformFixture(specs) {
   const calls = [];
   let draft;
   let revision = null;
   let site = target;
   let status = 200;
-  return { calls, switch(target) { site = target; }, status(value) { status = value; }, fetcher: async (url, request) => {
+  return { calls, replaceDraft(content, version) { draft = content; revision = version; }, switch(target) { site = target; }, status(value) { status = value; }, fetcher: async (url, request) => {
     const operation = url.pathname.split('/').at(-1);
     const input = JSON.parse(request.body);
     calls.push({ operation, input, url: url.href, redirect: request.redirect, authorization: request.headers.Authorization });
     if (status !== 200) return Response.json({ error: { code: 'forbidden' } }, { status });
     if (operation === 'sites') return Response.json({ sites: [{ target: site, domains: ['mrsoftware.dk'], catalogueVersion, permissions: ['read', 'edit'] }] });
-    if (operation === 'read') return Response.json({ fields: [{ id: field, kind: 'plain', label: 'Overskrift', maxLength: 100,
+    if (operation === 'read') return Response.json({ fields: specs ?? [{ id: field, kind: 'plain', label: 'Overskrift', maxLength: 100,
       defaults: { da: { text: 'Den offentlige overskrift' }, en: { text: 'Public heading' } } }],
       catalogueVersion, version: revision, publishedRevision: null, draft: draft ? { content: draft } : null });
     if (operation === 'draft') {

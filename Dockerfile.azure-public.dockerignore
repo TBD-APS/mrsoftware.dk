@@ -53,6 +53,8 @@
 !stories/**
 !terms-of-service/
 !terms-of-service/**
+!cms/
+!cms/azure-homepage-fields.mjs
 !tools/
 !tools/package-azure-public.mjs
 !tools/azure-minimum-pages.mjs

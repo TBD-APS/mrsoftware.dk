@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 
 const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
 const origin = 'https://mrsoftware.dk';
@@ -56,14 +57,8 @@ const privacyCopy = {
 };
 
 const productIds = ['tradey', 'producey', 'shippy', 'roady'];
-const homeFields = {
-  hero: ['title', 'intro'],
-  products: ['title', ...productIds],
-  proof: ['kicker', 'title', 'beforeLabel', 'before', 'afterLabel', 'after'],
-  demo: ['title', 'intro', 'cta'],
-  pricing: ['title', 'intro'],
-  contact: ['title', 'intro', 'cta'],
-};
+const homeFields = Map.groupBy(homepageFields, spec => spec.module);
+const homeFieldIds = new Map(homepageFields.map(spec => [spec.module + '.' + spec.key, spec.id]));
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
@@ -80,12 +75,11 @@ export function validateAzureHomepageContent(snapshot) {
   if (snapshot.version !== 1) throw new Error('Unsupported homepage content version');
   exactKeys(snapshot.locales, ['da', 'en'], 'locales');
   for (const [locale, modules] of Object.entries(snapshot.locales)) {
-    exactKeys(modules, Object.keys(homeFields), locale);
-    for (const [module, fields] of Object.entries(homeFields)) {
-      exactKeys(modules[module], fields, locale + '.' + module);
-      for (const field of fields) {
+    exactKeys(modules, [...homeFields.keys()], locale);
+    for (const [module, fields] of homeFields) {
+      exactKeys(modules[module], fields.map(spec => spec.key), locale + '.' + module);
+      for (const {key: field, maxLength: max} of fields) {
         const value = modules[module][field];
-        const max = ['title', 'kicker', 'cta', 'beforeLabel', 'afterLabel'].includes(field) ? 96 : 320;
         if (typeof value !== 'string' || !value.trim() || value.length > max) {
           throw new Error('Invalid homepage text at ' + [locale, module, field].join('.'));
         }
@@ -99,7 +93,7 @@ function renderHome(locale, modules) {
   const local = locale === 'da' ? '/da/' : '/';
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
-    `<${tag}${attrs} data-home-field="${module}.${key}">${field(module, key)}</${tag}>`;
+    `<${tag}${attrs} data-home-field="${module}.${key}" data-cms-id="${homeFieldIds.get(module + '.' + key)}">${field(module, key)}</${tag}>`;
   const section = (module, styles, body, aliases = []) =>
     `<section id="${module}" class="${styles}" data-home-module="${module}" aria-labelledby="home-${module}-title">
       ${aliases.map(id => `<span id="${id}" class="minimum-anchor" aria-hidden="true"></span>`).join('')}
