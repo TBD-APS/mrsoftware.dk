@@ -212,3 +212,62 @@ test('the Azure pilot refuses a different verified Authy subject before loading 
   assert.equal(response.headers['set-cookie'].length, 1);
   assert.match(response.headers['set-cookie'][0], /^__Host-mr-platform-cms-login=;/);
 });
+
+test('Room Azure origin refuses the MR bundle and pins the Room origin and backend independently', async t => {
+  const bundle = await mkdtemp(join(tmpdir(), 'cms-origin-room-'));
+  t.after(() => rm(bundle, { recursive:true, force:true }));
+  await writeFile(join(bundle, 'assets.json'), '[]');
+  await writeFile(join(bundle, 'index.html'), '<h1>MR Software</h1>');
+  const roomBackend = 'https://ca-the-room-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
+  const env = {
+    ...settings,
+    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: fixtureOwner,
+    PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
+    PLATFORM_CMS_CATALOGUE_VERSION: 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63',
+    AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
+    PLATFORM_CMS_PRIVATE_BACKEND: roomBackend,
+    ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(roomBackend).digest('hex'),
+  };
+  await assert.rejects(createAzurePlatformCmsOrigin(bundle, env), /requires its own bundle/);
+  await writeFile(join(bundle, 'index.html'), '<main data-room-cms-bundle="text-v1">Room fixture</main>');
+  await mkdir(join(bundle, '_astro'));
+  await writeFile(join(bundle, '_astro', 'fixture.webp'), 'image fixture');
+  await writeFile(join(bundle, 'assets.json'), '["_astro/fixture.webp"]');
+  for (const change of [{ PLATFORM_CMS_PRIVATE_BACKEND: privateBackend }, { ROOM_CMS_PRIVATE_BACKEND_SHA256: 'a'.repeat(64) }]) {
+    await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, ...change }), /exact private CMS origin/);
+  }
+  await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, MR_CMS_BROWSER_PUBLISH: 'true' }), /must not enable/);
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy,
+    fetcher: () => assert.fail('The page must not fetch drafts before the user requests them.') });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  function send(path, headers = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request({ host:'127.0.0.1', port:server.address().port, path,
+        headers: { Host:'cms.theroom.mrsoftware.dk', ...headers } }, response => {
+        let data = '';
+        response.setEncoding('utf8');
+        response.on('data', chunk => { data += chunk; });
+        response.on('end', () => resolve(new Response(data || null, {
+          status:response.statusCode, headers:response.headers,
+        })));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  const roomCookie = { Cookie: '__Host-room-cms=cms-fixture-token' };
+  const page = await send('/cms/', roomCookie);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Room fixture/);
+  assert.equal(page.headers.get('cache-control'), 'private, no-store');
+  assert.equal((await send('/cms/', { Cookie: cookie })).status, 401);
+  assert.equal((await send('/cms/', { ...roomCookie, Host:'cms.mrsoftware.dk', 'X-Forwarded-Host':'cms.theroom.mrsoftware.dk' })).status, 404);
+  assert.equal((await send('/backoffice/cms/platform/', roomCookie)).status, 404);
+  const image = await send('/cms/assets/_astro/fixture.webp');
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/webp');
+  assert.equal((await send('/cms/assets/_astro/other.webp')).status, 404);
+  assert.equal((await send('/api/website/published-home')).status, 404);
+});

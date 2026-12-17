@@ -31,10 +31,26 @@ export function platformCmsSettings(env) {
   return { clientId, target: { organizationId, applicationId: 'website', installationId }, catalogueVersion };
 }
 
-const scopedSignIn = createAuthySite({
-  name: 'Platform CMS', home: pilotPage, returnPattern: /^\/backoffice\/cms\/platform\/$/,
-  settings: platformCmsSettings, cookies, pathPrefix: authPrefix,
-});
+const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
+  cookies, document: pilotDocument, domain: 'mrsoftware.dk', settings: platformCmsSettings };
+export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
+const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
+const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
+const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
+const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
+const roomBrowser = {
+  name: 'The Room CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
+  cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
+  document: 'page-room-home', domain: 'theroom.mrsoftware.dk',
+  settings(env) {
+    const config = platformCmsSettings(env);
+    if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
+        config.clientId === websiteCmsClient || config.target.organizationId !== roomOrg ||
+        config.catalogueVersion !== roomCatalogue || !uuid(env.ROOM_CMS_OWNER_OBJECT_ID) ||
+        [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
+    return { ...config, owner: env.ROOM_CMS_OWNER_OBJECT_ID, target: { ...config.target, applicationId: 'shoppy' } };
+  },
+};
 
 class CmsProblem extends Error {
   constructor(code, status) { super(code); this.code = code; this.status = status; }
@@ -67,17 +83,45 @@ async function sendOperation(fetcher, backendOrigin, operation, input, token, si
   return payload;
 }
 
-export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
+export function withPlatformCms(next, options = {}) {
+  return withScopedCms(next, websiteBrowser, options);
+}
+
+// Only a separately provisioned Azure origin may opt in. Never call this from
+// the MR Software Worker, its editor origin, or the public Shoppy storefront.
+export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher } = {}) {
+  if (typeof backendOrigin !== 'string' ||
+      !/^https:\/\/ca-the-room-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backendOrigin))
+    throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
+  return withScopedCms(next, roomBrowser, { origin: roomCmsOrigin, backendOrigin, fetcher,
+    authy: {
+      get server() { return authy.server; },
+      active(...args) { return authy.active(...args); },
+      redeem(...args) { return authy.redeem(...args); },
+      verify(...args) { return authy.verify(...args); },
+      async validate(token, settings) {
+        const identity = await authy.validate(token, settings);
+        return settings.owner === identity?.sub ? identity : null;
+      },
+    },
+  });
+}
+
+function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
   origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication } = {}) {
+  const scopedSignIn = createAuthySite({
+    name: browser.name, home: browser.page, returnPattern: browser === roomBrowser ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
+    settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth,
+  });
   return async (request, env, context) => {
     const url = new URL(request.url);
-    const page = [pilotPage, pilotPage.slice(0, -1), pilotPage + 'index.html'].includes(url.pathname);
-    const api = url.pathname.startsWith(apiPrefix);
-    const signIn = url.pathname.startsWith(authPrefix + '/');
+    const page = [browser.page, browser.page.slice(0, -1), browser.page + 'index.html'].includes(url.pathname);
+    const api = url.pathname.startsWith(browser.api);
+    const signIn = url.pathname.startsWith(browser.auth + '/');
     if (!page && !api && !signIn) return next(request, env, context);
     if (url.origin !== origin || env?.BACKOFFICE_HOST !== url.host) return error('unknown_operation', 404);
     if (env.PLATFORM_CMS_ENABLED !== 'true') return error('unknown_operation', 404);
-    const config = platformCmsSettings(env);
+    const config = browser.settings(env);
     if (!config) return error('platform_cms_unavailable', 503);
     if (signIn) return scopedSignIn.handleAuthRoute(request, url, url.pathname, env, authy);
     if ((page && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST'))
@@ -87,12 +131,12 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
       request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'))
       return error('forbidden', 403);
 
-    const token = readCookie(request, cookies.session);
+    const token = readCookie(request, browser.cookies.session);
     try {
       if (!token || !await authy.validate(token, config) || !await authy.active(token, config))
         return page && wantsSignInPage(request, url.pathname) ? scopedSignIn.signInRedirect(url) : error('sign_in_required', 401);
       if (page) {
-        const asset = await env.ASSETS?.fetch(new Request(new URL(pilotPage, origin), { method: request.method }));
+        const asset = await env.ASSETS?.fetch(new Request(new URL(browser.page, origin), { method: request.method }));
         if (!asset?.ok) return error('platform_cms_unavailable', 503);
         const privateHeaders = new Headers(headers);
         privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
@@ -100,7 +144,7 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
-      const operation = url.pathname.slice(apiPrefix.length);
+      const operation = url.pathname.slice(browser.api.length);
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication)) return error('unknown_operation', 404);
       const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
@@ -111,16 +155,16 @@ export function withPlatformCms(next, { authy = defaultAuthy, fetcher = (...args
       const call = (op, input) => sendOperation(fetcher, backendOrigin, op, input, token, request.signal);
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
-      const matching = directory.sites.filter(site => exact(site?.target, config.target) && site?.domains?.includes('mrsoftware.dk'));
+      const matching = directory.sites.filter(site => exact(site?.target, config.target) && site?.domains?.includes(browser.domain));
       if (matching.length !== 1 || !matching[0].permissions?.includes('read')) return error('forbidden', 403);
       const site = matching[0];
       if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
-      const bound = { target: config.target, document: pilotDocument };
+      const bound = { target: config.target, document: browser.document };
       if (operation === 'open') {
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
-          context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: 'mrsoftware.dk',
+          context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: browser.domain,
           canEdit: site.permissions.includes('edit'), canPublish: Boolean(verifyPublication) && site.permissions.includes('publish'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record,
         });
       }

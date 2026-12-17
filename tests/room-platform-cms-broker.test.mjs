@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { withRoomTextCms, roomCmsOrigin } from '../cms/platform-cms.mjs';
+import { authyClientId, fakeAuthy, fixtureOwner, fixtureRevision, otherInstallation, target as oldTarget } from './helpers/platform-cms-fixture.mjs';
+
+const version = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
+const target = { ...oldTarget, applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb' };
+const context = { ...target, catalogueVersion: version };
+const backendOrigin = 'https://ca-the-room-cms-prod.fixture.swedencentral.azurecontainerapps.io';
+const env = { BACKOFFICE_HOST: new URL(roomCmsOrigin).host, PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
+  AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461', ROOM_CMS_OWNER_OBJECT_ID: fixtureOwner,
+  PLATFORM_CMS_AUTHY_CLIENT_ID: authyClientId, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
+  PLATFORM_CMS_INSTALLATION_ID: target.installationId, PLATFORM_CMS_CATALOGUE_VERSION: version };
+const signed = { Cookie: '__Host-room-cms=cms-fixture-token' };
+const field = 'cms_2b3zvb6f';
+function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) {
+  return new Request(requestOrigin + '/api/cms/room/' + operation, {
+    method: 'POST', body: JSON.stringify(body), headers: { Origin: requestOrigin, 'X-Requested-With': 'MRSoftware',
+      'Content-Type': 'application/json', ...headers },
+  });
+}
+function setup(authy = fakeAuthy) {
+  const calls = [];
+  let active = target;
+  let revision = null;
+  let content = null;
+  const handler = withRoomTextCms(() => new Response(null, {status:404}), { authy, backendOrigin, fetcher: async (url, request) => {
+    assert.equal(url.origin, backendOrigin);
+    assert.equal(request.redirect, 'manual');
+    assert.equal(request.headers.Authorization, 'Bearer cms-fixture-token');
+    const operation = url.pathname.split('/').at(-1);
+    const input = JSON.parse(request.body);
+    calls.push({ operation, input });
+    if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: ['theroom.mrsoftware.dk'],
+      catalogueVersion: version, permissions: ['read', 'edit', 'publish'] }] });
+    assert.deepEqual(input.target, target);
+    assert.equal(input.document, 'page-room-home');
+    if (operation === 'read') return Response.json({ catalogueVersion: version, draft: content && { content }, version: revision });
+    if (operation === 'draft') {
+      content = input.content;
+      revision = fixtureRevision;
+      return Response.json({ revision, version: revision, publishedRevision: null });
+    }
+    if (operation === 'preview') return Response.json({ revision, catalogueVersion: version,
+      locales: [{ locale: 'da', proposed: content.da.fields }, { locale: 'en', proposed: content.en.fields }] });
+    assert.fail('Unexpected upstream operation ' + operation);
+  } });
+  return { handler, calls, setActive(value) { active = value; } };
+}
+
+test('Room browser path saves and reopens its own revision, without offering publication', async () => {
+  const { handler, calls } = setup();
+  const first = await handler(post('open', {}), env);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('Cache-Control'), 'private, no-store');
+  const opened = await first.json();
+  assert.deepEqual(opened.context, context);
+  assert.equal(opened.canPublish, false);
+  assert.equal(opened.canSuggest, false);
+  const local = text => ({ fields: { [field]: { kind: 'plain', text } } });
+  const content = { schemaVersion: 'v2', catalogueVersion: version, da: local('Kladde'), en: local('Draft') };
+  const draft = await handler(post('draft', { context, content, expectedVersion: null, idempotencyKey: 'fixture-room-draft' }), env);
+  assert.equal(draft.status, 200);
+  const { revision } = await draft.json();
+  const reopened = await handler(post('open', {}), env);
+  assert.deepEqual((await reopened.json()).record.draft.content, content);
+  const preview = await handler(post('preview', { context, revision }), env);
+  assert.deepEqual((await preview.json()).locales.map(row => row.proposed[field].text), ['Kladde', 'Draft']);
+  for (const operation of ['publish-preview', 'publish-status', 'suggest']) {
+    assert.equal((await handler(post(operation, { context, revision }), env)).status, 404);
+  }
+  assert.deepEqual(calls.map(call => call.operation), ['sites', 'read', 'sites', 'draft', 'sites', 'read', 'sites', 'preview']);
+});
+
+test('rejects website cookies and scopes, wrong owner, callbacks and client reuse before forwarding', async () => {
+  const { handler, calls } = setup();
+  const other = setup({ ...fakeAuthy, validate: async () => ({ sub: otherInstallation }) });
+  assert.equal((await other.handler(post('open', {}), env)).status, 401);
+  assert.equal(other.calls.length, 0);
+  assert.equal((await handler(post('open', {}, { Cookie: '__Host-mr-platform-cms=cms-fixture-token' }), env)).status, 401);
+  assert.equal((await handler(post('open', {}, signed, 'https://cms.mrsoftware.dk'), env)).status, 404);
+  assert.equal((await handler(post('draft', { context: { ...context, installationId: otherInstallation } }), env)).status, 409);
+  for (const update of [{ ROOM_CMS_BROWSER: 'false' }, { PLATFORM_CMS_ORGANIZATION_ID: oldTarget.organizationId },
+    { PLATFORM_CMS_AUTHY_CLIENT_ID: env.AUTHY_CLIENT_ID }, { PLATFORM_CMS_AUTHY_CLIENT_ID: '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be' }]) {
+    assert.equal((await handler(post('open', {}), { ...env, ...update })).status, 503);
+  }
+  assert.equal(calls.length, 0);
+  assert.throws(() => withRoomTextCms(() => {}, { backendOrigin: 'https://api.mrsoftware.dk' }));
+  const login = await handler(new Request(roomCmsOrigin + '/auth/room-cms/sign-in'), env);
+  const url = new URL(login.headers.get('Location'));
+  assert.equal(url.searchParams.get('redirect_uri'), roomCmsOrigin + '/auth/room-cms/callback');
+  assert.match(login.headers.get('Set-Cookie'), /^__Host-room-cms-login=/);
+});
+
+test('refuses sibling installations reported by the backend before fetching a draft', async () => {
+  const { handler, calls, setActive } = setup();
+  setActive({ ...target, installationId: otherInstallation });
+  const response = await handler(post('open', {}), env);
+  assert.equal(response.status, 403);
+  assert.deepEqual(calls.map(call => call.operation), ['sites']);
+});

@@ -119,3 +119,27 @@ Authy owner and installation protections.
 Media is a separate follow-up: Filey can supply versioned, explicitly approved
 images or videos for named CMS slots. Never project Filey credentials or private
 originals. Text preview and publication do not depend on Filey availability.
+
+## The Room private text browser transport
+
+The optional Room scope belongs to a separately provisioned Azure browser origin,
+not the MR Software editor or the public shop. It expects
+`https://cms.theroom.mrsoftware.dk/cms/` and an exact
+`/auth/room-cms/callback` for the Room-only Authy client. This is a proposed
+deployment name, not a live domain. Do not configure a DNS redirect before
+the destination and normally signed-in access have been proved.
+
+In that separate origin only, `ROOM_CMS_BROWSER=true` requires a compiled Room
+editor bundle marked `data-room-cms-bundle="text-v1"`. Use the reviewed
+`ROOM_CMS_OWNER_OBJECT_ID` and the private origin of the dedicated
+`ca-the-room-cms-prod` instance, bound to its verified
+`ROOM_CMS_PRIVATE_BACKEND_SHA256`. The usual Platform bindings must point
+to The Room's approved installation, new CMS client and exact two-field
+catalogue; `AUTHY_CLIENT_ID` is the existing Shoppy audience used only
+to prevent its accidental reuse. The Room uses its own host cookies and
+callback. The public relay, publisher and provider suggestions are refused.
+
+This is the transport and isolation layer. It does not ship a Room renderer,
+register Authy, deploy Azure or change the store. Bundle the exact reviewed
+Shoppy renderer, then test normal owner login and save/reopen on phone and
+desktop, cross-installation denial and unchanged public output.
