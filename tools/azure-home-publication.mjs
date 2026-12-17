@@ -4,6 +4,10 @@ import { renderAzureHomepage, validateAzureHomepageContent } from './azure-minim
 export const publicHomeProjectionPath = '/api/website/published-home';
 export const homeRevisionHeader = 'x-mr-home-revision';
 const publicProjectionUrl = 'https://cms.mrsoftware.dk' + publicHomeProjectionPath;
+const sourceAgeHeader = 'x-mr-home-source-age-ms';
+export class PublicHomeUnavailable extends Error {
+  constructor() { super('Public homepage projection unavailable'); }
+}
 const hash = /^[a-f0-9]{64}$/;
 export const homeRevision = value => typeof value === 'string' &&
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000';
@@ -54,22 +58,25 @@ export function projectPlatformPublicHome(value, catalogueVersion) {
   return {revision: value.revision, catalogueVersion, snapshot};
 }
 
-// Bounded, single-flight cache protects the private origin from public request volume.
-// Errors can keep the last published value briefly. An explicit not-published response clears it.
+// Within one instance, revalidate no more than once per TTL. A successful withdrawal
+// clears the snapshot immediately; a failed refresh can only reuse a last published value.
 function cache(load, {ttl = 3000, maxStale = 60_000, now = Date.now} = {}) {
   let entry, asOf = 0, retryAt = 0, flight;
   return async () => {
     if (now() >= retryAt) {
       flight ??= (async () => {
         try {
-          entry = await load();
-          asOf = now();
-        } catch { /* Continue with the last known published value for a bounded time. */ }
-        finally { retryAt = now() + ttl; flight = undefined; }
+          const {value, sourceAge = 0} = await load();
+          entry = value;
+          asOf = now() - sourceAge;
+        } catch {
+          if (entry === null) entry = undefined;
+        } finally { retryAt = now() + ttl; flight = undefined; }
       })();
     }
     await flight;
-    return {entry: now() - asOf <= maxStale ? entry : undefined, stale: now() - asOf > ttl};
+    const age = Math.max(0, now() - asOf);
+    return {entry: age <= maxStale ? entry : undefined, age};
   };
 }
 
@@ -79,36 +86,44 @@ export function createPublicHomeRelay(backendOrigin, catalogueVersion, fetcher =
     const response = await fetcher(new URL('/api/cms/public-home', backendOrigin), {
       redirect: 'error', signal: AbortSignal.timeout(1500), headers: {Accept: 'application/json'},
     });
-    if (response.status === 404) return null;
+    if (response.status === 404) return {value: null};
     if (!response.ok) throw new Error('Public projection unavailable');
-    return projectPlatformPublicHome(await json(response), catalogueVersion);
+    return {value: projectPlatformPublicHome(await json(response), catalogueVersion)};
   }, options);
   return async () => {
-    const {entry, stale} = await load();
-    // Never represent an outage as a definitive withdrawal. Let the website cache its last-good value.
-    if (stale || entry === undefined) return new Response(null, {status: 503});
-    return entry === null ? new Response(null, {status: 404}) : Response.json(entry);
+    const {entry, age} = await load();
+    if (entry === undefined) return new Response(null, {status: 503});
+    // This is a transport to the website, not a crawlable homepage. Propagate the
+    // snapshot age so the website cannot restart the stale window by reading the relay.
+    return entry === null ? new Response(null, {status: 404}) :
+      Response.json(entry, {headers: {[sourceAgeHeader]: String(age)}});
   };
 }
 
 export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => globalThis.fetch(...args), options) {
   if (!hash.test(catalogueVersion ?? '')) throw new Error('Set the exact public homepage catalogue');
+  const now = options?.now ?? Date.now;
   const load = cache(async () => {
+    const began = now();
     const response = await fetcher(publicProjectionUrl, {
       redirect: 'error', signal: AbortSignal.timeout(2000), headers: {Accept: 'application/json'},
     });
-    if (response.status === 404) return null;
+    if (response.status === 404) return {value: null};
     if (!response.ok) throw new Error('Public projection unavailable');
+    // During a rolling update the previous relay may omit age; it only served fresh snapshots.
+    const age = response.headers.get(sourceAgeHeader) ?? '0';
+    if (!/^\d{1,15}$/.test(age)) throw new Error('Invalid public projection age');
     const value = await json(response);
     if (!exact(value, ['revision', 'catalogueVersion', 'snapshot']) || value.catalogueVersion !== catalogueVersion ||
         !homeRevision(value.revision)) throw new Error('Invalid public projection');
     validateAzureHomepageContent(value.snapshot);
     const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, value.snapshot)]));
-    return {revision: value.revision, pages};
+    return {value: {revision: value.revision, pages}, sourceAge: Number(age) + Math.max(0, now() - began)};
   }, options);
   return async locale => {
     const {entry} = await load();
-    return entry ? {revision: entry.revision, html: entry.pages[locale]} : null;
+    if (entry === undefined) throw new PublicHomeUnavailable();
+    return entry === null ? null : {revision: entry.revision, html: entry.pages[locale]};
   };
 }
 

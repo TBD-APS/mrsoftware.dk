@@ -1,4 +1,4 @@
-import { createPublicHomeReader, homeRevisionHeader } from './azure-home-publication.mjs';
+import { createPublicHomeReader, homeRevisionHeader, PublicHomeUnavailable } from './azure-home-publication.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -101,7 +101,14 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       else if (minimum && homepage && (url.pathname === '/' || url.pathname === '/da/')) {
-        const published = await homepage(url.pathname === '/da/' ? 'da' : 'en');
+        let published;
+        try {
+          published = await homepage(url.pathname === '/da/' ? 'da' : 'en');
+        } catch (error) {
+          // A cold or prolonged CMS outage must not take the public homepage offline.
+          // The bundled page gets no revision receipt and cannot satisfy a publish check.
+          if (!(error instanceof PublicHomeUnavailable)) throw error;
+        }
         result = published ? new Response(published.html, {headers: {'Content-Type': mime['.html'], [homeRevisionHeader]: published.revision}}) :
           await asset(new Request(url, {method: req.method}));
       }

@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
+import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
 import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { catalogueVersion, context, fakeAuthy, fixtureOwner, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
@@ -16,7 +17,7 @@ const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBacken
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
 
-async function fixture(t, env = azureSettings, authy = fakeAuthy) {
+async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher) {
   const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const files = {
@@ -34,7 +35,7 @@ async function fixture(t, env = azureSettings, authy = fakeAuthy) {
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: fetcher ?? api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -98,6 +99,23 @@ test('protected responses send one authoritative value for each privacy header',
       assert.equal(result.rawHeaders.filter((header, i) => i % 2 === 0 && header.toLowerCase() === name).length, 1, name);
     }
   }
+});
+
+test('the published-only machine relay is not indexed or cached by public intermediaries', async t => {
+  const seed = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const specs = buildAzureHomeCatalogue(seed).documents['home-page'].fields;
+  const revision = '12345678-4321-4678-8765-123456789012';
+  const fields = Object.fromEntries(['da', 'en'].map(locale => [locale,
+    Object.fromEntries(specs.map(spec => [spec.id, spec.defaults[locale]]))]));
+  const {send} = await fixture(t, {...azureSettings, MR_CMS_PUBLIC_HOME_RELAY: 'true'}, fakeAuthy, async url => {
+    assert.equal(url.href, privateBackend + '/api/cms/public-home');
+    return Response.json({revision, catalogueVersion, fields});
+  });
+  const result = await send('/api/website/published-home');
+  assert.equal(result.status, 200);
+  assert.equal(JSON.parse(result.data).revision, revision);
+  assert.equal(result.headers['cache-control'], 'private, no-store');
+  assert.equal(result.headers['x-robots-tag'], 'noindex, nofollow, noarchive');
 });
 
 test('a prototype-based Authy adapter preserves the callback and its three separate cookies', async t => {

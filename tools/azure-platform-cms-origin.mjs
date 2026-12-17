@@ -101,8 +101,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     } catch {
       result = new Response(null, { status: 503, headers: privateHeaders });
     }
-    // Fetch headers use lowercase names. Apply the origin-wide privacy policy last,
-    // preserving the route's content type and CSP as well as separate Authy cookies.
+    // The CMS host is never the indexed site. Even the credentialless snapshot
+    // is a transport to the public HTML renderer, not a cacheable public page.
+    // Apply this policy last, preserving the route's type, CSP and separate Authy cookies.
     const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
     const cookies = result.headers.getSetCookie();
     delete headers['set-cookie'];
