@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
 const origin = 'https://mrsoftware.dk';
-const legal = ['privacy-policy', 'terms-of-service', 'data-deletion', 'sikkerhed-og-dataprivatliv'];
+const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
 const copy = {
   en: {
     title: 'Software for orders, inventory and delivery', intro: 'Keep purchasing, stock and shipments in view. Start with the one workflow you want to improve.',
@@ -13,7 +13,7 @@ const copy = {
       ['Shippy', 'Keep orders, shipments and tracking updates together.'],
       ['Roady', 'See transport stops and follow delivery progress.'],
     ], price: 'Pricing', offer: 'Price on request. Tell us which workflow you need and we can scope it with you.',
-    contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', terms: 'Terms', deletion: 'Data deletion', security: 'Security &amp; data privacy', skip: 'Skip to content',
+    contact: 'Contact MR Software', alt: 'Dansk', privacy: 'Privacy', security: 'Security &amp; data privacy', skip: 'Skip to content',
     missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
   },
   da: {
@@ -24,7 +24,7 @@ const copy = {
       ['Shippy', 'Saml ordrer, forsendelser og sporingsopdateringer.'],
       ['Roady', 'Se transportstop, og følg leveringen undervejs.'],
     ], price: 'Priser', offer: 'Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen.',
-    contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', terms: 'Vilkår', deletion: 'Sletning af data', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
+    contact: 'Kontakt MR Software', alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
     missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
   },
 };
@@ -129,7 +129,7 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
     <a lang="${locale === 'da' ? 'en' : 'da'}" href="${locale === 'da' ? '/' : '/da/'}${suffix}">${c.alt}</a>
   </header>
   ${content}
-  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a href="${local}privacy-policy/">${c.privacy}</a><a href="${local}terms-of-service/">${c.terms}</a><a href="${local}data-deletion/">${c.deletion}</a></nav></footer>
+  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a href="${local}privacy-policy/">${c.privacy}</a></nav></footer>
 </body>
 </html>
 `;
@@ -161,12 +161,13 @@ export async function renderAzureMinimumPages(root) {
       const source = await readFile(join(root, file), 'utf8');
       const original = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
       if (!original || /<\/?(?:script|iframe|form)\b/i.test(original)) throw new Error('Unsupported legal content: ' + file);
-      // Preserve legal wording, except in the privacy policy; the retired product in the breadcrumb is still the subject of these pages.
-      const main = original
-        .replace(/<a href="\/(?:da\/)?foodtrader\/">foodtrader<\/a>/g, 'foodtrader')
+      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, original) : original
+        // The data deletion page is gone; the privacy policy says how to ask for deletion.
+        .replace(/Read more about\s+<a href="\/data-deletion\/">data deletion<\/a>/, 'Read more in <a href="/privacy-policy/">the privacy policy</a>')
+        .replace(/Læs mere om\s+<a href="\/da\/data-deletion\/">sletning af data<\/a>/, 'Læs mere i <a href="/da/privacy-policy/">privatlivspolitikken</a>')
         // The separate validation artefact is outside the minimum site.
         .replace(/<section>(?:(?!<\/section>)[\s\S])*?<a href="\/(?:da\/)?sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/">[\s\S]*?<\/section>/g, '');
-      pages.set(file, page(locale, slug, [c.privacy, c.terms, c.deletion, c.security][i], slug === 'privacy-policy' ? minimumPrivacy(locale, original) : main));
+      pages.set(file, page(locale, slug, [c.privacy, c.security][i], main));
     }
   }
   return pages;
