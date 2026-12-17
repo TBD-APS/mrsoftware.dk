@@ -39,7 +39,8 @@ for (const [locale, path, labels] of [
         await expect(page.locator('#' + section + ' h2')).toBeInViewport();
       }
       await expect(page.locator('#proof')).toContainText('Workslip');
-      await expect(page.locator('#demo a')).toHaveAttribute('href', /^mailto:[^?]+\?subject=Roady%20demo$/);
+      const subject = locale === 'da' ? 'Roady-demo' : 'Roady%20demo';
+      await expect(page.locator('#demo a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
       await expect(page.locator('script, iframe, form')).toHaveCount(0);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

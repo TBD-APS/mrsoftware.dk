@@ -116,7 +116,7 @@ function renderHome(locale, modules) {
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}<div class="minimum-proof">${proof}</div>`, ['results'])}
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
-      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent('Roady demo'))}`, ['mini-demo'])}
+      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(locale === 'da' ? 'Roady-demo' : 'Roady demo'))}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
     ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${action('contact', 'mailto:' + contact)}`, ['kontakt'])}
   </main>` };
