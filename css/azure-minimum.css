@@ -6,9 +6,13 @@
 .minimum-hero h1 { font-family: "Space Grotesk", var(--sans); font-size: clamp(2.45rem, 7vw, 5.2rem); font-weight: 600; line-height: 1.02; letter-spacing: -.045em; max-width: 15ch; margin-block: 0 var(--s2); }
 .minimum-hero p { max-width: 60ch; }
 .minimum-hero .button { margin-block-start: var(--s2); }
+.minimum-hero .minimum-other { margin-block-start: var(--s3); }
+.minimum-other a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .minimum-products, .minimum-contact { border-top: 1px solid var(--hairline-light); padding-block: var(--s4); }
 .minimum-products ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s2); }
 .minimum-products li { border: 1px solid var(--hairline-light); padding: var(--s2); }
+.minimum-products li { scroll-margin-block-start: 8rem; }
+.minimum-products li:target { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .minimum-products h3 { font-family: var(--serif); }
 .minimum-footer { border-block: 1px solid var(--hairline-light); }
 .minimum-footer nav { display: flex; flex-wrap: wrap; column-gap: var(--s2); }
