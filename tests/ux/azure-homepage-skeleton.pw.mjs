@@ -1,0 +1,53 @@
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
+import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
+
+for (const [locale, path, labels] of [
+  ['en', '/', ['Products', 'Demo', 'Pricing', 'Contact']],
+  ['da', '/da/', ['Produkter', 'Demo', 'Priser', 'Kontakt']],
+]) {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks without scripts`, async ({ page }) => {
+    const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
+    const bundle = join(temp, 'bundle');
+    let server;
+    try {
+      await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+      server = createAzurePublicOrigin(bundle, { profile: 'minimum' });
+      server.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      const origin = 'http://127.0.0.1:' + server.address().port;
+      const external = [];
+      page.on('request', request => {
+        if (new URL(request.url()).origin !== origin) external.push(request.url());
+      });
+      const response = await page.goto(origin + path);
+      expect(response.status()).toBe(200);
+      const nav = page.getByRole('navigation', { name: locale === 'da' ? 'Hovednavigation' : 'Main navigation' });
+      await expect(nav.getByRole('link')).toHaveText(labels);
+      for (const [index, section] of ['products', 'demo', 'pricing', 'contact'].entries()) {
+        await nav.getByRole('link', { name: labels[index], exact: true }).click();
+        expect(new URL(page.url()).hash).toBe('#' + section);
+        await expect(page.locator('#' + section + ' h2')).toBeInViewport();
+      }
+      for (const [fragment, section] of [['solutions', 'products'], ['produkter', 'products'], ['kontakt', 'contact']]) {
+        await page.goto(origin + path + '#' + fragment);
+        await expect(page.locator('#' + section + ' h2')).toBeInViewport();
+      }
+      await expect(page.locator('#proof')).toContainText('Workslip');
+      await expect(page.locator('#demo a')).toHaveAttribute('href', /^mailto:[^?]+\?subject=Roady%20demo$/);
+      await expect(page.locator('script, iframe, form')).toHaveCount(0);
+      expect(external).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(results.violations).toEqual([]);
+    } finally {
+      if (server) await new Promise(resolve => server.close(resolve));
+      await rm(temp, { recursive: true, force: true });
+    }
+  });
+}

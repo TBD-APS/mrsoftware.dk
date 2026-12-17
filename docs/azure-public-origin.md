@@ -24,3 +24,26 @@ The default Docker profile is now `minimum`. It exposes Danish and English landi
 - Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
 - Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
+
+### Homepage modules and editorial handoff
+
+The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
+Workslip case, with no demo), `demo`, `pricing` and `contact`. It keeps
+`#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as bookmark
+targets. The Roady call to action requests a walkthrough by email for now.
+It must not promise a live demo until the direct Roady destination is verified.
+
+The checked-in bilingual copy in `tools/azure-homepage-content.json` is the
+offline content source. `renderAzureMinimumPages(root, snapshot)` can also
+consume the same versioned shape directly; it fails the build on missing locales,
+unknown fields or invalid text. `data-home-module` and `data-home-field` identify
+stable template slots such as `proof.after` in either language; navigation
+labels reuse section titles rather than creating duplicate content fields.
+Markup, destinations, product IDs and section order stay in the template.
+
+To connect Platformy later, project an explicitly published revision for the
+website into this contract in the build/publish path. In the private CMS, MCP
+can propose draft field changes in that same schema; it must not write or publish
+directly to the public site. Never hand a draft, auth token or raw CMS record to
+the public build. This skeleton does not add a CMS fetcher, preview integration
+or MCP tool, and the Azure origin does not require either service at runtime.
