@@ -22,6 +22,8 @@ const formerProducts = new Map([
 ]);
 function formerPageTarget(path) {
   if (/^\/sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/?$/.test(path)) return '/sikkerhed-og-dataprivatliv/';
+  // Both pages were only about the closed foodtrader desk. The policy says how to ask for deletion.
+  if (/^\/(?:terms-of-service|data-deletion)\/?$/.test(path)) return '/privacy-policy/';
   if (!formerPage.test(path)) return null;
   return '/#' + (path.split('/').map(part => formerProducts.get(part)).find(Boolean) ?? 'products');
 }
@@ -37,7 +39,7 @@ const mime = {
 };
 const notFound = () => new Response('Not found', { status: 404 });
 
-const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/terms-of-service/', '/da/terms-of-service/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
+const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 

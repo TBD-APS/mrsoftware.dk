@@ -145,12 +145,12 @@ test('minimum public website has only supported routes, without auth, CMS or the
     const securityRedirect = await get(path + 'security?source=legacy');
     assert.equal(securityRedirect.status, 301);
     assert.equal(securityRedirect.headers.get('location'), 'https://mrsoftware.dk' + path + security + '?source=legacy');
-    for (const slug of ['privacy-policy/', 'terms-of-service/', 'data-deletion/', security]) {
+    for (const slug of ['privacy-policy/', security]) {
       const legal = await get(path + slug);
       assert.equal(legal.status, 200, path + slug);
       const html = await legal.text();
       assert.match(html, /<main id="main">/);
-      if (slug === 'terms-of-service/' || slug === 'data-deletion/') assert.match(html, /· foodtrader ·/);
+      assert.doesNotMatch(html, /foodtrader|href="[^"]*(?:terms-of-service|data-deletion)/, path + slug);
       if (slug === security) assert.match(html, /id="security"/);
       for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
         const response = await get(href);
@@ -180,7 +180,40 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal(canonical.headers['x-robots-tag'], undefined);
   assert.equal(canonical.headers['strict-transport-security'], 'max-age=31536000');
   assert.equal((await raw('/contact/', 'mrsoftware.dk')).headers['x-frame-options'], 'SAMEORIGIN');
-  assert.match(await (await get('/sitemap.xml')).text(), /https:\/\/mrsoftware\.dk\/da\//);
+  const sitemap = await (await get('/sitemap.xml')).text();
+  assert.match(sitemap, /https:\/\/mrsoftware\.dk\/da\//);
+  for (const [, address] of sitemap.matchAll(/<loc>https:\/\/mrsoftware\.dk([^<]+)<\/loc>/g)) {
+    assert.equal((await get(address)).status, 200, address);
+  }
+});
+
+test('the minimum privacy policy describes the minimum site, not the former one', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-privacy-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  for (const [path, expected] of [
+    ['/privacy-policy/', [/The public pages load no scripts and set no cookies/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/De offentlige sider indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+  ]) {
+    const html = await (await fetch(base + path)).text();
+    for (const pattern of expected) assert.match(html, pattern, path);
+    // Tags, website forms, Cloudflare hosting and the closed WhatsApp desk belong to the former website.
+    assert.doesNotMatch(html, /Google|GTM-|Reddit|Cloudflare|foodtrader|WhatsApp|form on the site|formular på websitet/i, path);
+    assert.equal(html.match(/<section id="saley-email">/g)?.length, 1, path);
+    assert.equal(html.match(/<h1>/g)?.length, 1, path);
+  }
+  // The policy promises this for every public page.
+  for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/', '/unknown/']) {
+    const response = await fetch(base + path, { headers: { accept: 'text/html' } });
+    assert.equal(response.headers.get('set-cookie'), null, path);
+    assert.doesNotMatch(await response.text(), /<script|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\//i, path);
+  }
 });
 
 test('every page of the former website leads to a page of the minimum site', async t => {
@@ -213,6 +246,9 @@ test('every page of the former website leads to a page of the minimum site', asy
     if (anchor) assert.match(await landing.text(), new RegExp(' id="' + anchor + '"'), path + ' ' + location);
   }
   for (const [path, location] of [
+    // Terms and data deletion were only about the closed foodtrader desk; the policy says how to ask for deletion.
+    ['/terms-of-service/', '/privacy-policy/'], ['/da/terms-of-service/', '/da/privacy-policy/'],
+    ['/data-deletion?source=meta', '/privacy-policy/?source=meta'], ['/da/data-deletion/', '/da/privacy-policy/'],
     ['/products/shippy/', '/#shippy'], ['/da/products/shippy', '/da/#shippy'], ['/da/products/producey/', '/da/#producey'],
     ['/demo/roady-live/', '/#roady'], ['/da/cases/dansk-auto-logik/', '/da/#roady'],
     ['/stories/the-offer/', '/#tradey'], ['/stories/the-choices/', '/#tradey'], ['/da/stories/the-shipment/', '/da/#shippy'],
