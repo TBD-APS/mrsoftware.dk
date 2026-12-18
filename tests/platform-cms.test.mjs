@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { withPlatformCms, pilotPage } from '../cms/platform-cms.mjs';
+import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
 import { catalogueVersion, context, fakeAuthy, field, otherInstallation, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://backoffice.mrsoftware.dk';
@@ -71,30 +73,44 @@ test('opens and saves a non-home page document', async () => {
   assert.equal(write.input.document, 'contact-page');
 });
 
-test('offers suggestions and publication only on the homepage, which publication is verified against', async () => {
-  const peer = platformFixture(undefined, { canPublish: true });
+test('suggests, publishes and verifies the homepage, and refuses all three for any other page', async () => {
+  // Every document reads the homepage fields, so only the document key separates the two outcomes.
+  const source = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  const peer = platformFixture(buildAzureHomeCatalogue(source).documents['home-page'].fields, { canPublish: true });
+  const suggested = [], verified = [];
   const request = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher: peer.fetcher,
-    verifyPublication: async () => assert.fail('another page must not reach publication'),
-    suggest: async () => assert.fail('another page must not reach the suggester') });
-  const home = await (await request(post('open', {}), env)).json();
-  assert.equal(home.canPublish, true);
-  assert.equal(home.canSuggest, true);
-  const contact = await (await request(post('open', { document: 'contact-page' }), env)).json();
-  assert.equal(contact.document, 'contact-page');
-  assert.equal(contact.canPublish, false);
-  assert.equal(contact.canSuggest, false);
-  const { revision, version } = await (await request(post('draft', { ...draft, document: 'contact-page' }), env)).json();
-  const refused = {
-    'publish-preview': { revision, expectedVersion: version, confirmed: true, idempotencyKey: 'fixture-publish-0001' },
-    'publish-status': { revision },
-    suggest: { expectedVersion: version, locale: 'da', module: 'hero', description: 'Gør introen kortere' },
+    suggest: async input => { suggested.push(input); return { changes: [] }; },
+    verifyPublication: async revision => { verified.push(revision); return true; } });
+  const flow = async page => {
+    const opened = await (await request(post('open', { document: page }), env)).json();
+    const { revision, version } = await (await request(post('draft', { ...draft, document: page }), env)).json();
+    const suggestion = await request(post('suggest', { context, document: page, expectedVersion: version,
+      locale: 'da', module: 'hero', description: 'Gør introen kortere' }), env);
+    const publication = await request(post('publish-preview', { context, document: page, revision, expectedVersion: version,
+      confirmed: true, idempotencyKey: 'fixture-publish-0001' }), env);
+    const confirmation = await request(post('publish-status', { context, document: page, revision }), env);
+    return { opened, revision, statuses: [suggestion.status, publication.status, confirmation.status],
+      live: confirmation.ok ? (await confirmation.json()).live : undefined };
   };
-  for (const [operation, input] of Object.entries(refused)) {
-    const response = await request(post(operation, { context, document: 'contact-page', ...input }), env);
-    assert.equal(response.status, 404, operation);
-  }
-  assert.deepEqual(peer.calls.map(call => call.operation),
-    ['sites', 'read', 'sites', 'read', 'sites', 'draft', 'sites', 'sites', 'sites']);
+
+  const home = await flow('home-page');
+  assert.equal(home.opened.canSuggest, true);
+  assert.equal(home.opened.canPublish, true);
+  assert.deepEqual(home.statuses, [200, 200, 200]);
+  assert.equal(home.live, true);
+  assert.deepEqual(suggested.map(input => [input.locale, input.module]), [['da', 'hero']]);
+  assert.deepEqual(verified, [home.revision]);
+
+  const contact = await flow('contact-page');
+  assert.equal(contact.opened.canSuggest, false);
+  assert.equal(contact.opened.canPublish, false);
+  assert.deepEqual(contact.statuses, [404, 404, 404]);
+  assert.equal(suggested.length, 1);
+  assert.equal(verified.length, 1);
+  assert.deepEqual(peer.calls.filter(call => call.operation !== 'sites').map(call => call.operation + ':' + call.input.document), [
+    'read:home-page', 'draft:home-page', 'read:home-page', 'publish-preview:home-page', 'read:home-page',
+    'read:contact-page', 'draft:contact-page',
+  ]);
 });
 
 test('refuses a stale tab for both a sibling installation and a different organization', async () => {
