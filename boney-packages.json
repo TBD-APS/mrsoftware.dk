@@ -7,33 +7,32 @@
     {
       "ecosystem": "npm",
       "id": "@mr-software/content",
-      "version": "0.1.1",
-      "file": "vendor/boney/mr-software-content-0.1.1.tgz",
-      "integrity": "sha512-YxzzW3nOmuNUzyJoVDl9CmDan5VDYuOJsbOUY0N5eZD08OJw9ijtCe4mHnUJy/Onc2upjE8q1O3jzB4runlDfw==",
+      "version": "0.2.0",
+      "file": "vendor/boney/mr-software-content-0.2.0.tgz",
+      "integrity": "sha512-xMI48+7eq42wARezPF2RpDuogeN8oIven3MHC0x2E4wtlaGavJldcoi0faSyAPKmTFAq7FEMUdVLqK7fipDLvg==",
       "source": {
         "repository": "https://github.com/TBD-APS/boney",
-        "commit": "ad94af7982e8c1e55df0fc1128cc39905c78b3ff",
-        "treeSha256": "306b5e30c08bdf95bb71e70b31a7e939d7abda583ad85d9f946d4a00d7375e31",
+        "commit": "e2687e477b14ad975e841be0b862d88ebc06c4d2",
+        "treeSha256": "b736556ea2f5f71f62f7a901b953c958508a60b3354e2cee00cc35e25665e732",
         "dirty": false,
         "releaseEligible": true
       },
-      "sourceManifestIntegrity": "sha512-MYw8zxmej4i1nX7lGmIkhjaXmqi3bkdRfyH3/yxlEaKio055UN39Yzx0REF3howzQf0lKQ8L5j71Ja3Dzfhbtg=="
+      "sourceManifestIntegrity": "sha512-hm7YsYrjpkxWnw+YsavgqbFyMdAkimkOIDuEJ+33EUms6aV8W5tTPhgRXmY1g9g9bzZNM2r+pSgHIeVkAlPUNA=="
     },
     {
       "ecosystem": "npm",
       "id": "@mr-software/delight",
-      "version": "0.1.0",
-      "file": "vendor/delight/mr-software-delight-0.1.0.tgz",
-      "integrity": "sha512-eGtt8tyc/IYKObplQQNu1XJml+EEDGktRWfwmqmlybMmVnpvqiUHcS3jWiZ1TRth9tgK//pvre0C1Ruc+8t2dQ==",
+      "version": "0.2.0",
+      "file": "vendor/delight/mr-software-delight-0.2.0.tgz",
+      "integrity": "sha512-/clC5Nkzc18szChR1tWuRpvuf89YPCbVf4y+kw8B0XqQE7b38n5BY5l/HVFxt9up6/WPgVLZfeGAndL+bcVWfg==",
       "source": {
         "repository": "https://github.com/TBD-APS/boney",
-        "commit": "e12ffbe0e42c8611b2d821eba53371e45f415ec1",
-        "treeSha256": "6f7728146c60a9693a53ef98f97269addffa95b3dac65f59e655e4edbf6f1719",
+        "commit": "e2687e477b14ad975e841be0b862d88ebc06c4d2",
+        "treeSha256": "b736556ea2f5f71f62f7a901b953c958508a60b3354e2cee00cc35e25665e732",
         "dirty": false,
-        "releaseEligible": false
+        "releaseEligible": true
       },
-      "sourceManifestIntegrity": "sha512-PXy9ZTwOeTfmOf1z1gbZ1Hh2vMF5pzOZ1ztAH2t5ylyiVyXbz+2AaEiXXH1vkAwlMpE3qVw6UFolTHlPbPHt6Q==",
-      "unpublished": true
+      "sourceManifestIntegrity": "sha512-hm7YsYrjpkxWnw+YsavgqbFyMdAkimkOIDuEJ+33EUms6aV8W5tTPhgRXmY1g9g9bzZNM2r+pSgHIeVkAlPUNA=="
     },
     {
       "ecosystem": "npm",

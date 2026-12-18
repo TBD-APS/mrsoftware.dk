@@ -1,3 +1,4 @@
+import { createPublishedReader } from '@mr-software/content/published';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 import { renderAzureHomepage, validateAzureHomepageContent } from './azure-minimum-pages.mjs';
 
@@ -100,30 +101,47 @@ export function createPublicHomeRelay(backendOrigin, catalogueVersion, fetcher =
   };
 }
 
+function publishedTiming(options) {
+  const timing = {};
+  if (typeof options?.now === 'function') timing.now = options.now;
+  if (options?.ttl !== undefined) timing.ttlMs = options.ttl;
+  if (options?.maxStale !== undefined) timing.maxStaleMs = options.maxStale;
+  return timing;
+}
+
+// The public site is the consumer. The shared reader owns the TTL, the single
+// flight and the stale window. This host still checks the homepage snapshot.
 export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => globalThis.fetch(...args), options) {
   if (!hash.test(catalogueVersion ?? '')) throw new Error('Set the exact public homepage catalogue');
-  const now = options?.now ?? Date.now;
-  const load = cache(async () => {
-    const began = now();
-    const response = await fetcher(publicProjectionUrl, {
-      redirect: 'error', signal: AbortSignal.timeout(2000), headers: {Accept: 'application/json'},
-    });
-    if (response.status === 404) return {value: null};
-    if (!response.ok) throw new Error('Public projection unavailable');
-    // During a rolling update the previous relay may omit age; it only served fresh snapshots.
-    const age = response.headers.get(sourceAgeHeader) ?? '0';
-    if (!/^\d{1,15}$/.test(age)) throw new Error('Invalid public projection age');
-    const value = await json(response);
-    if (!exact(value, ['revision', 'catalogueVersion', 'snapshot']) || value.catalogueVersion !== catalogueVersion ||
-        !homeRevision(value.revision)) throw new Error('Invalid public projection');
-    validateAzureHomepageContent(value.snapshot);
-    const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, value.snapshot)]));
-    return {value: {revision: value.revision, pages}, sourceAge: Number(age) + Math.max(0, now() - began)};
-  }, options);
+  const read = createPublishedReader({
+    ...publishedTiming(options),
+    bundled: null,
+    async fetchPublished({signal}) {
+      const response = await fetcher(publicProjectionUrl, {
+        redirect: 'error', signal, headers: {Accept: 'application/json'},
+      });
+      if (response.status === 404) return {status: 404};
+      if (!response.ok) return {status: response.status};
+      // During a rolling update the previous relay may omit age; it only served fresh snapshots.
+      const age = response.headers.get(sourceAgeHeader) ?? '0';
+      if (!/^\d{1,15}$/.test(age)) throw new Error('Invalid public projection age');
+      return {status: response.status, body: await json(response), sourceAgeMs: Number(age)};
+    },
+    validate(body) {
+      if (!exact(body, ['revision', 'catalogueVersion', 'snapshot']) || body.catalogueVersion !== catalogueVersion ||
+          !homeRevision(body.revision)) throw new Error('Invalid public projection');
+      validateAzureHomepageContent(body.snapshot);
+      const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, body.snapshot)]));
+      return {revision: body.revision, pages};
+    },
+  });
   return async locale => {
-    const {entry} = await load();
-    if (entry === undefined) throw new PublicHomeUnavailable();
-    return entry === null ? null : {revision: entry.revision, html: entry.pages[locale]};
+    const result = await read();
+    if (result.source === 'bundled') {
+      if (result.error) throw new PublicHomeUnavailable();
+      return null;
+    }
+    return {revision: result.revision, html: result.document.pages[locale]};
   };
 }
 
