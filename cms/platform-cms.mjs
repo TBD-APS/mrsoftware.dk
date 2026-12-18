@@ -17,7 +17,8 @@ const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options'
 const json = (body, status = 200) => Response.json(body, { status, headers });
 const error = (code, status) => json({ error: { code } }, status);
 const defaultAuthy = authyAdapter();
-const pilotDocument = 'home-page';
+export const defaultDocument = 'home-page';
+const pagePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-page$|^home-page$/;
 
 export const platformCmsBindings = Object.freeze(['PLATFORM_CMS_ENABLED', 'PLATFORM_CMS_AUTHY_CLIENT_ID',
   'PLATFORM_CMS_ORGANIZATION_ID', 'PLATFORM_CMS_INSTALLATION_ID', 'PLATFORM_CMS_CATALOGUE_VERSION']);
@@ -32,7 +33,7 @@ export function platformCmsSettings(env) {
 }
 
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
-  cookies, document: pilotDocument, domain: 'mrsoftware.dk', settings: platformCmsSettings };
+  cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings };
 export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
@@ -159,13 +160,18 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       if (matching.length !== 1 || !matching[0].permissions?.includes('read')) return error('forbidden', 403);
       const site = matching[0];
       if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
-      const bound = { target: config.target, document: browser.document };
+      // Only a browser with a page pattern may pick its document; The Room stays bound to its one page.
+      // API calls that carry a query string are refused above, so the document comes from the body.
+      const requested = !browser.documents ? browser.document : (body?.document || browser.document);
+      const document = typeof requested === 'string' && (requested === browser.document || browser.documents?.test(requested)) ? requested : null;
+      if (!document) return error('invalid_request', 400);
+      const bound = { target: config.target, document };
       if (operation === 'open') {
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
           context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: browser.domain,
-          canEdit: site.permissions.includes('edit'), canPublish: Boolean(verifyPublication) && site.permissions.includes('publish'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record,
+          canEdit: site.permissions.includes('edit'), canPublish: Boolean(verifyPublication) && site.permissions.includes('publish'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });
       }
       if (operation === 'publish-preview' || operation === 'publish-status') {

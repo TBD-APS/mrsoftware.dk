@@ -8,9 +8,18 @@ export const editorialEntries = Object.freeze({
 });
 
 // The pages the backoffice CMS page shows, each with the CMS entries it edits.
+// The homepage keeps its structured hero/case entries; other pages are plain field pages.
 export const cmsSnapshotPages = Object.freeze([
   { id: 'home', title: 'Homepage', entry: homePageEntry, paths: editorialPages[homePageEntry].paths, entries: [homePageEntry, 'home-hero', 'workslip-case'] },
 ]);
+
+// All editable public pages (used by the Platform CMS page picker / change-brief page names).
+export const platformCmsPages = Object.freeze(Object.entries(editorialPages).map(([entry, page]) => ({
+  id: entry,
+  title: page.title,
+  entry,
+  paths: page.paths,
+})));
 
 // Texts, links and media of the structured homepage entries, and where they show.
 // The selectors match applyEditorialHome in editorial-home.mjs.

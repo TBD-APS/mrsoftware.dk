@@ -72,6 +72,16 @@ test('Room browser path saves and reopens its own revision, without offering pub
   assert.deepEqual(calls.map(call => call.operation), ['sites', 'read', 'sites', 'draft', 'sites', 'read', 'sites', 'preview']);
 });
 
+test('keeps The Room on its own page when the shared editor asks for another document', async () => {
+  const { handler, calls } = setup();
+  for (const document of ['home-page', 'about-page', 'page-room-home']) {
+    const opened = await handler(post('open', { document }), env);
+    assert.equal(opened.status, 200);
+    assert.equal((await opened.json()).document, 'page-room-home');
+  }
+  assert.deepEqual(calls.map(call => call.operation), ['sites', 'read', 'sites', 'read', 'sites', 'read']);
+});
+
 test('rejects website cookies and scopes, wrong owner, callbacks and client reuse before forwarding', async () => {
   const { handler, calls } = setup();
   const other = setup({ ...fakeAuthy, validate: async () => ({ sub: otherInstallation }) });

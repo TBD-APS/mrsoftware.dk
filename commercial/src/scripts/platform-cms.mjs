@@ -5,8 +5,44 @@ const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
 const status = byId('cms-status'), failure = byId('cms-error'), contextLabel = byId('cms-site');
 const preview = byId('cms-preview'), previewValues = byId('cms-preview-value');
+const pagePicker = byId('cms-page');
 const languages = { da: 'Dansk', en: 'English' };
+const pages = [
+  ['home-page', 'Forside'],
+  ['contact-page', 'Kontakt'],
+  ['pricing-page', 'Priser'],
+  ['integrations-page', 'Integrationer'],
+  ['stories-page', 'Kundehistorier'],
+  ['story-job-page', 'Historie: Jobbet'],
+  ['story-shipment-page', 'Historie: Forsendelsen'],
+  ['story-offer-page', 'Historie: Tilbuddet'],
+  ['story-choices-page', 'Historie: Valgene'],
+  ['product-shippy-page', 'Produkt: Shippy'],
+  ['product-roady-page', 'Produkt: Roady'],
+  ['product-tradey-page', 'Produkt: Tradey'],
+  ['product-producey-page', 'Produkt: Producey'],
+  ['demo-page', 'Demo'],
+  ['demo-shippy-page', 'Demo: Shippy'],
+  ['demo-roady-page', 'Demo: Roady'],
+  ['demo-tradey-page', 'Demo: Tradey'],
+  ['demo-operations-page', 'Demo: Drift'],
+  ['demo-mobility-page', 'Demo: Mobilitet'],
+  ['demo-roady-live-page', 'Demo: Roady live'],
+  ['research-page', 'Research'],
+  ['roadmap-page', 'Roadmap'],
+  ['roadmap-report-page', 'Roadmap-rapport'],
+  ['status-page', 'Status'],
+  ['privacy-page', 'Privatlivspolitik'],
+  ['terms-page', 'Vilkår'],
+  ['data-deletion-page', 'Datasletning'],
+  ['security-page', 'Sikkerhed og dataprivatliv'],
+  ['security-validation-page', 'Sådan validerer vi os selv'],
+  ['case-dansk-auto-logik-page', 'Case: Dansk Auto Logik'],
+  ['foodtrader-page', 'Foodtrader'],
+];
 let active, currentRecord, activeInputs = [], pending, reviewed, publication, publishedSignature;
+let documentKey = new URL(location.href).searchParams.get('document') || 'home-page';
+let openSerial = 0;
 const publishPanel = byId('cms-publish-controls'), publishButton = byId('cms-publish'), publishStatus = byId('cms-publish-status');
 
 const visual = byId('cms-visual'), visualToggle = byId('cms-visual-toggle');
@@ -100,6 +136,7 @@ suggestionButton.addEventListener('click', async () => {
     return;
   }
   const context = active;
+  const name = documentKey;
   const expectedVersion = currentRecord.version;
   const locale = visualLang.value;
   const module = suggestionModule.value;
@@ -113,8 +150,8 @@ suggestionButton.addEventListener('click', async () => {
   suggestionButton.disabled = true;
   suggestionStatus.textContent = 'Laver forslag…';
   try {
-    const result = await request('suggest', {context, expectedVersion, locale, module, description});
-    if (active !== context || currentRecord.version !== expectedVersion || result.version !== expectedVersion ||
+    const result = await request('suggest', { context, document: name, expectedVersion, locale, module, description });
+    if (active !== context || name !== documentKey || currentRecord.version !== expectedVersion || result.version !== expectedVersion ||
         result.locale !== locale || visual.hidden || visualLang.value !== locale || suggestionModule.value !== module ||
         candidates.some(({id, input}) => input.value !== baseline.get(id))) {
       suggestionStatus.textContent = 'Preview er ændret. Bed om et nyt forslag.';
@@ -142,6 +179,13 @@ async function request(operation, input) {
   const result = await response.json();
   if (!response.ok) throw new Error(result?.error?.code || 'platform_unavailable');
   return result;
+}
+
+function setDocument(next) {
+  documentKey = next;
+  const url = new URL(location.href);
+  url.searchParams.set('document', next);
+  history.replaceState(null, '', url);
 }
 
 function notify(error) {
@@ -177,9 +221,14 @@ function localeFields(record, locale) {
 function showForm(info) {
   active = info.context;
   currentRecord = info.record;
-  contextLabel.textContent = info.domain + ' · Installation ' + active.installationId + ' · Feltversion ' + active.catalogueVersion.slice(0, 12);
+  if (info.document) {
+    setDocument(info.document);
+    if ([...pagePicker.options].some(option => option.value === info.document)) pagePicker.value = info.document;
+  }
+  const pageName = pages.find(([id]) => id === documentKey)?.[1] || documentKey;
+  contextLabel.textContent = info.domain + ' · ' + pageName + ' · Installation ' + active.installationId + ' · Feltversion ' + active.catalogueVersion.slice(0, 12);
   contextLabel.hidden = false;
-  const specs = currentRecord.fields.filter(field => field.kind === 'plain' && /^cms_[2-9a-hjkmnp-tv-z]{8}$/.test(field.id));
+  const specs = (currentRecord.fields || []).filter(field => field.kind === 'plain' && /^cms_[2-9a-hjkmnp-tv-z]{8}$/.test(field.id));
   closeVisualField();
   fields.replaceChildren();
   activeInputs = [];
@@ -189,7 +238,10 @@ function showForm(info) {
   suggestionPanel.hidden = !modular || !info.canSuggest;
   publishPanel.hidden = !modular || !info.canPublish;
   if (!info.canEdit || !specs.length) {
-    status.textContent = info.canEdit ? 'Der er endnu ingen tekstfelter i denne version.' : 'Du har kun læseadgang til denne installation.';
+    status.textContent = info.canEdit ? 'Der er endnu ingen tekstfelter for denne side i denne version.' : 'Du har kun læseadgang til denne installation.';
+    form.hidden = true;
+    preview.hidden = true;
+    visualToggle.hidden = true;
     return;
   }
   for (const [locale, language] of Object.entries(languages)) {
@@ -237,14 +289,16 @@ async function saveAndPreview(content) {
   const signature = JSON.stringify(content);
   if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
   pending.result ??= await request('draft', {
-    context: active, content, expectedVersion: currentRecord.version, idempotencyKey: pending.id,
+    context: active, document: documentKey, content, expectedVersion: currentRecord.version, idempotencyKey: pending.id,
   });
   const mutation = pending.result;
   currentRecord = { ...currentRecord, version: mutation.version, draft: { content } };
+  // The draft is stored, so its text is the saved point even if the preview below fails.
+  // Text typed while it saved stays unsaved.
   for (const { locale, id, input } of activeInputs) {
     input.dispatchEvent(new CustomEvent('inline:saved', { detail: content[locale].fields[id].text }));
   }
-  const result = await request('preview', { context: active, revision: mutation.revision });
+  const result = await request('preview', { context: active, document: documentKey, revision: mutation.revision });
   previewValues.replaceChildren();
   for (const diff of result.locales ?? []) {
     if (!Object.hasOwn(languages, diff.locale)) continue;
@@ -301,13 +355,14 @@ publishButton.addEventListener('click', async () => {
   }
   if (!window.confirm('Udgiv den viste forside offentligt på dansk og engelsk?')) return;
   const context = active;
+  const name = documentKey;
   busy(true);
   failure.hidden = true;
   publishStatus.textContent = 'Udgiver den viste version…';
   try {
     const exact = reviewed?.signature === signature && reviewed.version === currentRecord.version
       ? reviewed : await saveAndPreview(content);
-    if (active !== context || JSON.stringify(snapshotDraft()) !== signature ||
+    if (active !== context || name !== documentKey || JSON.stringify(snapshotDraft()) !== signature ||
         exact.catalogueVersion !== context.catalogueVersion || exact.version !== currentRecord.version || !exact.exactCopy) {
       publishStatus.textContent = 'Kladden ændrede sig. Tjek preview og prøv igen. Intet er udgivet.';
       return;
@@ -316,14 +371,14 @@ publishButton.addEventListener('click', async () => {
       publication = {revision: exact.revision, version: exact.version, key: crypto.randomUUID()};
     }
     const result = await request('publish-preview', {
-      context, revision: exact.revision, expectedVersion: exact.version, idempotencyKey: publication.key, confirmed: true,
+      context, document: name, revision: exact.revision, expectedVersion: exact.version, idempotencyKey: publication.key, confirmed: true,
     });
     currentRecord = {...currentRecord, version: result.version};
     publishedSignature = signature;
     status.textContent = '';
     publishStatus.textContent = 'CMS har udgivet. Tjekker den offentlige forside…';
     for (let attempt = 0; attempt < 6; attempt++) {
-      const confirmation = await request('publish-status', {context, revision: result.revision});
+      const confirmation = await request('publish-status', {context, document: name, revision: result.revision});
       if (confirmation.revision === result.revision && confirmation.live === true) {
         publishStatus.textContent = 'Udgivet og verificeret på mrsoftware.dk på begge sprog.';
         return;
@@ -349,11 +404,13 @@ async function refreshPreview() {
   if (!cleanPreview() || refreshingPreview) return;
   const before = currentRecord.version;
   const context = active;
+  const name = documentKey;
+  const serial = openSerial;
   refreshingPreview = true;
   try {
-    const next = await request('open', {});
-    if (active !== context || !cleanPreview() || currentRecord.version !== before) return;
-    if (next.context.catalogueVersion !== context.catalogueVersion ||
+    const next = await request('open', { document: name });
+    if (serial !== openSerial || name !== documentKey || active !== context || !cleanPreview() || currentRecord.version !== before) return;
+    if ((next.document && next.document !== name) || next.context.catalogueVersion !== context.catalogueVersion ||
         next.context.organizationId !== context.organizationId ||
         next.context.applicationId !== context.applicationId ||
         next.context.installationId !== context.installationId) throw new Error('stale_catalogue');
@@ -369,5 +426,45 @@ async function refreshPreview() {
 }
 window.setInterval(refreshPreview, 6000);
 document.addEventListener('visibilitychange', refreshPreview);
-status.textContent = 'Henter webstedets felter…';
-request('open', {}).then(showForm).catch(notify);
+
+async function openPage(name) {
+  const serial = ++openSerial;
+  failure.hidden = true;
+  preview.hidden = true;
+  form.hidden = true;
+  closeVisualField();
+  visual.hidden = true;
+  fields.hidden = false;
+  visualToggle.setAttribute('aria-expanded', 'false');
+  visualToggle.textContent = 'Redigér i preview';
+  status.textContent = 'Henter sidens felter…';
+  button.disabled = false;
+  pending = null;
+  reviewed = undefined;
+  publication = undefined;
+  publishedSignature = undefined;
+  try {
+    const info = await request('open', { document: name });
+    if (serial !== openSerial) return;
+    showForm(info);
+  } catch (issue) {
+    if (serial !== openSerial) return;
+    notify(issue);
+  }
+}
+
+for (const [id, label] of pages) {
+  const option = document.createElement('option');
+  option.value = id;
+  option.textContent = label;
+  pagePicker.append(option);
+}
+if (!pages.some(([id]) => id === documentKey)) documentKey = 'home-page';
+pagePicker.value = documentKey;
+pagePicker.closest('.cms-page-picker').hidden = false;
+pagePicker.addEventListener('change', () => {
+  setDocument(pagePicker.value);
+  openPage(documentKey);
+});
+
+openPage(documentKey);

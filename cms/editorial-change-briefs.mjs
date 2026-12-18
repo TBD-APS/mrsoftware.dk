@@ -1,5 +1,7 @@
 import { CmsError } from '../vendor/boney/cms-v1/worker.js';
-import { cmsSnapshotPages, sectionTitles } from './editorial-config.mjs';
+import { platformCmsPages, sectionTitles } from './editorial-config.mjs';
+
+const knownPage = id => platformCmsPages.some(item => item.id === id) || id === 'home';
 
 const scope = { product: 'website', tenant: 'mr-software', site: 'private-change-briefs' };
 const document = { scope, entry: 'change-briefs' };
@@ -17,12 +19,13 @@ export async function editorialChangeBriefs(store, { action, input, subject, per
     throw new CmsError('invalid_request');
   }
   const { page } = input;
-  if (!cmsSnapshotPages.some(item => item.id === page)) throw new CmsError('unknown_entry');
+  if (!knownPage(page)) throw new CmsError('unknown_entry');
   if (!write) return { briefs: ((await store.read(document))?.briefs ?? []).filter(brief => brief.page === page) };
 
   const { id, section } = input;
   const description = typeof input.description === 'string' ? input.description.trim() : '';
-  if (typeof id !== 'string' || !uuid.test(id) || section !== null && (typeof section !== 'string' || !Object.hasOwn(sectionTitles[page], section)) ||
+  const titles = sectionTitles[page] ?? {};
+  if (typeof id !== 'string' || !uuid.test(id) || section !== null && (typeof section !== 'string' || !Object.hasOwn(titles, section)) ||
       !description || description.length > 4000 || /[\u0000-\u0008\u000b-\u000c\u000e-\u001f\u007f]/u.test(description)) {
     throw new CmsError('invalid_content');
   }

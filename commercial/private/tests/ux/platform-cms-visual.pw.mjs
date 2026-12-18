@@ -49,7 +49,11 @@ test('the private hero edits both locales on the same draft and keeps non-hero f
   await page.goto(origin + pagePath);
   await page.getByRole('button', { name: 'Redigér i preview' }).click();
   const hero = page.locator('#cms-visual-hero');
-  await hero.getByRole('button', { name: 'Hero heading: Spar tid' }).click();
+  const heading = hero.getByRole('button', { name: 'Hero heading: Spar tid' });
+  await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(heading).toHaveCSS('padding-top', '0px');
+  await expect(heading).toHaveCSS('border-top-width', '0px');
+  await heading.click();
   const edit = page.locator('#cms-visual-field').getByRole('textbox');
   await expect(edit).toBeFocused();
   await edit.fill('Spar <b>mere</b> tid');

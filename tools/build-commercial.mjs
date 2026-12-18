@@ -11,7 +11,7 @@ import { products, productRoutes, publicOrigin } from '../commercial/src/data/sc
 import { writeCommercialAssetPolicy } from './commercial-asset-policy.mjs';
 import { liveStylePrefix, liveTemplatePrefix } from '../cms/editorial-live-preview.mjs';
 import { editorialPages } from '../cms/editorial-pages.mjs';
-import { collectEditorialFields } from './editorial-fields.mjs';
+import { MissingEditorialFields, collectEditorialFields } from './editorial-fields.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const publicDir = path.join(root, 'commercial/public');
@@ -144,22 +144,41 @@ self.addEventListener('fetch', event => {
 `);
   }
 }
+// Read every locale, then write. A marker error or a language mismatch must not leave
+// a page's text files behind without its field catalogue.
+export async function writeEditorialCatalogues(pages, { readHtml, saveFile }) {
+  for (const [entry, page] of Object.entries(pages)) {
+    const directory = liveTemplatePrefix + entry + '/';
+    const fields = {};
+    const texts = [];
+    for (const [locale, route] of Object.entries(page.paths)) {
+      let html = null;
+      try { html = await readHtml(route); } catch { html = null; }
+      if (!html) { fields[locale] = []; continue; }
+      try {
+        fields[locale] = collectEditorialFields(html);
+      } catch (error) {
+        // A page with no CMS markers stays listed, with an empty field list.
+        if (!(error instanceof MissingEditorialFields)) throw error;
+        fields[locale] = [];
+      }
+      texts.push([directory + locale + '.txt', html]);
+    }
+    const ids = locale => (fields[locale] || []).map(field => field.id).sort().join(' ');
+    if (ids('da') !== ids('en')) throw new Error('CMS fields differ between languages for ' + entry);
+    for (const [name, body] of texts) await saveFile(name, body);
+    await saveFile(directory + 'fields.json', JSON.stringify({ ...page, fields }));
+  }
+}
+
 export async function buildCommercial() {
   await verifyWebsitePackages(root);
   await generatePublicAssets();
   await build({ root, configFile: 'astro.commercial.config.mjs' });
-  for (const [entry, page] of Object.entries(editorialPages)) {
-    const directory = liveTemplatePrefix + entry + '/';
-    const fields = {};
-    for (const [locale, route] of Object.entries(page.paths)) {
-      const html = await readFile(path.join(root, route, 'index.html'), 'utf8');
-      fields[locale] = collectEditorialFields(html);
-      await save(diskPath(directory + locale + '.txt'), html);
-    }
-    const ids = locale => fields[locale].map(field => field.id).sort().join(' ');
-    if (ids('da') !== ids('en')) throw new Error('CMS fields differ between languages for ' + entry);
-    await save(diskPath(directory + 'fields.json'), JSON.stringify({ ...page, fields }));
-  }
+  await writeEditorialCatalogues(editorialPages, {
+    readHtml: route => readFile(path.join(root, route, 'index.html'), 'utf8'),
+    saveFile: (name, body) => save(diskPath(name), body),
+  });
   // The frame shares the homepage styles and serves its fonts on the frame's origin.
   const homepageStyle = (await readFile(path.join(root, 'css/site.css'), 'utf8'))
     .replaceAll('/css/brand-tokens.css', './brand-tokens.css')
