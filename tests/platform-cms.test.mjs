@@ -71,6 +71,32 @@ test('opens and saves a non-home page document', async () => {
   assert.equal(write.input.document, 'contact-page');
 });
 
+test('offers suggestions and publication only on the homepage, which publication is verified against', async () => {
+  const peer = platformFixture(undefined, { canPublish: true });
+  const request = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher: peer.fetcher,
+    verifyPublication: async () => assert.fail('another page must not reach publication'),
+    suggest: async () => assert.fail('another page must not reach the suggester') });
+  const home = await (await request(post('open', {}), env)).json();
+  assert.equal(home.canPublish, true);
+  assert.equal(home.canSuggest, true);
+  const contact = await (await request(post('open', { document: 'contact-page' }), env)).json();
+  assert.equal(contact.document, 'contact-page');
+  assert.equal(contact.canPublish, false);
+  assert.equal(contact.canSuggest, false);
+  const { revision, version } = await (await request(post('draft', { ...draft, document: 'contact-page' }), env)).json();
+  const refused = {
+    'publish-preview': { revision, expectedVersion: version, confirmed: true, idempotencyKey: 'fixture-publish-0001' },
+    'publish-status': { revision },
+    suggest: { expectedVersion: version, locale: 'da', module: 'hero', description: 'Gør introen kortere' },
+  };
+  for (const [operation, input] of Object.entries(refused)) {
+    const response = await request(post(operation, { context, document: 'contact-page', ...input }), env);
+    assert.equal(response.status, 404, operation);
+  }
+  assert.deepEqual(peer.calls.map(call => call.operation),
+    ['sites', 'read', 'sites', 'read', 'sites', 'draft', 'sites', 'sites', 'sites']);
+});
+
 test('refuses a stale tab for both a sibling installation and a different organization', async () => {
   const { request, peer } = setup();
   for (const change of [{ PLATFORM_CMS_INSTALLATION_ID: otherInstallation },
