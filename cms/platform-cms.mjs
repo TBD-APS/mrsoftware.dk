@@ -165,13 +165,18 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const requested = !browser.documents ? browser.document : (body?.document || browser.document);
       const document = typeof requested === 'string' && (requested === browser.document || browser.documents?.test(requested)) ? requested : null;
       if (!document) return error('invalid_request', 400);
+      // The suggester writes homepage modules and publication is verified against the public homepage.
+      const homepage = document === browser.document;
+      if (!homepage && ['suggest', 'publish-preview', 'publish-status'].includes(operation)) return error('unknown_operation', 404);
       const bound = { target: config.target, document };
       if (operation === 'open') {
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
           context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: browser.domain,
-          canEdit: site.permissions.includes('edit'), canPublish: Boolean(verifyPublication) && site.permissions.includes('publish'), canSuggest: Boolean(suggest) && site.permissions.includes('edit'), record, document,
+          canEdit: site.permissions.includes('edit'),
+          canPublish: homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
+          canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });
       }
       if (operation === 'publish-preview' || operation === 'publish-status') {
