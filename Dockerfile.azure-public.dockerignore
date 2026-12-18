@@ -5,6 +5,9 @@
 !favicon.ico
 !ping.json
 !package.json
+!vendor/
+!vendor/boney/
+!vendor/boney/mr-software-content-0.2.0.tgz
 !website-entry.mjs
 !security-headers.mjs
 !assets/
