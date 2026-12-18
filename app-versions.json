@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-16T06:52:27Z",
+  "checkedAt": "2026-12-18T06:43:26Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
     },
     "authy": {
       "status": "released",
-      "version": "1.5.2",
-      "publishedAt": "2026-12-15T20:48:36Z"
+      "version": "1.7.0",
+      "publishedAt": "2026-12-17T16:54:53Z"
     },
     "boney": {
       "status": "released",
-      "version": "1.7.0",
-      "publishedAt": "2026-12-14T12:45:32Z"
+      "version": "1.8.0",
+      "publishedAt": "2026-12-17T15:12:31Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -45,20 +45,22 @@
       "status": "unreleased"
     },
     "producey": {
-      "status": "unreleased"
+      "status": "released",
+      "version": "0.1.1",
+      "publishedAt": "2026-12-17T12:57:02Z"
     },
     "roady": {
       "status": "released",
-      "version": "1.7.17",
-      "publishedAt": "2026-12-14T12:37:40Z"
+      "version": "1.8.1",
+      "publishedAt": "2026-12-17T17:55:20Z"
     },
     "saley": {
       "status": "unreleased"
     },
     "shippy": {
       "status": "released",
-      "version": "0.2.0",
-      "publishedAt": "2026-12-07T07:54:02Z"
+      "version": "0.2.3",
+      "publishedAt": "2026-12-17T18:21:15Z"
     },
     "shoppy": {
       "status": "released",
@@ -76,8 +78,8 @@
     },
     "website": {
       "status": "released",
-      "version": "1.42.0",
-      "publishedAt": "2026-12-15T23:34:14Z"
+      "version": "1.43.0",
+      "publishedAt": "2026-12-16T14:40:41Z"
     },
     "workslip": {
       "status": "unreleased"
@@ -88,6 +90,42 @@
   },
   "history": {
     "authy": [
+      {
+        "version": "1.7.0",
+        "publishedAt": "2026-12-17T16:54:53Z",
+        "notes": {
+          "da": [
+            "Adgangen til at se antallet af chats i Supporty afhænger nu af den aktuelle afdeling."
+          ],
+          "en": [
+            "Access to chat counts in Supporty now depends on the current branch."
+          ]
+        }
+      },
+      {
+        "version": "1.6.1",
+        "publishedAt": "2026-12-17T12:48:59Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.6.0",
+        "publishedAt": "2026-12-16T07:29:16Z",
+        "notes": {
+          "da": [
+            "Du kan vælge, hvem der har adgang til en app, direkte på appens side.",
+            "Adgangsvejledningen har fået illustrationer, og emneknapperne er samlet på mobilen.",
+            "Du kan logge ud fra Authys sider."
+          ],
+          "en": [
+            "You can choose who has access to an app directly on its page.",
+            "The access guide now includes illustrations and groups the topic buttons together on mobile.",
+            "You can sign out from Authy pages."
+          ]
+        }
+      },
       {
         "version": "1.5.2",
         "publishedAt": "2026-12-15T20:48:36Z",
@@ -242,6 +280,18 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.8.0",
+        "publishedAt": "2026-12-17T15:12:31Z",
+        "notes": {
+          "da": [
+            "Flere produkter kan nu dele dine indstillinger for notifikationer."
+          ],
+          "en": [
+            "Products can now share your notification preferences."
+          ]
+        }
+      },
       {
         "version": "1.7.0",
         "publishedAt": "2026-12-14T12:45:32Z",
@@ -403,7 +453,51 @@
         }
       }
     ],
+    "producey": [
+      {
+        "version": "0.1.1",
+        "publishedAt": "2026-12-17T12:57:02Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "0.1.0",
+        "publishedAt": "2026-12-17T10:52:53Z",
+        "notes": {
+          "da": [
+            "Du kan registrere modtagne varer og se lagerbeholdningen.",
+            "Det er blevet tydeligere, hvilke oplysninger der er eksempler."
+          ],
+          "en": [
+            "You can record incoming goods and view stock levels.",
+            "It is now clearer which records are examples."
+          ]
+        }
+      }
+    ],
     "roady": [
+      {
+        "version": "1.8.1",
+        "publishedAt": "2026-12-17T17:55:20Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "1.8.0",
+        "publishedAt": "2026-12-17T16:40:33Z",
+        "notes": {
+          "da": [
+            "Disponenter kan nu redigere undtagelser."
+          ],
+          "en": [
+            "Dispatchers can now edit exceptions."
+          ]
+        }
+      },
       {
         "version": "1.7.17",
         "publishedAt": "2026-12-14T12:37:40Z",
@@ -835,6 +929,34 @@
     ],
     "shippy": [
       {
+        "version": "0.2.3",
+        "publishedAt": "2026-12-17T18:21:15Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "0.2.2",
+        "publishedAt": "2026-12-17T16:34:39Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
+        "version": "0.2.1",
+        "publishedAt": "2026-12-16T13:45:44Z",
+        "notes": {
+          "da": [
+            "Transporttidslinjen viser nu, hvornår en PDF-ordre blev oprettet."
+          ],
+          "en": [
+            "The transport timeline now shows when a PDF order was created."
+          ]
+        }
+      },
+      {
         "version": "0.2.0",
         "publishedAt": "2026-12-07T07:54:02Z",
         "notes": {
@@ -896,6 +1018,42 @@
       }
     ],
     "website": [
+      {
+        "version": "1.43.0",
+        "publishedAt": "2026-12-16T14:40:41Z",
+        "notes": {
+          "da": [
+            "Redaktører kan nu redigere forsidens topfelt i CMS’ets private forhåndsvisning."
+          ],
+          "en": [
+            "Editors can now edit the top section of the homepage in the private CMS preview."
+          ]
+        }
+      },
+      {
+        "version": "1.42.2",
+        "publishedAt": "2026-12-16T10:38:24Z",
+        "notes": {
+          "da": [
+            "Kort, knapper og trin i demoer giver nu visuel feedback, når du bruger dem."
+          ],
+          "en": [
+            "Cards, buttons and demo steps now give visual feedback when you interact with them."
+          ]
+        }
+      },
+      {
+        "version": "1.42.1",
+        "publishedAt": "2026-12-16T09:18:30Z",
+        "notes": {
+          "da": [
+            "Redaktører logger nu kun ind i det private CMS med Authy."
+          ],
+          "en": [
+            "Editors now use Authy as the only sign-in option for the private CMS."
+          ]
+        }
+      },
       {
         "version": "1.42.0",
         "publishedAt": "2026-12-15T23:34:14Z",
