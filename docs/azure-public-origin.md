@@ -24,6 +24,7 @@ The default Docker profile is now `minimum`. It exposes Danish and English landi
 - Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
 - Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
+- Application Insights stays off unless `APPLICATIONINSIGHTS_CONNECTION_STRING` is set on the Container App. The sender uses `cloud_RoleName` from `APPLICATIONINSIGHTS_CLOUD_ROLE_NAME`, otherwise the Container App name, otherwise `ca-mrsoftware-public-prod`. It records page requests, 4xx/5xx, warnings, errors and exceptions, and drops health probes, favicon, robots/sitemap and successful static assets. Query strings, cookies, headers and client addresses are not sent.
 
 ### Homepage modules and editorial handoff
 

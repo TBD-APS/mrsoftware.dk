@@ -65,6 +65,7 @@
 !tools/azure-homepage-content.json
 !tools/azure-public-origin.mjs
 !tools/boney-telemetry.mjs
+!tools/app-insights.mjs
 !dashboard/
 !dashboard/handler.mjs
 !dashboard/error-snapshot.mjs
