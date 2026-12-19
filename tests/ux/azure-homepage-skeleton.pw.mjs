@@ -11,7 +11,7 @@ for (const [locale, path, labels] of [
   ['en', '/', ['Products', 'Demo', 'Pricing', 'Contact']],
   ['da', '/da/', ['Produkter', 'Demo', 'Priser', 'Kontakt']],
 ]) {
-  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks without scripts`, async ({ page }) => {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the agent-tools script`, async ({ page }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
     const bundle = join(temp, 'bundle');
     let server;
@@ -41,7 +41,9 @@ for (const [locale, path, labels] of [
       await expect(page.locator('#proof')).toContainText('Workslip');
       const subject = locale === 'da' ? 'Roady-demo' : 'Roady%20demo';
       await expect(page.locator('#demo a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
-      await expect(page.locator('script, iframe, form')).toHaveCount(0);
+      await expect(page.locator('iframe, form')).toHaveCount(0);
+      await expect(page.locator('script')).toHaveCount(1);
+      await expect(page.locator('script')).toHaveAttribute('src', '/js/agent-tools.js');
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();

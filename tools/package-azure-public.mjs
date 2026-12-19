@@ -25,6 +25,8 @@ const publicTypes = new Set([
 const minimumAssets = [
   'assets/fonts', 'assets/images/brand/mr-mark.svg', 'assets/images/brand/favicon.svg',
   'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
+  // The front page's read-only agent tools and the served copy of @mr-software/webmcp they import.
+  'js/agent-tools.js', 'js/webmcp/index.js',
 ];
 
 export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot } = {}) {

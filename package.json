@@ -55,6 +55,7 @@
     "@mr-software/elevenlabs": "file:vendor/boney/mr-software-elevenlabs-0.1.0.tgz",
     "@mr-software/feature-flags": "file:vendor/authy-standard/mr-software-feature-flags-0.3.0.tgz",
     "@mr-software/voice": "file:vendor/boney/mr-software-voice-0.2.0.tgz",
+    "@mr-software/webmcp": "file:vendor/webmcp/mr-software-webmcp-0.1.0.tgz",
     "@mr-software/whitelabel": "file:vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz",
     "astro": "7.4.7",
     "jose": "6.2.13",

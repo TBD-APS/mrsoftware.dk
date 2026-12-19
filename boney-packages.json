@@ -82,6 +82,22 @@
     },
     {
       "ecosystem": "npm",
+      "id": "@mr-software/webmcp",
+      "version": "0.1.0",
+      "file": "vendor/webmcp/mr-software-webmcp-0.1.0.tgz",
+      "integrity": "sha512-MCFhbArWfOUYpaBgu2t7FxP+ZABefgVDx0mDMgFcateEVhnpdrusV73zMH9gvwZvqMV/VA7ldiiZzsxPX//8CQ==",
+      "source": {
+        "repository": "https://github.com/TBD-APS/boney",
+        "commit": "76d7bb9dd4f62021858fabc3dc4fcba53268b75d",
+        "treeSha256": "52727a95be86fcea5a23d2b4e8fefc662cab9e405b5f4bda6c54b656c2425a74",
+        "dirty": false,
+        "releaseEligible": false
+      },
+      "sourceManifestIntegrity": "sha512-Nu7aGb6FW1kChz4q0954Mg2VYoL0PpUumm0MdioKd/i8P7PL54uQWfjd4xoTXUan8iGxzO6sz+lOMruppaH8JQ==",
+      "unpublished": true
+    },
+    {
+      "ecosystem": "npm",
       "id": "@mr-software/whitelabel",
       "version": "0.2.0",
       "file": "vendor/whitelabel/mr-software-whitelabel-0.2.0.tgz",
