@@ -341,3 +341,10 @@ test('an unknown address on the minimum site shows a page with a way back', asyn
     assert.equal(await response.text(), 'Not found');
   }
 });
+
+test('the image check greps files, so a forbidden tag cannot hide behind a broken pipe', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/azure-public-image.yml', import.meta.url), 'utf8');
+  // Under pipefail, `writer | grep -q` passes when grep matches early and the writer dies of SIGPIPE.
+  assert.doesNotMatch(workflow, /\|\s*grep\s+-[A-Za-z]*q/);
+  assert.match(workflow, /! grep -Eq '<script\|<iframe\|<form\|demos\[\.\]mrsoftware\[\.\]dk' "\$RUNNER_TEMP\/front-rest\.html"/);
+});
