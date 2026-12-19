@@ -35,6 +35,9 @@ export function platformCmsSettings(env) {
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings };
 export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
+export const roomCmsClient = 'cc51da09-446d-462a-9c52-5f4d23bd2752';
+export const roomInstallationId = '0cf85498-bd8b-5a2e-8d7a-41f971d13909';
+export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
@@ -46,10 +49,11 @@ const roomBrowser = {
   settings(env) {
     const config = platformCmsSettings(env);
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
-        config.clientId === websiteCmsClient || config.target.organizationId !== roomOrg ||
-        config.catalogueVersion !== roomCatalogue || !uuid(env.ROOM_CMS_OWNER_OBJECT_ID) ||
+        config.clientId !== roomCmsClient || config.clientId === websiteCmsClient ||
+        config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||
+        config.catalogueVersion !== roomCatalogue || env.ROOM_CMS_OWNER_OBJECT_ID !== roomOwnerId ||
         [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
-    return { ...config, owner: env.ROOM_CMS_OWNER_OBJECT_ID, target: { ...config.target, applicationId: 'shoppy' } };
+    return { ...config, owner: roomOwnerId, target: { ...config.target, applicationId: 'shoppy' } };
   },
 };
 

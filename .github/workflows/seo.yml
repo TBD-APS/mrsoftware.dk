@@ -37,9 +37,7 @@ jobs:
           path: .local/seo-base
           persist-credentials: false
       - name: Measure the current public site
-        if: github.event_name != 'push'
-        # Production is the pre-release baseline on PRs; candidate budgets gate the change.
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: npm run seo:lighthouse -- --live
       - name: Compare base and candidate assets
         if: github.event_name == 'pull_request'
