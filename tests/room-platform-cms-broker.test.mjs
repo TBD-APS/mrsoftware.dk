@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withRoomTextCms, roomCmsOrigin } from '../cms/platform-cms.mjs';
+import { withRoomTextCms, roomCmsClient, roomCmsOrigin, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 import { authyClientId, fakeAuthy, fixtureOwner, fixtureRevision, otherInstallation, target as oldTarget } from './helpers/platform-cms-fixture.mjs';
 
 const version = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
-const target = { ...oldTarget, applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb' };
+const target = { ...oldTarget, applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
 const context = { ...target, catalogueVersion: version };
 const backendOrigin = 'https://ca-the-room-cms-prod.fixture.swedencentral.azurecontainerapps.io';
+const roomAuthy = { ...fakeAuthy, validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null };
 const env = { BACKOFFICE_HOST: new URL(roomCmsOrigin).host, PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
-  AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461', ROOM_CMS_OWNER_OBJECT_ID: fixtureOwner,
-  PLATFORM_CMS_AUTHY_CLIENT_ID: authyClientId, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
+  AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
+  PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
   PLATFORM_CMS_INSTALLATION_ID: target.installationId, PLATFORM_CMS_CATALOGUE_VERSION: version };
 const signed = { Cookie: '__Host-room-cms=cms-fixture-token' };
 const field = 'cms_2b3zvb6f';
@@ -19,7 +20,7 @@ function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) 
       'Content-Type': 'application/json', ...headers },
   });
 }
-function setup(authy = fakeAuthy) {
+function setup(authy = roomAuthy) {
   const calls = [];
   let active = target;
   let revision = null;
@@ -91,7 +92,9 @@ test('rejects website cookies and scopes, wrong owner, callbacks and client reus
   assert.equal((await handler(post('open', {}, signed, 'https://cms.mrsoftware.dk'), env)).status, 404);
   assert.equal((await handler(post('draft', { context: { ...context, installationId: otherInstallation } }), env)).status, 409);
   for (const update of [{ ROOM_CMS_BROWSER: 'false' }, { PLATFORM_CMS_ORGANIZATION_ID: oldTarget.organizationId },
-    { PLATFORM_CMS_AUTHY_CLIENT_ID: env.AUTHY_CLIENT_ID }, { PLATFORM_CMS_AUTHY_CLIENT_ID: '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be' }]) {
+    { PLATFORM_CMS_AUTHY_CLIENT_ID: env.AUTHY_CLIENT_ID }, { PLATFORM_CMS_AUTHY_CLIENT_ID: authyClientId },
+    { PLATFORM_CMS_AUTHY_CLIENT_ID: '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be' },
+    { PLATFORM_CMS_INSTALLATION_ID: otherInstallation }, { ROOM_CMS_OWNER_OBJECT_ID: fixtureOwner }]) {
     assert.equal((await handler(post('open', {}), { ...env, ...update })).status, 503);
   }
   assert.equal(calls.length, 0);

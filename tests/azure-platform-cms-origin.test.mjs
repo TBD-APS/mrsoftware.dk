@@ -9,6 +9,7 @@ import { once } from 'node:events';
 import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
 import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
+import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 import { catalogueVersion, context, fakeAuthy, fixtureOwner, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
@@ -221,13 +222,15 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   const roomBackend = 'https://ca-the-room-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
   const env = {
     ...settings,
-    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: fixtureOwner,
+    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
+    PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_INSTALLATION_ID: roomInstallationId,
     PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
     PLATFORM_CMS_CATALOGUE_VERSION: 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63',
     AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
     PLATFORM_CMS_PRIVATE_BACKEND: roomBackend,
     ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(roomBackend).digest('hex'),
   };
+  const roomAuthy = { ...fakeAuthy, validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null };
   await assert.rejects(createAzurePlatformCmsOrigin(bundle, env), /requires its own bundle/);
   await writeFile(join(bundle, 'index.html'), '<main data-room-cms-bundle="text-v1">Room fixture</main>');
   await mkdir(join(bundle, '_astro'));
@@ -237,7 +240,7 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
     await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, ...change }), /exact private CMS origin/);
   }
   await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, MR_CMS_BROWSER_PUBLISH: 'true' }), /must not enable/);
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: fakeAuthy,
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: roomAuthy,
     fetcher: () => assert.fail('The page must not fetch drafts before the user requests them.') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
