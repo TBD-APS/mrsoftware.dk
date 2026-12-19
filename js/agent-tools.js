@@ -5,7 +5,7 @@ import { registerTools, WebMcpToolError } from './webmcp/index.js';
 
 const text = selector => document.querySelector(selector)?.textContent.trim() ?? '';
 // Links point at the canonical page (https://mrsoftware.dk/ or /da/), not at the address the page was opened on.
-const page = () => document.querySelector('link[rel="canonical"]')?.href ?? location.href.split('#')[0];
+const page = () => document.querySelector('link[rel="canonical"]')?.href ?? location.href.split(/[?#]/)[0];
 const address = id => new URL('#' + id, page()).href;
 
 // The product cards: <li id="tradey"><h3>Tradey</h3><p data-home-field="products.tradey">…</p></li>.

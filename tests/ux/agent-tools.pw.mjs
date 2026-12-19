@@ -72,10 +72,10 @@ for (const [locale, path, demoSubject] of [['en', '/', 'Roady%20demo'], ['da', '
     const contact = await page.evaluate(() => window.__agent.call('get_contact', {}));
     expect(contact).toEqual({
       language: locale,
-      email: 'wp@mrsoftware.dk',
+      email: (await page.locator('[data-home-field="contact.cta"]').getAttribute('href')).replace(/^mailto:/, '').split('?')[0],
       contact: (await page.locator('[data-home-field="contact.intro"]').textContent()).trim(),
       demo: (await page.locator('[data-home-field="demo.intro"]').textContent()).trim(),
-      demoLink: 'mailto:wp@mrsoftware.dk?subject=' + demoSubject,
+      demoLink: await page.locator('[data-home-field="demo.cta"]').getAttribute('href'),
       pricing: (await page.locator('[data-home-field="pricing.intro"]').textContent()).trim(),
     });
     expect(problems).toEqual([]);

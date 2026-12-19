@@ -15,6 +15,13 @@ test('the site serves an exact copy of the vendored webmcp package', async () =>
   assert.equal(served.get(SERVED_SCRIPT).toString(), await text(SERVED_SCRIPT));
 });
 
+const expectedError = {
+  archive: /vendor\/webmcp\/mr-software-webmcp-.*differs from boney-packages\.json/,
+  register: /@mr-software\/webmcp: website dependency or lock differs from boney-packages\.json/,
+  served: /WebMCP: js\/webmcp\/index\.js differs from the verified package/,
+  source: /@mr-software\/webmcp: invalid Boney source/,
+};
+
 for (const corruption of ['archive', 'register', 'served', 'source']) {
   test('rejects a changed webmcp package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-webmcp-')); t.after(() => rm(copy, { recursive: true, force: true }));
@@ -30,7 +37,7 @@ for (const corruption of ['archive', 'register', 'served', 'source']) {
     if (corruption === 'source') { item.source.dirty = true; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function registerTools() {}\n');
-    await assert.rejects(checkServed(copy));
+    await assert.rejects(checkServed(copy), expectedError[corruption]);
   });
 }
 

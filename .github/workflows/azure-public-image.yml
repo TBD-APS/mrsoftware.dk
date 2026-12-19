@@ -98,7 +98,7 @@ jobs:
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
             test "$(grep -cF "$agent_tools" "$RUNNER_TEMP/front.html")" = 1
-            ! grep -vF "$agent_tools" "$RUNNER_TEMP/front.html" | grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' || exit 1
+            ! sed 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' "$RUNNER_TEMP/front.html" | grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' || exit 1
           done
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
