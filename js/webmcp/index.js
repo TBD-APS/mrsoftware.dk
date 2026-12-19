@@ -156,7 +156,7 @@ export function registerTools(tools, { root = globalThis.document, onError = () 
     return Promise.resolve(registration).then(handle => {
       // Builds before Chromium 150 returned a handle with unregister() instead of honouring the signal.
       if (typeof handle?.unregister === 'function') {
-        if (controller.signal.aborted) handle.unregister(); else handles.push({ handle, name: tool.name });
+        if (controller.signal.aborted) { try { handle.unregister(); } catch (error) { report(error, tool.name); } } else handles.push({ handle, name: tool.name });
       }
       return tool.name;
     }, error => { report(error, tool.name); return null; });
