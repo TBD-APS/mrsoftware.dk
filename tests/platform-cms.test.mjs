@@ -82,8 +82,12 @@ test('suggests, publishes and verifies the homepage, and refuses all three for a
     suggest: async input => { suggested.push(input); return { changes: [] }; },
     verifyPublication: async revision => { verified.push(revision); return true; } });
   const flow = async page => {
-    const opened = await (await request(post('open', { document: page }), env)).json();
-    const { revision, version } = await (await request(post('draft', { ...draft, document: page }), env)).json();
+    const openResponse = await request(post('open', { document: page }), env);
+    assert.equal(openResponse.status, 200);
+    const opened = await openResponse.json();
+    const draftResponse = await request(post('draft', { ...draft, document: page }), env);
+    assert.equal(draftResponse.status, 200);
+    const { revision, version } = await draftResponse.json();
     const suggestion = await request(post('suggest', { context, document: page, expectedVersion: version,
       locale: 'da', module: 'hero', description: 'Gør introen kortere' }), env);
     const publication = await request(post('publish-preview', { context, document: page, revision, expectedVersion: version,
