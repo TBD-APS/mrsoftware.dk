@@ -112,9 +112,11 @@ test('minimum public website has only supported routes, without auth, CMS or the
   t.after(() => rm(temp, { recursive: true, force: true }));
   const bundle = join(temp, 'bundle');
   await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
-  for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo', 'js']) {
+  for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo']) {
     await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
   }
+  // The only scripts are the front page's agent tools and the package they import.
+  assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -140,7 +142,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
     const html = await page.text();
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
-    assert.doesNotMatch(html, /demos\.mrsoftware|<script|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
+    assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
+    // The only script is the front page's read-only agent tools.
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]), ['<script type="module" src="/js/agent-tools.js">']);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     assert.doesNotMatch(html, /<\/li>\\n/);
     const security = 'sikkerhed-og-dataprivatliv/';
@@ -163,6 +167,15 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
   assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
+  for (const path of ['/js/agent-tools.js', '/js/webmcp/index.js']) {
+    const script = await get(path);
+    assert.equal(script.status, 200, path);
+    assert.equal(script.headers.get('content-type'), 'text/javascript; charset=utf-8', path);
+    // Imports stay on this site and nothing is fetched or stored.
+    const source = await script.text();
+    assert.deepEqual([...source.matchAll(/\bfrom\s+'([^']+)'/g)].map(match => match[1]), path === '/js/agent-tools.js' ? ['./webmcp/index.js'] : [], path);
+    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|document\.cookie|indexedDB/, path);
+  }
   for (const path of ['/backoffice/', '/dashboard/', '/api/version', '/js/book-demo.js']) {
     const response = await get(path);
     assert.equal(response.status, 404, path);
@@ -220,8 +233,8 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
-    ['/privacy-policy/', [/The public pages load no scripts and set no cookies/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
-    ['/da/privacy-policy/', [/De offentlige sider indlæser ingen scripts og sætter ingen cookies/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
@@ -234,7 +247,9 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/', '/unknown/']) {
     const response = await fetch(base + path, { headers: { accept: 'text/html' } });
     assert.equal(response.headers.get('set-cookie'), null, path);
-    assert.doesNotMatch(await response.text(), /<script|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\//i, path);
+    // Only the front pages load a script, and only the agent tools.
+    const html = (await response.text()).replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
+    assert.doesNotMatch(html, /<script|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\//i, path);
   }
 });
 

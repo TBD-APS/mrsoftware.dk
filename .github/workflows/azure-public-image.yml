@@ -11,6 +11,8 @@ on:
       - 'dashboard/error-snapshot.mjs'
       - 'commercial/shared/catalog.mjs'
       - 'js/linking.js'
+      - 'js/agent-tools.js'
+      - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
       - '.github/workflows/azure-public-image.yml'
@@ -39,6 +41,8 @@ on:
       - 'dashboard/error-snapshot.mjs'
       - 'commercial/shared/catalog.mjs'
       - 'js/linking.js'
+      - 'js/agent-tools.js'
+      - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
       - '.github/workflows/azure-public-image.yml'
@@ -88,14 +92,21 @@ jobs:
             exit 1
           fi
           jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha' "$RUNNER_TEMP/front-health.json"
+          # The front pages load exactly one script: the read-only agent tools.
+          agent_tools='<script type="module" src="/js/agent-tools.js"></script>'
           for page in / /da/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
-            ! grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' "$RUNNER_TEMP/front.html" || exit 1
+            test "$(grep -cF "$agent_tools" "$RUNNER_TEMP/front.html")" = 1
+            ! sed 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' "$RUNNER_TEMP/front.html" | grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' || exit 1
+          done
+          for script in /js/agent-tools.js /js/webmcp/index.js; do
+            test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
           for page in /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             ! grep -Eq 'foodtrader|href="/(da/)?(terms-of-service|data-deletion)/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
+            ! grep -q '<script' "$RUNNER_TEMP/front.html" || exit 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/products/shippy/")" = "301 $base/da/#shippy"

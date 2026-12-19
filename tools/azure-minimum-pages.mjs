@@ -20,19 +20,20 @@ const copy = {
 const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
 const mail = `<a href="mailto:${contact}">${contact}</a>`;
 // The privacy source describes the former website: tags, forms, Cloudflare hosting and the closed foodtrader desk.
-// This site has none of them, so only the Saley section comes from the source. Review this text when the site starts to load a script.
+// This site has none of them, so only the Saley section comes from the source. The front page loads one script,
+// js/agent-tools.js; review this text when any page loads another one.
 const privacyCopy = {
   en: {
     lead: 'This policy covers the public pages on mrsoftware.dk and campaign emails sent by MR software I/S through Saley. The public-site section applies from 17 December 2026.',
     short: 'In short', points: [
-      'The public pages load no scripts and set no cookies, and we do not sell your information.',
+      'The public pages set no cookies, and we do not sell your information. The front page loads one small script for AI assistants, and it sends nothing.',
       'If you email us, we use what you send to answer you.',
       'We send Saley campaign emails with your consent. You can unsubscribe using the link in each campaign email.',
       `You can ask to see, correct or delete what we hold. Write to ${contact}.`,
     ],
     site: 'The public website', siteText: [
       `${company}, Denmark, VAT DK46743091, is the controller for the public pages. Write to ${mail}.`,
-      'The public pages load no scripts and set no cookies. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
+      'The public pages set no cookies. The front page loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. No other page loads a script. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
       'If you email us, we use the name, email address, company, product and message to answer you. The legal basis is Article 6(1)(b) of the General Data Protection Regulation when the message is part of answering your enquiry, and Article 6(1)(f) when we keep it long enough to follow up. We keep it while the enquiry is open and delete it when we no longer need it for that purpose. You can ask for deletion at the address above.',
     ],
     rights: 'Your rights', rightsText: 'You can ask for access, rectification, erasure and restriction, and you can object. You can complain to the Danish Data Protection Agency, Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -41,14 +42,14 @@ const privacyCopy = {
   da: {
     lead: 'Denne politik gælder de offentlige sider på mrsoftware.dk og de kampagnemails, som MR software I/S sender via Saley. Afsnittet om de offentlige sider gælder fra 17. december 2026.',
     short: 'Kort fortalt', points: [
-      'De offentlige sider indlæser ingen scripts og sætter ingen cookies, og vi sælger ikke dine oplysninger.',
+      'De offentlige sider sætter ingen cookies, og vi sælger ikke dine oplysninger. Forsiden indlæser et lille script til AI-assistenter, og det sender ingenting.',
       'Hvis du skriver til os, bruger vi det, du sender, til at svare dig.',
       'Vi sender kampagnemails via Saley med dit samtykke. Du kan afmelde dig via linket i hver kampagnemail.',
       `Du kan bede om at se, rette eller slette det, vi har. Skriv til ${contact}.`,
     ],
     site: 'Det offentlige website', siteText: [
       `${company}, Danmark, momsnr. DK46743091, er dataansvarlig for de offentlige sider. Skriv til ${mail}.`,
-      'De offentlige sider indlæser ingen scripts og sætter ingen cookies. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
+      'De offentlige sider sætter ingen cookies. Forsiden indlæser et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Ingen andre sider indlæser et script. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
       'Hvis du sender os en e-mail, bruger vi navn, e-mailadresse, virksomhed, produkt og besked til at svare dig. Retsgrundlaget er databeskyttelsesforordningens artikel 6, stk. 1, litra b, når beskeden indgår i besvarelsen af din henvendelse, og artikel 6, stk. 1, litra f, når vi opbevarer den længe nok til at følge op. Vi opbevarer den, mens henvendelsen er åben, og sletter den, når vi ikke længere har brug for den til det formål. Du kan bede om sletning på adressen ovenfor.',
     ],
     rights: 'Dine rettigheder', rightsText: 'Du kan bede om indsigt, berigtigelse, sletning og begrænsning, og du kan gøre indsigelse. Du kan klage til Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -157,7 +158,7 @@ function minimumPrivacy(locale, source) {
   </main>`;
 }
 
-function page(locale, slug, heading, content, { missing = false, nav = '' } = {}) {
+function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -176,7 +177,7 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
   <link rel="stylesheet" href="/css/site.css">
   <link rel="stylesheet" href="/css/homepage-design-v05.css">
   <link rel="stylesheet" href="/css/azure-minimum.css">
-</head>
+${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : ''}</head>
 <body class="minimum-site">
   <a class="skip-link" href="#main">${c.skip}</a>
   <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software" href="${local}"${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
@@ -192,7 +193,7 @@ ${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
 
 function homepage(locale, content) {
   const rendered = renderHome(locale, content);
-  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav });
+  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav, agentTools: true });
 }
 
 export function renderAzureHomepage(locale, snapshot) {
