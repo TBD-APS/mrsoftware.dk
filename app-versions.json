@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-18T06:43:26Z",
+  "checkedAt": "2026-12-19T06:12:01Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.8.0",
-      "publishedAt": "2026-12-17T15:12:31Z"
+      "version": "1.8.1",
+      "publishedAt": "2026-12-18T09:17:20Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -280,6 +280,20 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.8.1",
+        "publishedAt": "2026-12-18T09:17:20Z",
+        "notes": {
+          "da": [
+            "Du kan stille spørgsmål om de oplysninger, du har adgang til, og se kilderne til svarene.",
+            "Du kan dele en chat med kildehenvisninger og links til filer, der kræver login."
+          ],
+          "en": [
+            "You can ask questions about records you have access to and see the sources behind the answers.",
+            "You can share a chat with citations and links to files that require sign-in."
+          ]
+        }
+      },
       {
         "version": "1.8.0",
         "publishedAt": "2026-12-17T15:12:31Z",
