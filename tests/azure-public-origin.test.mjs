@@ -206,7 +206,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   }
   assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
-  assert.match((await raw('/robots.txt', 'mrsoftware.dk')).body, /Sitemap: https:\/\/mrsoftware\.dk\/sitemap.xml/);
+  // The owner's content signals: search yes, AI answers and AI training no.
+  assert.equal((await raw('/robots.txt', 'mrsoftware.dk')).body,
+    'User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n');
   for (const host of ['mrsoftware.dk:443', 'MRSOFTWARE.DK:8080']) {
     assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
     assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
