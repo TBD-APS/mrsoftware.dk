@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
-import { roomDraftContent, roomTexts } from '../cms/room-browser/room-editor.js';
+import { roomDraftContent, roomPreviewCopy, roomTexts } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
@@ -40,6 +40,28 @@ test('the Room draft keeps the two plain text fields', () => {
   assert.equal(content.da.fields['not-a-field'], undefined);
 });
 
+test('the hero preview follows the language being edited', () => {
+  const texts = roomTexts(record);
+  const values = {
+    cms_2b3zvb6f: { da: 'Ny overskrift', en: 'New heading' },
+    cms_a6d8pmjn: { da: 'Ny indledning', en: 'New intro' },
+  };
+  const danish = roomPreviewCopy(texts, values, 'da');
+  const english = roomPreviewCopy(texts, values, 'en');
+  assert.equal(danish.headline, 'Ny overskrift');
+  assert.equal(danish.lead, 'Ny indledning');
+  assert.equal(danish.eyebrow, 'Kompakt. Enkel. Klar.');
+  assert.equal(danish.action, 'Se blenderne');
+  assert.equal(english.headline, 'New heading');
+  assert.equal(english.lead, 'New intro');
+  assert.equal(english.body, 'Find your favourite from our two models.');
+  assert.equal(english.action, 'See the blenders');
+  assert.notEqual(danish.headline, english.headline);
+  const untouched = roomPreviewCopy(texts, {}, 'en');
+  assert.equal(untouched.headline, 'English heading');
+  assert.equal(untouched.lead, 'English intro');
+});
+
 test('the packaged Room bundle is marked and is not the MR Software editor', async t => {
   const output = await mkdtemp(join(tmpdir(), 'room-bundle-'));
   t.after(() => rm(output, { recursive: true, force: true }));
@@ -53,6 +75,8 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const script = await readFile(join(output, '_astro/room-editor.js'), 'utf8');
   assert.match(script, /\/api\/cms\/room\//);
   assert.match(script, /call\('draft'/);
+  assert.match(script, /roomPreviewCopy/);
+  assert.doesNotMatch(script, /publish-preview|Udgiv forsiden/);
   assert.doesNotMatch(script, /\/api\/cms\/platform\//);
 
   const plain = await mkdtemp(join(tmpdir(), 'room-plain-'));
@@ -99,6 +123,10 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.equal(page.status, 200);
   assert.match(page.data, /data-room-cms-bundle="text-v1"/);
   assert.match(page.data, /Gem kladden/);
+  assert.match(page.data, /Forhåndsvisning på dansk/);
+  assert.match(page.data, /Forhåndsvisning på engelsk/);
+  assert.match(page.data, /aria-disabled="true"/);
+  assert.doesNotMatch(page.data, /<a[^>]+class="cta"/);
   const asset = await send('/cms/assets/_astro/room-editor.js');
   assert.equal(asset.status, 200);
   assert.match(asset.type, /javascript/);
