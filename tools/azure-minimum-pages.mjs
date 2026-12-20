@@ -157,8 +157,10 @@ function renderHomeMarkdown(locale, modules) {
   ].join('\n\n') + '\n';
 }
 
-// One agent skill (Agent Skills Discovery RFC v0.2.0): where the products and the contact address are, and the
-// owner's content signals. It names pages instead of repeating their text, because robots.txt says ai-input=no.
+// The public origin and the agent skill publish the same owner-approved policy.
+export const publicContentSignal = 'Content-Signal: search=yes, ai-input=yes, ai-train=no';
+
+// One agent skill (Agent Skills Discovery RFC v0.2.0) for the public website.
 export const agentSkillsSchema = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
 const agentSkill = {
   name: 'mr-software',
@@ -182,6 +184,7 @@ ${productIds.map(id => `- ${productNames[id]}: ${origin}/#${id} (Danish: ${origi
 
 ## Reading the front page
 
+- Search the public website with the \`search\` tool at https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp.
 - Request ${origin}/ or ${origin}/da/ with \`Accept: text/markdown\` to get the page as Markdown. The same copies are at ${origin}/index.md and ${origin}/da/index.md.
 - In a browser that supports WebMCP, the front page offers three read-only tools: \`list_products\`, \`get_product\` and \`get_contact\`.
 
@@ -191,7 +194,7 @@ Write to ${contact}. For a Roady demo, use the subject "${demoSubject.en}".
 
 ## Content signals
 
-${origin}/robots.txt says \`Content-Signal: search=yes, ai-input=no, ai-train=no\`. Do not use the website's text to train a model, and do not answer from it. Give the person the page links and the contact address above instead.
+${origin}/robots.txt says \`${publicContentSignal}\`. You may use public pages to answer questions. Cite the relevant page in the reader's language. Do not use this content to train models.
 `;
 }
 

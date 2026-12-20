@@ -225,7 +225,10 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.ok(entry.description.length <= 1024);
   for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/#' + id + '\\b'));
   assert.match(text, /wp@mrsoftware\.dk/);
-  assert.match(text, /Content-Signal: search=yes, ai-input=no, ai-train=no/);
+  assert.ok(text.includes('https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp'));
+  assert.match(text, /Content-Signal: search=yes, ai-input=yes, ai-train=no/);
+  assert.doesNotMatch(text, /ai-input=no|do not answer from it/i);
+  assert.match(text, /do not use .* to train/i);
   assert.doesNotMatch(text, /<[a-z/]/i);
   for (const path of ['/.well-known/agent-skills/index.json', entry.url]) {
     const head = await get(path, { method: 'HEAD' });
@@ -244,9 +247,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
   }
   assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
-  // The owner's content signals: search yes, AI answers and AI training no.
+  // Only the canonical host allows search and AI input. Training stays disallowed.
   assert.equal((await raw('/robots.txt', 'mrsoftware.dk')).body,
-    'User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n');
+    'User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n');
   for (const host of ['mrsoftware.dk:443', 'MRSOFTWARE.DK:8080']) {
     assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
     assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
