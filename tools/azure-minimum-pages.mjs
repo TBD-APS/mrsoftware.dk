@@ -59,6 +59,7 @@ const privacyCopy = {
 };
 
 const productIds = ['tradey', 'producey', 'shippy', 'roady'];
+export const agentProductIds = productIds;
 const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
 const demoSubject = { en: 'Roady demo', da: 'Roady-demo' };
 const homeFields = Map.groupBy(homepageFields, spec => spec.module);
@@ -157,6 +158,23 @@ function renderHomeMarkdown(locale, modules) {
   ].join('\n\n') + '\n';
 }
 
+// What the agent tools read, per page language: the same names, summaries, links and contact text as the page,
+// and as js/agent-tools.js reads them from it. The text is plain, never HTML or Markdown.
+export const agentCatalogue = snapshot => catalogueOf(validateAzureHomepageContent(snapshot));
+function catalogueOf(home) {
+  return Object.fromEntries(Object.keys(copy).map(locale => {
+    const modules = home[locale];
+    const local = origin + (locale === 'da' ? '/da/' : '/');
+    return [locale, {
+      products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + '#' + id })),
+      contact: {
+        email: contact, contact: modules.contact.intro, demo: modules.demo.intro,
+        demoLink: 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]), pricing: modules.pricing.intro,
+      },
+    }];
+  }));
+}
+
 // One agent skill (Agent Skills Discovery RFC v0.2.0): where the products and the contact address are, and the
 // owner's content signals. It names pages instead of repeating their text, because robots.txt says ai-input=no.
 export const agentSkillsSchema = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
@@ -184,6 +202,7 @@ ${productIds.map(id => `- ${productNames[id]}: ${origin}/#${id} (Danish: ${origi
 
 - Request ${origin}/ or ${origin}/da/ with \`Accept: text/markdown\` to get the page as Markdown. The same copies are at ${origin}/index.md and ${origin}/da/index.md.
 - In a browser that supports WebMCP, the front page offers three read-only tools: \`list_products\`, \`get_product\` and \`get_contact\`.
+- The same three tools are on a read-only MCP server at ${origin}/mcp (Streamable HTTP, no sign-in).
 
 ## Contact
 
@@ -292,6 +311,8 @@ export async function renderAzureMinimumPages(root, snapshot) {
       digest: 'sha256:' + createHash('sha256').update(skill).digest('hex'),
     }],
   }, null, 2) + '\n');
+  // Files under a dot path are only served by the routes in tools/azure-public-origin.mjs.
+  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home)) + '\n');
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
     pages.set(prefix + 'index.html', homepage(locale, home[locale]));
