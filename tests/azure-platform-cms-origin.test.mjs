@@ -186,6 +186,34 @@ test('enabling the editor cannot forward data through the public gateway or a di
     createHash('sha256').update(internalWebsite).digest('hex')), /exact private CMS origin/);
 });
 
+test('the corporate browser accepts only the pinned rebuilt internal CMS, with the Authy gate intact', async t => {
+  const { bundle } = await fixture(t);
+  const backend = 'https://ca-platform-cms-prod.internal.livelyground-7b7407c4.swedencentral.azurecontainerapps.io';
+  const env = { ...azureSettings, PLATFORM_CMS_PRIVATE_BACKEND: backend };
+  const server = await createAzurePlatformCmsOrigin(bundle, env, {
+    authy: fakeAuthy,
+    fetcher: () => assert.fail('An anonymous request must not reach the CMS backend.'),
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const anonymous = await new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port: server.address().port, path: page,
+      headers: { Host: new URL(origin).host, Accept: 'text/html' } }, res => {
+      res.resume();
+      resolve(res);
+    }).on('error', reject).end();
+  });
+  assert.equal(anonymous.statusCode, 303);
+  assert.match(anonymous.headers.location, /^\/auth\/platform-cms\/sign-in\?/);
+  for (const obstructed of [backend + '/', backend.replace('.internal.', '.'),
+    backend.replace('ca-platform-cms-prod', 'ca-the-room-cms-prod'),
+    backend.replace('7b7407c4', '7b7407c5')]) {
+    await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, PLATFORM_CMS_PRIVATE_BACKEND: obstructed }),
+      /exact private CMS origin/);
+  }
+});
+
 test('the Azure pilot refuses a different verified Authy subject before loading any CMS data', async t => {
   let grants = 0;
   const { send, api } = await fixture(t, azureSettings, {
