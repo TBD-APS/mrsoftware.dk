@@ -114,7 +114,7 @@ jobs:
           [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ && "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           [[ "$(az account show --query tenantId -o tsv)" == "$TENANT" ]]
-          az acr show --subscription "$SUBSCRIPTION" --resource-group rg-mrsoftwarev2-live --name "$REGISTRY" -o json |
+          az acr show --subscription "$SUBSCRIPTION" --resource-group rg-mrsoftware-prod --name "$REGISTRY" -o json |
             jq -e --arg login "$LOGIN_SERVER" '
                 .loginServer == $login and .roleAssignmentMode == "AbacRepositoryPermissions" and
                 .adminUserEnabled == false and .anonymousPullEnabled == false
