@@ -11,8 +11,9 @@ function answer() {
   try { return localStorage.getItem(key); } catch { return null; }
 }
 function remember(value) {
-  // A browser that refuses storage simply asks again on the next page.
-  try { localStorage.setItem(key, value); } catch { /* nothing to keep */ }
+  try { localStorage.setItem(key, value); return; } catch { /* full or refused */ }
+  // Without room for the new answer, an old Allow must not outlive it: forget it, so the next page asks again.
+  try { localStorage.removeItem(key); } catch { /* nothing kept */ }
 }
 
 // Meta's own Pixel base code (with Meta's n.push=n). The noscript image from the same

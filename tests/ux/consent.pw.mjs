@@ -144,3 +144,27 @@ test('consent: withdrawing works in a browser that refuses storage', async ({ pa
   await expect(banner).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('consent: withdrawing sticks when the browser can read but not save the answer', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('mr-software-consent', 'allow');
+      sessionStorage.setItem('seeded', '1');
+    }
+    Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  });
+  await page.goto(origin + '/');
+  await expect.poll(() => external).toEqual([pixel]);
+  external.length = 0;
+  const banner = page.getByRole('region', { name: 'Cookies' });
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
+  // The old Allow is gone with the new answer, so the reloaded page loads no pixel and asks again.
+  await expect(banner).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await queue(page)).toBeNull();
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
