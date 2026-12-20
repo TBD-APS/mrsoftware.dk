@@ -128,14 +128,20 @@ not the MR Software editor or the public shop. The page is
 `https://cms.theroom.mrsoftware.dk/auth/room-cms/callback` on the managed
 Authy client The Room CMS, `cc51da09-446d-462a-9c52-5f4d23bd2752`.
 The installation is `0cf85498-bd8b-5a2e-8d7a-41f971d13909`, the UUIDv5 of
-`https://cms.theroom.mrsoftware.dk/`. The hostname is not routed. Do not
-configure DNS, a tunnel, or a container until that private route is proved.
+`https://cms.theroom.mrsoftware.dk/`. This route sits beside the
+`cms.mrsoftware.dk` browser. It does not replace that origin, its Worker,
+or the `cms-browser-tunnel` credential. The public hostname is not routed.
+Do not configure DNS, a tunnel, or a container until owner login on this
+private route is proved.
 
 In that separate origin only, `ROOM_CMS_BROWSER=true` requires a compiled Room
 editor bundle marked `data-room-cms-bundle="text-v1"`. `ROOM_CMS_OWNER_OBJECT_ID`
-is `98a546a2-9df6-4dc9-8099-43c68de799e3`. The private origin is the dedicated
-`ca-the-room-cms-prod` instance, bound to its verified
-`ROOM_CMS_PRIVATE_BACKEND_SHA256`. The Platform bindings must use the client,
+is `98a546a2-9df6-4dc9-8099-43c68de799e3`. The private backend is only the
+dedicated app's internal ingress,
+`https://ca-the-room-cms-prod.internal.<environment-label>.swedencentral.azurecontainerapps.io`,
+bound to its verified `ROOM_CMS_PRIVATE_BACKEND_SHA256`. The environment
+label is not pinned. A name without `.internal.`, another app, or another
+region is refused. The Platform bindings must use the client,
 installation, organization and two-field catalogue above. `AUTHY_CLIENT_ID`
 stays the existing Shoppy audience `07f7a70a-bb65-47a9-9bb1-267d20a82461` and
 is refused as the CMS audience. The Room uses its own host cookies and

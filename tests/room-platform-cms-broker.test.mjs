@@ -6,7 +6,7 @@ import { authyClientId, fakeAuthy, fixtureOwner, fixtureRevision, otherInstallat
 const version = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const target = { ...oldTarget, applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
 const context = { ...target, catalogueVersion: version };
-const backendOrigin = 'https://ca-the-room-cms-prod.fixture.swedencentral.azurecontainerapps.io';
+const backendOrigin = 'https://ca-the-room-cms-prod.internal.fixture.swedencentral.azurecontainerapps.io';
 const roomAuthy = { ...fakeAuthy, validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null };
 const env = { BACKOFFICE_HOST: new URL(roomCmsOrigin).host, PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
   AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
@@ -98,7 +98,16 @@ test('rejects website cookies and scopes, wrong owner, callbacks and client reus
     assert.equal((await handler(post('open', {}), { ...env, ...update })).status, 503);
   }
   assert.equal(calls.length, 0);
-  assert.throws(() => withRoomTextCms(() => {}, { backendOrigin: 'https://api.mrsoftware.dk' }), /dedicated private Azure CMS origin/);
+  for (const refused of ['https://api.mrsoftware.dk',
+    'https://ca-the-room-cms-prod.fixture.swedencentral.azurecontainerapps.io',
+    'https://ca-platform-cms-prod.internal.fixture.swedencentral.azurecontainerapps.io',
+    'https://ca-the-room-cms-prod.internal.fixture.example.swedencentral.azurecontainerapps.io',
+    'http://ca-the-room-cms-prod.internal.fixture.swedencentral.azurecontainerapps.io']) {
+    assert.throws(() => withRoomTextCms(() => {}, { backendOrigin: refused }), /dedicated private Azure CMS origin/);
+  }
+  assert.doesNotThrow(() => withRoomTextCms(() => {}, {
+    backendOrigin: 'https://ca-the-room-cms-prod.internal.example-1a2b3c4d.swedencentral.azurecontainerapps.io',
+  }));
   const login = await handler(new Request(roomCmsOrigin + '/auth/room-cms/sign-in'), env);
   const url = new URL(login.headers.get('Location'));
   assert.equal(url.searchParams.get('redirect_uri'), roomCmsOrigin + '/auth/room-cms/callback');
