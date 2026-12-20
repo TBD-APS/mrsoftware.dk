@@ -171,7 +171,8 @@ test('the MCP Server Card and the AI Catalog point agents at the server, and the
   assert.equal(catalog.headers.get('content-type'), 'application/ai-catalog+json');
   assert.equal(catalog.headers.get('access-control-allow-origin'), '*');
   const entries = (await catalog.json()).entries;
-  assert.deepEqual(entries.map(entry => [entry.type, entry.url]), [['application/mcp-server-card+json', 'https://mrsoftware.dk/mcp/server-card']]);
+  assert.deepEqual(entries.map(entry => [entry.type, entry.url]), [['application/mcp-server-card+json', 'https://mrsoftware.dk/mcp/server-card'],
+    ['application/a2a-agent-card+json', 'https://mrsoftware.dk/.well-known/agent-card.json']]);
   for (const entry of entries) assert.match(entry.identifier, /^urn:air:mrsoftware\.dk:[a-z0-9/-]+(?::[a-z0-9-]+)?$/);
   // Agent files are for agents, not for search results.
   const robots = await new Promise((resolve, reject) => request(base + '/mcp/server-card', { headers: { Host: 'mrsoftware.dk' } }, res => {

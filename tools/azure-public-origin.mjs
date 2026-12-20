@@ -1,6 +1,7 @@
 import { createPublicHomeReader, homeRevisionHeader, PublicHomeUnavailable } from './azure-home-publication.mjs';
 import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
+import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
 import { agentProductIds } from './azure-minimum-pages.mjs';
 import { createServer } from 'node:http';
@@ -47,6 +48,7 @@ const agentFiles = new Map([
   ['/.well-known/agent-skills/index.json', ['.well-known/agent-skills/index.json', 'application/json']],
   ['/.well-known/agent-skills/mr-software/SKILL.md', ['.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8']],
   ['/.well-known/ai-catalog.json', ['.well-known/ai-catalog.json', 'application/ai-catalog+json']],
+  ['/.well-known/agent-card.json', ['.well-known/agent-card.json', 'application/json']],
   ['/mcp/server-card', ['.agent/mcp-server-card.json', 'application/mcp-server-card+json']],
 ]);
 const maxRequestBody = 64 * 1024;
@@ -101,6 +103,8 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     return bundledCatalogue[locale];
   };
   const mcp = createMcpHandler({ read: catalogue, productIds: agentProductIds });
+  const a2a = createA2aHandler({ read: catalogue });
+  const agentEndpoints = { '/mcp': mcp, '/a2a': a2a };
   async function asset(request) {
     const pathname = new URL(request.url).pathname;
     const relative = decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -137,14 +141,15 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const agentFile = minimum ? agentFiles.get(url.pathname) : undefined;
-      forAgents = Boolean(agentFile) || (minimum && url.pathname === '/mcp');
+      const endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
+      forAgents = Boolean(agentFile || endpoint);
       const blocked = !agentFile && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
         || decoded.split('/').some(part => part.startsWith('.')));
       const former = minimum ? formerPageTarget(publicPath) : null;
       if (blocked) result = notFound();
-      else if (minimum && url.pathname === '/mcp') {
-        result = await mcp({ method: req.method, headers: req.headers, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
+      else if (endpoint) {
+        result = await endpoint({ method: req.method, headers: req.headers, url, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
       }
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       else if (agentFile) {

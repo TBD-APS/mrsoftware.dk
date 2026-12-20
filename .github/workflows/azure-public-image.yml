@@ -22,10 +22,12 @@ on:
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
+      - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
       - 'cms/azure-homepage-fields.mjs'
       - 'tests/azure-public-origin.test.mjs'
       - 'tests/azure-mcp.test.mjs'
+      - 'tests/azure-a2a.test.mjs'
       - 'css/**'
       - 'assets/fonts/**'
       - 'assets/images/brand/**'
@@ -55,6 +57,7 @@ on:
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
+      - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
       - 'cms/azure-homepage-fields.mjs'
       - 'css/**'
@@ -141,6 +144,14 @@ jobs:
           grep -qi '^content-type: application/ai-catalog+json' "$RUNNER_TEMP/catalog-headers.txt"
           jq -e 'any(.entries[]; .type == "application/mcp-server-card+json" and .url == "https://mrsoftware.dk/mcp/server-card")' "$RUNNER_TEMP/catalog.json"
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/.agent/catalogue.json")" = 404
+          # The A2A agent answers a message, and its card and the catalog point at it.
+          curl -fsS -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"ci","role":"ROLE_USER","parts":[{"text":"How do I book a demo?"}]}}}' \
+            "$base/a2a" > "$RUNNER_TEMP/a2a.json"
+          jq -e '.result.message.role == "ROLE_AGENT" and .result.message.parts[1].data.email == "wp@mrsoftware.dk"' "$RUNNER_TEMP/a2a.json"
+          curl -fsS -o "$RUNNER_TEMP/agent-card.json" "$base/.well-known/agent-card.json"
+          jq -e '.supportedInterfaces[0] == {"url":"https://mrsoftware.dk/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"} and (.skills | length) == 2' "$RUNNER_TEMP/agent-card.json"
+          jq -e 'any(.entries[]; .type == "application/a2a-agent-card+json" and .url == "https://mrsoftware.dk/.well-known/agent-card.json")' "$RUNNER_TEMP/catalog.json"
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done

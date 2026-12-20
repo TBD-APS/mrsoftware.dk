@@ -20,8 +20,8 @@ export const mcpServerInfo = {
   description: 'Read-only MR Software products and contact details, in English and Danish.',
   websiteUrl: 'https://mrsoftware.dk/',
 };
-// The MCP Server Card (SEP-2127) and the AI Catalog that lists it, written into the public bundle.
-// Only tools/azure-public-origin.mjs serves them: /mcp/server-card and /.well-known/ai-catalog.json.
+// The MCP Server Card (SEP-2127), written into the public bundle, and its AI Catalog entry.
+// Only tools/azure-public-origin.mjs serves the card, at /mcp/server-card.
 const site = 'https://mrsoftware.dk';
 export const mcpDiscoveryFiles = new Map([
   ['.agent/mcp-server-card.json', {
@@ -30,16 +30,12 @@ export const mcpDiscoveryFiles = new Map([
     description: mcpServerInfo.description, websiteUrl: site + '/',
     remotes: [{ type: 'streamable-http', url: site + '/mcp', supportedProtocolVersions: mcpVersions }],
   }],
-  ['.well-known/ai-catalog.json', {
-    specVersion: '0.9',
-    host: { displayName: 'MR Software' },
-    entries: [{
-      identifier: 'urn:air:mrsoftware.dk:website:mcp', displayName: 'MR Software products and contact',
-      type: 'application/mcp-server-card+json', url: site + '/mcp/server-card',
-      representativeQueries: ['What products does MR Software make?', 'How do I contact MR Software?', 'How do I book a Roady demo?'],
-    }],
-  }],
 ].map(([file, value]) => [file, JSON.stringify(value, null, 2) + '\n']));
+export const mcpCatalogEntry = {
+  identifier: 'urn:air:mrsoftware.dk:website:mcp', displayName: 'MR Software products and contact',
+  type: 'application/mcp-server-card+json', url: site + '/mcp/server-card',
+  representativeQueries: ['What products does MR Software make?', 'How do I contact MR Software?', 'How do I book a Roady demo?'],
+};
 const instructions = 'Read-only facts from mrsoftware.dk: the four products and how to contact MR Software. '
   + 'Give the person the links and the contact address. Nothing can be booked or sent through this server.';
 const capabilities = { tools: { listChanged: false } };
