@@ -38,6 +38,10 @@ export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
 export const roomCmsClient = 'cc51da09-446d-462a-9c52-5f4d23bd2752';
 export const roomInstallationId = '0cf85498-bd8b-5a2e-8d7a-41f971d13909';
 export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
+// App ingress is internal, so Azure inserts .internal. before the environment
+// label. The label itself is not pinned. The website CMS name has no extra
+// label because that environment is internal as a whole.
+export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.internal\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
@@ -95,8 +99,7 @@ export function withPlatformCms(next, options = {}) {
 // Only a separately provisioned Azure origin may opt in. Never call this from
 // the MR Software Worker, its editor origin, or the public Shoppy storefront.
 export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher } = {}) {
-  if (typeof backendOrigin !== 'string' ||
-      !/^https:\/\/ca-the-room-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backendOrigin))
+  if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern.test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
   return withScopedCms(next, roomBrowser, { origin: roomCmsOrigin, backendOrigin, fetcher,
     authy: {

@@ -18,7 +18,7 @@ const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBacken
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
 
-async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher) {
+async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher, fingerprint = createHash('sha256').update(privateBackend).digest('hex')) {
   const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const files = {
@@ -36,7 +36,7 @@ async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher) {
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: fetcher ?? api.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: fetcher ?? api.fetcher, backendFingerprint: fingerprint });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -181,6 +181,9 @@ test('the disabled Azure origin serves neither the editor nor its assets', async
 test('enabling the editor cannot forward data through the public gateway or a different origin', async t => {
   await assert.rejects(() => fixture(t, { ...azureSettings, PLATFORM_CMS_PRIVATE_BACKEND: 'https://api.mrsoftware.dk' }),
     /exact private CMS origin/);
+  const internalWebsite = 'https://ca-platform-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  await assert.rejects(() => fixture(t, { ...azureSettings, PLATFORM_CMS_PRIVATE_BACKEND: internalWebsite }, fakeAuthy, undefined,
+    createHash('sha256').update(internalWebsite).digest('hex')), /exact private CMS origin/);
 });
 
 test('the Azure pilot refuses a different verified Authy subject before loading any CMS data', async t => {
@@ -219,7 +222,7 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   t.after(() => rm(bundle, { recursive:true, force:true }));
   await writeFile(join(bundle, 'assets.json'), '[]');
   await writeFile(join(bundle, 'index.html'), '<h1>MR Software</h1>');
-  const roomBackend = 'https://ca-the-room-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
+  const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const env = {
     ...settings,
     ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
@@ -239,6 +242,22 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   for (const change of [{ PLATFORM_CMS_PRIVATE_BACKEND: privateBackend }, { ROOM_CMS_PRIVATE_BACKEND_SHA256: 'a'.repeat(64) }]) {
     await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, ...change }), /exact private CMS origin/);
   }
+  for (const refused of [
+    'https://ca-the-room-cms-prod.fixture1.swedencentral.azurecontainerapps.io',
+    'https://ca-platform-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io',
+    'http://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io',
+  ]) {
+    await assert.rejects(createAzurePlatformCmsOrigin(bundle, {
+      ...env,
+      PLATFORM_CMS_PRIVATE_BACKEND: refused,
+      ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(refused).digest('hex'),
+    }), /exact private CMS origin/);
+  }
+  await createAzurePlatformCmsOrigin(bundle, {
+    ...env,
+    PLATFORM_CMS_PRIVATE_BACKEND: 'https://ca-the-room-cms-prod.internal.example-1a2b3c4d.swedencentral.azurecontainerapps.io',
+    ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update('https://ca-the-room-cms-prod.internal.example-1a2b3c4d.swedencentral.azurecontainerapps.io').digest('hex'),
+  }).then(server => server.close());
   await assert.rejects(createAzurePlatformCmsOrigin(bundle, { ...env, MR_CMS_BROWSER_PUBLISH: 'true' }), /must not enable/);
   const server = await createAzurePlatformCmsOrigin(bundle, env, { authy: roomAuthy,
     fetcher: () => assert.fail('The page must not fetch drafts before the user requests them.') });

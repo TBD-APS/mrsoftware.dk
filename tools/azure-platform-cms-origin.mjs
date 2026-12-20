@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, roomCmsOrigin, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, roomCmsOrigin, roomPrivateBackendPattern, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -46,8 +46,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
   const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
+  // Keep the website pin beside the Room pin. Only the Room app uses .internal.
   const backendHost = room
-    ? /^https:\/\/ca-the-room-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/
+    ? roomPrivateBackendPattern
     : /^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
   const expectedFingerprint = room ? settings.ROOM_CMS_PRIVATE_BACKEND_SHA256 : backendFingerprint;
   if ((room || env.PLATFORM_CMS_ENABLED === 'true') && (typeof backend !== 'string' ||
