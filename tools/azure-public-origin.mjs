@@ -113,8 +113,11 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         status: 'ok', site: 'mrsoftware', mode: minimum ? 'azure-public-minimum' : 'azure-public-candidate',
         ...(revision ? { revision } : {}),
       });
+      // The owner's content signals (contentsignals.org), chosen on 2026-12-20: search engines may index and link to
+      // the pages, but the content may not be used as input to AI answers or to train AI models.
       else if (decoded === '/robots.txt') result = new Response(indexable
-        ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
+        ? 'User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n'
+        : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       else if (minimum && (url.pathname === '/' || url.pathname === '/da/')) {
         const markdown = prefersMarkdown(req.headers.accept);
