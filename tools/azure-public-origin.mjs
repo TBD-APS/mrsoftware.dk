@@ -115,8 +115,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       else if (skillType) {
-        const bytes = await readFile(resolve(root, '.' + url.pathname));
-        result = new Response(req.method === 'HEAD' ? null : bytes, { headers: {
+        // HEAD answers from the headers alone, like asset(): the file is only read for GET.
+        const bytes = req.method === 'HEAD' ? null : await readFile(resolve(root, '.' + url.pathname));
+        result = new Response(bytes, { headers: {
           'Content-Type': skillType, 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*',
         } });
       }
