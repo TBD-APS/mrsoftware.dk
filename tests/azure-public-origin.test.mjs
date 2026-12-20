@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { join } from 'node:path';
@@ -199,6 +200,43 @@ test('minimum public website has only supported routes, without auth, CMS or the
     const source = await script.text();
     assert.deepEqual([...source.matchAll(/\bfrom\s+'([^']+)'/g)].map(match => match[1]), path === '/js/agent-tools.js' ? ['./webmcp/index.js'] : [], path);
     assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|document\.cookie|indexedDB/, path);
+  }
+  // One agent skill, listed in the Agent Skills Discovery v0.2.0 index with the digest of its exact bytes.
+  const skills = await get('/.well-known/agent-skills/index.json');
+  assert.equal(skills.status, 200);
+  assert.equal(skills.headers.get('content-type'), 'application/json');
+  assert.equal(skills.headers.get('access-control-allow-origin'), '*');
+  assert.equal(skills.headers.get('cache-control'), 'public, max-age=3600');
+  const index = await skills.json();
+  assert.deepEqual(Object.keys(index), ['$schema', 'skills']);
+  assert.equal(index.$schema, 'https://schemas.agentskills.io/discovery/0.2.0/schema.json');
+  assert.equal(index.skills.length, 1);
+  const [entry] = index.skills;
+  assert.match(entry.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+  assert.deepEqual([entry.type, entry.url], ['skill-md', '/.well-known/agent-skills/mr-software/SKILL.md']);
+  const skill = await get(entry.url);
+  assert.equal(skill.status, 200);
+  assert.equal(skill.headers.get('content-type'), 'text/markdown; charset=utf-8');
+  assert.match(skill.headers.get('x-robots-tag'), /noindex/);
+  const bytes = Buffer.from(await skill.arrayBuffer());
+  assert.equal(entry.digest, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
+  const text = bytes.toString('utf8');
+  assert.equal(text.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/)?.slice(1).join('|'), entry.name + '|' + entry.description);
+  assert.ok(entry.description.length <= 1024);
+  for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/#' + id + '\\b'));
+  assert.match(text, /wp@mrsoftware\.dk/);
+  assert.match(text, /Content-Signal: search=yes, ai-input=no, ai-train=no/);
+  assert.doesNotMatch(text, /<[a-z/]/i);
+  for (const path of ['/.well-known/agent-skills/index.json', entry.url]) {
+    const head = await get(path, { method: 'HEAD' });
+    assert.equal(head.status, 200, path);
+    assert.equal(await head.text(), '', path);
+    assert.equal((await get(path, { method: 'POST' })).status, 405, path);
+  }
+  // Every other dot path stays closed, also an encoded or differently cased skill address.
+  for (const path of ['/.well-known/agent-skills/other/SKILL.md', '/.well-known/agent-skills/', '/.well-known/security.txt', '/.git/config',
+    '/%2Ewell-known/agent-skills/index.json', '/.well-known/agent-skills/MR-SOFTWARE/SKILL.md', '/da/.well-known/agent-skills/index.json']) {
+    assert.equal((await get(path)).status, 404, path);
   }
   for (const path of ['/backoffice/', '/dashboard/', '/api/version', '/js/book-demo.js']) {
     const response = await get(path);
