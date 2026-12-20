@@ -245,6 +245,9 @@ test('homepage modules accept only bilingual text snapshots and do not render ma
   const markdown = renderAzureHomepageMarkdown('da', snapshot);
   assert.match(markdown, /\n1\\\. \\\[klik\\\]\(javascript:alert\(1\)\) \\\*fed\\\* - liste\n/);
   assert.match(markdown, /\n\\# overskrift\n/);
+  // A bare address stays as written, as on the HTML page; no Markdown link syntax is added around it.
+  snapshot.locales.da.pricing.intro = 'Se www.example.com';
+  assert.match(renderAzureHomepageMarkdown('da', snapshot), /\nSe www\.example\.com\n/);
   assert.throws(() => renderAzureHomepageMarkdown('de', snapshot), /language/);
   await assert.rejects(renderAzureMinimumPages(root, null), /root/);
   assert.throws(() => validateAzureHomepageContent({...snapshot, version: 2}), /version/);
