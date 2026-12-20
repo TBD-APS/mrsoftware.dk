@@ -10,11 +10,13 @@ import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath }
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
 
-// Keep the Azure editor separate from the incumbent Backoffice Worker.
+// Keep the Azure editor separate from the public website and legacy backoffice.
 const origin = new URL('https://cms.mrsoftware.dk');
 // Authy's workforce subject for the closed MR Software pilot. No email or proxy header grants access.
 const cmsPilotOwner = '98a546a2-9df6-4dc9-8099-43c68de799e3';
-const privateBackendFingerprint = '4168b7c0b7f95af6a849707e0316d0fec5ad14231b05085cbd0dc2e612c6cc56';
+const rebuiltPrivateBackend = 'https://ca-platform-cms-prod.internal.livelyground-7b7407c4.swedencentral.azurecontainerapps.io';
+// Reviewed separately from the allowed URL so a URL-only edit fails closed.
+const privateBackendFingerprint = '7d78614e5ffe8c48fd842dec3e0391847eae79a48136434c88002dbcabcaf0fe';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -46,13 +48,13 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
   const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
-  // Keep the website pin beside the Room pin. Only the Room app uses .internal.
-  const backendHost = room
-    ? roomPrivateBackendPattern
-    : /^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
+  // The new corporate host is an exact internal origin, not a broader .internal wildcard.
+  // The older host shape is supported by dependency-injected fingerprints in tests only.
+  const allowedBackend = room ? roomPrivateBackendPattern.test(backend) : backend === rebuiltPrivateBackend ||
+    /^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backend);
   const expectedFingerprint = room ? settings.ROOM_CMS_PRIVATE_BACKEND_SHA256 : backendFingerprint;
   if ((room || env.PLATFORM_CMS_ENABLED === 'true') && (typeof backend !== 'string' ||
-      !backendHost.test(backend) || createHash('sha256').update(backend).digest('hex') !== expectedFingerprint))
+      !allowedBackend || createHash('sha256').update(backend).digest('hex') !== expectedFingerprint))
     throw new Error('The Azure editor requires the exact private CMS origin.');
   // The same adapter is used for callback, refresh, and every editor/API request.
   // Active token and bound-installation checks still happen in the CMS gateway.
