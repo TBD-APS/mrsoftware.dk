@@ -15,6 +15,7 @@ test('Artifacts keeps its own history and only advances to a verified GitHub mai
   const remote = 'https://' + account + '.artifacts.cloudflare.net/git/default/mrsoftware-website-repo.git';
   const env = {
     PATH: process.env.PATH, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'file',
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true',
     ARTIFACTS_ACCOUNT_ID: account, ARTIFACTS_TOKEN: 'offline-only',
   };
   const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
@@ -29,6 +30,8 @@ test('Artifacts keeps its own history and only advances to a verified GitHub mai
   git('config', 'user.name', 'Test');
   git('config', 'user.email', 'test@example.org');
   git('init', '-q', '--bare', '-b', 'main', 'target.git');
+  dest('config', 'user.name', 'Destination test');
+  dest('config', 'user.email', 'destination@example.org');
   git('config', 'url.' + join(cwd, 'target.git') + '.insteadOf', remote);
   writeFileSync(join(cwd, 'index.html'), 'first');
   git('add', 'index.html');
