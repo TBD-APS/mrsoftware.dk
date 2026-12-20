@@ -64,7 +64,7 @@ test('every image that installs the packages copies each vendored archive first'
   const folders = new Set(Object.values({ ...dependencies, ...devDependencies })
     .filter(value => value.startsWith('file:vendor/')).map(value => value.slice('file:'.length).replace(/[^/]+$/, '')));
   assert.ok(folders.has('vendor/delight/'));
-  for (const file of ['Dockerfile.azure-platform-cms', 'Dockerfile.azure-backoffice']) {
+  for (const file of ['Dockerfile.azure-platform-cms', 'Dockerfile.azure-platform-cms-room', 'Dockerfile.azure-backoffice']) {
     const before = (await text(file)).split('RUN npm ci')[0];
     for (const folder of folders) assert.ok(before.includes(`COPY ${folder}*.tgz ${folder}\n`) || before.includes('COPY vendor/ vendor/\n'), `${file} copies ${folder}`);
   }

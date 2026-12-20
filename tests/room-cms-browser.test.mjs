@@ -1,0 +1,118 @@
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
+import { roomDraftContent, roomTexts } from '../cms/room-browser/room-editor.js';
+import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
+import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+
+const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
+const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
+const record = {
+  catalogueVersion: catalogue,
+  version: '11111111-1111-4111-8111-111111111111',
+  fields: [
+    { id: 'cms_2b3zvb6f', label: 'Forsideoverskrift', kind: 'plain', maxLength: 1200, defaults: { da: { text: 'Dansk overskrift' }, en: { text: 'English heading' } } },
+    { id: 'cms_a6d8pmjn', label: 'Forsideindledning', kind: 'plain', maxLength: 1200, defaults: { da: { text: 'Dansk indledning' }, en: { text: 'English intro' } } },
+    { id: 'not-a-field', kind: 'plain' },
+    { id: 'cms_2b3zvb6f', kind: 'rich' },
+  ],
+};
+
+test('the Room draft keeps the two plain text fields', () => {
+  const texts = roomTexts(record);
+  assert.deepEqual(texts.map(text => text.id), ['cms_2b3zvb6f', 'cms_a6d8pmjn']);
+  assert.equal(texts[0].values.da, 'Dansk overskrift');
+  const content = roomDraftContent(catalogue, texts, {
+    cms_2b3zvb6f: { da: 'Ny overskrift', en: 'New heading' },
+    cms_a6d8pmjn: { da: 'Ny indledning', en: 'New intro' },
+  });
+  assert.equal(content.schemaVersion, 'v2');
+  assert.equal(content.catalogueVersion, catalogue);
+  assert.deepEqual(content.da.fields.cms_2b3zvb6f, { kind: 'plain', text: 'Ny overskrift' });
+  assert.equal(content.en.fields.cms_a6d8pmjn.text, 'New intro');
+  assert.equal(content.da.fields['not-a-field'], undefined);
+});
+
+test('the packaged Room bundle is marked and is not the MR Software editor', async t => {
+  const output = await mkdtemp(join(tmpdir(), 'room-bundle-'));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  await rm(output, { recursive: true, force: true });
+  await packageRoomCmsBrowser(source, output);
+  const html = await readFile(join(output, 'index.html'), 'utf8');
+  const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
+  assert.match(html, /data-room-cms-bundle="text-v1"/);
+  assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
+  assert.deepEqual(manifest, ['_astro/room-editor.css', '_astro/room-editor.js']);
+  const script = await readFile(join(output, '_astro/room-editor.js'), 'utf8');
+  assert.match(script, /\/api\/cms\/room\//);
+  assert.match(script, /call\('draft'/);
+  assert.doesNotMatch(script, /\/api\/cms\/platform\//);
+
+  const plain = await mkdtemp(join(tmpdir(), 'room-plain-'));
+  t.after(() => rm(plain, { recursive: true, force: true }));
+  await writeFile(join(plain, 'index.html'), '<h1>MR Software</h1>');
+  const rejected = join(plain, 'out');
+  await assert.rejects(packageRoomCmsBrowser(plain, rejected), /requires its own bundle/);
+
+  const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  const server = await createAzurePlatformCmsOrigin(output, {
+    PLATFORM_CMS_ENABLED: 'true',
+    PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient,
+    PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
+    PLATFORM_CMS_INSTALLATION_ID: roomInstallationId,
+    PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
+    AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
+    ROOM_CMS_BROWSER: 'true',
+    ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
+    PLATFORM_CMS_PRIVATE_BACKEND: roomBackend,
+    ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(roomBackend).digest('hex'),
+  }, {
+    authy: {
+      server: 'https://authy.mrsoftware.dk',
+      active: async () => true,
+      validate: async (token, config) => token === 'room-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null,
+    },
+    fetcher: () => assert.fail('Opening the page must not read the draft.'),
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const send = path => new Promise((resolve, reject) => {
+    const req = request({ host: '127.0.0.1', port: server.address().port, path,
+      headers: { Host: 'cms.theroom.mrsoftware.dk', Cookie: '__Host-room-cms=room-token' } }, response => {
+      let data = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { data += chunk; });
+      response.on('end', () => resolve({ status: response.statusCode, type: response.headers['content-type'], data }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  const page = await send('/cms/');
+  assert.equal(page.status, 200);
+  assert.match(page.data, /data-room-cms-bundle="text-v1"/);
+  assert.match(page.data, /Gem kladden/);
+  const asset = await send('/cms/assets/_astro/room-editor.js');
+  assert.equal(asset.status, 200);
+  assert.match(asset.type, /javascript/);
+});
+
+test('the Room image build stays separate from the MR Software editor image', async () => {
+  const room = await readFile(new URL('../Dockerfile.azure-platform-cms-room', import.meta.url), 'utf8');
+  const website = await readFile(new URL('../Dockerfile.azure-platform-cms', import.meta.url), 'utf8');
+  assert.match(room, /package-azure-platform-cms-room\.mjs cms\/room-browser/);
+  assert.doesNotMatch(room, /ROOM_CMS_BROWSER|MR_CMS_BROWSER_PUBLISH|MR_CMS_PUBLIC_HOME_RELAY|cms-browser-tunnel|build:commercial/);
+  assert.match(website, /package-azure-platform-cms\.mjs/);
+  assert.doesNotMatch(website, /package-azure-platform-cms-room|cms\/room-browser/);
+  const workflow = await readFile(new URL('../.github/workflows/cms-room-browser-azure.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
+  assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);
+  assert.doesNotMatch(workflow, /platform-cms-browser-\$\{\{ github\.sha \}\}/);
+});

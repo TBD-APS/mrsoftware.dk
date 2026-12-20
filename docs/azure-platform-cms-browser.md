@@ -134,8 +134,12 @@ or the `cms-browser-tunnel` credential. The public hostname is not routed.
 Do not configure DNS, a tunnel, or a container until owner login on this
 private route is proved.
 
-In that separate origin only, `ROOM_CMS_BROWSER=true` requires a compiled Room
-editor bundle marked `data-room-cms-bundle="text-v1"`. `ROOM_CMS_OWNER_OBJECT_ID`
+In that separate origin only, `ROOM_CMS_BROWSER=true` requires the Room
+editor image built from `cms/room-browser` and
+`Dockerfile.azure-platform-cms-room`. Its `index.html` is marked
+`data-room-cms-bundle="text-v1"`. The MR Software editor image does not
+carry that marker and is refused. Building this image does not publish it,
+start a container, or route the hostname. `ROOM_CMS_OWNER_OBJECT_ID`
 is `98a546a2-9df6-4dc9-8099-43c68de799e3`. The private backend is only the
 dedicated app's internal ingress,
 `https://ca-the-room-cms-prod.internal.<environment-label>.swedencentral.azurecontainerapps.io`,
@@ -147,7 +151,8 @@ stays the existing Shoppy audience `07f7a70a-bb65-47a9-9bb1-267d20a82461` and
 is refused as the CMS audience. The Room uses its own host cookies and
 callback. The public relay, publisher and provider suggestions are refused.
 
-This is the transport and isolation layer. It does not ship a Room renderer,
-register Authy, deploy Azure or change the store. Bundle the exact reviewed
-Shoppy renderer, then test normal owner login and save/reopen on phone and
-desktop, cross-installation denial and unchanged public output.
+The Room image packages that two-field editor for `page-room-home`. It does
+not register Authy, deploy Azure, change the store, or replace the MR
+Software browser image. The website publisher does not upload this image.
+Test normal owner login and save/reopen on phone and desktop,
+cross-installation denial and unchanged public output before any route.

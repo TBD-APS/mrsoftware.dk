@@ -36,6 +36,7 @@ test('The deployment asset rules serve public data and exclude private sources, 
     'qa/check.png': 'excluded QA screenshot',
     'tradey-legal/src/index.js': 'excluded worker source',
     'tradey-legal/wrangler.jsonc': 'excluded worker config',
+    'cms/room-browser/index.html': '<html data-room-cms-bundle="text-v1">excluded room editor</html>',
   };
   const files = {
     'index.html': '<h1>Public homepage</h1>',
