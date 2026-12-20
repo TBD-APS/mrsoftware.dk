@@ -15,7 +15,8 @@ const origin = new URL('https://cms.mrsoftware.dk');
 // Authy's workforce subject for the closed MR Software pilot. No email or proxy header grants access.
 const cmsPilotOwner = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 const rebuiltPrivateBackend = 'https://ca-platform-cms-prod.internal.livelyground-7b7407c4.swedencentral.azurecontainerapps.io';
-const privateBackendFingerprint = createHash('sha256').update(rebuiltPrivateBackend).digest('hex');
+// Reviewed separately from the allowed URL so a URL-only edit fails closed.
+const privateBackendFingerprint = '7d78614e5ffe8c48fd842dec3e0391847eae79a48136434c88002dbcabcaf0fe';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
