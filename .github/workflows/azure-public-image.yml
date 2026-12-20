@@ -152,6 +152,13 @@ jobs:
           curl -fsS -o "$RUNNER_TEMP/agent-card.json" "$base/.well-known/agent-card.json"
           jq -e '.supportedInterfaces[0] == {"url":"https://mrsoftware.dk/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"} and (.skills | length) == 2' "$RUNNER_TEMP/agent-card.json"
           jq -e 'any(.entries[]; .type == "application/a2a-agent-card+json" and .url == "https://mrsoftware.dk/.well-known/agent-card.json")' "$RUNNER_TEMP/catalog.json"
+          # The RFC 9727 API catalog lists both agent endpoints, and the front page links to both catalogs.
+          curl -fsS -D "$RUNNER_TEMP/api-catalog-headers.txt" -o "$RUNNER_TEMP/api-catalog.json" "$base/.well-known/api-catalog"
+          grep -qi '^content-type: application/linkset+json' "$RUNNER_TEMP/api-catalog-headers.txt"
+          jq -e '[.linkset[].anchor] == ["https://mrsoftware.dk/mcp","https://mrsoftware.dk/a2a"]' "$RUNNER_TEMP/api-catalog.json"
+          curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base/"
+          grep -qiF '</.well-known/api-catalog>; rel="api-catalog"' "$RUNNER_TEMP/front-headers.txt"
+          grep -qiF '</.well-known/ai-catalog.json>; rel="ai-catalog"' "$RUNNER_TEMP/front-headers.txt"
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done

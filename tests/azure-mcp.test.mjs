@@ -172,7 +172,8 @@ test('the MCP Server Card and the AI Catalog point agents at the server, and the
   assert.equal(catalog.headers.get('access-control-allow-origin'), '*');
   const entries = (await catalog.json()).entries;
   assert.deepEqual(entries.map(entry => [entry.type, entry.url]), [['application/mcp-server-card+json', 'https://mrsoftware.dk/mcp/server-card'],
-    ['application/a2a-agent-card+json', 'https://mrsoftware.dk/.well-known/agent-card.json']]);
+    ['application/a2a-agent-card+json', 'https://mrsoftware.dk/.well-known/agent-card.json'],
+    ['application/agent-skills+md', 'https://mrsoftware.dk/.well-known/agent-skills/mr-software/SKILL.md']]);
   for (const entry of entries) assert.match(entry.identifier, /^urn:air:mrsoftware\.dk:[a-z0-9/-]+(?::[a-z0-9-]+)?$/);
   // Agent files are for agents, not for search results.
   const robots = await new Promise((resolve, reject) => request(base + '/mcp/server-card', { headers: { Host: 'mrsoftware.dk' } }, res => {
@@ -180,7 +181,26 @@ test('the MCP Server Card and the AI Catalog point agents at the server, and the
     res.on('end', () => resolve(res.headers['x-robots-tag']));
   }).on('error', reject).end());
   assert.match(robots, /noindex/);
-  for (const path of ['/.agent/catalogue.json', '/.agent/mcp-server-card.json', '/mcp/server-card.json']) {
+  // The RFC 9727 API catalog lists both agent endpoints, with their description, documentation and status.
+  const api = await fetch(base + '/.well-known/api-catalog');
+  assert.equal(api.headers.get('content-type'), 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"');
+  assert.equal(api.headers.get('access-control-allow-origin'), '*');
+  const { linkset } = await api.json();
+  assert.deepEqual(linkset.map(item => [item.anchor, item['service-desc'][0].href]), [
+    ['https://mrsoftware.dk/mcp', 'https://mrsoftware.dk/mcp/server-card'],
+    ['https://mrsoftware.dk/a2a', 'https://mrsoftware.dk/.well-known/agent-card.json'],
+  ]);
+  for (const item of linkset) {
+    assert.deepEqual(item['service-doc'], [{ href: 'https://mrsoftware.dk/.well-known/agent-skills/mr-software/SKILL.md', type: 'text/markdown' }]);
+    assert.deepEqual(item.status, [{ href: 'https://mrsoftware.dk/health', type: 'application/json' }]);
+  }
+  const head = await fetch(base + '/.well-known/api-catalog', { method: 'HEAD' });
+  assert.deepEqual([head.status, await head.text()], [200, '']);
+  // Every address the catalogs name on this site answers.
+  for (const href of [...linkset.flatMap(item => [item['service-desc'][0].href, item['service-doc'][0].href, item.status[0].href]), ...entries.map(entry => entry.url)]) {
+    assert.equal((await fetch(base + new URL(href).pathname)).status, 200, href);
+  }
+  for (const path of ['/.agent/catalogue.json', '/.agent/mcp-server-card.json', '/.agent/api-catalog.json', '/mcp/server-card.json', '/.well-known/api-catalog.json']) {
     assert.equal((await fetch(base + path)).status, 404, path);
   }
 });
