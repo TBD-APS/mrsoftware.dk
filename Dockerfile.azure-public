@@ -15,7 +15,7 @@ RUN mkdir -p node_modules/@mr-software/content \
  && rm /tmp/mr-software-content.tgz
 COPY tools/azure-public-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/
 COPY cms/azure-homepage-fields.mjs cms/
-COPY tools/boney-telemetry.mjs tools/
+COPY tools/boney-telemetry.mjs tools/app-insights.mjs tools/
 COPY dashboard/handler.mjs dashboard/error-snapshot.mjs dashboard/
 COPY commercial/shared/catalog.mjs commercial/shared/
 COPY js/linking.js js/

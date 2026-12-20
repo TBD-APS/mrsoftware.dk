@@ -1,4 +1,5 @@
 import { createPublicHomeReader, homeRevisionHeader, PublicHomeUnavailable } from './azure-home-publication.mjs';
+import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -44,7 +45,7 @@ const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', 
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
-export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage } = {}) {
+export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, env = process.env } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public origin profile.');
   if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid public image revision.');
   const minimum = profile === 'minimum';
@@ -73,7 +74,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     }
   }
 
-  return observeHttp(createServer(async (req, res) => {
+  return observeAppInsights(observeHttp(createServer(async (req, res) => {
     let result;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
@@ -138,7 +139,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       ...(!indexable || result.status >= 400 || req.url === '/health' ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
-  }));
+  }), env), env);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
