@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
-import { renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
+import { createAzurePublicOrigin, prefersMarkdown } from '../tools/azure-public-origin.mjs';
+import { renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
 const SHIPPY_PRICING = 'https://demos.mrsoftware.dk/pricing/?product=shippy';
@@ -124,8 +124,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   const get = (path, opts = {}) => fetch(base + path, { redirect: 'manual', ...opts });
-  const raw = (path, host) => new Promise((resolve, reject) => {
-    request(base + path, { headers: { Host: host } }, res => {
+  const raw = (path, host, headers = {}) => new Promise((resolve, reject) => {
+    request(base + path, { headers: { Host: host, ...headers } }, res => {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', chunk => body += chunk);
@@ -147,6 +147,30 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]), ['<script type="module" src="/js/agent-tools.js">']);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     assert.doesNotMatch(html, /<\/li>\\n/);
+    // The HTML page varies on Accept and names its Markdown copy.
+    assert.equal(page.headers.get('vary'), 'Accept');
+    assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`);
+    const browser = await get(path, { headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } });
+    assert.equal(browser.headers.get('content-type'), 'text/html; charset=utf-8');
+    for (const accept of ['text/markdown', 'text/markdown, text/html, */*', 'text/html;q=0.5, text/markdown;q=0.9']) {
+      const agent = await get(path, { headers: { Accept: accept } });
+      assert.equal(agent.status, 200, accept);
+      assert.equal(agent.headers.get('content-type'), 'text/markdown; charset=utf-8', accept);
+      assert.equal(agent.headers.get('vary'), 'Accept', accept);
+      assert.equal(agent.headers.get('link'), null, accept);
+      const markdown = await agent.text();
+      assert.equal(markdown, await (await get(path + 'index.md')).text(), accept);
+      assert.match(markdown, /^# \S/);
+      assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:da\/)?#tradey\)[\s\S]+\[Roady\]/);
+      assert.match(markdown, /\]\(mailto:wp@mrsoftware\.dk\)/);
+      assert.doesNotMatch(markdown, /<[a-z/]/i);
+    }
+    const head = await get(path, { method: 'HEAD', headers: { Accept: 'text/markdown' } });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get('content-type'), 'text/markdown; charset=utf-8');
+    // Markdown copies are never indexed, not even on the canonical host.
+    assert.match((await raw(path, 'mrsoftware.dk', { Accept: 'text/markdown' })).headers['x-robots-tag'], /noindex/);
+    assert.match((await raw(path + 'index.md', 'mrsoftware.dk')).headers['x-robots-tag'], /noindex/);
     const security = 'sikkerhed-og-dataprivatliv/';
     const securityRedirect = await get(path + 'security?source=legacy');
     assert.equal(securityRedirect.status, 301);
@@ -212,6 +236,16 @@ test('homepage modules accept only bilingual text snapshots and do not render ma
   assert.doesNotMatch(html, /<em>lager/);
   assert.doesNotMatch(pages.get('index.html'), /Nova/);
   assert.match(html, /data-home-field="hero.title"/);
+  // The Markdown copy takes the same text as plain text, with no markup from content.
+  assert.equal(pages.get('da/index.md'), renderAzureHomepageMarkdown('da', snapshot));
+  assert.match(pages.get('da/index.md'), /^# Nova \\<em\\>lager\\<\/em\\> \\& ordre\n/);
+  assert.doesNotMatch(pages.get('index.md'), /Nova/);
+  snapshot.locales.da.hero.intro = '1. [klik](javascript:alert(1)) *fed*\n\n- liste';
+  snapshot.locales.da.pricing.intro = '# overskrift';
+  const markdown = renderAzureHomepageMarkdown('da', snapshot);
+  assert.match(markdown, /\n1\\\. \\\[klik\\\]\(javascript:alert\(1\)\) \\\*fed\\\* - liste\n/);
+  assert.match(markdown, /\n\\# overskrift\n/);
+  assert.throws(() => renderAzureHomepageMarkdown('de', snapshot), /language/);
   await assert.rejects(renderAzureMinimumPages(root, null), /root/);
   assert.throws(() => validateAzureHomepageContent({...snapshot, version: 2}), /version/);
   assert.throws(() => validateAzureHomepageContent({...snapshot, locales: {da: snapshot.locales.da}}), /locales/);
@@ -220,6 +254,16 @@ test('homepage modules accept only bilingual text snapshots and do not render ma
   delete snapshot.locales.da.demo.href;
   snapshot.locales.da.demo.cta = ' ';
   assert.throws(() => validateAzureHomepageContent(snapshot), /da.demo.cta/);
+});
+
+test('only an agent that asks for Markdown at least as much as HTML gets Markdown', () => {
+  for (const accept of ['text/markdown', 'TEXT/MARKDOWN', 'text/markdown, text/html', 'text/html;q=0.8, text/markdown', 'text/markdown;q=0.5, */*']) {
+    assert.equal(prefersMarkdown(accept), true, accept);
+  }
+  for (const accept of [undefined, '', '*/*', 'text/html', 'text/html, text/markdown;q=0.9', 'text/markdown;q=0', 'text/markdown;q=x',
+    'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8', 'text/markdown-extra']) {
+    assert.equal(prefersMarkdown(accept), false, String(accept));
+  }
 });
 
 test('the minimum privacy policy describes the minimum site, not the former one', async t => {

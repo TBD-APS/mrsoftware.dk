@@ -34,12 +34,27 @@ const mime = {
   '.xml': 'application/xml; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
   '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 const notFound = () => new Response('Not found', { status: 404 });
+
+// An agent that asks for Markdown at least as much as HTML gets the front page as Markdown. Browsers never ask for it.
+export function prefersMarkdown(accept = '') {
+  let markdown = 0, html = 0;
+  for (const part of accept.toLowerCase().split(',')) {
+    const [range, ...params] = part.split(';').map(value => value.trim());
+    const q = Number(params.find(param => param.startsWith('q='))?.slice(2) ?? 1);
+    if (!Number.isFinite(q)) continue;
+    if (range === 'text/markdown') markdown = Math.max(markdown, q);
+    else if (range === 'text/html') html = Math.max(html, q);
+  }
+  return markdown > 0 && markdown >= html;
+}
+// The HTML front page names its Markdown copy, so an agent can find it without negotiating.
+const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`;
 
 const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
@@ -101,17 +116,25 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       else if (decoded === '/robots.txt') result = new Response(indexable
         ? 'User-agent: *\nDisallow:\nSitemap: https://mrsoftware.dk/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      else if (minimum && homepage && (url.pathname === '/' || url.pathname === '/da/')) {
+      else if (minimum && (url.pathname === '/' || url.pathname === '/da/')) {
+        const markdown = prefersMarkdown(req.headers.accept);
         let published;
         try {
-          published = await homepage(url.pathname === '/da/' ? 'da' : 'en');
+          published = homepage && await homepage(url.pathname === '/da/' ? 'da' : 'en');
         } catch (error) {
           // A cold or prolonged CMS outage must not take the public homepage offline.
           // The bundled page gets no revision receipt and cannot satisfy a publish check.
           if (!(error instanceof PublicHomeUnavailable)) throw error;
         }
-        result = published ? new Response(published.html, {headers: {'Content-Type': mime['.html'], [homeRevisionHeader]: published.revision}}) :
-          await asset(new Request(url, {method: req.method}));
+        result = published
+          ? new Response(markdown ? published.markdown : published.html, {headers: {
+            'Content-Type': mime[markdown ? '.md' : '.html'], [homeRevisionHeader]: published.revision,
+          }})
+          : await asset(new Request(new URL(url.pathname + (markdown ? 'index.md' : ''), origin), {method: req.method}));
+        if (result.ok) {
+          result.headers.set('Vary', 'Accept');
+          if (!markdown) result.headers.set('Link', markdownLink(url.pathname));
+        }
       }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
       else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey|workslip))?)\/?$/.test(publicPath)) {
@@ -136,7 +159,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
-      ...(!indexable || result.status >= 400 || req.url === '/health' ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
+      // Markdown copies stay out of search results; the HTML page is the one to index.
+      ...(!indexable || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
+        ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
   }), env), env);

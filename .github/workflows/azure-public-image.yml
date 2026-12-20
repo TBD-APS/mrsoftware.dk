@@ -103,6 +103,15 @@ jobs:
             # Check a file, not a pipe: grep -q stops at the first match, and the writer's broken pipe would hide it under pipefail.
             sed 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
             ! grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' "$RUNNER_TEMP/front-rest.html" || exit 1
+            # The HTML page names its Markdown copy, and an agent that asks for Markdown gets it.
+            curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base$page"
+            grep -qiF "link: <${page}index.md>; rel=\"alternate\"; type=\"text/markdown\"" "$RUNNER_TEMP/front-headers.txt"
+            curl -fsS -H 'Accept: text/markdown' -D "$RUNNER_TEMP/front-headers.txt" -o "$RUNNER_TEMP/front.md" "$base$page"
+            grep -qi '^content-type: text/markdown; charset=utf-8' "$RUNNER_TEMP/front-headers.txt"
+            grep -qi '^vary: Accept' "$RUNNER_TEMP/front-headers.txt"
+            grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/front-headers.txt"
+            grep -q '(mailto:wp@mrsoftware.dk)' "$RUNNER_TEMP/front.md"
+            ! grep -q '<' "$RUNNER_TEMP/front.md" || exit 1
           done
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'

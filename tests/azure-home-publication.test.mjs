@@ -108,6 +108,12 @@ test('both public routes serve the published CMS revision, with bounded fallback
   assert.match(await da.text(), /Ny dansk forside/);
   assert.match(await en.text(), /New English homepage/);
   assert.equal(calls, 2, 'both language requests use one internal read');
+  // An agent that asks for Markdown gets the same published revision as Markdown.
+  const markdown = await fetch(base + '/da/', {headers: {Accept: 'text/markdown'}});
+  assert.equal(markdown.headers.get(homeRevisionHeader), revision);
+  assert.equal(markdown.headers.get('content-type'), 'text/markdown; charset=utf-8');
+  assert.equal(markdown.headers.get('vary'), 'Accept');
+  assert.match(await markdown.text(), /Ny dansk forside/);
   current = 'outage';
   now = 9;
   assert.equal((await fetch(base + '/')).headers.get(homeRevisionHeader), revision);

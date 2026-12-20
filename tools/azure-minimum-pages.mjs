@@ -58,10 +58,17 @@ const privacyCopy = {
 };
 
 const productIds = ['tradey', 'producey', 'shippy', 'roady'];
+const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
+const demoSubject = { en: 'Roady demo', da: 'Roady-demo' };
 const homeFields = Map.groupBy(homepageFields, spec => spec.module);
 const homeFieldIds = new Map(homepageFields.map(spec => [spec.module + '.' + spec.key, spec.id]));
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+// Content is plain text in Markdown too: no emphasis, link, HTML, heading or list can come from it.
+const escapeMarkdown = text => text.replace(/\s+/g, ' ').trim()
+  .replace(/[\\`*_[\]<>&~]/g, '\\$&')
+  .replace(/^(?:#|[-+](?=\s))/, '\\$&')
+  .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
 
 function exactKeys(value, keys, path) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -106,7 +113,6 @@ function renderHome(locale, modules) {
     <ul>${['products', 'demo', 'pricing', 'contact'].map(module =>
       `<li><a href="${local}#${module}">${field(module, 'title')}</a></li>`).join('')}</ul>
   </nav>`;
-  const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
   const cards = productIds.map(id => `<li id="${id}"><h3>${productNames[id]}</h3>
       ${editable('p', 'products', id)}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
@@ -117,10 +123,36 @@ function renderHome(locale, modules) {
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}<div class="minimum-proof">${proof}</div>`, ['results'])}
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
-      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(locale === 'da' ? 'Roady-demo' : 'Roady demo'))}`, ['mini-demo'])}
+      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]))}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
     ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${action('contact', 'mailto:' + contact)}`, ['kontakt'])}
   </main>` };
+}
+
+// The front page as Markdown for agents that ask for it: the same text, sections and links as the page.
+function renderHomeMarkdown(locale, modules) {
+  const local = origin + (locale === 'da' ? '/da/' : '/');
+  const text = (module, key) => escapeMarkdown(modules[module][key]);
+  const link = (module, href) => `[${text(module, 'cta')}](${href})`;
+  return [
+    `# ${text('hero', 'title')}`,
+    text('hero', 'intro'),
+    `## ${text('products', 'title')}`,
+    productIds.map(id => `- [${productNames[id]}](${local}#${id}): ${text('products', id)}`).join('\n'),
+    `## ${text('proof', 'title')}`,
+    text('proof', 'kicker'),
+    ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
+    `## ${text('demo', 'title')}`,
+    text('demo', 'intro'),
+    link('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale])),
+    `## ${text('pricing', 'title')}`,
+    text('pricing', 'intro'),
+    `## ${text('contact', 'title')}`,
+    text('contact', 'intro'),
+    link('contact', 'mailto:' + contact),
+    '---',
+    `[${copy[locale].alt}](${origin}${locale === 'da' ? '/' : '/da/'}) · [${privacyCopy[locale].title}](${local}privacy-policy/)`,
+  ].join('\n\n') + '\n';
 }
 
 function minimumPrivacy(locale, source) {
@@ -202,12 +234,19 @@ export function renderAzureHomepage(locale, snapshot) {
   return homepage(locale, home[locale]);
 }
 
+export function renderAzureHomepageMarkdown(locale, snapshot) {
+  const home = validateAzureHomepageContent(snapshot);
+  if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
+  return renderHomeMarkdown(locale, home[locale]);
+}
+
 export async function renderAzureMinimumPages(root, snapshot) {
   const home = validateAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
     pages.set(prefix + 'index.html', homepage(locale, home[locale]));
+    pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale]));
     // An unknown address can come from either language, so the page also says it in the other one.
     const [otherLocale, other, otherHome] = locale === 'da' ? ['en', copy.en, '/'] : ['da', copy.da, '/da/'];
     pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">
