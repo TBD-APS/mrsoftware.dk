@@ -2,6 +2,7 @@ import { copyFile, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { mcpDiscoveryFiles } from './azure-mcp.mjs';
 import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -56,7 +57,7 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of await renderAzureMinimumPages(root, homepageSnapshot)) {
+      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot), ...mcpDiscoveryFiles]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
         await writeFile(to, html, { flag: 'wx' });
