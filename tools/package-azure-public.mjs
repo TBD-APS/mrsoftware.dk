@@ -4,6 +4,33 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { a2aCatalogEntry, a2aDiscoveryFiles } from './azure-a2a.mjs';
 import { mcpCatalogEntry, mcpDiscoveryFiles } from './azure-mcp.mjs';
+
+// The two catalogs that list what agents can use, both served by tools/azure-public-origin.mjs:
+// the AI Catalog (the MCP server, the A2A agent and the agent skill) and the RFC 9727 API catalog (the two endpoints).
+const site = 'https://mrsoftware.dk';
+const skillUrl = site + '/.well-known/agent-skills/mr-software/SKILL.md';
+const aiCatalog = {
+  specVersion: '0.9', host: { displayName: 'MR Software' },
+  entries: [mcpCatalogEntry, a2aCatalogEntry, {
+    identifier: 'urn:air:mrsoftware.dk:website:skill', displayName: 'MR Software agent skill',
+    type: 'application/agent-skills+md', url: skillUrl,
+    representativeQueries: ['Where are MR Software\'s products described?', 'How should an agent contact MR Software?'],
+  }],
+};
+const endpoint = (anchor, description, type) => ({
+  anchor,
+  'service-desc': [{ href: description, type }],
+  'service-doc': [{ href: skillUrl, type: 'text/markdown' }],
+  status: [{ href: site + '/health', type: 'application/json' }],
+});
+const apiCatalog = { linkset: [
+  endpoint(site + '/mcp', site + '/mcp/server-card', 'application/mcp-server-card+json'),
+  endpoint(site + '/a2a', site + '/.well-known/agent-card.json', 'application/json'),
+] };
+const agentCatalogFiles = [
+  ['.well-known/ai-catalog.json', JSON.stringify(aiCatalog, null, 2) + '\n'],
+  ['.agent/api-catalog.json', JSON.stringify(apiCatalog, null, 2) + '\n'],
+];
 import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -58,10 +85,8 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      // The AI Catalog lists the MCP server and the A2A agent; tools/azure-public-origin.mjs serves it.
-      const aiCatalog = { specVersion: '0.9', host: { displayName: 'MR Software' }, entries: [mcpCatalogEntry, a2aCatalogEntry] };
       for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
-        ['.well-known/ai-catalog.json', JSON.stringify(aiCatalog, null, 2) + '\n']]) {
+        ...agentCatalogFiles]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
         await writeFile(to, html, { flag: 'wx' });

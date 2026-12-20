@@ -150,7 +150,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
     assert.equal(page.headers.get('vary'), 'Accept');
-    assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`);
+    assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
+      + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"');
     const browser = await get(path, { headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } });
     assert.equal(browser.headers.get('content-type'), 'text/html; charset=utf-8');
     for (const accept of ['text/markdown', 'text/markdown, text/html, */*', 'text/html;q=0.5, text/markdown;q=0.9']) {

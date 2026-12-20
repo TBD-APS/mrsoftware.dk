@@ -49,6 +49,7 @@ const agentFiles = new Map([
   ['/.well-known/agent-skills/mr-software/SKILL.md', ['.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8']],
   ['/.well-known/ai-catalog.json', ['.well-known/ai-catalog.json', 'application/ai-catalog+json']],
   ['/.well-known/agent-card.json', ['.well-known/agent-card.json', 'application/json']],
+  ['/.well-known/api-catalog', ['.agent/api-catalog.json', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"']],
   ['/mcp/server-card', ['.agent/mcp-server-card.json', 'application/mcp-server-card+json']],
 ]);
 const maxRequestBody = 64 * 1024;
@@ -76,8 +77,10 @@ export function prefersMarkdown(accept = '') {
   }
   return markdown > 0 && markdown >= html;
 }
-// The HTML front page names its Markdown copy, so an agent can find it without negotiating.
-const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`;
+// The HTML front page names its Markdown copy, so an agent can find it without negotiating, and the two catalogs
+// of what agents can use: the RFC 9727 API catalog and the AI Catalog.
+const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
+  + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"';
 
 const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
