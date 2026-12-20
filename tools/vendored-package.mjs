@@ -4,9 +4,6 @@ import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import { resolve, sep } from 'node:path';
 
-// Packages the site may pin from a reviewed Boney commit before Boney publishes them.
-const unpublishedBoney = new Set(['@mr-software/delight', '@mr-software/webmcp']);
-
 // Website-specific pins. Standalone copy commands also need to reject a stale lock
 // or a different dependency, even if nobody ran the commercial build first.
 async function websitePackages(root) {
@@ -14,7 +11,7 @@ async function websitePackages(root) {
   const [register, pkg, lock] = await Promise.all(['boney-packages.json', 'package.json', 'package-lock.json'].map(json));
   if (register.schemaVersion !== 1 || !register.locks.includes('package-lock.json')) throw Error('Expected the website npm register');
   if (!lock.packages?.['']) throw Error('package-lock.json: missing packages section, expected an npm v2 or v3 lockfile');
-  for (const { id, file, version, integrity, source, unpublished } of register.artifacts) {
+  for (const { id, file, version, integrity, source } of register.artifacts) {
     const pin = 'file:' + file;
     const section = pkg.dependencies?.[id] ? 'dependencies' : 'devDependencies';
     const entry = lock.packages['node_modules/' + id];
@@ -23,7 +20,7 @@ async function websitePackages(root) {
       throw Error(id + ': website dependency or lock differs from boney-packages.json');
     if (source?.repository !== 'https://github.com/TBD-APS/boney' || source.dirty !== false ||
         !/^[a-f0-9]{40}$/.test(source.commit) || !/^[a-f0-9]{64}$/.test(source.treeSha256) ||
-        !(source.releaseEligible === true || (unpublishedBoney.has(id) && unpublished === true)))
+        source.releaseEligible !== true)
       throw Error(id + ': invalid Boney source');
   }
   return register.artifacts;
