@@ -1,0 +1,95 @@
+name: Build The Room CMS browser image
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile.azure-platform-cms-room*'
+      - 'cms/room-browser/**'
+      - 'cms/platform-cms.mjs'
+      - 'cms/platform-cms-suggestion.mjs'
+      - 'cms/azure-homepage-fields.mjs'
+      - 'tools/package-azure-platform-cms-room.mjs'
+      - 'tools/azure-platform-cms-origin.mjs'
+      - 'tools/azure-home-publication.mjs'
+      - 'tools/azure-minimum-pages.mjs'
+      - 'tools/boney-telemetry.mjs'
+      - 'tools/cms-browser-release/smoke_room_image.sh'
+      - 'commercial/server/identity.mjs'
+      - 'commercial/server/authy-session.mjs'
+      - 'commercial/server/validation.mjs'
+      - 'commercial/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'vendor/**'
+      - '.github/workflows/cms-room-browser-azure.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile.azure-platform-cms-room*'
+      - 'cms/room-browser/**'
+      - 'cms/platform-cms.mjs'
+      - 'cms/platform-cms-suggestion.mjs'
+      - 'cms/azure-homepage-fields.mjs'
+      - 'tools/package-azure-platform-cms-room.mjs'
+      - 'tools/azure-platform-cms-origin.mjs'
+      - 'tools/azure-home-publication.mjs'
+      - 'tools/azure-minimum-pages.mjs'
+      - 'tools/boney-telemetry.mjs'
+      - 'tools/cms-browser-release/smoke_room_image.sh'
+      - 'commercial/server/identity.mjs'
+      - 'commercial/server/authy-session.mjs'
+      - 'commercial/server/validation.mjs'
+      - 'commercial/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'vendor/**'
+      - '.github/workflows/cms-room-browser-azure.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: room-cms-browser-image-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  room-browser-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and verify the Room browser image
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          revision=$(git rev-parse HEAD)
+          docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" \
+            -f Dockerfile.azure-platform-cms-room -t the-room-cms-browser:ci .
+          bash tools/cms-browser-release/smoke_room_image.sh the-room-cms-browser:ci
+      - name: Retain the checked main Room image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/room-cms-browser-image"
+          mkdir -p "$out"
+          docker image inspect the-room-cms-browser:ci | jq -e --arg sha "$GITHUB_SHA" '
+            .[0] | select(.Os == "linux" and .Architecture == "amd64" and
+              .Config.Labels["org.opencontainers.image.revision"] == $sha and
+              .Config.Labels["org.opencontainers.image.title"] == "the-room-cms-browser" and
+              (.Id | test("^sha256:[0-9a-f]{64}$")))
+            | {revision:$sha, platform:(.Os + "/" + .Architecture), imageId:.Id}
+          ' >"$out/receipt.json"
+          docker save the-room-cms-browser:ci | gzip -n >"$out/the-room-cms-browser.tar.gz"
+          (cd "$out" && sha256sum the-room-cms-browser.tar.gz receipt.json > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: the-room-cms-browser-${{ github.sha }}
+          path: ${{ runner.temp }}/room-cms-browser-image/
+          if-no-files-found: error
+          retention-days: 3

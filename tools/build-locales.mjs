@@ -6,7 +6,7 @@ import { pageAddress, danishAddress, localizeLink, htmlStrings, englishLanguageL
 import { publicCommercialEntry } from '../website-entry.mjs';
 import { buildPublicIncidents } from './public-incidents.mjs';
 
-const excluded = new Set(['da', 'assets', 'css', 'js', 'data', 'node_modules', 'dashboard', 'backoffice', 'qa', 'tools', 'tests', 'docs', 'commercial', 'vendor', 'migrations']);
+const excluded = new Set(['da', 'assets', 'css', 'js', 'data', 'node_modules', 'dashboard', 'backoffice', 'qa', 'tools', 'tests', 'docs', 'commercial', 'vendor', 'migrations', 'cms']);
 function reportShell(source) {
   const article = reportArticle(source);
   return source.slice(0, article.startOffset) + '<article class="mr-content"></article>' + source.slice(article.endOffset);

@@ -123,7 +123,7 @@ test('the coverage inventory includes newly added public HTML and excludes priva
   const { tmpdir } = await import('node:os');
   const directory = await mkdtemp(join(tmpdir(), 'website-locales-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  for (const path of ['index.html', 'new-page.html', 'new-case/index.html', 'dashboard/index.html', 'qa/report.html', 'docs/example.html', 'da/index.html', '.local/private.html']) {
+  for (const path of ['index.html', 'new-page.html', 'new-case/index.html', 'dashboard/index.html', 'qa/report.html', 'docs/example.html', 'cms/room-browser/index.html', 'da/index.html', '.local/private.html']) {
     const { dirname } = await import('node:path');
     await mkdir(dirname(join(directory, path)), { recursive: true });
     await writeFile(join(directory, path), '<html></html>');
