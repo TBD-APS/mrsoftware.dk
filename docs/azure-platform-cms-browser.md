@@ -19,7 +19,10 @@ Serve the immutable image in the existing **internal** CMS Azure Container
 Apps environment. The browser origin is `https://cms.mrsoftware.dk`;
 it forwards only to the exact private CMS origin in that environment, set
 as `PLATFORM_CMS_PRIVATE_BACKEND` after release readback. The absent or
-wrong backend prevents an enabled editor from starting. The Azure origin
+wrong backend prevents an enabled editor from starting. The rebuilt image
+pins the corporate backend on the internal `livelyground-7b7407c4`
+environment. Read back the Container App's ingress FQDN before rollout;
+a different hostname requires a reviewed change, not a relaxed allowlist. The Azure origin
 does not send credentials or drafts through the earlier public gateway.
 
 The host belongs to the standalone browser app, not to the existing
