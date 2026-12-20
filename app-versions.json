@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-19T06:12:01Z",
+  "checkedAt": "2026-12-20T06:51:03Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.8.1",
-      "publishedAt": "2026-12-18T09:17:20Z"
+      "version": "1.9.0",
+      "publishedAt": "2026-12-19T23:36:12Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -280,6 +280,14 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.9.0",
+        "publishedAt": "2026-12-19T23:36:12Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.8.1",
         "publishedAt": "2026-12-18T09:17:20Z",
