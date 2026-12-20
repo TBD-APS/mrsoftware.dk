@@ -122,3 +122,25 @@ for (const [locale, path, labels] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('consent: withdrawing works in a browser that refuses storage', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem']) Storage.prototype[name] = () => { throw new DOMException('Refused', 'SecurityError'); };
+  });
+  await page.goto(origin + '/');
+  const banner = page.getByRole('region', { name: 'Cookies' });
+  await banner.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect.poll(() => external).toEqual([pixel]);
+  await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
+  external.length = 0;
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  // The browser forgot the Allow, but the loaded pixel is still withdrawn: its cookie goes and the page starts again.
+  await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
+  expect(await queue(page)).toBeNull();
+  expect(await page.context().cookies()).toEqual([]);
+  expect(external).toEqual([]);
+  // Without storage nothing is remembered, so the banner asks again.
+  await expect(banner).toBeVisible();
+  expect(errors).toEqual([]);
+});

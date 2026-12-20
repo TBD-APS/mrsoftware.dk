@@ -217,8 +217,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     delete headers['content-length'];
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
-      ...(minimum ? { 'content-security-policy': minimumContentSecurityPolicy } : {}),
       'cache-control': 'no-store', ...headers,
+      // The minimum site's policy wins over any policy a response brought with it.
+      ...(minimum ? { 'content-security-policy': minimumContentSecurityPolicy } : {}),
       // Markdown copies and agent files stay out of search results; the HTML page is the one to index.
       ...(!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),

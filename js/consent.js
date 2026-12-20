@@ -42,7 +42,8 @@ function forgetMetaPixel() {
 }
 
 function choose(value) {
-  const withdrawn = answer() === 'allow' && value !== 'allow';
+  // A browser that refuses storage forgets the earlier Allow, but the loaded pixel shows it.
+  const withdrawn = (answer() === 'allow' || Boolean(window.fbq)) && value !== 'allow';
   remember(value);
   banner.hidden = true;
   if (withdrawn) {

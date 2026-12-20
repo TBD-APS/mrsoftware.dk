@@ -471,5 +471,8 @@ test('the image check greps files, so a forbidden tag cannot hide behind a broke
   const workflow = await readFile(new URL('../.github/workflows/azure-public-image.yml', import.meta.url), 'utf8');
   // Under pipefail, `writer | grep -q` passes when grep matches early and the writer dies of SIGPIPE.
   assert.doesNotMatch(workflow, /\|\s*grep\s+-[A-Za-z]*q/);
+  // The policy check matches the whole header line, so an extra host after the pinned text fails it.
+  assert.match(workflow, /grep -qixF "\$csp" "\$RUNNER_TEMP\/csp-lines\.txt"/);
+  assert.match(workflow, /tr -d '\\r' < "\$RUNNER_TEMP\/csp-headers\.txt" > "\$RUNNER_TEMP\/csp-lines\.txt"/);
   assert.match(workflow, /! grep -Eq '<script\|<noscript\|<iframe\|<form\|demos\[\.\]mrsoftware\[\.\]dk\|facebook\[\.\]\(net\|com\)' "\$RUNNER_TEMP\/front-rest\.html"/);
 });

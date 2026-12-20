@@ -182,8 +182,14 @@ jobs:
           grep -q '<h1>Page not found</h1>' "$RUNNER_TEMP/front.html"
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
-          # The policy lets in the Meta Pixel's two hosts, and only for what the Pixel does there.
-          grep -qiF "content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com" "$RUNNER_TEMP/headers.txt"
+          # The policy lets in the Meta Pixel's two hosts, and only for what the Pixel does there: the whole header line must match.
+          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com"
+          for page in / /da/ /privacy-policy/ /unknown/; do
+            curl -sS -D "$RUNNER_TEMP/csp-headers.txt" -o /dev/null "$base$page"
+            tr -d '\r' < "$RUNNER_TEMP/csp-headers.txt" > "$RUNNER_TEMP/csp-lines.txt"
+            test "$(grep -ci '^content-security-policy:' "$RUNNER_TEMP/csp-lines.txt")" = 1
+            grep -qixF "$csp" "$RUNNER_TEMP/csp-lines.txt"
+          done
       - name: Retain the checked main image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
