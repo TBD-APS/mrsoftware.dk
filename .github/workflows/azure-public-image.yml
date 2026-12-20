@@ -108,7 +108,8 @@ jobs:
             grep -qiF "link: <${page}index.md>; rel=\"alternate\"; type=\"text/markdown\"" "$RUNNER_TEMP/front-headers.txt"
             curl -fsS -H 'Accept: text/markdown' -D "$RUNNER_TEMP/front-headers.txt" -o "$RUNNER_TEMP/front.md" "$base$page"
             grep -qi '^content-type: text/markdown; charset=utf-8' "$RUNNER_TEMP/front-headers.txt"
-            grep -qi '^vary: Accept' "$RUNNER_TEMP/front-headers.txt"
+            # Accept must be one of the Vary values: Accept-Encoding alone does not count.
+            grep -Eqi '^vary:([^,]*,)*[[:space:]]*accept([,[:space:]]|$)' "$RUNNER_TEMP/front-headers.txt"
             grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/front-headers.txt"
             grep -q '(mailto:wp@mrsoftware.dk)' "$RUNNER_TEMP/front.md"
             ! grep -q '<' "$RUNNER_TEMP/front.md" || exit 1

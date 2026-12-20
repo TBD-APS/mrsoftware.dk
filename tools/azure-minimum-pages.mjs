@@ -64,7 +64,8 @@ const homeFields = Map.groupBy(homepageFields, spec => spec.module);
 const homeFieldIds = new Map(homepageFields.map(spec => [spec.module + '.' + spec.key, spec.id]));
 
 const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-// Content is plain text in Markdown too: no emphasis, link, HTML, heading or list can come from it.
+// Content is plain text in Markdown too: no emphasis, link syntax, HTML, heading or list can come from it.
+// A bare address in the text stays as written, as on the HTML page; a GFM reader may still show it as a link.
 const escapeMarkdown = text => text.replace(/\s+/g, ' ').trim()
   .replace(/[\\`*_[\]<>&~]/g, '\\$&')
   .replace(/^(?:#|[-+](?=\s))/, '\\$&')
