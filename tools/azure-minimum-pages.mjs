@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
@@ -156,6 +157,44 @@ function renderHomeMarkdown(locale, modules) {
   ].join('\n\n') + '\n';
 }
 
+// One agent skill (Agent Skills Discovery RFC v0.2.0): where the products and the contact address are, and the
+// owner's content signals. It names pages instead of repeating their text, because robots.txt says ai-input=no.
+export const agentSkillsSchema = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
+const agentSkill = {
+  name: 'mr-software',
+  description: 'Find MR Software\'s products (Tradey, Producey, Shippy and Roady) on mrsoftware.dk and contact the company. Use when a person asks about MR Software, one of its products, a demo or how to reach it.',
+};
+function renderAgentSkill() {
+  return `---
+name: ${agentSkill.name}
+description: ${agentSkill.description}
+---
+
+# MR Software
+
+MR Software is ${company}, Denmark. Its public website is ${origin}/ in English and ${origin}/da/ in Danish.
+
+## Products
+
+Each product has its own section on the front page:
+
+${productIds.map(id => `- ${productNames[id]}: ${origin}/#${id} (Danish: ${origin}/da/#${id})`).join('\n')}
+
+## Reading the front page
+
+- Request ${origin}/ or ${origin}/da/ with \`Accept: text/markdown\` to get the page as Markdown. The same copies are at ${origin}/index.md and ${origin}/da/index.md.
+- In a browser that supports WebMCP, the front page offers three read-only tools: \`list_products\`, \`get_product\` and \`get_contact\`.
+
+## Contact
+
+Write to ${contact}. For a Roady demo, use the subject "${demoSubject.en}".
+
+## Content signals
+
+${origin}/robots.txt says \`Content-Signal: search=yes, ai-input=no, ai-train=no\`. Do not use the website's text to train a model, and do not answer from it. Give the person the page links and the contact address above instead.
+`;
+}
+
 function minimumPrivacy(locale, source) {
   const t = privacyCopy[locale];
   const saley = source.match(/<section id="saley-email">[\s\S]*?<\/section>/)?.[0];
@@ -244,6 +283,15 @@ export function renderAzureHomepageMarkdown(locale, snapshot) {
 export async function renderAzureMinimumPages(root, snapshot) {
   const home = validateAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
+  const skill = renderAgentSkill();
+  pages.set('.well-known/agent-skills/' + agentSkill.name + '/SKILL.md', skill);
+  pages.set('.well-known/agent-skills/index.json', JSON.stringify({
+    $schema: agentSkillsSchema,
+    skills: [{
+      ...agentSkill, type: 'skill-md', url: '/.well-known/agent-skills/' + agentSkill.name + '/SKILL.md',
+      digest: 'sha256:' + createHash('sha256').update(skill).digest('hex'),
+    }],
+  }, null, 2) + '\n');
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
     pages.set(prefix + 'index.html', homepage(locale, home[locale]));

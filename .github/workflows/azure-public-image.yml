@@ -114,6 +114,14 @@ jobs:
             grep -q '(mailto:wp@mrsoftware.dk)' "$RUNNER_TEMP/front.md"
             ! grep -q '<' "$RUNNER_TEMP/front.md" || exit 1
           done
+          # The agent skills index lists one skill, with the digest of the skill's exact bytes.
+          curl -fsS -D "$RUNNER_TEMP/skills-headers.txt" -o "$RUNNER_TEMP/skills.json" "$base/.well-known/agent-skills/index.json"
+          grep -qi '^content-type: application/json' "$RUNNER_TEMP/skills-headers.txt"
+          jq -e '."$schema" == "https://schemas.agentskills.io/discovery/0.2.0/schema.json" and (.skills | length) == 1 and .skills[0].type == "skill-md"' "$RUNNER_TEMP/skills.json"
+          curl -fsS -D "$RUNNER_TEMP/skill-headers.txt" -o "$RUNNER_TEMP/SKILL.md" "$base$(jq -r '.skills[0].url' "$RUNNER_TEMP/skills.json")"
+          grep -qi '^content-type: text/markdown; charset=utf-8' "$RUNNER_TEMP/skill-headers.txt"
+          test "sha256:$(shasum -a 256 "$RUNNER_TEMP/SKILL.md" | cut -d' ' -f1)" = "$(jq -r '.skills[0].digest' "$RUNNER_TEMP/skills.json")"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/.well-known/security.txt")" = 404
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done

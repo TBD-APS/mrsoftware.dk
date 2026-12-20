@@ -40,6 +40,11 @@ const mime = {
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 const notFound = () => new Response('Not found', { status: 404 });
+// The agent skills index and its one skill (Agent Skills Discovery RFC v0.2.0): the only files served under a dot path.
+const agentSkillFiles = new Map([
+  ['/.well-known/agent-skills/index.json', 'application/json'],
+  ['/.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8'],
+]);
 
 // An agent that asks for Markdown at least as much as HTML gets the front page as Markdown. Browsers never ask for it.
 export function prefersMarkdown(accept = '') {
@@ -102,12 +107,19 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const publicPath = decoded.replace(/^\/da(?=\/)/, '');
       const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
-      const blocked = /^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
+      const skillType = minimum ? agentSkillFiles.get(url.pathname) : undefined;
+      const blocked = !skillType && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
-        || decoded.split('/').some(part => part.startsWith('.'));
+        || decoded.split('/').some(part => part.startsWith('.')));
       const former = minimum ? formerPageTarget(publicPath) : null;
       if (blocked) result = notFound();
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      else if (skillType) {
+        const bytes = await readFile(resolve(root, '.' + url.pathname));
+        result = new Response(req.method === 'HEAD' ? null : bytes, { headers: {
+          'Content-Type': skillType, 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*',
+        } });
+      }
       else if (policyPage) result = Response.redirect(new URL((minimum ? localePrefix : '') + policyPage + url.search, origin), 301);
       else if (decoded === '/health') result = Response.json({
         status: 'ok', site: 'mrsoftware', mode: minimum ? 'azure-public-minimum' : 'azure-public-candidate',
