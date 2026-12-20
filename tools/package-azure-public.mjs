@@ -2,7 +2,8 @@ import { copyFile, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { mcpDiscoveryFiles } from './azure-mcp.mjs';
+import { a2aCatalogEntry, a2aDiscoveryFiles } from './azure-a2a.mjs';
+import { mcpCatalogEntry, mcpDiscoveryFiles } from './azure-mcp.mjs';
 import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -57,7 +58,10 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot), ...mcpDiscoveryFiles]) {
+      // The AI Catalog lists the MCP server and the A2A agent; tools/azure-public-origin.mjs serves it.
+      const aiCatalog = { specVersion: '0.9', host: { displayName: 'MR Software' }, entries: [mcpCatalogEntry, a2aCatalogEntry] };
+      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
+        ['.well-known/ai-catalog.json', JSON.stringify(aiCatalog, null, 2) + '\n']]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
         await writeFile(to, html, { flag: 'wx' });

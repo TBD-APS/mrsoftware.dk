@@ -320,8 +320,8 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
-    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
-    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
