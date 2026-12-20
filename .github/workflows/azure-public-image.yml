@@ -21,9 +21,13 @@ on:
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-home-publication.mjs'
+      - 'tools/azure-mcp.mjs'
+      - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
       - 'cms/azure-homepage-fields.mjs'
       - 'tests/azure-public-origin.test.mjs'
+      - 'tests/azure-mcp.test.mjs'
+      - 'tests/azure-a2a.test.mjs'
       - 'css/**'
       - 'assets/fonts/**'
       - 'assets/images/brand/**'
@@ -52,6 +56,8 @@ on:
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-home-publication.mjs'
+      - 'tools/azure-mcp.mjs'
+      - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
       - 'cms/azure-homepage-fields.mjs'
       - 'css/**'
@@ -122,6 +128,37 @@ jobs:
           grep -qi '^content-type: text/markdown; charset=utf-8' "$RUNNER_TEMP/skill-headers.txt"
           test "sha256:$(shasum -a 256 "$RUNNER_TEMP/SKILL.md" | cut -d' ' -f1)" = "$(jq -r '.skills[0].digest' "$RUNNER_TEMP/skills.json")"
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/.well-known/security.txt")" = 404
+          # The read-only MCP server answers initialize and a tool call, and its card and catalog point at it.
+          curl -fsS -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            "$base/mcp" > "$RUNNER_TEMP/mcp-init.json"
+          jq -e '.result.protocolVersion == "2025-11-25" and .result.serverInfo.name == "mr-software"' "$RUNNER_TEMP/mcp-init.json"
+          curl -fsS -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -H 'MCP-Protocol-Version: 2025-11-25' \
+            --data '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_contact","arguments":{}}}' \
+            "$base/mcp" > "$RUNNER_TEMP/mcp-contact.json"
+          jq -e '.result.isError == false and .result.structuredContent.email == "wp@mrsoftware.dk"' "$RUNNER_TEMP/mcp-contact.json"
+          curl -fsS -D "$RUNNER_TEMP/card-headers.txt" -o "$RUNNER_TEMP/card.json" "$base/mcp/server-card"
+          grep -qi '^content-type: application/mcp-server-card+json' "$RUNNER_TEMP/card-headers.txt"
+          jq -e '.remotes[0].url == "https://mrsoftware.dk/mcp"' "$RUNNER_TEMP/card.json"
+          curl -fsS -D "$RUNNER_TEMP/catalog-headers.txt" -o "$RUNNER_TEMP/catalog.json" "$base/.well-known/ai-catalog.json"
+          grep -qi '^content-type: application/ai-catalog+json' "$RUNNER_TEMP/catalog-headers.txt"
+          jq -e 'any(.entries[]; .type == "application/mcp-server-card+json" and .url == "https://mrsoftware.dk/mcp/server-card")' "$RUNNER_TEMP/catalog.json"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/.agent/catalogue.json")" = 404
+          # The A2A agent answers a message, and its card and the catalog point at it.
+          curl -fsS -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"ci","role":"ROLE_USER","parts":[{"text":"How do I book a demo?"}]}}}' \
+            "$base/a2a" > "$RUNNER_TEMP/a2a.json"
+          jq -e '.result.message.role == "ROLE_AGENT" and .result.message.parts[1].data.email == "wp@mrsoftware.dk"' "$RUNNER_TEMP/a2a.json"
+          curl -fsS -o "$RUNNER_TEMP/agent-card.json" "$base/.well-known/agent-card.json"
+          jq -e '.supportedInterfaces[0] == {"url":"https://mrsoftware.dk/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"} and (.skills | length) == 2' "$RUNNER_TEMP/agent-card.json"
+          jq -e 'any(.entries[]; .type == "application/a2a-agent-card+json" and .url == "https://mrsoftware.dk/.well-known/agent-card.json")' "$RUNNER_TEMP/catalog.json"
+          # The RFC 9727 API catalog lists both agent endpoints, and the front page links to both catalogs.
+          curl -fsS -D "$RUNNER_TEMP/api-catalog-headers.txt" -o "$RUNNER_TEMP/api-catalog.json" "$base/.well-known/api-catalog"
+          grep -qi '^content-type: application/linkset+json' "$RUNNER_TEMP/api-catalog-headers.txt"
+          jq -e '[.linkset[].anchor] == ["https://mrsoftware.dk/mcp","https://mrsoftware.dk/a2a"]' "$RUNNER_TEMP/api-catalog.json"
+          curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base/"
+          grep -qiF '</.well-known/api-catalog>; rel="api-catalog"' "$RUNNER_TEMP/front-headers.txt"
+          grep -qiF '</.well-known/ai-catalog.json>; rel="ai-catalog"' "$RUNNER_TEMP/front-headers.txt"
           for script in /js/agent-tools.js /js/webmcp/index.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done

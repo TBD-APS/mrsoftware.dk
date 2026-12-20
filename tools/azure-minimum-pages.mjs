@@ -34,7 +34,7 @@ const privacyCopy = {
     ],
     site: 'The public website', siteText: [
       `${company}, Denmark, VAT DK46743091, is the controller for the public pages. Write to ${mail}.`,
-      'The public pages set no cookies. The front page loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. No other page loads a script. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
+      'The public pages set no cookies. The front page loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. No other page loads a script. AI agents can also read the same products and contact details from two machine addresses on the site, /mcp and /a2a. They answer from the page text and keep nothing that an agent sends. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
       'If you email us, we use the name, email address, company, product and message to answer you. The legal basis is Article 6(1)(b) of the General Data Protection Regulation when the message is part of answering your enquiry, and Article 6(1)(f) when we keep it long enough to follow up. We keep it while the enquiry is open and delete it when we no longer need it for that purpose. You can ask for deletion at the address above.',
     ],
     rights: 'Your rights', rightsText: 'You can ask for access, rectification, erasure and restriction, and you can object. You can complain to the Danish Data Protection Agency, Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -50,7 +50,7 @@ const privacyCopy = {
     ],
     site: 'Det offentlige website', siteText: [
       `${company}, Danmark, momsnr. DK46743091, er dataansvarlig for de offentlige sider. Skriv til ${mail}.`,
-      'De offentlige sider sætter ingen cookies. Forsiden indlæser et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Ingen andre sider indlæser et script. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
+      'De offentlige sider sætter ingen cookies. Forsiden indlæser et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Ingen andre sider indlæser et script. AI-agenter kan også læse de samme produkter og kontaktoplysninger fra to maskineadresser på websitet, /mcp og /a2a. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
       'Hvis du sender os en e-mail, bruger vi navn, e-mailadresse, virksomhed, produkt og besked til at svare dig. Retsgrundlaget er databeskyttelsesforordningens artikel 6, stk. 1, litra b, når beskeden indgår i besvarelsen af din henvendelse, og artikel 6, stk. 1, litra f, når vi opbevarer den længe nok til at følge op. Vi opbevarer den, mens henvendelsen er åben, og sletter den, når vi ikke længere har brug for den til det formål. Du kan bede om sletning på adressen ovenfor.',
     ],
     rights: 'Dine rettigheder', rightsText: 'Du kan bede om indsigt, berigtigelse, sletning og begrænsning, og du kan gøre indsigelse. Du kan klage til Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -59,6 +59,7 @@ const privacyCopy = {
 };
 
 const productIds = ['tradey', 'producey', 'shippy', 'roady'];
+export const agentProductIds = productIds;
 const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
 const demoSubject = { en: 'Roady demo', da: 'Roady-demo' };
 const homeFields = Map.groupBy(homepageFields, spec => spec.module);
@@ -157,6 +158,23 @@ function renderHomeMarkdown(locale, modules) {
   ].join('\n\n') + '\n';
 }
 
+// What the agent tools read, per page language: the same names, summaries, links and contact text as the page,
+// and as js/agent-tools.js reads them from it. The text is plain, never HTML or Markdown.
+export const agentCatalogue = snapshot => catalogueOf(validateAzureHomepageContent(snapshot));
+function catalogueOf(home) {
+  return Object.fromEntries(Object.keys(copy).map(locale => {
+    const modules = home[locale];
+    const local = origin + (locale === 'da' ? '/da/' : '/');
+    return [locale, {
+      products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + '#' + id })),
+      contact: {
+        email: contact, contact: modules.contact.intro, demo: modules.demo.intro,
+        demoLink: 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]), pricing: modules.pricing.intro,
+      },
+    }];
+  }));
+}
+
 // The public origin and the agent skill publish the same owner-approved policy.
 export const publicContentSignal = 'Content-Signal: search=yes, ai-input=yes, ai-train=no';
 
@@ -187,6 +205,8 @@ ${productIds.map(id => `- ${productNames[id]}: ${origin}/#${id} (Danish: ${origi
 - Search the public website with the \`search\` tool at https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp.
 - Request ${origin}/ or ${origin}/da/ with \`Accept: text/markdown\` to get the page as Markdown. The same copies are at ${origin}/index.md and ${origin}/da/index.md.
 - In a browser that supports WebMCP, the front page offers three read-only tools: \`list_products\`, \`get_product\` and \`get_contact\`.
+- The same three tools are on a read-only MCP server at ${origin}/mcp (Streamable HTTP, no sign-in).
+- An A2A agent at ${origin}/a2a (A2A 1.0, JSON-RPC) answers a message with the products or the contact details. Its Agent Card is ${origin}/.well-known/agent-card.json.
 
 ## Contact
 
@@ -295,6 +315,8 @@ export async function renderAzureMinimumPages(root, snapshot) {
       digest: 'sha256:' + createHash('sha256').update(skill).digest('hex'),
     }],
   }, null, 2) + '\n');
+  // Files under a dot path are only served by the routes in tools/azure-public-origin.mjs.
+  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home)) + '\n');
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
     pages.set(prefix + 'index.html', homepage(locale, home[locale]));

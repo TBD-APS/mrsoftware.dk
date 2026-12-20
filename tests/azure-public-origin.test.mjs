@@ -150,7 +150,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
     assert.equal(page.headers.get('vary'), 'Accept');
-    assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`);
+    assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
+      + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"');
     const browser = await get(path, { headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } });
     assert.equal(browser.headers.get('content-type'), 'text/html; charset=utf-8');
     for (const accept of ['text/markdown', 'text/markdown, text/html, */*', 'text/html;q=0.5, text/markdown;q=0.9']) {
@@ -324,8 +325,8 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
-    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
-    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);

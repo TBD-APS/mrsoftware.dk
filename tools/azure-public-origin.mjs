@@ -1,7 +1,9 @@
-import { publicContentSignal } from './azure-minimum-pages.mjs';
 import { createPublicHomeReader, homeRevisionHeader, PublicHomeUnavailable } from './azure-home-publication.mjs';
 import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
+import { createA2aHandler } from './azure-a2a.mjs';
+import { createMcpHandler } from './azure-mcp.mjs';
+import { agentProductIds, publicContentSignal } from './azure-minimum-pages.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -41,11 +43,27 @@ const mime = {
   '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 const notFound = () => new Response('Not found', { status: 404 });
-// The agent skills index and its one skill (Agent Skills Discovery RFC v0.2.0): the only files served under a dot path.
-const agentSkillFiles = new Map([
-  ['/.well-known/agent-skills/index.json', 'application/json'],
-  ['/.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8'],
+// Discovery files for agents: the address, the bundle file, and its type. Only these files under a dot path are served.
+const agentFiles = new Map([
+  ['/.well-known/agent-skills/index.json', ['.well-known/agent-skills/index.json', 'application/json']],
+  ['/.well-known/agent-skills/mr-software/SKILL.md', ['.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8']],
+  ['/.well-known/ai-catalog.json', ['.well-known/ai-catalog.json', 'application/ai-catalog+json']],
+  ['/.well-known/agent-card.json', ['.well-known/agent-card.json', 'application/json']],
+  ['/.well-known/api-catalog', ['.agent/api-catalog.json', 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"']],
+  ['/mcp/server-card', ['.agent/mcp-server-card.json', 'application/mcp-server-card+json']],
 ]);
+const maxRequestBody = 64 * 1024;
+// The body of a POST, up to the limit; one byte more says it was too large.
+async function requestBody(req) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > maxRequestBody) return Buffer.alloc(maxRequestBody + 1);
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
 // An agent that asks for Markdown at least as much as HTML gets the front page as Markdown. Browsers never ask for it.
 export function prefersMarkdown(accept = '') {
@@ -59,8 +77,10 @@ export function prefersMarkdown(accept = '') {
   }
   return markdown > 0 && markdown >= html;
 }
-// The HTML front page names its Markdown copy, so an agent can find it without negotiating.
-const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`;
+// The HTML front page names its Markdown copy, so an agent can find it without negotiating, and the two catalogs
+// of what agents can use: the RFC 9727 API catalog and the AI Catalog.
+const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
+  + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"';
 
 const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
@@ -73,6 +93,21 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   const root = resolve(bundle) + sep;
   // Reuse public 404, asset and media behavior, never a private sign-in or fixture.
   const publicAssets = createDashboardHandler({ files: {}, verifyAccess: async () => false });
+  // The MCP tools read the published homepage when there is one, else the bundled copy, like the front page.
+  let bundledCatalogue;
+  const catalogue = async locale => {
+    try {
+      const published = homepage && await homepage(locale);
+      if (published) return published.catalogue;
+    } catch (error) {
+      if (!(error instanceof PublicHomeUnavailable)) throw error;
+    }
+    bundledCatalogue ??= JSON.parse(await readFile(resolve(root, '.agent/catalogue.json'), 'utf8'));
+    return bundledCatalogue[locale];
+  };
+  const mcp = createMcpHandler({ read: catalogue, productIds: agentProductIds });
+  const a2a = createA2aHandler({ read: catalogue });
+  const agentEndpoints = { '/mcp': mcp, '/a2a': a2a };
   async function asset(request) {
     const pathname = new URL(request.url).pathname;
     const relative = decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -96,7 +131,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   }
 
   return observeAppInsights(observeHttp(createServer(async (req, res) => {
-    let result;
+    let result, forAgents = false;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
@@ -108,18 +143,23 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const publicPath = decoded.replace(/^\/da(?=\/)/, '');
       const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
-      const skillType = minimum ? agentSkillFiles.get(url.pathname) : undefined;
-      const blocked = !skillType && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
+      const agentFile = minimum ? agentFiles.get(url.pathname) : undefined;
+      const endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
+      forAgents = Boolean(agentFile || endpoint);
+      const blocked = !agentFile && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
         || decoded.split('/').some(part => part.startsWith('.')));
       const former = minimum ? formerPageTarget(publicPath) : null;
       if (blocked) result = notFound();
+      else if (endpoint) {
+        result = await endpoint({ method: req.method, headers: req.headers, url, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
+      }
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-      else if (skillType) {
+      else if (agentFile) {
         // HEAD answers from the headers alone, like asset(): the file is only read for GET.
-        const bytes = req.method === 'HEAD' ? null : await readFile(resolve(root, '.' + url.pathname));
+        const bytes = req.method === 'HEAD' ? null : await readFile(resolve(root, agentFile[0]));
         result = new Response(bytes, { headers: {
-          'Content-Type': skillType, 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*',
+          'Content-Type': agentFile[1], 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*',
         } });
       }
       else if (policyPage) result = Response.redirect(new URL((minimum ? localePrefix : '') + policyPage + url.search, origin), 301);
@@ -174,8 +214,8 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
-      // Markdown copies stay out of search results; the HTML page is the one to index.
-      ...(!indexable || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
+      // Markdown copies and agent files stay out of search results; the HTML page is the one to index.
+      ...(!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
