@@ -225,7 +225,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.ok(entry.description.length <= 1024);
   for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/#' + id + '\\b'));
   assert.match(text, /wp@mrsoftware\.dk/);
-  assert.ok(text.includes('https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp'));
+  const searchEndpoint = text.match(/^- Search .*? at (\S+)\.$/m)?.[1];
+  assert.equal(searchEndpoint, 'https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp');
   assert.match(text, /Content-Signal: search=yes, ai-input=yes, ai-train=no/);
   assert.doesNotMatch(text, /ai-input=no|do not answer from it/i);
   assert.match(text, /do not use .* to train/i);
