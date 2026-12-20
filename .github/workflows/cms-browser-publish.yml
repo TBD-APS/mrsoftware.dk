@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Reviewed successful main run of Build Azure Platform CMS browser image
+        description: Reviewed successful main build (push or owner-dispatched first attempt)
         required: true
         type: string
       proxy_digest:
@@ -72,15 +72,19 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
           workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cms-browser-azure.yml" --jq .id)
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")
-          revision=$(jq -er --arg id "$BUILD_RUN" --arg workflow "$workflow_id" '
+          revision=$(jq -er --arg id "$BUILD_RUN" --arg workflow "$workflow_id" --arg manual "$GITHUB_EVENT_NAME" '
             select((.id|tostring) == $id and (.workflow_id|tostring) == $workflow and
-              .path == ".github/workflows/cms-browser-azure.yml" and .event == "push" and .head_branch == "main" and
+              .path == ".github/workflows/cms-browser-azure.yml" and .head_branch == "main" and
+              (.event == "push" or
+                ($manual == "workflow_dispatch" and .event == "workflow_dispatch" and
+                 .run_attempt == 1 and .actor.id == 31623093 and .triggering_actor.id == 31623093)) and
               .repository.id == 1367464772 and .head_repository.id == 1367464772 and
               .status == "completed" and .conclusion == "success")
             | .head_sha | select(test("^[0-9a-f]{40}$"))
           ' <<<"$run")
           [[ "$revision" == "$GITHUB_SHA" ]]
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]] ||
+             [[ "$(jq -r '.event' <<<"$run")" == workflow_dispatch ]]; then
             bash tools/cms-browser-release/await_main_ux.sh "$revision"
           fi
           metadata="$RUNNER_TEMP/cms-browser-artifact.env"
