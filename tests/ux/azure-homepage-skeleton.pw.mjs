@@ -11,7 +11,7 @@ for (const [locale, path, labels] of [
   ['en', '/', ['Products', 'Demo', 'Pricing', 'Contact']],
   ['da', '/da/', ['Produkter', 'Demo', 'Priser', 'Kontakt']],
 ]) {
-  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the agent-tools script`, async ({ page }) => {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
     const bundle = join(temp, 'bundle');
     let server;
@@ -42,8 +42,10 @@ for (const [locale, path, labels] of [
       const subject = locale === 'da' ? 'Roady-demo' : 'Roady%20demo';
       await expect(page.locator('#demo a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
       await expect(page.locator('iframe, form')).toHaveCount(0);
-      await expect(page.locator('script')).toHaveCount(1);
-      await expect(page.locator('script')).toHaveAttribute('src', '/js/agent-tools.js');
+      // The consent banner asks first; nothing loads from Meta or anywhere else before Allow.
+      await expect(page.getByRole('region', { name: 'Cookies' })).toBeVisible();
+      expect(await page.locator('script').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
+        .toEqual(['/js/consent.js', '/js/agent-tools.js']);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();

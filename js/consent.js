@@ -1,0 +1,72 @@
+// Every public page asks once whether the visitor allows the Meta Pixel, and loads it only after Allow.
+// The answer stays in this browser's local storage and is sent nowhere. Until Allow, nothing on the page
+// talks to Meta. The privacy policy in tools/azure-minimum-pages.mjs says so: change it with this file.
+const pixelId = '1581741323220105';
+const key = 'mr-software-consent';
+const banner = document.getElementById('consent');
+const settings = document.querySelector('[data-consent="open"]');
+let reopened = false;
+
+function answer() {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function remember(value) {
+  // A browser that refuses storage simply asks again on the next page.
+  try { localStorage.setItem(key, value); } catch { /* nothing to keep */ }
+}
+
+// Meta's own Pixel base code (with Meta's n.push=n). The noscript image from the same
+// snippet is left out on purpose: it reports a visit without JavaScript, so without an answer.
+function loadMetaPixel() {
+  if (window.fbq) return;
+  !function(f,b,e,v,n,t,s)
+  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+  n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];
+  s.parentNode.insertBefore(t,s)}(window, document,'script',
+  'https://connect.facebook.net/en_US/fbevents.js');
+  window.fbq('init', pixelId);
+  window.fbq('track', 'PageView');
+}
+
+// The pixel's first-party cookies, on this host and on each parent domain Meta may have set them for.
+function forgetMetaPixel() {
+  const parts = location.hostname.split('.');
+  const domains = [''];
+  for (let i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));
+  for (const name of ['_fbp', '_fbc']) {
+    for (const domain of domains) document.cookie = name + '=; Max-Age=0; path=/' + domain;
+  }
+}
+
+function choose(value) {
+  const withdrawn = answer() === 'allow' && value !== 'allow';
+  remember(value);
+  banner.hidden = true;
+  if (withdrawn) {
+    forgetMetaPixel();
+    // A loaded pixel cannot be unloaded, so the page starts again without it.
+    location.reload();
+    return;
+  }
+  if (value === 'allow') loadMetaPixel();
+  if (reopened) settings.focus();
+  reopened = false;
+}
+
+banner.addEventListener('click', event => {
+  const value = event.target.closest('[data-consent]')?.dataset.consent;
+  if (value === 'allow' || value === 'necessary') choose(value);
+});
+settings.addEventListener('click', () => {
+  reopened = true;
+  banner.hidden = false;
+  banner.querySelector('button').focus();
+});
+settings.hidden = false;
+
+const current = answer();
+if (current === 'allow') loadMetaPixel();
+else if (current !== 'necessary') banner.hidden = false;

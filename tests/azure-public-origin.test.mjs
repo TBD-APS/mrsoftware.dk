@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createAzurePublicOrigin, prefersMarkdown } from '../tools/azure-public-origin.mjs';
+import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
 import { renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
@@ -116,8 +116,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo']) {
     await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
   }
-  // The only scripts are the front page's agent tools and the package they import.
-  assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'webmcp', 'webmcp/index.js']);
+  // The only scripts are the consent banner, the front page's agent tools and the package they import.
+  assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -144,8 +144,10 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
     assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
-    // The only script is the front page's read-only agent tools.
-    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]), ['<script type="module" src="/js/agent-tools.js">']);
+    // The only scripts are the consent banner and the front page's read-only agent tools.
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]),
+      ['<script type="module" src="/js/consent.js">', '<script type="module" src="/js/agent-tools.js">']);
+    assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
@@ -193,6 +195,20 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
   assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
+  // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code.
+  const consent = await get('/js/consent.js');
+  assert.equal(consent.status, 200);
+  assert.equal(consent.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  const consentSource = await consent.text();
+  assert.deepEqual([...consentSource.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js']);
+  assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
+  // Meta's base code says n.push=n; a pasted copy that says n.push=n.loaded=!0 replaces the queue's push with true.
+  assert.match(consentSource, /n\.push=n;n\.loaded=!0;/);
+  assert.match(consentSource, /fbq\('init', pixelId\)[\s\S]*fbq\('track', 'PageView'\)/);
+  assert.match(consentSource, /const pixelId = '1581741323220105';/);
+  // Every response of the minimum site allows exactly the Pixel's two hosts, and only for what it does there.
+  assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
+    "script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com");
   for (const path of ['/js/agent-tools.js', '/js/webmcp/index.js']) {
     const script = await get(path);
     assert.equal(script.status, 200, path);
@@ -246,7 +262,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const path of ['/backoffice/', '/dashboard/', '/api/version', '/js/book-demo.js']) {
     const response = await get(path);
     assert.equal(response.status, 404, path);
-    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    assert.equal(response.headers.get('content-security-policy'), minimumContentSecurityPolicy, path);
   }
   assert.match((await raw('/robots.txt', 'wrong.example')).body, /Disallow: \//);
   // Only the canonical host allows search and AI input. Training stays disallowed.
@@ -325,8 +341,16 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
-    ['/privacy-policy/', [/The public pages set no cookies/, /The front page loads one small script\. It lets an AI assistant in your own browser/, /No other page loads a script/, /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /Microsoft Azure hosts the site in Sweden/, /applies from 17 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
-    ['/da/privacy-policy/', [/De offentlige sider sætter ingen cookies/, /Forsiden indlæser et lille script\. Det lader en AI-assistent i din egen browser/, /Ingen andre sider indlæser et script/, /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 17\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
+      /No page loads any other script unless you allow the Meta Pixel/,
+      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and the Meta Pixel<\/h2>/, /sets the cookie _fbp/,
+      /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
+      /Microsoft Azure hosts the site in Sweden/, /applies from 20 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
+      /Ingen sider indlæser andre scripts, medmindre du tillader Meta Pixel/,
+      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og Meta Pixel<\/h2>/, /sætter cookien _fbp/,
+      /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
+      /Microsoft Azure hoster websitet i Sverige/, /gælder fra 20\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
@@ -339,9 +363,16 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/', '/unknown/']) {
     const response = await fetch(base + path, { headers: { accept: 'text/html' } });
     assert.equal(response.headers.get('set-cookie'), null, path);
-    // Only the front pages load a script, and only the agent tools.
-    const html = (await response.text()).replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
-    assert.doesNotMatch(html, /<script|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\//i, path);
+    // Every page loads the consent banner's script, and only the front pages also load the agent tools.
+    // Nothing from Meta is on the page itself: the banner loads the Pixel only after Allow.
+    const page = await response.text();
+    assert.equal(page.split('<script type="module" src="/js/consent.js"></script>').length, 2, path);
+    assert.match(page, /<section class="minimum-consent" id="consent" aria-label="Cookies" hidden>/, path);
+    assert.match(page, /href="(?:\/da)?\/privacy-policy\/#cookies"/, path);
+    assert.match(page, /<button type="button" data-mr-button="plain" data-consent="open" hidden>Cookie(?:-indstillinger| settings)<\/button>/, path);
+    const html = page.replace('<script type="module" src="/js/consent.js"></script>', '')
+      .replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
+    assert.doesNotMatch(html, /<script|<noscript|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\/|facebook\.(?:net|com)|fbq/i, path);
   }
 });
 
@@ -423,7 +454,9 @@ test('an unknown address on the minimum site shows a page with a way back', asyn
     assert.match(html, new RegExp('<h1>' + heading + '</h1>'));
     const main = html.match(/<main id="main">[\s\S]+<\/main>/)[0];
     assert.deepEqual([...main.matchAll(/ href="([^"]+)"/g)].map(match => match[1]), [home, other], path);
-    assert.doesNotMatch(html, /rel="canonical"|hreflang|aria-current|<script/);
+    // The missing page asks for consent like every other page, and loads no other script.
+    assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]), ['<script type="module" src="/js/consent.js">'], path);
+    assert.doesNotMatch(html, /rel="canonical"|hreflang|aria-current/);
   }
   assert.equal(await (await open('/unknown/', { method: 'HEAD' })).text(), '');
   // A missing picture or an API call gets the short answer, not a page.
@@ -438,5 +471,5 @@ test('the image check greps files, so a forbidden tag cannot hide behind a broke
   const workflow = await readFile(new URL('../.github/workflows/azure-public-image.yml', import.meta.url), 'utf8');
   // Under pipefail, `writer | grep -q` passes when grep matches early and the writer dies of SIGPIPE.
   assert.doesNotMatch(workflow, /\|\s*grep\s+-[A-Za-z]*q/);
-  assert.match(workflow, /! grep -Eq '<script\|<iframe\|<form\|demos\[\.\]mrsoftware\[\.\]dk' "\$RUNNER_TEMP\/front-rest\.html"/);
+  assert.match(workflow, /! grep -Eq '<script\|<noscript\|<iframe\|<form\|demos\[\.\]mrsoftware\[\.\]dk\|facebook\[\.\]\(net\|com\)' "\$RUNNER_TEMP\/front-rest\.html"/);
 });

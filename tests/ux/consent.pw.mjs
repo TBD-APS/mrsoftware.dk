@@ -1,0 +1,124 @@
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
+import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
+
+const pixel = 'https://connect.facebook.net/en_US/fbevents.js';
+
+let server, origin, temp;
+test.beforeAll(async () => {
+  temp = await mkdtemp(join(tmpdir(), 'public-consent-'));
+  await packageAzurePublic(join(temp, 'bundle'), undefined, { profile: 'minimum' });
+  server = createAzurePublicOrigin(join(temp, 'bundle'), { profile: 'minimum' });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  origin = 'http://127.0.0.1:' + server.address().port;
+});
+test.afterAll(async () => {
+  if (server) await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+  await rm(temp, { recursive: true, force: true });
+});
+
+// Records every request that leaves the site and every blocked resource. Meta's loader is answered
+// here with a stand-in, so the test never talks to Meta and still sees what the real one would be sent.
+async function watch(page) {
+  const external = [];
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (/Content Security Policy/i.test(message.text())) errors.push(message.text()); });
+  page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
+  await page.route('https://connect.facebook.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.fbeventsStandIn = true;' }));
+  await page.route('https://www.facebook.com/**', route => route.fulfill({ status: 204 }));
+  await page.addInitScript(() => {
+    window.cspViolations = [];
+    document.addEventListener('securitypolicyviolation', event => window.cspViolations.push(event.blockedURI + ' ' + event.violatedDirective));
+  });
+  return { external, errors };
+}
+const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
+
+for (const [locale, path, labels] of [
+  ['en', '/', { allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read more' }],
+  ['da', '/da/', { allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs mere' }],
+]) {
+  test(`consent: the ${locale} site sends nothing to Meta until Allow`, async ({ page }) => {
+    const { external, errors } = await watch(page);
+    await page.goto(origin + path);
+    const banner = page.getByRole('region', { name: 'Cookies' });
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole('link', { name: labels.more })).toHaveAttribute('href', path + 'privacy-policy/#cookies');
+    // Both answers are buttons of the same size and look; refusing is as easy as allowing.
+    const allow = banner.getByRole('button', { name: labels.allow, exact: true });
+    const necessary = banner.getByRole('button', { name: labels.necessary, exact: true });
+    const [a, b] = [await allow.boundingBox(), await necessary.boundingBox()];
+    expect(Math.round(a.height)).toBe(Math.round(b.height));
+    expect(a.height).toBeGreaterThanOrEqual(24);
+    expect(await allow.getAttribute('class')).toBe(await necessary.getAttribute('class'));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    // The banner sits at the bottom of the first screen, and the page's headings stay readable above it.
+    expect((await banner.boundingBox()).y + (await banner.boundingBox()).height).toBeLessThanOrEqual(page.viewportSize().height + 1);
+    expect(await queue(page)).toBeNull();
+
+    await necessary.click();
+    await expect(banner).toBeHidden();
+    await page.reload();
+    await expect(banner).toBeHidden();
+    await page.goto(origin + path + 'privacy-policy/');
+    await expect(page.locator('#cookies h2')).toBeVisible();
+    await expect(banner).toBeHidden();
+    expect(await queue(page)).toBeNull();
+    expect(await page.context().cookies()).toEqual([]);
+    expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test(`consent: after Allow every ${locale} page sends one PageView, and withdrawing stops it`, async ({ page }) => {
+    const { external, errors } = await watch(page);
+    await page.goto(origin + path);
+    const banner = page.getByRole('region', { name: 'Cookies' });
+    await banner.getByRole('button', { name: labels.allow, exact: true }).click();
+    await expect(banner).toBeHidden();
+    await expect.poll(() => external).toEqual([pixel]);
+    expect(await queue(page)).toEqual([['init', '1581741323220105'], ['track', 'PageView']]);
+    // The request starts before the loaded script runs, so wait for it to run.
+    await expect.poll(() => page.evaluate(() => window.fbeventsStandIn)).toBe(true);
+
+    // The next page loads the pixel straight away, without asking again.
+    external.length = 0;
+    await page.goto(origin + path + 'privacy-policy/');
+    await expect(banner).toBeHidden();
+    await expect.poll(() => external).toEqual([pixel]);
+    expect(await queue(page)).toEqual([['init', '1581741323220105'], ['track', 'PageView']]);
+    expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
+
+    // Withdrawing: the footer opens the same banner, Only necessary removes the pixel's cookies and the page starts again without it.
+    await page.context().addCookies([
+      { name: '_fbp', value: 'fb.1.1.1', url: origin },
+      { name: '_fbc', value: 'fb.1.1.abc', url: origin },
+      { name: 'kept', value: '1', url: origin },
+    ]);
+    external.length = 0;
+    const settings = page.getByRole('button', { name: labels.settings, exact: true });
+    await settings.click();
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole('button', { name: labels.allow, exact: true })).toBeFocused();
+    await Promise.all([
+      page.waitForEvent('load'),
+      banner.getByRole('button', { name: labels.necessary, exact: true }).click(),
+    ]);
+    await expect(banner).toBeHidden();
+    expect(await queue(page)).toBeNull();
+    expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
+    expect(external).toEqual([]);
+
+    // Opening the settings and allowing again returns focus to the footer.
+    await settings.click();
+    await banner.getByRole('button', { name: labels.allow, exact: true }).click();
+    await expect(settings).toBeFocused();
+    await expect.poll(() => external).toEqual([pixel]);
+    expect(errors).toEqual([]);
+  });
+}
