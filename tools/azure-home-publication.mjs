@@ -1,6 +1,6 @@
 import { createPublishedReader } from '@mr-software/content/published';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
-import { renderAzureHomepage, validateAzureHomepageContent } from './azure-minimum-pages.mjs';
+import { renderAzureHomepage, renderAzureHomepageMarkdown, validateAzureHomepageContent } from './azure-minimum-pages.mjs';
 
 export const publicHomeProjectionPath = '/api/website/published-home';
 export const homeRevisionHeader = 'x-mr-home-revision';
@@ -132,7 +132,8 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
           !homeRevision(body.revision)) throw new Error('Invalid public projection');
       validateAzureHomepageContent(body.snapshot);
       const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, body.snapshot)]));
-      return {revision: body.revision, pages};
+      const markdown = Object.fromEntries(both.map(locale => [locale, renderAzureHomepageMarkdown(locale, body.snapshot)]));
+      return {revision: body.revision, pages, markdown};
     },
   });
   return async locale => {
@@ -141,7 +142,7 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
       if (result.error) throw new PublicHomeUnavailable();
       return null;
     }
-    return {revision: result.revision, html: result.document.pages[locale]};
+    return {revision: result.revision, html: result.document.pages[locale], markdown: result.document.markdown[locale]};
   };
 }
 
