@@ -52,6 +52,72 @@ const legacyVisual = [...hero.children];
 let heroButtons = [...hero.querySelectorAll('[data-hero-field]')];
 let selected;
 
+const layout = byId('cms-layout'), layoutFrame = byId('cms-layout-frame');
+const layoutToggle = byId('cms-layout-toggle'), layoutWidth = byId('cms-layout-width');
+let layoutOpen = false;
+let layoutLocale;
+function updateLayout() {
+  if (!layoutOpen || visual.hidden || layout.hidden) return;
+  const locale = visualLang.value;
+  if (locale !== layoutLocale) {
+    layoutLocale = locale;
+    layoutFrame.srcdoc = layout.getAttribute('data-layout-' + locale);
+    return;
+  }
+  const doc = layoutFrame.contentDocument;
+  if (doc?.documentElement.lang !== locale) return;
+  for (const control of doc.querySelectorAll('[data-cms-id]')) {
+    const row = activeInputs.find(item => item.locale === locale && item.id === control.dataset.cmsId);
+    if (!row) continue;
+    control.textContent = row.input.value;
+    control.setAttribute('role', 'button');
+    control.tabIndex = 0;
+    control.style.cursor = 'pointer';
+    control.setAttribute('aria-label', row.label + ': ' + (row.input.value || 'Tom tekst'));
+  }
+}
+function selectVisualRow(row, fromLayout = false) {
+  closeVisualField();
+  selected = row;
+  if (fromLayout) {
+    byId('cms-layout-field').append(row.field);
+  } else {
+    visualField.append(row.field);
+  }
+  renderVisual();
+  row.input.focus();
+}
+layoutFrame.addEventListener('load', () => {
+  const doc = layoutFrame.contentDocument;
+  if (!layoutOpen || doc?.documentElement.lang !== layoutLocale) return;
+  const select = event => {
+    const control = event.target.closest('[data-cms-id]');
+    if (!control || !layoutOpen || visual.hidden) return;
+    const row = activeInputs.find(item => item.locale === layoutLocale && item.id === control.dataset.cmsId);
+    if (!row) return;
+    event.preventDefault();
+    selectVisualRow(row, true);
+  };
+  doc.addEventListener('click', select);
+  doc.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) select(event); });
+  updateLayout();
+});
+function setLayoutOpen(open) {
+  layoutOpen = open;
+  layoutToggle.setAttribute('aria-expanded', String(open));
+  layoutToggle.textContent = open ? 'Skjul sitets layout' : 'Vis i sitets layout';
+  layoutFrame.hidden = !open;
+  byId('cms-layout-width-label').hidden = !open;
+  byId('cms-layout-hint').hidden = !open;
+  if (!open) {
+    layoutLocale = undefined;
+    layoutFrame.removeAttribute('srcdoc');
+  } else updateLayout();
+}
+layoutToggle.addEventListener('click', () => { closeVisualField(); setLayoutOpen(!layoutOpen); });
+layoutWidth.addEventListener('change', () => { layoutFrame.dataset.width = layoutWidth.value; });
+
+
 function closeVisualField() {
   if (!selected) return;
   selected.anchor.after(selected.field);
@@ -61,6 +127,7 @@ function closeVisualField() {
 function renderVisual() {
   const locale = visualLang.value;
   hero.lang = locale;
+  updateLayout();
   for (const control of heroButtons) {
     const row = activeInputs.find(item => item.locale === locale && item.id === control.dataset.heroField);
     control.textContent = row?.input.value || '–';
@@ -74,11 +141,7 @@ hero.addEventListener('click', event => {
   if (!control || visual.hidden || !active) return;
   const row = activeInputs.find(item => item.locale === visualLang.value && item.id === control.dataset.heroField);
   if (!row) return;
-  closeVisualField();
-  selected = row;
-  visualField.append(row.field);
-  renderVisual();
-  row.input.focus();
+  selectVisualRow(row);
 });
 
 function buildModularVisual(enabled) {
@@ -111,6 +174,7 @@ visualToggle.addEventListener('click', () => {
   const opening = visual.hidden;
   fields.hidden = opening;
   visual.hidden = !opening;
+  setLayoutOpen(opening && !layout.hidden);
   visualToggle.setAttribute('aria-expanded', String(opening));
   visualToggle.textContent = opening ? 'Vis alle felter' : 'Redigér i preview';
   if (opening) renderVisual();
@@ -234,6 +298,8 @@ function showForm(info) {
   activeInputs = [];
   const modular = specs.length === homepageFields.length && homepageFields.every(field =>
     specs.some(spec => spec.id === field.id && spec.maxLength === field.maxLength));
+  setLayoutOpen(false);
+  layout.hidden = !modular || documentKey !== 'home-page' || !info.canEdit || layout.dataset.layoutPreview !== 'bundled';
   buildModularVisual(modular);
   suggestionPanel.hidden = !modular || !info.canSuggest;
   publishPanel.hidden = !modular || !info.canPublish;

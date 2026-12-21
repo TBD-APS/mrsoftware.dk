@@ -46,6 +46,17 @@ import '../../../../styles/editorial.css';
             <button id="cms-suggestion-run" type="button" class="button secondary">Vis forslag i preview</button>
             <p id="cms-suggestion-status" role="status"></p>
           </fieldset>
+          <section id="cms-layout" data-layout-preview="unpackaged" hidden>
+            <div class="editorial-toolbar">
+              <button id="cms-layout-toggle" type="button" class="button secondary" aria-expanded="false" aria-controls="cms-layout-frame">Vis i sitets layout</button>
+              <label id="cms-layout-width-label" hidden>Bredde
+                <select id="cms-layout-width"><option value="desktop">Desktop</option><option value="mobile">Mobil</option></select>
+              </label>
+            </div>
+            <p id="cms-layout-hint" hidden>Klik på teksten på forsiden. Kun felter i CMS er redigerbare, og intet udgives her.</p>
+            <div id="cms-layout-field"></div>
+            <iframe id="cms-layout-frame" title="Privat forhåndsvisning af forsiden" sandbox="allow-same-origin" hidden></iframe>
+          </section>
           <div class="editorial-hero">
             <div id="cms-visual-hero">
               <h3><button type="button" data-hero-field="cms_jdkypb8x"></button> <em><button type="button" data-hero-field="cms_rynpf8hf"></button></em></h3>
@@ -80,6 +91,9 @@ import '../../../../styles/editorial.css';
   #cms-draft, #cms-preview { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); overflow: visible; }
   #cms-draft > button { justify-self: start; }
   #cms-draft > button[hidden], #cms-visual[hidden], #cms-fields[hidden], .cms-page-picker[hidden] { display: none; }
+  #cms-layout-frame { display: block; width: 100%; height: 66vh; border: 1px solid currentColor; margin: 0 auto; background: white; }
+  #cms-layout-frame[data-width="mobile"] { max-width: 390px; }
+  #cms-layout-frame[hidden], #cms-layout[hidden], #cms-layout-width-label[hidden] { display: none; }
   #cms-visual .editorial-toolbar { justify-content: flex-start; }
   #cms-visual-lang { width: auto; }
   #cms-suggestion:not([hidden]) { display: grid; gap: var(--s2); margin-block: var(--s2); }

@@ -83,6 +83,7 @@ test('the modular homepage catalogue opens the six private sections and saves th
   const platform = platformFixture(specs);
   const suggestions = [];
   const spec = specs.find(field => field.label === 'Kundecase · Efter · tekst');
+  const price = specs.find(field => field.label === 'Priser · Beskrivelse');
   let server;
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
@@ -99,6 +100,28 @@ test('the modular homepage catalogue opens the six private sections and saves th
     await page.getByRole('button', { name: 'Redigér i preview' }).click();
     await expect(page.getByRole('heading', { name: 'Forsidens sektioner' })).toBeVisible();
     await expect(page.locator('.cms-home-module h3')).toHaveText(['Intro', 'Produkter', 'Kundecase', 'Demo', 'Priser', 'Kontakt']);
+    const viewport = page.locator('#cms-layout-frame');
+    const actual = page.frameLocator('#cms-layout-frame');
+    await expect(viewport).toHaveAttribute('sandbox', 'allow-same-origin');
+    await expect(actual.locator('section[data-home-module]')).toHaveCount(6);
+    await expect(actual.locator('[data-cms-id]')).toHaveCount(specs.length);
+    await expect(actual.locator('script, a[href], form')).toHaveCount(0);
+    await expect(actual.locator('#contact')).toBeVisible();
+    await expect(actual.locator('#hero h1')).toHaveCSS('font-weight', '600');
+    await page.getByLabel('Bredde').selectOption('mobile');
+    await expect(viewport).toHaveAttribute('data-width', 'mobile');
+    expect((await viewport.boundingBox()).width).toBeLessThanOrEqual(390);
+    await actual.getByRole('button', { name: /Priser · Beskrivelse:/ }).click();
+    const direct = page.locator('#cms-layout-field').getByLabel(price.label, {exact: true});
+    await direct.fill('<b>Privat dansk tekst</b>');
+    await expect(actual.locator('[data-cms-id="' + price.id + '"]')).toHaveText('<b>Privat dansk tekst</b>');
+    await expect(actual.locator('[data-cms-id="' + price.id + '"] b')).toHaveCount(0);
+    await page.getByLabel('Sprog', {exact: true}).selectOption('en');
+    await expect(actual.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(actual.locator('[data-cms-id="' + price.id + '"]')).toHaveText(price.defaults.en.text);
+    await page.getByLabel('Sprog', {exact: true}).selectOption('da');
+    await expect(actual.locator('[data-cms-id="' + price.id + '"]')).toHaveText('<b>Privat dansk tekst</b>');
+    await page.getByRole('button', {name: 'Skjul sitets layout'}).click();
     await page.getByLabel('Sektion', {exact: true}).selectOption('proof');
     await page.getByLabel('Hvad skal ændres?').fill('Gør kundecasen mere konkret.');
     await page.getByRole('button', {name: 'Vis forslag i preview'}).click();
@@ -113,7 +136,10 @@ test('the modular homepage catalogue opens the six private sections and saves th
     const saved = platform.calls.find(call => call.operation === 'draft');
     expect(saved.input.content.da.fields[spec.id].text).toBe('Ny privat tekst til kundecasen.');
     expect(saved.input.content.en.fields[spec.id]).toEqual(spec.defaults.en);
+    expect(saved.input.content.da.fields[price.id].text).toBe('<b>Privat dansk tekst</b>');
+    expect(saved.input.content.en.fields[price.id]).toEqual(price.defaults.en);
     await page.reload();
+    await expect(page.getByRole('group', {name: 'Dansk'}).getByLabel(price.label, {exact: true})).toHaveValue('<b>Privat dansk tekst</b>');
     await expect(page.getByRole('group', {name: 'Dansk'}).getByLabel(spec.label, {exact: true})).toHaveValue('Ny privat tekst til kundecasen.');
     await page.getByRole('button', {name: 'Redigér i preview'}).click();
     const alternateDraft = structuredClone(saved.input.content);

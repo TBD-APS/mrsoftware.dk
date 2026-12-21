@@ -1,7 +1,12 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { renderAzureHomepage } from './azure-minimum-pages.mjs';
+
+const repository = fileURLToPath(new URL('../', import.meta.url));
+const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/mr-mark\.svg|brand\/favicon\.svg|stories\/workslip\/filey-frame\.webp))$/;
+const previewName = 'homepage-preview/';
 const page = '/backoffice/cms/platform/';
 const assetBase = page + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
@@ -39,13 +44,40 @@ export async function packageAzurePlatformCms(source, output) {
     }
     found.set(name, body);
   }
+  const marker = 'data-layout-preview="unpackaged"';
+  let packagedHtml = html;
+  if (html.includes(marker)) {
+    const snapshot = JSON.parse(await readFile(resolve(repository, 'tools/azure-homepage-content.json'), 'utf8'));
+    const queue = [];
+    const rewrite = path => {
+      if (!path.startsWith('/') || !previewAsset.test(path.slice(1))) throw new Error('Unsupported homepage preview asset: ' + path);
+      queue.push(path.slice(1));
+      return assetBase + previewName + path.slice(1);
+    };
+    const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const template = locale => renderAzureHomepage(locale, snapshot)
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<link\b[^>]*rel="(?:canonical|alternate)"[^>]*>/gi, '')
+      .replace(/(<a\b[^>]*?)\s+href="[^"]*"/gi, '$1')
+      .replace(/(\b(?:href|src)=")(\/[^"]+)"/g, (_match, prefix, path) => prefix + rewrite(path) + '"');
+    packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
+      ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
+    while (queue.length) {
+      const file = queue.shift(), name = previewName + file;
+      if (found.has(name)) continue;
+      const bytes = await readFile(resolve(repository, file));
+      found.set(name, file.endsWith('.css') ? bytes.toString('utf8').replace(
+        /url\(\s*["']?([^"')]+)["']?\s*\)/g,
+        (original, path) => path.startsWith('data:') ? original : 'url("' + rewrite(path) + '")') : bytes);
+    }
+  }
   await mkdir(output);
   for (const [name, content] of found) {
     const destination = resolve(output, name);
     await mkdir(dirname(destination), { recursive: true });
     await writeFile(destination, content);
   }
-  await writeFile(resolve(output, 'index.html'), html.replace(assetReference,
+  await writeFile(resolve(output, 'index.html'), packagedHtml.replace(assetReference,
     (match, ref) => match[0] + assetBase + ref.slice(1)));
   await writeFile(resolve(output, 'assets.json'), JSON.stringify([...found.keys()].sort()) + '\n');
 }
