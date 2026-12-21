@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
 import { rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+import { projectRoomModules, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
 const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
 const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -24,6 +24,30 @@ const record = {
     { id: 'cms_2b3zvb6f', kind: 'rich' },
   ],
 };
+
+test('the public module relay emits only the versioned published Room layout', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const copy = { heading: 'Title', body: 'Text' };
+  const block = { id, kind: 'story', da: copy, en: copy };
+  const value = { schemaVersion: 'room-modules-v1', installationId: roomInstallationId, document: 'page-room-home',
+    revision: id, blocks: [block] };
+  assert.deepEqual(projectRoomModules(value), value);
+  assert.equal(projectRoomModules({ ...value, draft: {} }), null);
+  assert.equal(projectRoomModules({ ...value, installationId: id }), null);
+  assert.equal(projectRoomModules({ ...value, blocks: [block, block] }), null);
+  assert.equal(projectRoomModules({ ...value, blocks: [{ ...block, link: '/checkout' }] }), null);
+  const backend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  const response = await readRoomModulesPublished(async (url, init) => {
+    assert.equal(String(url), backend + '/api/cms/room-modules-published');
+    assert.equal(init.credentials, 'omit');
+    assert.equal(init.redirect, 'manual');
+    assert.equal(Object.hasOwn(init.headers, 'Authorization'), false);
+    return Response.json(value);
+  }, backend);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://theroom.mrsoftware.dk');
+  assert.deepEqual(await response.json(), value);
+});
 
 test('the Room draft keeps the two plain text fields', () => {
   const texts = roomTexts(record);
@@ -129,7 +153,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['_astro/room-editor.css', '_astro/room-editor.js']);
+  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js']);
   const script = await readFile(join(output, '_astro/room-editor.js'), 'utf8');
   assert.match(script, /\/api\/cms\/room\//);
   assert.match(script, /call\('draft'/);

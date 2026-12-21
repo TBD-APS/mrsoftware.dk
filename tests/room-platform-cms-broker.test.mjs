@@ -34,6 +34,8 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'] } = {}) {
     calls.push({ operation, input });
     if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: ['theroom.mrsoftware.dk'],
       catalogueVersion: version, permissions }] });
+    if (operation === 'room-modules-read') return Response.json({version:null,draft:null,publishedRevision:null,canRollback:false});
+    if (operation === 'room-modules-draft' || operation === 'room-modules-publish') return Response.json({version:fixtureRevision});
     assert.deepEqual(input.target, target);
     assert.equal(input.document, 'page-room-home');
     if (operation === 'read') return Response.json({ catalogueVersion: version, draft: content && { content }, version: revision });
@@ -160,6 +162,27 @@ test('the Room owner publishes and rolls back the saved text without the homepag
   assert.equal(rollbackCall.input.reason, undefined);
   assert.equal((await handler(post('publish-preview', publishBody), env)).status, 404);
   assert.equal(calls.some(call => call.operation === 'publish-preview' || call.operation === 'suggest'), false);
+});
+
+
+test('module drafts require the exact owner context and permission; publishing is separate', async () => {
+  const block = { id: fixtureRevision, kind: 'story', da: {heading:'En titel',body:'Tekst'}, en: {heading:'A title',body:'Text'} };
+  const draft = { context, document:'page-room-home', expectedVersion:null, blocks:[block] };
+  const owner = setup(roomAuthy, { permissions:['read','edit','publish'] });
+  assert.equal((await owner.handler(post('room-modules-draft', draft, {}),env)).status,401);
+  assert.equal((await owner.handler(post('room-modules-draft', {...draft,context:{...context,installationId:otherInstallation}}),env)).status,409);
+  assert.equal((await owner.handler(post('room-modules-draft', {...draft,document:'home-page'}),env)).status,400);
+  const reopened = await owner.handler(post('room-modules-read', {context,document:'page-room-home'}),env);
+  assert.equal(reopened.status,200);
+  assert.equal((await owner.handler(post('room-modules-draft', draft),env)).status,200);
+  assert.deepEqual(owner.calls.find(call => call.operation === 'room-modules-draft').input,
+    {expectedVersion:null,blocks:[block]});
+  assert.equal(owner.calls.filter(call => call.operation === 'room-modules-publish').length,0);
+  const publish = { context, document:'page-room-home', expectedVersion:fixtureRevision, revision:fixtureRevision, confirmed:true };
+  assert.equal((await setup().handler(post('room-modules-publish', publish),env)).status,403);
+  assert.equal((await owner.handler(post('room-modules-publish', {...publish,confirmed:false}),env)).status,400);
+  assert.equal((await owner.handler(post('room-modules-publish',publish),env)).status,200);
+  assert.equal((await owner.handler(new Request(roomCmsOrigin+'/api/cms/room-modules-published'),env)).status,404);
 });
 
 test('refuses sibling installations reported by the backend before fetching a draft', async () => {

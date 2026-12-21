@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>The Room kladde</title>
+    <link rel="modulepreload" href="/cms/assets/_astro/room-modules.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
   <body>
@@ -46,6 +47,38 @@
           <button id="cms-rollback" class="quiet" type="button" hidden>Fortryd udgivelsen</button>
         </div>
       </form>
+      <section id="room-modules" aria-labelledby="room-modules-title" hidden>
+        <h2 id="room-modules-title">Indholdsmoduler</h2>
+        <p>Indsæt redaktionelle sektioner efter produktet på forsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>
+        <p role="status" data-module-status></p>
+        <div data-module-controls>
+          <div class="actions" data-module-choices aria-label="Tilføj et modul"></div>
+          <div class="module-toolbar">
+            <label>Sprog <select data-module-language><option value="da">Dansk</option><option value="en">English</option></select></label>
+            <label>Visning <select data-module-width><option value="wide">Computer</option><option value="phone">Mobil</option></select></label>
+          </div>
+          <div class="module-workspace">
+            <div data-module-list aria-label="Moduler i rækkefølge"></div>
+            <div class="module-preview-wrap">
+              <h3>Forhåndsvisning af sektionerne</h3>
+              <div data-module-preview></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button type="button" data-module-save disabled>Gem modulkladde</button>
+            <button type="button" data-module-publish hidden>Udgiv moduler</button>
+            <button type="button" class="quiet" data-module-rollback hidden>Fortryd moduludgivelsen</button>
+          </div>
+        </div>
+        <dialog aria-labelledby="room-module-confirm-title">
+          <h3 id="room-module-confirm-title">Bekræft ændring på forsiden</h3>
+          <p></p>
+          <form method="dialog" class="actions">
+            <button class="quiet" value="cancel" autofocus>Annuller</button>
+            <button value="confirm">Bekræft</button>
+          </form>
+        </dialog>
+      </section>
     </main>
     <script type="module" src="/cms/assets/_astro/room-editor.js"></script>
   </body>
