@@ -76,6 +76,7 @@ test('the origin packages only CMS dependencies and serves no other page or othe
   assert.equal(pageResult.status, 200);
   assert.match(pageResult.data, /platform\/assets\/_astro\/editor\.js/);
   assert.match(pageResult.headers['cache-control'], /no-store/);
+  assert.equal((await send('/api/cms/room-published')).status, 404);
   assert.equal(api.calls.length, 0);
 });
 
@@ -323,4 +324,96 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   assert.equal(image.headers.get('content-type'), 'image/webp');
   assert.equal((await send('/cms/assets/_astro/other.webp')).status, 404);
   assert.equal((await send('/api/website/published-home')).status, 404);
+});
+
+test('Room origin returns only the checked published headline and lead to the shop', async t => {
+  const bundle = await mkdtemp(join(tmpdir(), 'cms-origin-room-published-'));
+  t.after(() => rm(bundle, { recursive: true, force: true }));
+  await writeFile(join(bundle, 'assets.json'), '[]');
+  await writeFile(join(bundle, 'index.html'), '<main data-room-cms-bundle="text-v1">Room fixture</main>');
+  const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
+  const revision = '55555555-5555-4555-8555-555555555555';
+  const shop = 'https://theroom.mrsoftware.dk';
+  const published = {
+    schemaVersion: 'v2',
+    target: { organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', applicationId: 'shoppy', installationId: roomInstallationId },
+    document: 'page-room-home', revision, catalogueVersion: catalogue, publishedAt: '2026-12-21T08:04:40Z',
+    locales: {
+      da: { fields: { cms_2b3zvb6f: { kind: 'plain', text: 'Udgivet overskrift' }, cms_a6d8pmjn: { kind: 'plain', text: 'Udgivet indledning' } } },
+      en: { fields: { cms_2b3zvb6f: { kind: 'plain', text: 'Published heading' }, cms_a6d8pmjn: { kind: 'plain', text: 'Published lead' } } },
+    },
+  };
+  const calls = [];
+  let next = () => Response.json(published);
+  const server = await createAzurePlatformCmsOrigin(bundle, {
+    ...settings, ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
+    PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_INSTALLATION_ID: roomInstallationId,
+    PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
+    AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461', PLATFORM_CMS_PRIVATE_BACKEND: roomBackend,
+    ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(roomBackend).digest('hex'),
+  }, { fetcher: (url, init) => {
+    const headers = new Headers(init.headers);
+    calls.push({ href: url.href, method: init.method, authorization: headers.get('authorization'),
+      cookie: headers.get('cookie'), redirect: init.redirect, credentials: init.credentials });
+    return next();
+  } });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  function send(path, { method = 'GET', headers = {} } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: server.address().port, path, method,
+        headers: { Host: 'cms.theroom.mrsoftware.dk', ...headers } }, response => {
+        let data = '';
+        response.setEncoding('utf8');
+        response.on('data', chunk => { data += chunk; });
+        response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, data }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+  }
+  const ok = await send('/api/cms/room-published', { headers: { Origin: 'https://evil.example' } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers['access-control-allow-origin'], shop);
+  assert.equal(ok.headers['cache-control'], 'private, no-store');
+  assert.doesNotMatch(ok.data, /Room fixture|Privat kladde/);
+  const body = JSON.parse(ok.data);
+  assert.equal(body.revision, revision);
+  assert.equal(body.locales.da.fields.cms_2b3zvb6f.text, 'Udgivet overskrift');
+  assert.equal(body.locales.en.fields.cms_a6d8pmjn.text, 'Published lead');
+  assert.deepEqual(Object.keys(body.locales.da.fields), ['cms_2b3zvb6f', 'cms_a6d8pmjn']);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].href, roomBackend + '/api/cms/room-published');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].authorization, null);
+  assert.equal(calls[0].cookie, null);
+  assert.equal(calls[0].redirect, 'manual');
+  assert.equal(calls[0].credentials, 'omit');
+
+  next = () => Response.json({ ...published, locales: { ...published.locales, da: { fields: {
+    ...published.locales.da.fields, cms_zfnk32tt: { kind: 'plain', text: 'Privat kladde fra The Room' },
+  } } } });
+  const extra = await send('/api/cms/room-published');
+  assert.equal(extra.status, 404);
+  assert.equal(extra.headers['access-control-allow-origin'], shop);
+  assert.doesNotMatch(extra.data, /Privat kladde fra The Room|Udgivet overskrift/);
+  assert.equal(JSON.parse(extra.data).error.code, 'not_published');
+
+  next = () => new Response(JSON.stringify({ draft: 'Privat kladde fra The Room' }), { status: 404, headers: { 'content-type': 'application/json' } });
+  const absent = await send('/api/cms/room-published');
+  assert.equal(absent.status, 404);
+  assert.equal(absent.headers['access-control-allow-origin'], shop);
+  assert.doesNotMatch(absent.data, /Privat kladde/);
+
+  const before = calls.length;
+  assert.equal((await send('/api/cms/room-published?draft=1')).status, 404);
+  assert.equal((await send('/api/cms/room-published', { method: 'POST' })).status, 404);
+  assert.equal(calls.length, before);
+  next = () => Response.json(published);
+  const head = await send('/api/cms/room-published', { method: 'HEAD' });
+  assert.equal(head.status, 200);
+  assert.equal(head.data, '');
+  assert.equal(head.headers['access-control-allow-origin'], shop);
 });

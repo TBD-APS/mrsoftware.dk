@@ -115,6 +115,9 @@ test('suggests, publishes and verifies the homepage, and refuses all three for a
     'read:home-page', 'draft:home-page', 'read:home-page', 'publish-preview:home-page', 'read:home-page',
     'read:contact-page', 'draft:contact-page',
   ]);
+  assert.equal((await request(post('publish-room', { context, document: 'home-page' }), env)).status, 404);
+  assert.equal((await request(post('rollback-room', { context, document: 'home-page' }), env)).status, 404);
+  assert.equal(peer.calls.some(call => call.operation === 'publish-room' || call.operation === 'rollback-room'), false);
 });
 
 test('refuses a stale tab for both a sibling installation and a different organization', async () => {

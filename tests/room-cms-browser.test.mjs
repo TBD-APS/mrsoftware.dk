@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
-import { roomDraftContent, roomPreviewCopy, roomTexts } from '../cms/room-browser/room-editor.js';
+import { rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
@@ -62,6 +62,34 @@ test('the hero preview follows the language being edited', () => {
   assert.equal(untouched.lead, 'English intro');
 });
 
+test('rollback offers the published revision before the current one', () => {
+  const older = '22222222-2222-4222-8222-222222222222';
+  const current = '33333333-3333-4333-8333-333333333333';
+  const draft = '44444444-4444-4444-8444-444444444444';
+  const saved = {
+    publishedRevision: current,
+    version: current,
+    draft: { info: { id: draft } },
+    audit: [
+      { action: 'approve', revision: older },
+      { action: 'publish', revision: older },
+      { action: 'draft', revision: draft },
+      { action: 'publish', revision: current },
+    ],
+  };
+  assert.equal(roomDraftRevision(saved), draft);
+  assert.equal(roomRollbackTarget(saved), older);
+  assert.equal(roomRollbackTarget({ ...saved, publishedRevision: older }), null);
+  assert.equal(roomDraftRevision({ draft: { info: { id: '00000000-0000-0000-0000-000000000000' } } }), null);
+  const rolled = rememberRoomRelease(saved, 'rollback', { version: older, revision: older, publishedRevision: older });
+  assert.equal(rolled.draft.info.id, draft);
+  assert.equal(rolled.publishedRevision, older);
+  assert.equal(roomRollbackTarget(rolled), null);
+  const again = rememberRoomRelease(rolled, 'publish', { version: draft, revision: draft, publishedRevision: draft });
+  assert.equal(again.publishedRevision, draft);
+  assert.equal(roomRollbackTarget(again), older);
+});
+
 test('the packaged Room bundle is marked and is not the MR Software editor', async t => {
   const output = await mkdtemp(join(tmpdir(), 'room-bundle-'));
   t.after(() => rm(output, { recursive: true, force: true }));
@@ -75,8 +103,13 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const script = await readFile(join(output, '_astro/room-editor.js'), 'utf8');
   assert.match(script, /\/api\/cms\/room\//);
   assert.match(script, /call\('draft'/);
+  assert.match(script, /call\('publish-room'/);
+  assert.match(script, /call\('rollback-room'/);
   assert.match(script, /roomPreviewCopy/);
-  assert.doesNotMatch(script, /publish-preview|Udgiv forsiden/);
+  assert.match(script, /Gemt\. Den udgivne tekst er uændret\./);
+  assert.match(script, /Udgivet\. Butikken kan hente teksten\./);
+  assert.match(script, /Udgivelsen er fortrudt\. Kladden på skærmen er uændret\./);
+  assert.doesNotMatch(script, /publish-preview|Udgiv forsiden|Den offentlige side er uændret/);
   assert.doesNotMatch(script, /\/api\/cms\/platform\//);
 
   const plain = await mkdtemp(join(tmpdir(), 'room-plain-'));
@@ -123,6 +156,8 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.equal(page.status, 200);
   assert.match(page.data, /data-room-cms-bundle="text-v1"/);
   assert.match(page.data, /Gem kladden/);
+  assert.match(page.data, /id="cms-publish"[^>]*hidden>Udgiv</);
+  assert.match(page.data, /Fortryd udgivelsen/);
   assert.match(page.data, /Forhåndsvisning på dansk/);
   assert.match(page.data, /Forhåndsvisning på engelsk/);
   assert.match(page.data, /aria-disabled="true"/);

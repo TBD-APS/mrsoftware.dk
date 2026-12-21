@@ -161,3 +161,12 @@ Authy, deploy Azure, change the store, or replace the MR Software browser
 image. The website publisher does not upload this image. Owner login,
 save/reopen, cross-installation denial and an unchanged public page stay
 required.
+
+The same origin can publish that saved draft and roll back to an earlier
+published revision. Saving still leaves the published text unchanged.
+`GET /api/cms/room-published` returns only the published headline and lead,
+for `https://theroom.mrsoftware.dk` to read. A later draft is not included.
+The response is checked before it is returned, and it allows that shop
+origin only. The homepage relay, publisher and suggestion switches stay
+refused. This change does not set the publication switches or the shop URL,
+and it does not deploy the editor image.

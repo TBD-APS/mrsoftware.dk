@@ -52,8 +52,11 @@ button {
   background: #9a3412;
   border: 0;
   border-radius: 8px;
+  max-width: 100%;
 }
 button:disabled { opacity: 0.6; }
+button.quiet { color: #9a3412; background: #fff; border: 1px solid #9a3412; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #cms-error { color: #9f1239; }
 body { padding-bottom: env(safe-area-inset-bottom); }
 .previews { display: grid; gap: 12px; margin: 0 0 16px; }
