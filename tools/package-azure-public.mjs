@@ -56,6 +56,8 @@ const minimumAssets = [
   'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
   // The front page's read-only agent tools and the served copy of @mr-software/webmcp they import.
   'js/agent-tools.js', 'js/webmcp/index.js',
+  // Every page's consent banner, which loads the Meta Pixel only after the visitor allows it.
+  'js/consent.js',
 ];
 
 export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot } = {}) {

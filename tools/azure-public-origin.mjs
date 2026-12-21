@@ -13,6 +13,10 @@ import { securityHeaders } from '../security-headers.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
 const origin = 'https://mrsoftware.dk';
+// The minimum site runs only its own scripts, plus the Meta Pixel once the visitor allows it in js/consent.js:
+// Meta's loader from connect.facebook.net and its reports to www.facebook.com. Nothing else may load or send.
+export const minimumContentSecurityPolicy = securityHeaders['Content-Security-Policy'] +
+  "; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com";
 const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
@@ -214,6 +218,8 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
+      // The minimum site's policy wins over any policy a response brought with it.
+      ...(minimum ? { 'content-security-policy': minimumContentSecurityPolicy } : {}),
       // Markdown copies and agent files stay out of search results; the HTML page is the one to index.
       ...(!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),

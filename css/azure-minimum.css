@@ -31,3 +31,10 @@
   .minimum-bar-home { gap: 0 var(--s2); }
   .minimum-nav { flex-basis: 100%; }
 }
+
+/* The consent banner sits at the bottom of the screen until the visitor answers, without covering the footer at the end. */
+.minimum-consent:not([hidden]) { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding: var(--s2) var(--gutter) calc(var(--s2) + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--hairline-light); box-shadow: 0 -8px 24px rgb(0 0 0 / .08); }
+.minimum-consent p { flex: 1 1 28rem; max-width: 70ch; margin: 0; font-size: .875rem; line-height: 1.5; }
+.minimum-consent a { text-decoration: underline; }
+.minimum-consent div { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.minimum-footer button[data-consent]:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

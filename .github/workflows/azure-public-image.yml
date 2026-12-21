@@ -12,6 +12,7 @@ on:
       - 'commercial/shared/catalog.mjs'
       - 'js/linking.js'
       - 'js/agent-tools.js'
+      - 'js/consent.js'
       - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
@@ -47,6 +48,7 @@ on:
       - 'commercial/shared/catalog.mjs'
       - 'js/linking.js'
       - 'js/agent-tools.js'
+      - 'js/consent.js'
       - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
@@ -100,15 +102,20 @@ jobs:
             exit 1
           fi
           jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha' "$RUNNER_TEMP/front-health.json"
-          # The front pages load exactly one script: the read-only agent tools.
+          # The front pages load exactly two scripts: the consent banner and the read-only agent tools.
+          # The Meta Pixel is not on the page; the banner loads it only after the visitor allows it.
+          consent='<script type="module" src="/js/consent.js"></script>'
           agent_tools='<script type="module" src="/js/agent-tools.js"></script>'
           for page in / /da/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
+            # Count tags, not lines, so two copies on one line still fail.
+            test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
             test "$(grep -cF "$agent_tools" "$RUNNER_TEMP/front.html")" = 1
             # Check a file, not a pipe: grep -q stops at the first match, and the writer's broken pipe would hide it under pipefail.
-            sed 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
-            ! grep -Eq '<script|<iframe|<form|demos[.]mrsoftware[.]dk' "$RUNNER_TEMP/front-rest.html" || exit 1
+            sed -e 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' \
+              "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
+            ! grep -Eq '<script|<noscript|<iframe|<form|demos[.]mrsoftware[.]dk|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
             # The HTML page names its Markdown copy, and an agent that asks for Markdown gets it.
             curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base$page"
             grep -qiF "link: <${page}index.md>; rel=\"alternate\"; type=\"text/markdown\"" "$RUNNER_TEMP/front-headers.txt"
@@ -159,13 +166,16 @@ jobs:
           curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base/"
           grep -qiF '</.well-known/api-catalog>; rel="api-catalog"' "$RUNNER_TEMP/front-headers.txt"
           grep -qiF '</.well-known/ai-catalog.json>; rel="ai-catalog"' "$RUNNER_TEMP/front-headers.txt"
-          for script in /js/agent-tools.js /js/webmcp/index.js; do
+          for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
           for page in /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             ! grep -Eq 'foodtrader|href="/(da/)?(terms-of-service|data-deletion)/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
-            ! grep -q '<script' "$RUNNER_TEMP/front.html" || exit 1
+            # Count tags, not lines, so two copies on one line still fail.
+            test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
+            sed 's|<script type="module" src="/js/consent[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
+            ! grep -Eq '<script|<noscript|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/products/shippy/")" = "301 $base/da/#shippy"
@@ -174,7 +184,14 @@ jobs:
           grep -q '<h1>Page not found</h1>' "$RUNNER_TEMP/front.html"
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
-          grep -qi '^content-security-policy:' "$RUNNER_TEMP/headers.txt"
+          # The policy lets in the Meta Pixel's two hosts, and only for what the Pixel does there: the whole header line must match.
+          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com"
+          for page in / /da/ /privacy-policy/ /unknown/; do
+            curl -sS -D "$RUNNER_TEMP/csp-headers.txt" -o /dev/null "$base$page"
+            tr -d '\r' < "$RUNNER_TEMP/csp-headers.txt" > "$RUNNER_TEMP/csp-lines.txt"
+            test "$(grep -ci '^content-security-policy:' "$RUNNER_TEMP/csp-lines.txt")" = 1
+            grep -qixF "$csp" "$RUNNER_TEMP/csp-lines.txt"
+          done
       - name: Retain the checked main image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
