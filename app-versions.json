@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-20T06:51:03Z",
+  "checkedAt": "2026-12-21T06:09:16Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.9.0",
-      "publishedAt": "2026-12-19T23:36:12Z"
+      "version": "1.9.1",
+      "publishedAt": "2026-12-20T12:09:58Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -46,21 +46,21 @@
     },
     "producey": {
       "status": "released",
-      "version": "0.1.1",
-      "publishedAt": "2026-12-17T12:57:02Z"
+      "version": "0.1.2",
+      "publishedAt": "2026-12-20T17:45:25Z"
     },
     "roady": {
       "status": "released",
-      "version": "1.8.1",
-      "publishedAt": "2026-12-17T17:55:20Z"
+      "version": "1.8.2",
+      "publishedAt": "2026-12-20T12:37:34Z"
     },
     "saley": {
       "status": "unreleased"
     },
     "shippy": {
       "status": "released",
-      "version": "0.2.3",
-      "publishedAt": "2026-12-17T18:21:15Z"
+      "version": "0.3.0",
+      "publishedAt": "2026-12-20T21:29:03Z"
     },
     "shoppy": {
       "status": "released",
@@ -281,6 +281,18 @@
     ],
     "boney": [
       {
+        "version": "1.9.1",
+        "publishedAt": "2026-12-20T12:09:58Z",
+        "notes": {
+          "da": [
+            "Boney har fået eksperimentelle visuelle effekter til indhold på websider."
+          ],
+          "en": [
+            "Boney now includes experimental visual effects for web page content."
+          ]
+        }
+      },
+      {
         "version": "1.9.0",
         "publishedAt": "2026-12-19T23:36:12Z",
         "notes": {
@@ -477,6 +489,14 @@
     ],
     "producey": [
       {
+        "version": "0.1.2",
+        "publishedAt": "2026-12-20T17:45:25Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
+      {
         "version": "0.1.1",
         "publishedAt": "2026-12-17T12:57:02Z",
         "notes": {
@@ -500,6 +520,14 @@
       }
     ],
     "roady": [
+      {
+        "version": "1.8.2",
+        "publishedAt": "2026-12-20T12:37:34Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "1.8.1",
         "publishedAt": "2026-12-17T17:55:20Z",
@@ -950,6 +978,14 @@
       }
     ],
     "shippy": [
+      {
+        "version": "0.3.0",
+        "publishedAt": "2026-12-20T21:29:03Z",
+        "notes": {
+          "da": [],
+          "en": []
+        }
+      },
       {
         "version": "0.2.3",
         "publishedAt": "2026-12-17T18:21:15Z",
