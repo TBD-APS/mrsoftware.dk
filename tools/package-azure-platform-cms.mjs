@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { renderAzureHomepage } from './azure-minimum-pages.mjs';
+import { renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/mr-mark\.svg|brand\/favicon\.svg|stories\/workslip\/filey-frame\.webp))$/;
@@ -55,11 +55,7 @@ export async function packageAzurePlatformCms(source, output) {
       return assetBase + previewName + path.slice(1);
     };
     const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    const template = locale => renderAzureHomepage(locale, snapshot)
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-      .replace(/<link\b[^>]*rel="(?:canonical|alternate)"[^>]*>/gi, '')
-      .replace(/(<a\b[^>]*?)\s+href="[^"]*"/gi, '$1')
-      .replace(/(\b(?:href|src)=")(\/[^"]+)"/g, (_match, prefix, path) => prefix + rewrite(path) + '"');
+    const template = locale => renderAzureHomepagePreview(locale, snapshot, rewrite);
     packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
       ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
     while (queue.length) {

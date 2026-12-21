@@ -117,7 +117,11 @@ export function validateAzureHomepageContent(snapshot) {
   return snapshot.locales;
 }
 
-function renderHome(locale, modules) {
+function navigationHref(href, preview) {
+  return preview ? '' : ` href="${href}"`;
+}
+
+function renderHome(locale, modules, preview = false) {
   const local = locale === 'da' ? '/da/' : '/';
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
@@ -128,10 +132,10 @@ function renderHome(locale, modules) {
       ${editable(module === 'hero' ? 'h1' : 'h2', module, 'title', ` id="home-${module}-title"`)}
       ${body}
     </section>`;
-  const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav" href="${href}"`);
+  const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
   const nav = `<nav class="minimum-nav" aria-label="${locale === 'da' ? 'Hovednavigation' : 'Main navigation'}">
     <ul>${['products', 'demo', 'pricing', 'contact'].map(module =>
-      `<li><a href="${local}#${module}">${field(module, 'title')}</a></li>`).join('')}</ul>
+      `<li><a${navigationHref(local + '#' + module, preview)}>${field(module, 'title')}</a></li>`).join('')}</ul>
   </nav>`;
   const cards = productIds.map(id => `<li id="${id}"><h3>${productNames[id]}</h3>
       ${editable('p', 'products', id)}</li>`).join('\n');
@@ -139,7 +143,7 @@ function renderHome(locale, modules) {
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
   return { nav, main: `<main id="main">
     ${section('hero', 'minimum-hero', `${editable('p', 'hero', 'intro')}
-      <a class="button button-primary" data-kind="nav" href="#products">${field('products', 'title')}</a>`)}
+      <a class="button button-primary" data-kind="nav"${navigationHref('#products', preview)}>${field('products', 'title')}</a>`)}
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}<div class="minimum-proof">${proof}</div>`, ['results'])}
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
@@ -275,53 +279,62 @@ function minimumPrivacy(locale, source) {
   </main>`;
 }
 
-function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false } = {}) {
+function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false, previewAsset } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
+  const preview = Boolean(previewAsset);
+  const asset = previewAsset ?? (path => path);
   return `<!doctype html>
 <html lang="${locale}" data-mr-theme="white" data-mr-buttons="kinds" data-mr-design="v05">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${heading} | MR Software</title>
-${missing ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
+${missing || preview ? '' : `  <link rel="canonical" href="${origin + local + suffix}">
   <link rel="alternate" hreflang="en" href="${origin}/${suffix}">
   <link rel="alternate" hreflang="da" href="${origin}/da/${suffix}">
   <link rel="alternate" hreflang="x-default" href="${origin}/${suffix}">
 `}  <meta name="theme-color" content="#ffffff">
-  <link rel="icon" href="/assets/images/brand/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/css/homepage-design-v05.css">
-  <link rel="stylesheet" href="/css/azure-minimum.css">
-  <script type="module" src="/js/consent.js"></script>
-${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : ''}</head>
+  <link rel="icon" href="${asset('/assets/images/brand/favicon.svg')}" type="image/svg+xml">
+  <link rel="stylesheet" href="${asset('/css/site.css')}">
+  <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
+  <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">
+${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
+${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : ''}`}</head>
 <body class="minimum-site">
-  <a class="skip-link" href="#main">${c.skip}</a>
-  <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software" href="${local}"${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="/assets/images/brand/mr-mark.svg"></a>
-    <a lang="${locale === 'da' ? 'en' : 'da'}" href="${locale === 'da' ? '/' : '/da/'}${suffix}">${c.alt}</a>
+  <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
+  <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}"></a>
+    <a lang="${locale === 'da' ? 'en' : 'da'}"${navigationHref((locale === 'da' ? '/' : '/da/') + suffix, preview)}>${c.alt}</a>
     ${nav}
   </header>
   ${content}
-  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a href="${local}privacy-policy/">${c.privacy}</a><button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button></nav></footer>
-  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>
+  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
+${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>
     <p>${c.consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
     <div><button type="button" class="button" data-kind="nav" data-consent="allow">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button></div>
   </section>
-</body>
+`}</body>
 </html>
 `;
 }
 
-function homepage(locale, content) {
-  const rendered = renderHome(locale, content);
-  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav, agentTools: true });
+function homepage(locale, content, previewAsset) {
+  const rendered = renderHome(locale, content, Boolean(previewAsset));
+  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav, agentTools: true, previewAsset });
 }
 
 export function renderAzureHomepage(locale, snapshot) {
   const home = validateAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
   return homepage(locale, home[locale]);
+}
+
+// Preview is generated without browser actions, never stripped from rendered public HTML.
+export function renderAzureHomepagePreview(locale, snapshot, assetUrl) {
+  const home = validateAzureHomepageContent(snapshot);
+  if (!Object.hasOwn(home, locale) || typeof assetUrl !== 'function') throw new Error('Unsupported homepage preview');
+  return homepage(locale, home[locale], assetUrl);
 }
 
 export function renderAzureHomepageMarkdown(locale, snapshot) {

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
-import { renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
+import { renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
 const SHIPPY_PRICING = 'https://demos.mrsoftware.dk/pricing/?product=shippy';
@@ -488,4 +488,19 @@ test('the image check greps files, so a forbidden tag cannot hide behind a broke
   assert.match(workflow, /grep -qixF "\$csp" "\$RUNNER_TEMP\/csp-lines\.txt"/);
   assert.match(workflow, /tr -d '\\r' < "\$RUNNER_TEMP\/csp-headers\.txt" > "\$RUNNER_TEMP\/csp-lines\.txt"/);
   assert.match(workflow, /! grep -Eq '<script\|<noscript\|<iframe\|<form\|demos\[\.\]mrsoftware\[\.\]dk\|facebook\[\.\]\(net\|com\)' "\$RUNNER_TEMP\/front-rest\.html"/);
+});
+
+
+test('the private homepage renderer generates inert markup rather than filtering the public page', async () => {
+  const snapshot = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  for (const locale of ['da', 'en']) {
+    const publicHtml = renderAzureHomepage(locale, snapshot);
+    const preview = renderAzureHomepagePreview(locale, snapshot, path => '/private-assets' + path);
+    const markers = html => Array.from(html.matchAll(/data-cms-id="([^"]+)"/g), match => match[1]);
+    assert.deepEqual(markers(preview), markers(publicHtml));
+    assert.equal(markers(preview).length, 21);
+    assert.doesNotMatch(preview, /<script\b|<form\b|<a\b[^>]*\bhref=|data-consent=/i);
+    assert.match(preview, /href="\/private-assets\/css\/azure-minimum\.css"/);
+    assert.match(publicHtml, /src="\/js\/consent\.js"/);
+  }
 });
