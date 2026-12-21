@@ -110,7 +110,8 @@ test('the modular homepage catalogue opens the six private sections and saves th
     await expect(actual.locator('#hero h1')).toHaveCSS('font-weight', '600');
     await page.getByLabel('Bredde').selectOption('mobile');
     await expect(viewport).toHaveAttribute('data-width', 'mobile');
-    expect((await viewport.boundingBox()).width).toBeLessThanOrEqual(390);
+    await expect(viewport).toBeVisible();
+    expect(await viewport.evaluate(frame => frame.getBoundingClientRect().width)).toBeLessThanOrEqual(390);
     await actual.getByRole('button', { name: /Priser · Beskrivelse:/ }).click();
     const direct = page.locator('#cms-layout-field').getByLabel(price.label, {exact: true});
     await direct.fill('<b>Privat dansk tekst</b>');
@@ -146,6 +147,16 @@ test('the modular homepage catalogue opens the six private sections and saves th
     alternateDraft.da.fields[spec.id].text = 'Gemt af samme CMS fra en anden klient.';
     platform.replaceDraft(alternateDraft, '55555555-5555-4555-8555-555555555502');
     await expect(page.getByRole('button', {name: /Kundecase · Efter · tekst: Gemt af samme CMS/})).toBeVisible({timeout: 10000});
+    await expect(viewport).toBeVisible();
+    await expect(actual.locator('[data-cms-id="' + spec.id + '"]')).toHaveText('Gemt af samme CMS fra en anden klient.');
+    await page.route('**/api/cms/platform/draft', route =>
+      route.fulfill({ status: 401, json: { error: { code: 'sign_in_required' } } }));
+    await page.getByRole('button', { name: 'Gem og se kladde' }).click();
+    await expect(page.locator('#cms-error')).toHaveText('Din session til Platform CMS er udløbet.');
+    await expect(viewport).toBeHidden();
+    await expect(viewport).not.toHaveAttribute('srcdoc', /.+/);
+    await expect(actual.locator('[data-cms-id]')).toHaveCount(0);
+    expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(1);
     expect(platform.calls.some(call => call.operation === 'publish')).toBe(false);
   } finally {
     try {

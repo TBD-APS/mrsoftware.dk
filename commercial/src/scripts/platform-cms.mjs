@@ -258,6 +258,7 @@ function notify(error) {
     button.disabled = true;
     active = null;
     closeVisualField();
+    setLayoutOpen(false);
     fields.hidden = false;
     visual.hidden = true;
     visualToggle.hidden = true;
@@ -282,7 +283,7 @@ function localeFields(record, locale) {
   return content?.catalogueVersion === record.catalogueVersion ? (content?.[locale]?.fields ?? {}) : {};
 }
 
-function showForm(info) {
+function showForm(info, { keepLayout = false } = {}) {
   active = info.context;
   currentRecord = info.record;
   if (info.document) {
@@ -298,8 +299,8 @@ function showForm(info) {
   activeInputs = [];
   const modular = specs.length === homepageFields.length && homepageFields.every(field =>
     specs.some(spec => spec.id === field.id && spec.maxLength === field.maxLength));
-  setLayoutOpen(false);
   layout.hidden = !modular || documentKey !== 'home-page' || !info.canEdit || layout.dataset.layoutPreview !== 'bundled';
+  if (!keepLayout || layout.hidden) setLayoutOpen(false);
   buildModularVisual(modular);
   suggestionPanel.hidden = !modular || !info.canSuggest;
   publishPanel.hidden = !modular || !info.canPublish;
@@ -483,7 +484,7 @@ async function refreshPreview() {
     if (!next.canEdit) throw new Error('forbidden');
     if (next.record.version !== before) {
       publishedSignature = undefined;
-      showForm(next);
+      showForm(next, { keepLayout: true });
       status.textContent = 'Preview viser den nyeste gemte kladde. Intet er udgivet.';
     }
   } catch (issue) {
@@ -499,6 +500,7 @@ async function openPage(name) {
   preview.hidden = true;
   form.hidden = true;
   closeVisualField();
+  setLayoutOpen(false);
   visual.hidden = true;
   fields.hidden = false;
   visualToggle.setAttribute('aria-expanded', 'false');
