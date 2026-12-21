@@ -1,6 +1,8 @@
 name: Build Azure Platform CMS browser image
 
 on:
+  # A non-browser merge can advance main without creating a matching artifact.
+  workflow_dispatch:
   pull_request:
     paths:
       - 'Dockerfile.azure-platform-cms*'
@@ -74,6 +76,11 @@ concurrency:
 
 jobs:
   browser-image:
+    if: >-
+      github.event_name != 'workflow_dispatch' ||
+      (github.repository == 'TBD-APS/mrsoftware.dk' && github.repository_id == '1367464772' &&
+       github.repository_owner_id == '286907234' && github.ref == 'refs/heads/main' &&
+       github.run_attempt == 1 && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k')
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
@@ -91,7 +98,7 @@ jobs:
             -f Dockerfile.azure-platform-cms -t platform-cms-browser:ci .
           bash tools/cms-browser-release/smoke_image.sh platform-cms-browser:ci
       - name: Retain the checked main image for the dedicated publisher
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -106,7 +113,7 @@ jobs:
           docker save platform-cms-browser:ci | gzip -n >"$out/platform-cms-browser.tar.gz"
           (cd "$out" && sha256sum platform-cms-browser.tar.gz receipt.json > SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: platform-cms-browser-${{ github.sha }}
           path: ${{ runner.temp }}/cms-browser-image/
