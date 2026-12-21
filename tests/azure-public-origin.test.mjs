@@ -204,7 +204,16 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
   // Meta's base code says n.push=n; a pasted copy that says n.push=n.loaded=!0 replaces the queue's push with true.
   assert.match(consentSource, /n\.push=n;n\.loaded=!0;/);
-  assert.match(consentSource, /fbq\('init', pixelId\)[\s\S]*fbq\('track', 'PageView'\)/);
+  // Automatic events (button clicks, page details) stay off: they are set off before init, which Meta requires.
+  // Compare whole lines, not one long regex: the three calls run in this order, one after another. No other code
+  // line names autoConfig or init, so an init before the switch, or a later switch back on, fails too.
+  const consentLines = consentSource.split('\n').map(line => line.trim());
+  const codeLinesNaming = word => consentLines.flatMap((line, index) => !line.startsWith('//') && word.test(line) ? [index] : []);
+  const autoConfigLine = consentLines.indexOf("window.fbq('set', 'autoConfig', false, pixelId);");
+  assert.ok(autoConfigLine > 0, 'consent.js sets autoConfig off');
+  assert.deepEqual(codeLinesNaming(/autoConfig/), [autoConfigLine]);
+  assert.deepEqual(codeLinesNaming(/\binit\b/), [autoConfigLine + 1]);
+  assert.deepEqual(consentLines.slice(autoConfigLine + 1, autoConfigLine + 3), ["window.fbq('init', pixelId);", "window.fbq('track', 'PageView');"]);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
   // Every response of the minimum site allows exactly the Pixel's two hosts, and only for what it does there.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +

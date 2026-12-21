@@ -28,6 +28,9 @@ function loadMetaPixel() {
   t.src=v;s=b.getElementsByTagName(e)[0];
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
+  // Meta's automatic events would also report the visitor's button clicks (the withdrawal click too) and page
+  // details. The visitor allowed page views only, so they stay off, before init as Meta requires.
+  window.fbq('set', 'autoConfig', false, pixelId);
   window.fbq('init', pixelId);
   window.fbq('track', 'PageView');
 }
