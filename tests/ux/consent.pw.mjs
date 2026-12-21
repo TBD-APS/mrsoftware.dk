@@ -197,5 +197,10 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   expect(reloaded).toBe(false);
   expect(await page.context().cookies()).toEqual([]);
   expect(external).toEqual([]);
+  // Allowing again on the same page switches the same pixel back on.
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect.poll(() => queue(page)).toEqual([['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke'], ['consent', 'grant']]);
+  expect(reloaded).toBe(false);
   expect(errors).toEqual([]);
 });

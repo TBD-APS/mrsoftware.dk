@@ -58,7 +58,11 @@ function choose(value) {
       return;
     }
   }
-  if (value === 'allow') loadMetaPixel();
+  if (value === 'allow') {
+    // A pixel this page switched off on withdrawal is switched on again; otherwise it loads now.
+    if (window.fbq) window.fbq('consent', 'grant');
+    else loadMetaPixel();
+  }
   if (reopened) settings.focus();
   reopened = false;
 }
