@@ -204,7 +204,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
   // Meta's base code says n.push=n; a pasted copy that says n.push=n.loaded=!0 replaces the queue's push with true.
   assert.match(consentSource, /n\.push=n;n\.loaded=!0;/);
-  assert.match(consentSource, /fbq\('init', pixelId\)[\s\S]*fbq\('track', 'PageView'\)/);
+  // Automatic events (button clicks, page details) stay off: they are set off before init, which Meta requires.
+  assert.match(consentSource, /fbq\('set', 'autoConfig', false, pixelId\);\s*(?:\/\/.*\s*)*window\.fbq\('init', pixelId\);\s*window\.fbq\('track', 'PageView'\);/);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
   // Every response of the minimum site allows exactly the Pixel's two hosts, and only for what it does there.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
