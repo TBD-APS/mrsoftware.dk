@@ -234,14 +234,33 @@ suggestionButton.addEventListener('click', async () => {
   } finally { suggestionButton.disabled = false; }
 });
 
+const transientOpenStatuses = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
+
 async function request(operation, input) {
-  const response = await fetch('/api/cms/platform/' + operation, {
-    method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
-    body: JSON.stringify(input),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result?.error?.code || 'platform_unavailable');
+  let response;
+  try {
+    response = await fetch('/api/cms/platform/' + operation, {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
+      body: JSON.stringify(input),
+    });
+  } catch (issue) {
+    if (operation === 'open' && issue instanceof TypeError) {
+      throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
+    }
+    throw issue;
+  }
+  let result;
+  try { result = await response.json(); }
+  catch (issue) {
+    if (operation !== 'open' || !transientOpenStatuses.has(response.status)) throw issue;
+  }
+  if (!response.ok) {
+    const code = result?.error?.code || 'platform_unavailable';
+    throw Object.assign(new Error(code), {
+      retryOpen: operation === 'open' && code === 'platform_unavailable' && transientOpenStatuses.has(response.status),
+    });
+  }
   return result;
 }
 
@@ -252,7 +271,7 @@ function setDocument(next) {
   history.replaceState(null, '', url);
 }
 
-function notify(error) {
+function notify(error, fallback = 'Kunne ikke hente eller gemme kladden. Prøv igen om lidt.') {
   const code = error.message;
   if (['stale_installation', 'stale_version', 'stale_catalogue', 'stale_revision', 'sign_in_required', 'forbidden'].includes(code)) {
     button.disabled = true;
@@ -273,7 +292,7 @@ function notify(error) {
     forbidden: 'Din konto kan ikke redigere denne installation.',
     sign_in_required: 'Din session til Platform CMS er udløbet.',
     request_too_large: 'Kladden fylder for meget. Forkort teksten, før du gemmer igen.',
-  })[code] ?? 'Kunne ikke hente eller gemme kladden. Prøv igen om lidt.';
+  })[code] ?? fallback;
   failure.hidden = false;
   status.textContent = '';
 }
@@ -512,12 +531,21 @@ async function openPage(name) {
   publication = undefined;
   publishedSignature = undefined;
   try {
-    const info = await request('open', { document: name });
+    let info;
+    try {
+      info = await request('open', { document: name });
+    } catch (issue) {
+      if (!issue.retryOpen || serial !== openSerial) throw issue;
+      // Opening only reads the draft. Never replay a save, publication, or an older selection.
+      await new Promise(resolve => setTimeout(resolve, 400));
+      if (serial !== openSerial) return;
+      info = await request('open', { document: name });
+    }
     if (serial !== openSerial) return;
     showForm(info);
   } catch (issue) {
     if (serial !== openSerial) return;
-    notify(issue);
+    notify(issue, 'Kunne ikke hente kladden. Genindlæs siden for at prøve igen.');
   }
 }
 
