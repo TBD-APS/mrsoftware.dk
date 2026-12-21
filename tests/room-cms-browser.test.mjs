@@ -40,6 +40,36 @@ test('the Room draft keeps the two plain text fields', () => {
   assert.equal(content.da.fields['not-a-field'], undefined);
 });
 
+test('the Room editor retries only a transient draft read, once', async () => {
+  const { roomCmsRequest } = await import('../cms/room-browser/room-editor.js');
+  const expected = { record };
+  const failed = () => new Response('Temporarily unavailable', { status: 503 });
+  for (const firstFailure of [failed, () => { throw new TypeError('Fixture: failed to fetch'); }]) {
+    const paths = [];
+    const result = await roomCmsRequest('open', {}, async (path, request) => {
+      paths.push(path);
+      assert.equal(request.credentials, 'same-origin');
+      assert.equal(request.redirect, 'error');
+      return paths.length === 1 ? firstFailure() : Response.json(expected);
+    });
+    assert.deepEqual(result, expected);
+    assert.deepEqual(paths, ['/api/cms/room/open', '/api/cms/room/open']);
+  }
+  let calls = 0;
+  await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; return failed(); }), /platform_unavailable/);
+  assert.equal(calls, 2);
+  for (const operation of ['draft', 'publish-room', 'rollback-room']) {
+    calls = 0;
+    await assert.rejects(roomCmsRequest(operation, {}, async () => { ++calls; return failed(); }), /platform_unavailable/);
+    assert.equal(calls, 1);
+  }
+  for (const [status, code] of [[401, 'sign_in_required'], [403, 'forbidden'], [409, 'stale_catalogue']]) {
+    calls = 0;
+    await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; return Response.json({ error: { code } }, { status }); }), new RegExp(code));
+    assert.equal(calls, 1);
+  }
+});
+
 test('the hero preview follows the language being edited', () => {
   const texts = roomTexts(record);
   const values = {
