@@ -154,8 +154,10 @@ stays the existing Shoppy audience `07f7a70a-bb65-47a9-9bb1-267d20a82461` and
 is refused as the CMS audience. The Room uses its own host cookies and
 callback. The public relay, publisher and provider suggestions are refused.
 
-The Room image packages that two-field editor for `page-room-home`. It does
-not register Authy, deploy Azure, change the store, or replace the MR
-Software browser image. The website publisher does not upload this image.
-Test normal owner login and save/reopen on phone and desktop,
-cross-installation denial and unchanged public output before any route.
+The Room image packages that two-field editor for `page-room-home`, with a
+private hero preview. Danish and English update as you type. The preview
+action is not a link, and saving does not publish. It does not register
+Authy, deploy Azure, change the store, or replace the MR Software browser
+image. The website publisher does not upload this image. Owner login,
+save/reopen, cross-installation denial and an unchanged public page stay
+required.

@@ -19,6 +19,25 @@
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
+      <section id="cms-preview" aria-label="Forhåndsvisning" hidden>
+        <p>Overskrift og indledning ændres med det samme. Den offentlige side ændres ikke.</p>
+        <div class="previews">
+          <article class="hero is-active" lang="da" aria-label="Forhåndsvisning på dansk">
+            <p class="eyebrow" data-preview="eyebrow" data-locale="da"></p>
+            <h2 data-preview="headline" data-locale="da"></h2>
+            <p class="lead" data-preview="lead" data-locale="da"></p>
+            <p data-preview="body" data-locale="da"></p>
+            <span class="cta" aria-disabled="true" data-preview="action" data-locale="da"></span>
+          </article>
+          <article class="hero" lang="en" aria-label="Forhåndsvisning på engelsk">
+            <p class="eyebrow" data-preview="eyebrow" data-locale="en"></p>
+            <h2 data-preview="headline" data-locale="en"></h2>
+            <p class="lead" data-preview="lead" data-locale="en"></p>
+            <p data-preview="body" data-locale="en"></p>
+            <span class="cta" aria-disabled="true" data-preview="action" data-locale="en"></span>
+          </article>
+        </div>
+      </section>
       <form id="cms-draft" hidden>
         <div id="cms-fields"></div>
         <button id="cms-save" type="submit">Gem kladden</button>

@@ -35,6 +35,32 @@ export function roomDraftContent(catalogueVersion, texts, values) {
   return content;
 }
 
+// The hosted catalogue edits the headline and the lead. The other hero lines
+// stay the reviewed storefront defaults, and the action is not a link.
+const roomHeroFields = { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' };
+const roomHeroFixed = {
+  da: { eyebrow: 'Kompakt. Enkel. Klar.', body: 'Find din favorit blandt vores to modeller.', action: 'Se blenderne' },
+  en: { eyebrow: 'Compact. Simple. Ready.', body: 'Find your favourite from our two models.', action: 'See the blenders' },
+};
+
+export function roomPreviewCopy(texts, values, locale) {
+  const typed = id => {
+    const value = values?.[id]?.[locale];
+    if (typeof value === 'string') return value;
+    const field = Array.isArray(texts) ? texts.find(item => item.id === id) : undefined;
+    const fallback = field?.values?.[locale];
+    return typeof fallback === 'string' ? fallback : '';
+  };
+  const fixed = roomHeroFixed[locale] ?? roomHeroFixed.da;
+  return {
+    eyebrow: fixed.eyebrow,
+    headline: typed(roomHeroFields.headline),
+    lead: typed(roomHeroFields.lead),
+    body: fixed.body,
+    action: fixed.action,
+  };
+}
+
 function boot() {
   const form = document.getElementById('cms-draft');
   const fields = document.getElementById('cms-fields');
@@ -42,6 +68,7 @@ function boot() {
   const failure = document.getElementById('cms-error');
   const signIn = document.getElementById('cms-signin');
   const save = document.getElementById('cms-save');
+  const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
   let context, record, texts = [], pending;
 
@@ -71,6 +98,21 @@ function boot() {
     }))]));
   }
 
+  function paint() {
+    const values = currentValues();
+    for (const [locale] of languages) {
+      const copy = roomPreviewCopy(texts, values, locale);
+      for (const part of Object.keys(copy)) {
+        const node = preview.querySelector(`[data-preview="${part}"][data-locale="${locale}"]`);
+        if (node) node.textContent = copy[part];
+      }
+    }
+  }
+
+  function activate(locale) {
+    for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
+  }
+
   function show(info) {
     context = info.context;
     record = info.record;
@@ -79,6 +121,7 @@ function boot() {
     if (!texts.length) {
       status.textContent = 'Der er ingen tekst at redigere.';
       form.hidden = true;
+      preview.hidden = true;
       return;
     }
     for (const text of texts) {
@@ -96,6 +139,11 @@ function boot() {
         input.dataset.locale = locale;
         input.value = text.values[locale];
         input.disabled = !info.canEdit;
+        input.addEventListener('focus', () => activate(locale));
+        input.addEventListener('input', () => {
+          activate(locale);
+          paint();
+        });
         label.append(input);
         group.append(label);
       }
@@ -103,6 +151,9 @@ function boot() {
     }
     save.disabled = !info.canEdit;
     form.hidden = false;
+    preview.hidden = false;
+    activate('da');
+    paint();
     status.textContent = info.canEdit ? '' : 'Du kan se teksten, men ikke gemme den.';
     failure.hidden = true;
     signIn.hidden = true;
