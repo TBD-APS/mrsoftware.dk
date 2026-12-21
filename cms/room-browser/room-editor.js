@@ -101,6 +101,43 @@ export function rememberRoomRelease(record, action, receipt) {
   };
 }
 
+const transientReadStatus = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
+
+export async function roomCmsRequest(operation, body, fetcher = fetch) {
+  async function send() {
+    let response;
+    try {
+      response = await fetcher('/api/cms/room/' + operation, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
+        body: JSON.stringify(body),
+      });
+    } catch (issue) {
+      if (operation === 'open' && issue instanceof TypeError)
+        throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
+      throw issue;
+    }
+    let result = null;
+    try { result = await response.json(); } catch { result = null; }
+    if (!response.ok) {
+      const code = result?.error?.code || 'platform_unavailable';
+      throw Object.assign(new Error(code), {
+        retryOpen: operation === 'open' && code === 'platform_unavailable' && transientReadStatus.has(response.status),
+      });
+    }
+    return result;
+  }
+
+  try { return await send(); }
+  catch (issue) {
+    if (operation !== 'open' || !issue.retryOpen) throw issue;
+    // The initial open is read-only. Save, publish and rollback are never replayed here.
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return send();
+  }
+}
+
+
 function boot() {
   const form = document.getElementById('cms-draft');
   const fields = document.getElementById('cms-fields');
@@ -114,9 +151,9 @@ function boot() {
   const main = document.getElementById('main');
   let context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
-  function fail(code) {
+  function fail(code, fallback = 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.') {
     failure.hidden = false;
-    failure.textContent = messages[code] || 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.';
+    failure.textContent = messages[code] || fallback;
     signIn.hidden = code !== 'sign_in_required';
     status.textContent = '';
     failure.scrollIntoView({ block: 'nearest' });
@@ -127,17 +164,7 @@ function boot() {
     status.scrollIntoView({ block: 'nearest' });
   }
 
-  async function call(operation, body) {
-    const response = await fetch('/api/cms/room/' + operation, {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
-      body: JSON.stringify(body),
-    });
-    let result = null;
-    try { result = await response.json(); } catch { result = null; }
-    if (!response.ok) throw new Error(result?.error?.code || 'platform_unavailable');
-    return result;
-  }
+  const call = (operation, body) => roomCmsRequest(operation, body);
 
   function currentValues() {
     return Object.fromEntries(texts.map(text => [text.id, Object.fromEntries(languages.map(([locale]) => {
@@ -337,7 +364,8 @@ function boot() {
   });
 
   main.setAttribute('aria-busy', 'true');
-  call('open', {}).then(show).catch(error => fail(error.message)).finally(() => main.setAttribute('aria-busy', 'false'));
+  call('open', {}).then(show).catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
+    .finally(() => main.setAttribute('aria-busy', 'false'));
 }
 
 if (typeof document !== 'undefined') boot();
