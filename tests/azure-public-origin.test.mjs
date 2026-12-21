@@ -368,8 +368,12 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     const page = await response.text();
     assert.equal(page.split('<script type="module" src="/js/consent.js"></script>').length, 2, path);
     assert.match(page, /<section class="minimum-consent" id="consent" aria-label="Cookies" hidden>/, path);
-    assert.match(page, /href="(?:\/da)?\/privacy-policy\/#cookies"/, path);
-    assert.match(page, /<button type="button" data-mr-button="plain" data-consent="open" hidden>Cookie(?:-indstillinger| settings)<\/button>/, path);
+    // The banner and the footer speak the page's language.
+    const danish = path.startsWith('/da/');
+    assert.ok(page.includes(danish ? '<a href="/da/privacy-policy/#cookies">Læs mere</a>' : '<a href="/privacy-policy/#cookies">Read more</a>'), path);
+    assert.ok(page.includes(`<button type="button" data-mr-button="plain" data-consent="open" hidden>${danish ? 'Cookie-indstillinger' : 'Cookie settings'}</button>`), path);
+    assert.ok(page.includes(danish ? 'data-consent="allow">Tillad</button>' : 'data-consent="allow">Allow</button>'), path);
+    assert.ok(page.includes(danish ? 'data-consent="necessary">Kun nødvendige</button>' : 'data-consent="necessary">Only necessary</button>'), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '')
       .replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
     assert.doesNotMatch(html, /<script|<noscript|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\/|facebook\.(?:net|com)|fbq/i, path);

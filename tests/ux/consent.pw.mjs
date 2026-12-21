@@ -58,8 +58,12 @@ for (const [locale, path, labels] of [
     expect(a.height).toBeGreaterThanOrEqual(24);
     expect(await allow.getAttribute('class')).toBe(await necessary.getAttribute('class'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    // The banner sits at the bottom of the first screen, and the page's headings stay readable above it.
-    expect((await banner.boundingBox()).y + (await banner.boundingBox()).height).toBeLessThanOrEqual(page.viewportSize().height + 1);
+    // The banner sits at the bottom of the first screen, stays compact, and the page's heading stays readable above it.
+    const box = await banner.boundingBox();
+    const heading = await page.locator('h1').boundingBox();
+    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height + 1);
+    expect(box.height).toBeLessThanOrEqual(page.viewportSize().height * 0.35);
+    expect(heading.y + heading.height).toBeLessThanOrEqual(box.y);
     expect(await queue(page)).toBeNull();
 
     await necessary.click();
