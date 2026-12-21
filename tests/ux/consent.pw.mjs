@@ -172,3 +172,30 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('consent: withdrawing switches the pixel off when the browser can only read the old answer', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('mr-software-consent', 'allow');
+      sessionStorage.setItem('seeded', '1');
+    }
+    for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
+  });
+  await page.goto(origin + '/');
+  await expect.poll(() => external).toEqual([pixel]);
+  await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
+  external.length = 0;
+  let reloaded = false;
+  page.on('load', () => { reloaded = true; });
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
+  // The page stays, because a reload would read the old Allow and load the pixel again. Meta's own switch turns it off here.
+  await expect.poll(() => queue(page)).toEqual([['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke']]);
+  await page.waitForLoadState('networkidle');
+  expect(reloaded).toBe(false);
+  expect(await page.context().cookies()).toEqual([]);
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});

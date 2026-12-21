@@ -48,10 +48,15 @@ function choose(value) {
   remember(value);
   banner.hidden = true;
   if (withdrawn) {
+    // Meta's own switch stops the loaded pixel from sending anything more from this page.
+    window.fbq?.('consent', 'revoke');
     forgetMetaPixel();
-    // A loaded pixel cannot be unloaded, so the page starts again without it.
-    location.reload();
-    return;
+    // A loaded pixel cannot be unloaded, so the page starts again without it. A browser that still holds the
+    // old Allow would load the pixel again on that new page, so this page stays, with the pixel switched off.
+    if (answer() !== 'allow') {
+      location.reload();
+      return;
+    }
   }
   if (value === 'allow') loadMetaPixel();
   if (reopened) settings.focus();
