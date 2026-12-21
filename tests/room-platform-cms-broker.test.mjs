@@ -20,7 +20,7 @@ function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) 
       'Content-Type': 'application/json', ...headers },
   });
 }
-function setup(authy = roomAuthy) {
+function setup(authy = roomAuthy, { permissions = ['read', 'edit'] } = {}) {
   const calls = [];
   let active = target;
   let revision = null;
@@ -33,7 +33,7 @@ function setup(authy = roomAuthy) {
     const input = JSON.parse(request.body);
     calls.push({ operation, input });
     if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: ['theroom.mrsoftware.dk'],
-      catalogueVersion: version, permissions: ['read', 'edit', 'publish'] }] });
+      catalogueVersion: version, permissions }] });
     assert.deepEqual(input.target, target);
     assert.equal(input.document, 'page-room-home');
     if (operation === 'read') return Response.json({ catalogueVersion: version, draft: content && { content }, version: revision });
@@ -44,6 +44,9 @@ function setup(authy = roomAuthy) {
     }
     if (operation === 'preview') return Response.json({ revision, catalogueVersion: version,
       locales: [{ locale: 'da', proposed: content.da.fields }, { locale: 'en', proposed: content.en.fields }] });
+    if (operation === 'publish-room' || operation === 'rollback-room') return Response.json({
+      version: fixtureRevision, revision: input.revision, publishedRevision: input.revision, draftLeak: 'Privat kladde fra The Room',
+    });
     assert.fail('Unexpected upstream operation ' + operation);
   } });
   return { handler, calls, setActive(value) { active = value; } };
@@ -112,6 +115,51 @@ test('rejects website cookies and scopes, wrong owner, callbacks and client reus
   const url = new URL(login.headers.get('Location'));
   assert.equal(url.searchParams.get('redirect_uri'), roomCmsOrigin + '/auth/room-cms/callback');
   assert.match(login.headers.get('Set-Cookie'), /^__Host-room-cms-login=/);
+});
+
+test('the public projection is outside the signed-in Room API', async () => {
+  const { handler, calls } = setup();
+  const response = await handler(new Request(roomCmsOrigin + '/api/cms/room-published'), env);
+  assert.equal(response.status, 404);
+  assert.equal(calls.length, 0);
+});
+
+test('the Room owner publishes and rolls back the saved text without the homepage publisher', async () => {
+  const revision = fixtureRevision;
+  const previous = '44444444-4444-4444-8444-444444444401';
+  const expectedVersion = '33333333-3333-4333-8333-333333333301';
+  const publishBody = { context, document: 'page-room-home', revision, expectedVersion, idempotencyKey: 'room-publish-key', confirmed: true };
+  const denied = setup();
+  assert.equal((await denied.handler(post('publish-room', publishBody), env)).status, 403);
+  assert.deepEqual(denied.calls.map(call => call.operation), ['sites']);
+
+  const { handler, calls } = setup(roomAuthy, { permissions: ['read', 'edit', 'publish'] });
+  const opened = await (await handler(post('open', {}), env)).json();
+  assert.equal(opened.canPublish, true);
+  assert.equal(opened.canSuggest, false);
+  assert.equal((await handler(post('publish-room', { ...publishBody, confirmed: false }), env)).status, 400);
+  assert.equal((await handler(post('rollback-room', publishBody), env)).status, 400);
+  assert.equal((await handler(post('rollback-room', { ...publishBody, expectedPublishedRevision: revision }), env)).status, 400);
+
+  const published = await handler(post('publish-room', publishBody), env);
+  assert.equal(published.status, 200);
+  assert.deepEqual(await published.json(), { version: fixtureRevision, revision, publishedRevision: revision });
+  assert.deepEqual(calls.find(call => call.operation === 'publish-room').input, {
+    target, document: 'page-room-home', catalogueVersion: version, revision, expectedVersion,
+    idempotencyKey: 'room-publish-key', confirmed: true,
+  });
+
+  const undo = await handler(post('rollback-room', {
+    ...publishBody, revision: previous, expectedPublishedRevision: revision, idempotencyKey: 'room-rollback-key',
+  }), env);
+  assert.equal(undo.status, 200);
+  assert.deepEqual(await undo.json(), { version: fixtureRevision, revision: previous, publishedRevision: previous });
+  const rollbackCall = calls.find(call => call.operation === 'rollback-room');
+  assert.equal(rollbackCall.input.expectedPublishedRevision, revision);
+  assert.equal(rollbackCall.input.revision, previous);
+  assert.equal(rollbackCall.input.reason, undefined);
+  assert.equal((await handler(post('publish-preview', publishBody), env)).status, 404);
+  assert.equal(calls.some(call => call.operation === 'publish-preview' || call.operation === 'suggest'), false);
 });
 
 test('refuses sibling installations reported by the backend before fetching a draft', async () => {

@@ -15,12 +15,12 @@
     </header>
     <main id="main">
       <h1>Redigér forsiden</h1>
-      <p>Ret teksten og gem kladden. Den offentlige side ændres ikke.</p>
+      <p>Ret teksten og gem kladden. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
       <section id="cms-preview" aria-label="Forhåndsvisning" hidden>
-        <p>Overskrift og indledning ændres med det samme. Den offentlige side ændres ikke.</p>
+        <p>Overskrift og indledning ændres med det samme her. Gem ændrer ikke den udgivne tekst.</p>
         <div class="previews">
           <article class="hero is-active" lang="da" aria-label="Forhåndsvisning på dansk">
             <p class="eyebrow" data-preview="eyebrow" data-locale="da"></p>
@@ -40,7 +40,11 @@
       </section>
       <form id="cms-draft" hidden>
         <div id="cms-fields"></div>
-        <button id="cms-save" type="submit">Gem kladden</button>
+        <div class="actions">
+          <button id="cms-save" type="submit">Gem kladden</button>
+          <button id="cms-publish" type="button" hidden>Udgiv</button>
+          <button id="cms-rollback" class="quiet" type="button" hidden>Fortryd udgivelsen</button>
+        </div>
       </form>
     </main>
     <script type="module" src="/cms/assets/_astro/room-editor.js"></script>

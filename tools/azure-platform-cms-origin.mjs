@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, roomCmsOrigin, roomPrivateBackendPattern, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, readRoomPublished, roomCmsOrigin, roomPrivateBackendPattern, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -79,6 +79,10 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
+    if (room && pathname === roomPublishedPath) {
+      if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
+      return readRoomPublished(dependencies.fetcher, backend, request.signal);
+    }
     if (pathname === publicHomeProjectionPath) {
       if (!relay || search || request.method !== 'GET') return missing();
       return relay();

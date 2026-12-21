@@ -4,7 +4,10 @@ const messages = {
   stale_installation: 'Siden er skiftet. Genindlæs, før du gemmer igen.',
   stale_version: 'Der er en nyere kladde. Genindlæs siden for at se den.',
   stale_catalogue: 'Felterne har ændret sig. Genindlæs siden, før du gemmer.',
+  stale_revision: 'En anden version er udgivet. Genindlæs siden.',
   forbidden: 'Din konto kan ikke redigere denne tekst.',
+  feature_disabled: 'Udgivelse er slukket.',
+  invalid_transition: 'Den tekst er allerede den udgivne.',
   sign_in_required: 'Log ind for at se kladden.',
   request_too_large: 'Teksten er for lang. Gør den kortere, og gem igen.',
 };
@@ -37,6 +40,8 @@ export function roomDraftContent(catalogueVersion, texts, values) {
 
 // The hosted catalogue edits the headline and the lead. The other hero lines
 // stay the reviewed storefront defaults, and the action is not a link.
+const revisionId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const isRevision = value => typeof value === 'string' && revisionId.test(value) && value !== '00000000-0000-0000-0000-000000000000';
 const roomHeroFields = { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' };
 const roomHeroFixed = {
   da: { eyebrow: 'Kompakt. Enkel. Klar.', body: 'Find din favorit blandt vores to modeller.', action: 'Se blenderne' },
@@ -61,6 +66,41 @@ export function roomPreviewCopy(texts, values, locale) {
   };
 }
 
+export function roomDraftRevision(record) {
+  const id = record?.draft?.info?.id;
+  return isRevision(id) ? id : null;
+}
+
+// The last publication has to be the current one. The revision before it is
+// the one Fortryd can restore. A rollback hides the button until the next publish.
+export function roomRollbackTarget(record) {
+  const current = isRevision(record?.publishedRevision) ? record.publishedRevision : null;
+  if (!current || !Array.isArray(record?.audit)) return null;
+  const released = [];
+  for (const item of record.audit) {
+    if ((item?.action === 'publish' || item?.action === 'rollback') && isRevision(item.revision))
+      released.push({ action: item.action, revision: item.revision });
+  }
+  const last = released.at(-1);
+  if (!last || last.action !== 'publish' || last.revision !== current) return null;
+  for (let index = released.length - 2; index >= 0; index -= 1) {
+    if (released[index].revision !== current) return released[index].revision;
+  }
+  return null;
+}
+
+export function rememberRoomRelease(record, action, receipt) {
+  const publishedRevision = isRevision(receipt?.publishedRevision) ? receipt.publishedRevision : record?.publishedRevision;
+  const audit = Array.isArray(record?.audit) ? record.audit.slice() : [];
+  if (isRevision(publishedRevision)) audit.push({ action, revision: publishedRevision });
+  return {
+    ...record,
+    audit,
+    publishedRevision,
+    version: isRevision(receipt?.version) ? receipt.version : record?.version,
+  };
+}
+
 function boot() {
   const form = document.getElementById('cms-draft');
   const fields = document.getElementById('cms-fields');
@@ -68,15 +108,23 @@ function boot() {
   const failure = document.getElementById('cms-error');
   const signIn = document.getElementById('cms-signin');
   const save = document.getElementById('cms-save');
+  const publish = document.getElementById('cms-publish');
+  const rollback = document.getElementById('cms-rollback');
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
-  let context, record, texts = [], pending;
+  let context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
   function fail(code) {
     failure.hidden = false;
     failure.textContent = messages[code] || 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.';
     signIn.hidden = code !== 'sign_in_required';
     status.textContent = '';
+    failure.scrollIntoView({ block: 'nearest' });
+  }
+
+  function report(text) {
+    status.textContent = text;
+    status.scrollIntoView({ block: 'nearest' });
   }
 
   async function call(operation, body) {
@@ -98,6 +146,19 @@ function boot() {
     }))]));
   }
 
+  function draftContent() {
+    return roomDraftContent(context.catalogueVersion, texts, currentValues());
+  }
+
+  function dirty() {
+    const saved = record?.draft?.content?.catalogueVersion === record?.catalogueVersion ? record.draft.content : null;
+    if (!saved) return true;
+    return texts.some(text => languages.some(([locale]) => {
+      const stored = saved[locale]?.fields?.[text.id]?.text;
+      return currentValues()[text.id][locale] !== (typeof stored === 'string' ? stored : '');
+    }));
+  }
+
   function paint() {
     const values = currentValues();
     for (const [locale] of languages) {
@@ -113,15 +174,41 @@ function boot() {
     for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
   }
 
+  function refreshRelease() {
+    const revision = roomDraftRevision(record);
+    const same = Boolean(revision) && revision === record?.publishedRevision;
+    publish.hidden = !canPublish;
+    publish.disabled = !canPublish || (dirty() && !canEdit) || (!dirty() && (!revision || same));
+    const target = canPublish ? roomRollbackTarget(record) : null;
+    rollback.hidden = !target;
+    rollback.disabled = !target;
+  }
+
+  function setBusy(busy) {
+    main.setAttribute('aria-busy', busy ? 'true' : 'false');
+    if (busy) {
+      save.disabled = true;
+      publish.disabled = true;
+      rollback.disabled = true;
+      return;
+    }
+    save.disabled = !canEdit;
+    refreshRelease();
+  }
+
   function show(info) {
     context = info.context;
     record = info.record;
+    canEdit = info.canEdit === true;
+    canPublish = info.canPublish === true;
     texts = roomTexts(record);
     fields.replaceChildren();
     if (!texts.length) {
       status.textContent = 'Der er ingen tekst at redigere.';
       form.hidden = true;
       preview.hidden = true;
+      publish.hidden = true;
+      rollback.hidden = true;
       return;
     }
     for (const text of texts) {
@@ -138,51 +225,114 @@ function boot() {
         input.dataset.field = text.id;
         input.dataset.locale = locale;
         input.value = text.values[locale];
-        input.disabled = !info.canEdit;
+        input.disabled = !canEdit;
         input.addEventListener('focus', () => activate(locale));
         input.addEventListener('input', () => {
           activate(locale);
           paint();
+          refreshRelease();
         });
         label.append(input);
         group.append(label);
       }
       fields.append(group);
     }
-    save.disabled = !info.canEdit;
+    save.disabled = !canEdit;
     form.hidden = false;
     preview.hidden = false;
     activate('da');
     paint();
-    status.textContent = info.canEdit ? '' : 'Du kan se teksten, men ikke gemme den.';
+    refreshRelease();
+    status.textContent = canEdit ? '' : 'Du kan se teksten, men ikke gemme den.';
     failure.hidden = true;
     signIn.hidden = true;
   }
 
+  async function saveDraft() {
+    const content = draftContent();
+    const signature = JSON.stringify(content);
+    if (pendingDraft?.signature !== signature) pendingDraft = { signature, id: crypto.randomUUID() };
+    const saved = pendingDraft.result ?? await call('draft', {
+      context, document: 'page-room-home', content, expectedVersion: record.version, idempotencyKey: pendingDraft.id,
+    });
+    if (!isRevision(saved?.version) || !isRevision(saved?.revision)) throw new Error('platform_unavailable');
+    pendingDraft.result = saved;
+    record = { ...record, version: saved.version, draft: { ...(record.draft ?? {}), info: { id: saved.revision }, content } };
+    pendingDraft = null;
+    return saved;
+  }
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!context || !record || save.disabled) return;
-    const content = roomDraftContent(context.catalogueVersion, texts, currentValues());
-    const signature = JSON.stringify(content);
-    if (pending?.signature !== signature) pending = { signature, id: crypto.randomUUID() };
-    save.disabled = true;
-    main.setAttribute('aria-busy', 'true');
-    status.textContent = 'Gemmer…';
+    if (!context || !record || save.disabled || main.getAttribute('aria-busy') === 'true') return;
+    setBusy(true);
+    report('Gemmer…');
     failure.hidden = true;
     try {
-      const saved = pending.result ?? await call('draft', {
-        context, document: 'page-room-home', content, expectedVersion: record.version, idempotencyKey: pending.id,
-      });
-      if (typeof saved?.version !== 'string' || typeof saved?.revision !== 'string') throw new Error('platform_unavailable');
-      pending.result = saved;
-      record = { ...record, version: saved.version };
-      pending = null;
-      status.textContent = 'Gemt. Den offentlige side er uændret.';
+      await saveDraft();
+      report('Gemt. Den udgivne tekst er uændret.');
     } catch (error) {
       fail(error.message);
     } finally {
-      save.disabled = false;
-      main.setAttribute('aria-busy', 'false');
+      setBusy(false);
+    }
+  });
+
+  publish.addEventListener('click', async () => {
+    if (!context || !record || publish.hidden || publish.disabled || main.getAttribute('aria-busy') === 'true') return;
+    setBusy(true);
+    report(dirty() ? 'Gemmer…' : 'Udgiver…');
+    failure.hidden = true;
+    try {
+      if (dirty()) {
+        await saveDraft();
+        report('Udgiver…');
+      }
+      const revision = roomDraftRevision(record);
+      if (!revision) throw new Error('platform_unavailable');
+      if (pendingRelease?.action !== 'publish' || pendingRelease.signature !== revision)
+        pendingRelease = { action: 'publish', signature: revision, id: crypto.randomUUID() };
+      const receipt = pendingRelease.result ?? await call('publish-room', {
+        context, document: 'page-room-home', expectedVersion: record.version, revision,
+        idempotencyKey: pendingRelease.id, confirmed: true,
+      });
+      if (!isRevision(receipt?.version) || receipt.revision !== revision || receipt.publishedRevision !== revision)
+        throw new Error('platform_unavailable');
+      pendingRelease.result = receipt;
+      record = rememberRoomRelease(record, 'publish', receipt);
+      pendingRelease = null;
+      report('Udgivet. Butikken kan hente teksten.');
+    } catch (error) {
+      fail(error.message);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  rollback.addEventListener('click', async () => {
+    const target = roomRollbackTarget(record);
+    if (!context || !record || !target || rollback.hidden || main.getAttribute('aria-busy') === 'true') return;
+    const signature = record.publishedRevision + ':' + target;
+    setBusy(true);
+    report('Fortryder udgivelsen…');
+    failure.hidden = true;
+    try {
+      if (pendingRelease?.action !== 'rollback' || pendingRelease.signature !== signature)
+        pendingRelease = { action: 'rollback', signature, id: crypto.randomUUID() };
+      const receipt = pendingRelease.result ?? await call('rollback-room', {
+        context, document: 'page-room-home', expectedVersion: record.version, revision: target,
+        expectedPublishedRevision: record.publishedRevision, idempotencyKey: pendingRelease.id, confirmed: true,
+      });
+      if (!isRevision(receipt?.version) || receipt.revision !== target || receipt.publishedRevision !== target)
+        throw new Error('platform_unavailable');
+      pendingRelease.result = receipt;
+      record = rememberRoomRelease(record, 'rollback', receipt);
+      pendingRelease = null;
+      report('Udgivelsen er fortrudt. Kladden på skærmen er uændret.');
+    } catch (error) {
+      fail(error.message);
+    } finally {
+      setBusy(false);
     }
   });
 
