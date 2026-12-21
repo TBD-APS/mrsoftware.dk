@@ -222,7 +222,7 @@ export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fet
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
   const scopedSignIn = createAuthySite({
     name: browser.name, home: browser.page, returnPattern: browser === roomBrowser ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
     settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth,
@@ -254,7 +254,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!asset?.ok) return error('platform_cms_unavailable', 503);
         const privateHeaders = new Headers(headers);
         privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
-        privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+        privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self'; " +
+          (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 

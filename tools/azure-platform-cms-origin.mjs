@@ -18,9 +18,10 @@ const rebuiltPrivateBackend = 'https://ca-platform-cms-prod.internal.livelygroun
 // Reviewed separately from the allowed URL so a URL-only edit fails closed.
 const privateBackendFingerprint = '7d78614e5ffe8c48fd842dec3e0391847eae79a48136434c88002dbcabcaf0fe';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
+const homepageAsset = /^homepage-preview\/(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|stories\/workslip\/filey-frame\.webp))$/;
 const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp' });
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
 const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
   'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
@@ -35,7 +36,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   if (room && !page.includes('data-room-cms-bundle="text-v1"'))
     throw new Error('The Room editor requires its own bundle, not the MR Software editor.');
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
-  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(room ? roomAsset : safeAsset).test(name)))
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(room ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
     throw new Error('Invalid Platform CMS bundle.');
   const assets = new Set(manifest);
   const env = {
@@ -76,7 +77,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   const handleCms = room
     ? withRoomTextCms(missing, { ...dependencies, authy, backendOrigin: backend })
     : withPlatformCms(missing,
-      { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend });
+      { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend, homepageLayout: true });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (room && pathname === roomPublishedPath) {

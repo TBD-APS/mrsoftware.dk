@@ -170,3 +170,22 @@ The response is checked before it is returned, and it allows that shop
 origin only. The homepage relay, publisher and suggestion switches stay
 refused. This change does not set the publication switches or the shop URL,
 and it does not deploy the editor image.
+
+## Private full-layout homepage preview
+
+The Azure editor packages Danish and English markup from the **same homepage
+renderer and stylesheet sources** as the public Azure site. It uses bundled
+defaults only; the HTML bundle never contains a production draft. After Authy
+and the existing installation/catalogue checks, the editor applies the
+owner's current inputs to the matching stable `data-cms-id` elements as text.
+Switching between mobile and desktop changes the actual frame width. Editing
+from the frame opens the existing inline field; saving still uses the original
+draft operation and revision checks.
+
+The sandboxed frame has no scripts, links, forms, analytics, public publishing
+or external asset requests. The public website and The Room routes are not
+changed. The current catalogue covers 21 text fields across all six homepage
+sections in both languages; the header/footer labels, fixed brand/product
+names, and other pages are not yet editable in this layout. Expanding that
+scope needs additional versioned catalogue fields and an independently
+reviewed activation; do not silently change the live catalogue.
