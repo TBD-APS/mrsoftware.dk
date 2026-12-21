@@ -27,6 +27,50 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
   } finally { await app.close(); }
 });
 
+for (const failure of ['gateway', 'connection']) {
+  test(`opening the draft recovers once from a transient ${failure} failure`, async ({ context, page }) => {
+    const platform = platformFixture();
+    const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+    try {
+      await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+      let calls = 0;
+      await page.route('**/api/cms/platform/open', async route => {
+        if (++calls !== 1) return route.continue();
+        if (failure === 'gateway') return route.fulfill({ status: 503, contentType: 'text/html', body: 'Temporarily unavailable' });
+        return route.abort('failed');
+      });
+      await page.goto(app.privateBase + 'backoffice/cms/platform/');
+      await expect(page.locator('#cms-site')).toBeVisible();
+      await expect(page.getByRole('alert')).toBeHidden();
+      expect(calls).toBe(2);
+      expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(0);
+    } finally { await app.close(); }
+  });
+}
+
+test('the draft editor neither retries a forbidden open nor retries a gateway failure indefinitely', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    let calls = 0;
+    let status = 403;
+    await page.route('**/api/cms/platform/open', route => {
+      calls += 1;
+      return route.fulfill({ status, json: { error: { code: status === 403 ? 'forbidden' : 'platform_unavailable' } } });
+    });
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    await expect(page.getByRole('alert')).toContainText('Din konto kan ikke redigere');
+    expect(calls).toBe(1);
+    status = 503;
+    calls = 0;
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('Kunne ikke hente kladden');
+    expect(calls).toBe(2);
+    await expect(page.getByRole('button', { name: 'Gem og se kladde' })).toBeHidden();
+  } finally { await app.close(); }
+});
+
 test('a slower open does not replace the page selected afterwards', async ({ context, page }) => {
   const platform = platformFixture();
   const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
