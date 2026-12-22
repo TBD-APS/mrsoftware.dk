@@ -167,10 +167,9 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
       if (op === 'open') return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: true,
         record: { catalogueVersion, fields: [fixtureField] } } });
       if (op === 'room-modules-read') return route.fulfill({ json: state });
-      if (op === 'room-media-list') return route.fulfill({ json: { assetIds: ids } });
+      if (op === 'room-media-list') return route.fulfill({ json: { assets: ids.map(assetId => ({ assetId, type: files[assetId][0] })) } });
       if (op === 'room-media-preview') {
-        // The CMS serves only what the saved draft uses.
-        if (body.revision !== state.draft?.revision || !JSON.stringify(state.draft.blocks).includes(body.assetId)) return route.fulfill({ status: 404, json: {} });
+        expect(Object.keys(body).sort()).toEqual(['assetId', 'context', 'document']);
         const [contentType, bytes] = files[body.assetId];
         return route.fulfill({ contentType, body: bytes });
       }
@@ -188,6 +187,7 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
     const language = value => cms.getByLabel('Sprog').selectOption(value);
     const module = number => cms.locator('[data-module-list] > fieldset').nth(number - 1);
     const part = (number, name) => module(number).getByRole('group', { name, exact: true });
+    const choose = (scope, name) => scope.getByRole('button', { name, exact: true }).click();
     const save = async () => {
       await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
       await expect(cms.getByRole('status')).toContainText('Butikken er uændret');
@@ -198,8 +198,12 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
     await module(1).getByLabel('Kampagnen slutter').fill('2099-12-24T23:59');
     await module(1).getByRole('combobox', { name: 'Knap', exact: true }).selectOption('collection');
     await cms.getByRole('button', { name: 'Tilføj stort banner' }).click();
-    await module(2).getByRole('combobox', { name: 'Billede', exact: true }).selectOption(cup);
-    await module(2).getByLabel('Video').selectOption(clip);
+    await choose(module(2), 'Billede 1');
+    // The owner sees the file at once, before anything is saved.
+    await expect(preview.locator('.room-content-hero img')).toHaveJSProperty('naturalWidth', 800);
+    await choose(module(2), 'Video 1');
+    await expect(preview.locator('video')).toBeVisible();
+    expect(state.draft).toBeNull();
     await module(2).getByRole('combobox', { name: 'Knap', exact: true }).selectOption('product');
     await cms.getByRole('button', { name: 'Tilføj tryghedsrække' }).click();
     await part(3, 'Løfte 2').getByLabel('Ikon').selectOption('returns');
@@ -208,7 +212,7 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
     await module(4).getByLabel('Vises på').selectOption('product');
     await cms.getByRole('button', { name: 'Tilføj det følger med' }).click();
     await expect(module(5).getByLabel('Vises på')).toHaveValue('product');
-    await part(5, 'Del 1').getByRole('combobox', { name: 'Billede', exact: true }).selectOption(cup);
+    await choose(part(5, 'Del 1'), 'Billede 1');
 
     for (const [locale, suffix] of [['da', 'Dansk'], ['en', 'English']]) {
       await language(locale);
@@ -228,8 +232,7 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
     }
     await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
     await expect(cms.getByRole('status')).toContainText('Vælg billeder i modul 5');
-    await part(5, 'Del 2').getByRole('combobox', { name: 'Billede', exact: true }).selectOption(lid);
-    await expect(preview.getByText('Gem kladden for at se billedet').first()).toBeVisible();
+    await choose(part(5, 'Del 2'), 'Billede 2');
     refuse = 'unavailable_image';
     await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
     await expect(cms.getByRole('status')).toContainText('MP4');
@@ -241,7 +244,7 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
       action: { target: 'product', da: 'Se produktet', en: 'See the product' } });
     expect(state.draft.blocks[0].endsAt).toBe(await page.evaluate(() => new Date('2099-12-24T23:59').toISOString()));
 
-    // Saved media shows in the preview, in the order customers meet the sections.
+    // The preview shows the sections in the order customers meet them.
     await expect(preview.locator('video')).toBeVisible();
     await expect(preview.getByRole('img', { name: 'Billede 2 en' })).toBeVisible();
     await expect(preview.locator('.room-module-page')).toHaveText(['Forsiden', 'Produktsiden']);
@@ -257,7 +260,8 @@ test('Room CMS builds the five shop sections with approved pictures and saves th
     await expect(preview.getByRole('heading', { name: 'Frisk hver morgen da' })).toBeVisible();
     await expect(cms.getByRole('button', { name: 'Gem modulkladde' })).toBeDisabled();
     await expect(module(1).getByLabel('Kampagnen slutter')).toHaveValue('2099-12-24T23:59');
-    await expect(module(2).getByRole('combobox', { name: 'Billede', exact: true })).toHaveValue(cup);
+    await expect(module(2).getByRole('button', { name: 'Billede 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(module(2).getByRole('button', { name: 'Ingen video', exact: true })).toHaveAttribute('aria-pressed', 'false');
     for (const width of ['wide', 'phone']) {
       await cms.getByLabel('Visning').selectOption(width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -273,7 +277,7 @@ test('Room CMS explains why picture sections wait when nothing is approved', asy
     await page.route('**/api/cms/room/*', route => {
       const op = new URL(route.request().url()).pathname.split('/').at(-1);
       return route.fulfill({ json: op === 'open' ? { context: { catalogueVersion }, canEdit: true, canPublish: true, record: { catalogueVersion, fields: [fixtureField] } }
-        : op === 'room-media-list' ? { assetIds: [] } : { version: null, draft: null, publishedRevision: null, canRollback: false } });
+        : op === 'room-media-list' ? { assets: [] } : { version: null, draft: null, publishedRevision: null, canRollback: false } });
     });
     await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
     const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
@@ -281,5 +285,43 @@ test('Room CMS explains why picture sections wait when nothing is approved', asy
     await expect(cms.getByRole('button', { name: 'Tilføj stort banner' })).toBeDisabled();
     await expect(cms.getByRole('button', { name: 'Tilføj det følger med' })).toBeDisabled();
     await expect(cms.getByRole('button', { name: 'Tilføj tryghedsrække' })).toBeEnabled();
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room CMS says when a file cannot be fetched and shows it after the next try', async ({ page }) => {
+  const [picture, clip] = ['a', 'b'].map(letter => 'ast_' + letter.repeat(64));
+  const clipBytes = await readFile(new URL('../fixtures/room-clip.mp4', import.meta.url));
+  const server = await serve();
+  let down = true;
+  try {
+    await page.clock.install();
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (op === 'room-media-preview') {
+        if (down) return route.fulfill({ status: 503, json: { error: { code: 'platform_unavailable' } } });
+        return route.request().postDataJSON().assetId === clip ? route.fulfill({ contentType: 'video/mp4', body: clipBytes })
+          : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"/>' });
+      }
+      return route.fulfill({ json: op === 'open' ? { context: { catalogueVersion }, canEdit: true, canPublish: true, record: { catalogueVersion, fields: [fixtureField] } }
+        : op === 'room-media-list' ? { assets: [{ assetId: picture, type: 'image/svg+xml' }, { assetId: clip, type: 'video/mp4' }] }
+          : { version: null, draft: null, publishedRevision: null, canRollback: false } });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    const hero = cms.locator('[data-module-preview] .room-content-hero');
+    const heading = cms.locator('[data-module-list]').getByLabel('Overskrift · Dansk', { exact: true });
+    await cms.getByRole('button', { name: 'Tilføj stort banner' }).click();
+    await cms.getByRole('button', { name: 'Video 1', exact: true }).click();
+    await expect(hero.getByText('Filen kunne ikke hentes')).toBeVisible();
+    // The message stays while the owner types, instead of turning into an empty player.
+    await heading.fill('Første');
+    await expect(hero.getByText('Første')).toBeVisible();
+    await expect(hero.getByText('Filen kunne ikke hentes')).toBeVisible();
+    await expect(hero.locator('video')).toHaveCount(0);
+    down = false;
+    await page.clock.fastForward(6000);
+    await heading.fill('Anden');
+    await expect.poll(() => hero.locator('video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+    await expect(hero.getByText('Filen kunne ikke hentes')).toHaveCount(0);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

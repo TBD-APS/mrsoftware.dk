@@ -104,6 +104,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   let approved = [];
   // Asset names are content hashes, so what one holds never changes while the page is open.
   const media = new Map();
+  const players = new Map();
   const dirty = () => baseline !== JSON.stringify(canonical(blocks));
 
   const confirm = (kind) => {
@@ -119,31 +120,35 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (dialog.returnValue === 'confirm' && next) void update(next);
   });
 
-  const known = id => media.get(id)?.type;
+  const known = id => approved.find(asset => asset.assetId === id)?.type;
   const isVideo = id => known(id) === 'video/mp4';
 
-  // The CMS shows the editor only media that the saved draft uses.
   function load(id) {
-    if (!id || media.has(id) || !state?.draft) return;
-    media.set(id, {});
-    loadMedia({context, document: 'page-room-home', revision: state.draft.revision, assetId: id}).then(blob => {
-      media.set(id, {type: blob.type, url: URL.createObjectURL(blob)});
-      paint();
-    }).catch(() => {});
+    if (!media.has(id)) media.set(id, loadMedia({context, document: 'page-room-home', assetId: id})
+      .then(blob => ({url: URL.createObjectURL(blob)}))
+      // A failed file is tried again later, but not on every key press.
+      .catch(() => { setTimeout(() => media.delete(id), 5000); return {}; }));
+    return media.get(id);
   }
-  function showPicture(image, locale) {
-    load(image.assetId);
-    if (known(image.assetId)?.startsWith('image/')) {
-      const shown = node('img');
-      shown.src = media.get(image.assetId).url;
-      shown.alt = image.alt[locale];
-      return shown;
-    }
-    const empty = node('p', !image.assetId ? 'Vælg et billede' : isVideo(image.assetId) ? 'Det er en video. Vælg et billede.' : 'Gem kladden for at se billedet');
+  // The element is in place at once and gets its content when the file arrives, so nothing jumps while typing.
+  function showFile(id, alt) {
+    const shown = node(isVideo(id) ? 'video' : 'img');
+    if (isVideo(id)) Object.assign(shown, {muted: true, playsInline: true, preload: 'metadata'}).setAttribute('aria-label', alt);
+    else shown.alt = alt;
+    void load(id).then(({url}) => {
+      // A clip shows its first picture instead of an empty box.
+      if (url) shown.src = isVideo(id) ? url + '#t=0.1' : url;
+      else shown.replaceWith(missing('Filen kunne ikke hentes'));
+    });
+    return shown;
+  }
+  function missing(text) {
+    const empty = node('p', text);
     empty.className = 'room-module-missing';
     empty.lang = 'da';
     return empty;
   }
+  const showPicture = (image, locale) => image.assetId ? showFile(image.assetId, image.alt[locale]) : missing('Vælg et billede');
   // The shop leaves out a button to the page the customer is already on.
   const opens = (block, target) => !(target === 'product' && block.page === 'product');
   function showLink(action, locale) {
@@ -172,14 +177,14 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (block.kind === 'hero') {
       const frame = node('div');
       frame.className = 'room-hero-media';
-      load(block.videoAssetId);
-      if (block.videoAssetId && isVideo(block.videoAssetId)) {
-        const entry = media.get(block.videoAssetId);
+      if (isVideo(block.videoAssetId)) {
         // Kept between repaints, so typing does not restart the clip.
-        entry.player ??= Object.assign(node('video'), {src: entry.url, muted: true, loop: true, playsInline: true, controls: true});
-        entry.player.poster = media.get(block.images[0].assetId)?.url ?? '';
-        entry.player.setAttribute('aria-label', block.images[0].alt[locale]);
-        frame.append(entry.player);
+        let player = players.get(block.videoAssetId);
+        if (!player) players.set(block.videoAssetId, player = Object.assign(showFile(block.videoAssetId, ''), {loop: true, controls: true}));
+        player.setAttribute('aria-label', block.images[0].alt[locale]);
+        if (block.images[0].assetId) void load(block.images[0].assetId).then(({url}) => { player.poster = url ?? ''; });
+        void load(block.videoAssetId).then(({url}) => { if (!url) players.delete(block.videoAssetId); });
+        frame.append(player);
       } else frame.append(showPicture(block.images[0], locale));
       text.className = 'room-hero-copy';
       if (block.action && opens(block, block.action.target)) text.append(showLink(block.action, locale));
@@ -223,7 +228,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     rollback.hidden = !canPublish || !state?.publishedRevision || state.canRollback !== true;
     rollback.disabled = busy || rollback.hidden;
     for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
-      needsPicture(add.dataset.kind) && !approved.length ||
+      needsPicture(add.dataset.kind) && !approved.some(asset => asset.type !== 'video/mp4') ||
       add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
     for (const element of list.querySelectorAll('input, textarea, select, button')) {
       element.disabled = busy || !canEdit || element.dataset.edge === 'true';
@@ -352,12 +357,33 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         label.append(input);
         parent.append(label);
       }
-      const mediaOptions = (empty, current, fits) => [['', empty], ...[...new Set([...approved, ...(current ? [current] : [])])]
-        .map((id, position) => [id, 'Fil ' + (position + 1) + ' (' + id.slice(4, 10) + ')', id])
-        .filter(([id]) => id === current || !known(id) || fits(id)).map(([id, text]) => [id, text])];
+      // One button per approved file, so the owner chooses what they see and not a code.
+      function pick(parent, labelText, wanted, current, change, none) {
+        const group = node('div');
+        group.className = 'room-module-files';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', labelText);
+        const files = approved.filter(asset => wanted(asset.assetId)).map(asset => asset.assetId);
+        const add = (id, shown, label) => {
+          const choice = button('', () => {
+            change(id);
+            for (const other of group.children) other.setAttribute('aria-pressed', String(other === choice));
+            paint();
+          }, label);
+          choice.append(shown);
+          if (isVideo(id)) choice.append(node('span', label));
+          choice.setAttribute('aria-pressed', String(id === (current ?? '')));
+          group.append(choice);
+        };
+        if (none) add('', node('span', none), none);
+        files.forEach((id, position) => add(id, showFile(id, ''), labelText + ' ' + (position + 1)));
+        const label = node('p', labelText);
+        label.className = 'room-module-files-label';
+        parent.append(label, group);
+        if (current && !files.includes(current)) parent.append(node('p', 'Den valgte fil er ikke længere godkendt. Vælg en anden.'));
+      }
       function editPicture(parent, image) {
-        choose(parent, 'Billede', mediaOptions('Vælg billede', image.assetId, id => !isVideo(id)), image.assetId,
-          value => { image.assetId = value; });
+        pick(parent, 'Billede', id => !isVideo(id), image.assetId, value => { image.assetId = value; });
         edit(parent, image.alt, locale, 'Beskriv billedet for blinde', 240, 'alt');
       }
       function editAction() {
@@ -438,8 +464,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
           editAction();
         } else if (block.kind === 'hero') {
           editPicture(field, block.images[0]);
-          choose(field, 'Video (kan udelades)', mediaOptions('Ingen video', block.videoAssetId, isVideo), block.videoAssetId ?? '',
-            value => { if (value) block.videoAssetId = value; else delete block.videoAssetId; });
+          pick(field, 'Video', isVideo, block.videoAssetId,
+            value => { if (value) block.videoAssetId = value; else delete block.videoAssetId; }, 'Ingen video');
           field.append(node('p', 'Billedet vises, indtil videoen er klar, og når kunden har slået bevægelse fra.'));
           editAction();
         } else {
@@ -494,9 +520,6 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       state = await call('room-modules-' + kind, input);
       if (kind === 'draft') {
         baseline = JSON.stringify(input.blocks);
-        // A picture chosen since the last save can be shown now.
-        for (const [id, entry] of media) if (!entry.type) media.delete(id);
-        paint();
       }
       report(kind === 'draft' ? 'Modulkladden er gemt. Butikken er uændret.'
         : kind === 'publish' ? 'Modulerne er udgivet i butikken.' : 'Forrige visning er gendannet. Din kladde er uændret.');
@@ -533,11 +556,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     root.hidden = false;
     fields();
     paint();
-    void call('room-media-list', {context, document: 'page-room-home'}).then(({assetIds}) => {
-      approved = assetIds;
-      mediaNote.textContent = approved.length ? '' : 'Stort banner og Det følger med kan tilføjes, når der er godkendte billeder.';
-      if (approved.length && blocks.some(block => pictures(block).length)) fields();
-      controls();
+    void call('room-media-list', {context, document: 'page-room-home'}).then(({assets}) => {
+      approved = assets;
+      mediaNote.textContent = approved.some(asset => asset.type !== 'video/mp4') ? '' : 'Stort banner og Det følger med kan tilføjes, når der er godkendte billeder.';
+      if (blocks.some(block => pictures(block).length)) fields();
+      paint();
     }).catch(() => { mediaNote.textContent = 'Billederne kunne ikke hentes. Genindlæs for at tilføje Stort banner og Det følger med.'; });
   }).catch(issue => {
     if (issue.message === 'unknown_operation') return; // Server flag off.
