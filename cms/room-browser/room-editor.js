@@ -1,3 +1,5 @@
+import { mountRoomModules } from './room-modules.js';
+
 const languages = [['da', 'Dansk'], ['en', 'English']];
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
 const messages = {
@@ -228,6 +230,7 @@ function boot() {
     record = info.record;
     canEdit = info.canEdit === true;
     canPublish = info.canPublish === true;
+    mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call });
     texts = roomTexts(record);
     fields.replaceChildren();
     if (!texts.length) {

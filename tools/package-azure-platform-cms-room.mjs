@@ -5,8 +5,10 @@ import { pathToFileURL } from 'node:url';
 const marker = 'data-room-cms-bundle="text-v1"';
 const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const assets = Object.freeze([
+  ['/cms/assets/_astro/section-templates.js', 'section-templates.js', '_astro/section-templates.js'],
   ['/cms/assets/_astro/room-editor.css', 'room-editor.css', '_astro/room-editor.css'],
   ['/cms/assets/_astro/room-editor.js', 'room-editor.js', '_astro/room-editor.js'],
+  ['/cms/assets/_astro/room-modules.js', 'room-modules.js', '_astro/room-modules.js'],
 ]);
 const refused = ['Udgiv forsiden', 'Redigér webstedet', '/backoffice/cms/platform/', '/api/cms/platform/', 'cms_jdkypb8x'];
 
@@ -24,6 +26,11 @@ export async function packageRoomCmsBrowser(source, output) {
   }
   await mkdir(output);
   await mkdir(resolve(output, '_astro'));
+  for (const file of ['newsreader.woff2', 'geist-variable.woff2']) {
+    const font = await readFile(new URL('../assets/fonts/' + file, import.meta.url));
+    if (font.subarray(0, 4).toString('ascii') !== 'wOF2') throw new Error('Invalid Room preview font: ' + file);
+    found.set('_astro/' + file, font);
+  }
   for (const [name, content] of found) await writeFile(resolve(output, name), content);
   await writeFile(resolve(output, 'index.html'), html);
   await writeFile(resolve(output, 'assets.json'), JSON.stringify([...found.keys()].sort()) + '\n');
