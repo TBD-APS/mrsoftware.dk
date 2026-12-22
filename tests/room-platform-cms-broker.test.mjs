@@ -237,6 +237,27 @@ test('one deadline covers sign-in, the site lookup and translate, so Cloudflare 
   assert.ok(signal);
 });
 
+test('a translation body that stalls past the deadline is a timeout, and a broken body is not', async t => {
+  let expire;
+  t.mock.method(AbortSignal, 'timeout', () => {
+    const limit = new AbortController();
+    expire = () => limit.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+    return limit.signal;
+  });
+  const body = { context, from: 'da', to: 'en', texts: ['Hej'] };
+  // The headers arrive in time. The body breaks, with or without the deadline running out first.
+  const answer = stalls => setup(roomAuthy, { translate: (input, { signal }) => new Response(new ReadableStream({
+    pull(stream) {
+      if (stalls) expire();
+      stream.error(stalls ? signal.reason : new TypeError('connection lost'));
+    },
+  }, { highWaterMark: 0 }), { headers: { 'Content-Type': 'application/json' } }) }).handler;
+  const stalled = await answer(true)(post('translate', body), env);
+  assert.deepEqual([stalled.status, (await stalled.json()).error.code], [504, 'translation_timeout']);
+  const broken = await answer(false)(post('translate', body), env);
+  assert.deepEqual([broken.status, (await broken.json()).error.code], [503, 'platform_unavailable']);
+});
+
 test('module drafts require the exact owner context and permission; publishing is separate', async () => {
   const block = { id: fixtureRevision, kind: 'story', da: {heading:'En titel',body:'Tekst'}, en: {heading:'A title',body:'Text'} };
   const draft = { context, document:'page-room-home', expectedVersion:null, blocks:[block] };
