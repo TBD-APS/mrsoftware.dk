@@ -129,6 +129,16 @@ const transientReadStatus = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530
 // after 100 s, so the editor gives up a little later.
 export const translationWaitMs = 105_000;
 
+// A draft picture comes back as bytes, so it never gets an address that could be shared or cached.
+export async function roomMediaRequest(body, fetcher = fetch) {
+  const response = await fetcher('/api/cms/room/room-media-preview', {
+    method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' }, body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error('media_unavailable');
+  return response.blob();
+}
+
 export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
   async function send() {
     const limit = timeout ? new AbortController() : null;
@@ -263,7 +273,7 @@ function boot() {
     record = info.record;
     canEdit = info.canEdit === true;
     canPublish = info.canPublish === true;
-    mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call });
+    mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
     texts = roomTexts(record);
     fields.replaceChildren();
     if (!texts.length) {

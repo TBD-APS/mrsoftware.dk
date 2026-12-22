@@ -23,6 +23,8 @@ COPY --from=cms-browser /src/node_modules/@mr-software/content/ node_modules/@mr
 COPY tools/azure-platform-cms-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/
 COPY tools/boney-telemetry.mjs tools/
 COPY cms/platform-cms.mjs cms/platform-cms-suggestion.mjs cms/azure-homepage-fields.mjs cms/
+# The origin checks The Room's modules with the same rules as its editor.
+COPY cms/room-browser/room-contract.js cms/room-browser/
 COPY commercial/server/identity.mjs commercial/server/authy-session.mjs commercial/server/validation.mjs commercial/server/
 COPY commercial/shared/lead-presets.mjs commercial/shared/municipalities.mjs commercial/shared/
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 MR_CMS_BROWSER_BUNDLE=/srv/cms-browser

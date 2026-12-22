@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "room-modules-v3",
+  "installationId": "0cf85498-bd8b-5a2e-8d7a-41f971d13909",
+  "document": "page-room-home",
+  "revision": "99999999-9999-4999-8999-999999999999",
+  "blocks": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "kind": "announcement",
+      "da": {
+        "heading": "Eksempel på kampagne",
+        "body": "Gælder hele sortimentet"
+      },
+      "en": {
+        "heading": "Example campaign",
+        "body": "Applies to every product"
+      },
+      "endsAt": "2099-12-24T22:59:59+00:00",
+      "action": {
+        "target": "collection",
+        "da": "Se udvalget",
+        "en": "See the range"
+      }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "kind": "hero",
+      "da": {
+        "heading": "Eksempel på banner",
+        "body": "Kort tekst"
+      },
+      "en": {
+        "heading": "Example banner",
+        "body": "Short text"
+      },
+      "images": [
+        {
+          "assetId": "ast_eaa4a94ea300e0d2c775968cbe42f0b5b51ceafdeb73d64e9efddf6d4e880865",
+          "alt": {
+            "da": "Eksempelbillede",
+            "en": "Example picture"
+          }
+        }
+      ],
+      "action": {
+        "target": "product",
+        "da": "Se produktet",
+        "en": "See the product"
+      },
+      "videoAssetId": "ast_aeca4ec81179e906402b14b4a58f8f3c8fbf2d71356cd3f116b43d72555e7208"
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "kind": "trust",
+      "da": {
+        "heading": "Derfor kan du handle trygt",
+        "body": ""
+      },
+      "en": {
+        "heading": "Why you can shop safely",
+        "body": ""
+      },
+      "items": [
+        {
+          "da": {
+            "heading": "Eksempel på fragt",
+            "body": "Kort forklaring"
+          },
+          "en": {
+            "heading": "Example shipping",
+            "body": "Short explanation"
+          },
+          "icon": "shipping"
+        },
+        {
+          "da": {
+            "heading": "Eksempel på returret",
+            "body": ""
+          },
+          "en": {
+            "heading": "Example returns",
+            "body": ""
+          },
+          "icon": "returns"
+        }
+      ]
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444444",
+      "kind": "comparison",
+      "da": {
+        "heading": "Eksempel på sammenligning",
+        "body": ""
+      },
+      "en": {
+        "heading": "Example comparison",
+        "body": ""
+      },
+      "page": "product",
+      "columns": {
+        "da": {
+          "ours": "Denne vare",
+          "theirs": "Alternativ"
+        },
+        "en": {
+          "ours": "This product",
+          "theirs": "Alternative"
+        }
+      },
+      "rows": [
+        {
+          "da": {
+            "ours": "Første egenskab",
+            "theirs": "Modstykke"
+          },
+          "en": {
+            "ours": "First feature",
+            "theirs": "Counterpart"
+          }
+        },
+        {
+          "da": {
+            "ours": "Anden egenskab",
+            "theirs": "Modstykke"
+          },
+          "en": {
+            "ours": "Second feature",
+            "theirs": "Counterpart"
+          }
+        }
+      ]
+    },
+    {
+      "id": "55555555-5555-4555-8555-555555555555",
+      "kind": "included",
+      "da": {
+        "heading": "Det følger med",
+        "body": ""
+      },
+      "en": {
+        "heading": "What is included",
+        "body": ""
+      },
+      "page": "product",
+      "items": [
+        {
+          "da": {
+            "heading": "Første del",
+            "body": "Kort forklaring"
+          },
+          "en": {
+            "heading": "First part",
+            "body": "Short explanation"
+          },
+          "image": {
+            "assetId": "ast_eaa4a94ea300e0d2c775968cbe42f0b5b51ceafdeb73d64e9efddf6d4e880865",
+            "alt": {
+              "da": "Første del",
+              "en": "First part"
+            }
+          }
+        },
+        {
+          "da": {
+            "heading": "Anden del",
+            "body": ""
+          },
+          "en": {
+            "heading": "Second part",
+            "body": ""
+          },
+          "image": {
+            "assetId": "ast_d44c0303173ecdb8ba72a7ab688f020583b31865537e2f9ab57e56aeec687807",
+            "alt": {
+              "da": "Anden del",
+              "en": "Second part"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

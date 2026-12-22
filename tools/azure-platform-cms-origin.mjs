@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, readRoomModulesPublished, readRoomPublished, roomCmsOrigin, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomCmsOrigin, roomMediaPath, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -87,6 +87,10 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     if (room && (pathname === roomPublishedPath || pathname === roomModulesPublishedPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
       return (pathname === roomPublishedPath ? readRoomPublished : readRoomModulesPublished)(dependencies.fetcher, backend, request.signal);
+    }
+    if (room && pathname.startsWith(roomMediaPath)) {
+      if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
+      return readRoomMedia(dependencies.fetcher, backend, pathname.slice(roomMediaPath.length), request.headers.get('range'), request.signal);
     }
     if (pathname === publicHomeProjectionPath) {
       if (!relay || search || request.method !== 'GET') return missing();

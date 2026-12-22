@@ -2,6 +2,7 @@ import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '..
 import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
+import { isRoomAsset, roomModulesVersion, validRoomBlocks } from './room-browser/room-contract.js';
 
 export const pilotPage = '/backoffice/cms/platform/';
 const privateOrigin = 'https://backoffice.mrsoftware.dk';
@@ -44,7 +45,9 @@ export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.internal\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
-const moduleOperations = ['room-modules-read', 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
+export const roomMediaPath = '/cms-media/';
+const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview'];
+const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
@@ -75,6 +78,7 @@ const admittedCodes = new Map([
   ['unknown_operation', 404], ['forbidden', 403], ['feature_disabled', 403], ['stale_catalogue', 409], ['catalogue_unavailable', 409],
   ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
   ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404], ['stale_revision', 409], ['invalid_transition', 409], ['write_conflict', 409],
+  ['campaign_ended', 400], ['unavailable_image', 400],
 ]);
 // Argos answers through the CMS. The CMS waits 90 seconds, which covers Argos starting from zero
 // replicas, and Cloudflare waits 100 seconds for this origin, so the proxy waits in between.
@@ -124,6 +128,10 @@ async function sendOperation(fetcher, backendOrigin, operation, input, token, si
 }
 
 const projectionLimit = 256 * 1024;
+// The CMS writes a Danish letter as six bytes, so a full 256 KB draft can arrive three times as large.
+const modulesProjectionLimit = 1024 * 1024;
+const mediaLimit = 4 * 1024 * 1024;
+const mediaTypes = ['image/png', 'image/webp', 'video/mp4'];
 const roomProjectionHeaders = {
   'Access-Control-Allow-Origin': roomShopOrigin, Vary: 'Origin', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
 };
@@ -164,37 +172,57 @@ function projectRoomPublished(body) {
 
 
 export function projectRoomModules(body) {
-  if (!exactKeys(body, ['schemaVersion', 'installationId', 'document', 'revision', 'blocks']) ||
-      body.schemaVersion !== 'room-modules-v1' || body.installationId !== roomInstallationId ||
-      body.document !== roomBrowser.document || !uuid(body.revision) || !validRoomBlocks(body.blocks)) return null;
-  const copy = value => {
-    if (value.items) return { items: value.items.map(({ heading, text }) => ({ heading, text })) };
-    if (value.label) return { heading: value.heading, label: value.label };
-    return { heading: value.heading, body: value.body };
-  };
-  return { schemaVersion: body.schemaVersion, installationId: roomInstallationId, document: roomBrowser.document,
-    revision: body.revision, blocks: body.blocks.map(({ id, kind, da, en }) => ({ id, kind, da: copy(da), en: copy(en) })) };
-}
-
-function validRoomBlocks(blocks) {
-  const clean = (text, max, lines = false) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
-    !(lines ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(text);
-  function validCopy(kind, copy) {
-    if (kind === 'cta') return exactKeys(copy, ['heading', 'label']) && clean(copy.heading, 80) && clean(copy.label, 80);
-    if (kind === 'benefits' || kind === 'steps')
-      return exactKeys(copy, ['items']) && Array.isArray(copy.items) && copy.items.length >= 1 && copy.items.length <= 6 &&
-        copy.items.every(item => exactKeys(item, ['heading', 'text']) && clean(item.heading, 80) && clean(item.text, 280));
-    return ['story', 'faq', 'callout'].includes(kind) && exactKeys(copy, ['heading', 'body']) &&
-      clean(copy.heading, 100) && clean(copy.body, 500, true);
-  }
-  return Array.isArray(blocks) && blocks.length <= 8 && blocks.every(block =>
-    exactKeys(block, ['id', 'kind', 'da', 'en']) && uuid(block.id) &&
-    validCopy(block.kind, block.da) && validCopy(block.kind, block.en) &&
-    block.da.items?.length === block.en.items?.length) && new Set(blocks.map(block => block.id)).size === blocks.length;
+  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3'].indexOf(body?.schemaVersion) + 1;
+  // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
+  if (!version || !exactKeys(body, ['schemaVersion', 'installationId', 'document', 'revision', 'blocks']) ||
+      body.installationId !== roomInstallationId || body.document !== roomBrowser.document || !uuid(body.revision) ||
+      !validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) > version) return null;
+  return body;
 }
 
 export function readRoomModulesPublished(fetcher, backendOrigin, signal) {
-  return readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, projectRoomModules);
+  return readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, projectRoomModules, modulesProjectionLimit);
+}
+
+const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
+
+// Only a picture or clip of an approved type leaves here, with the headers a player needs and no others.
+async function roomMedia(fetcher, url, init, signal) {
+  let response;
+  try {
+    response = await fetcher(url, { ...init, redirect: 'manual',
+      signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]) });
+  } catch { throw mediaUnavailable(); }
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const sent = [200, 206].includes(response.status) && !response.redirected && mediaTypes.includes(type);
+  if (!sent && response.status !== 416) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status === 401) throw new CmsProblem('sign_in_required', 401);
+    if (response.status === 403) throw new CmsProblem('forbidden', 403);
+    if (response.status === 404) throw new CmsProblem('not_found', 404);
+    throw mediaUnavailable();
+  }
+  const bytes = sent ? await readLimited(response, mediaLimit) : new Uint8Array();
+  if (!bytes) throw mediaUnavailable();
+  if (!sent) await response.body?.cancel().catch(() => {});
+  const kept = new Headers({ 'Content-Length': String(bytes.byteLength), 'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff' });
+  if (sent) kept.set('Content-Type', type);
+  for (const name of ['Accept-Ranges', 'Content-Range']) if (response.headers.has(name)) kept.set(name, response.headers.get(name));
+  return new Response(bytes, { status: response.status, headers: kept });
+}
+
+// Anonymous like the projection. The CMS answers only for media the published layout uses.
+// Safari plays a clip only when its Range request is honoured.
+export async function readRoomMedia(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, assetId, range, signal) {
+  if (!isRoomAsset(assetId)) return error('not_found', 404);
+  const wanted = /^bytes=(?:\d+-\d*|-\d+)$/.test(range ?? '') ? { Range: range } : {};
+  try {
+    return await roomMedia(fetcher, new URL(roomMediaPath + assetId, backendOrigin), { method: 'GET', credentials: 'omit',
+      headers: { Accept: mediaTypes.join(', '), 'Accept-Encoding': 'identity', ...wanted } }, signal);
+  } catch (failure) {
+    return failure instanceof CmsProblem && failure.status === 404 ? error('not_found', 404) : error('platform_unavailable', 503);
+  }
 }
 
 async function readLimited(response, limit) {
@@ -226,7 +254,7 @@ async function readLimited(response, limit) {
 // Anonymous on purpose. The shop reads this from the visitor's browser, so the
 // answer is checked and written again. A draft, an extra field, or a credential
 // is not forwarded.
-export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal, path = roomPublishedPath, validate = projectRoomPublished) {
+export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal, path = roomPublishedPath, validate = projectRoomPublished, limit = projectionLimit) {
   const unavailable = () => projectJson({ error: { code: 'platform_unavailable' } }, 503);
   const notPublished = () => projectJson({ error: { code: 'not_published' } }, 404);
   let endpoint;
@@ -251,7 +279,7 @@ export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(
     await response.body?.cancel().catch(() => {});
     return unavailable();
   }
-  const bytes = await readLimited(response, projectionLimit);
+  const bytes = await readLimited(response, limit);
   if (!bytes) return notPublished();
   let payload;
   try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
@@ -317,7 +345,9 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!asset?.ok) return error('platform_cms_unavailable', 503);
         const privateHeaders = new Headers(headers);
         privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
-        privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; img-src 'self'; " +
+        privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
+          // The Room editor shows a draft's pictures from memory, because a draft picture has no address of its own.
+          (browser === roomBrowser ? "img-src 'self' blob:; media-src blob:; " : "img-src 'self'; ") +
           (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
@@ -353,11 +383,22 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const bound = { target: config.target, document };
       if (roomModules) {
         if (body.document !== browser.document) return error('invalid_request', 400);
-        if (operation !== 'room-modules-read' && !site.permissions.includes('edit')) return error('forbidden', 403);
+        const reads = moduleReads.includes(operation);
+        if (!reads && !site.permissions.includes('edit')) return error('forbidden', 403);
         if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
           return error('forbidden', 403);
+        if (operation === 'room-media-list') {
+          const { assetIds } = await call(operation, {}) ?? {};
+          return Array.isArray(assetIds) && assetIds.every(isRoomAsset) ? json({ assetIds }) : error('platform_unavailable', 503);
+        }
+        if (operation === 'room-media-preview') {
+          if (!uuid(body.revision) || !isRoomAsset(body.assetId)) return error('invalid_request', 400);
+          return await roomMedia(fetcher, new URL('/api/cms/v2/' + operation, backendOrigin), { method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: mediaTypes.join(', ') },
+            body: JSON.stringify({ revision: body.revision, assetId: body.assetId }) }, request.signal);
+        }
         const input = {};
-        if (operation !== 'room-modules-read') {
+        if (!reads) {
           if (body.expectedVersion !== null && !uuid(body.expectedVersion)) return error('invalid_request', 400);
           input.expectedVersion = body.expectedVersion;
         }

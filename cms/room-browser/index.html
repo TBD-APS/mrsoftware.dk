@@ -6,6 +6,7 @@
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <title>The Room kladde</title>
     <link rel="modulepreload" href="/cms/assets/_astro/section-templates.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/room-contract.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-modules.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
@@ -51,10 +52,11 @@
       </form>
       <section id="room-modules" aria-labelledby="room-modules-title" hidden>
         <h2 id="room-modules-title">Indholdsmoduler</h2>
-        <p>Indsæt op til otte sektioner efter produktet på forsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>
+        <p>Sæt op til 16 moduler ind på forsiden og produktsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
           <div class="actions" data-module-choices aria-label="Tilføj et modul"></div>
+          <p data-module-media-note></p>
           <div class="module-toolbar">
             <label>Sprog <select data-module-language><option value="da">Dansk</option><option value="en">English</option></select></label>
             <label>Visning <select data-module-width><option value="wide">Computer</option><option value="phone">Mobil</option></select></label>
@@ -73,7 +75,7 @@
           </div>
         </div>
         <dialog aria-labelledby="room-module-confirm-title">
-          <h3 id="room-module-confirm-title">Bekræft ændring på forsiden</h3>
+          <h3 id="room-module-confirm-title">Bekræft ændring i butikken</h3>
           <p></p>
           <form method="dialog" class="actions">
             <button class="quiet" value="cancel" autofocus>Annuller</button>
