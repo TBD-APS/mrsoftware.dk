@@ -153,7 +153,18 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js']);
+  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/section-templates.js']);
+  // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
+  assert.equal(createHash('sha256').update(await readFile(join(output, '_astro/section-templates.js'))).digest('hex'),
+    '1dd12a56f0d882f716653be4a73c13e31c450059c51bd186b8f4ca69cfa12887');
+  const cold = await createAzurePlatformCmsOrigin(output, {});
+  cold.listen(0, '127.0.0.1');
+  await once(cold, 'listening');
+  t.after(() => cold.close());
+  const coldRoot = 'http://127.0.0.1:' + cold.address().port;
+  assert.equal((await fetch(coldRoot + '/health')).status, 200);
+  assert.equal((await fetch(coldRoot + '/cms/')).status, 404);
+  await assert.rejects(createAzurePlatformCmsOrigin(output, { PLATFORM_CMS_ENABLED: 'true' }), /requires the Room editor/);
   const script = await readFile(join(output, '_astro/room-editor.js'), 'utf8');
   assert.match(script, /\/api\/cms\/room\//);
   assert.match(script, /call\('draft'/);
@@ -232,4 +243,23 @@ test('the Room image build stays separate from the MR Software editor image', as
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(workflow, /platform-cms-browser-\$\{\{ github\.sha \}\}/);
+});
+
+test('the Room projection requires bounded bilingual lists and shop-owned CTA destinations', () => {
+  const item = { heading: 'Blend', text: 'Start here' };
+  const list = { items:[item] };
+  const action = { heading:'Mint', label:'Read more' };
+  const id = '11111111-1111-4111-8111-111111111111';
+  const steps = { id, kind:'steps', da:list, en:list };
+  const benefits = { ...steps, id:'22222222-2222-4222-8222-222222222222', kind:'benefits' };
+  const cta = { id:'33333333-3333-4333-8333-333333333333', kind:'cta', da:action, en:action };
+  const value = {schemaVersion:'room-modules-v1', installationId:roomInstallationId, document:'page-room-home',
+    revision:id, blocks:[steps,benefits,cta]};
+  assert.deepEqual(projectRoomModules(value), value);
+  for (const bad of [
+    {...steps, en:{items:[]}}, {...benefits, da:{items:[item,item]}},
+    {...benefits, en:{items:[{...item,text:'x'.repeat(281)}]}},
+    {...steps, da:{items:[{...item,price:'1 kr'}]}},
+    {...cta, da:{...action,path:'/checkout'}}, {...cta, en:{...action,label:'<a>'}},
+  ]) assert.equal(projectRoomModules({...value,blocks:[bad]}),null);
 });

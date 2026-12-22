@@ -115,3 +115,13 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 @media (min-width: 900px) {
   .previews { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+#room-modules fieldset { min-width: 0; }
+#room-modules fieldset fieldset { margin-block: 12px; }
+#room-modules label, #room-modules input { min-width: 0; }
+.room-content-benefits, .room-content-steps { display: grid; gap: 12px; margin: 0; padding: 0; }
+.room-content-benefits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); list-style: none; }
+.room-content-steps { list-style: decimal inside; }
+.room-content-steps li::marker { font: 500 1.35rem/1.2 Room Newsreader, Georgia, serif; color: #285d46; }
+.room-content-steps h3 { display: inline; }
+.room-content-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #e7f2eb; padding-block: 16px; }
+.room-content-cta .room-module-cta { margin: 0; max-width: 100%; }

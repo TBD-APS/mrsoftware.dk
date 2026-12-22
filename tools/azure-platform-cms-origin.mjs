@@ -33,10 +33,14 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   const editorPage = room ? '/cms/' : pilotPage;
   const assetBase = editorPage + 'assets/';
   const page = await readFile(resolve(bundle, 'index.html'));
-  if (room && !page.includes('data-room-cms-bundle="text-v1"'))
+  const roomBundle = page.includes('data-room-cms-bundle="text-v1"');
+  // The unconfigured image only exposes health. Never activate a Room bundle as a company editor.
+  if (roomBundle && !room && settings.PLATFORM_CMS_ENABLED === 'true')
+    throw new Error('The Room bundle requires the Room editor.');
+  if (room && !roomBundle)
     throw new Error('The Room editor requires its own bundle, not the MR Software editor.');
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
-  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(room ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(roomBundle ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
     throw new Error('Invalid Platform CMS bundle.');
   const assets = new Set(manifest);
   const env = {

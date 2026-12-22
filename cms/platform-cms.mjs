@@ -142,18 +142,30 @@ export function projectRoomModules(body) {
   if (!exactKeys(body, ['schemaVersion', 'installationId', 'document', 'revision', 'blocks']) ||
       body.schemaVersion !== 'room-modules-v1' || body.installationId !== roomInstallationId ||
       body.document !== roomBrowser.document || !uuid(body.revision) || !validRoomBlocks(body.blocks)) return null;
-  return { schemaVersion: body.schemaVersion, installationId: body.installationId, document: body.document,
-    revision: body.revision, blocks: body.blocks.map(({ id, kind, da, en }) => ({ id, kind,
-      da: { heading: da.heading, body: da.body }, en: { heading: en.heading, body: en.body } })) };
+  const copy = value => {
+    if (value.items) return { items: value.items.map(({ heading, text }) => ({ heading, text })) };
+    if (value.label) return { heading: value.heading, label: value.label };
+    return { heading: value.heading, body: value.body };
+  };
+  return { schemaVersion: body.schemaVersion, installationId: roomInstallationId, document: roomBrowser.document,
+    revision: body.revision, blocks: body.blocks.map(({ id, kind, da, en }) => ({ id, kind, da: copy(da), en: copy(en) })) };
 }
 
 function validRoomBlocks(blocks) {
-  const clean = (text, max, lines) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
-    !(lines ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u : /[<>\u0000-\u001f\u007f-\u009f]/u).test(text);
+  const clean = (text, max, lines = false) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
+    !(lines ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(text);
+  function validCopy(kind, copy) {
+    if (kind === 'cta') return exactKeys(copy, ['heading', 'label']) && clean(copy.heading, 80) && clean(copy.label, 80);
+    if (kind === 'benefits' || kind === 'steps')
+      return exactKeys(copy, ['items']) && Array.isArray(copy.items) && copy.items.length >= 1 && copy.items.length <= 6 &&
+        copy.items.every(item => exactKeys(item, ['heading', 'text']) && clean(item.heading, 80) && clean(item.text, 280));
+    return ['story', 'faq', 'callout'].includes(kind) && exactKeys(copy, ['heading', 'body']) &&
+      clean(copy.heading, 100) && clean(copy.body, 500, true);
+  }
   return Array.isArray(blocks) && blocks.length <= 8 && blocks.every(block =>
-    exactKeys(block, ['id', 'kind', 'da', 'en']) && uuid(block.id) && ['story', 'faq', 'callout'].includes(block.kind) &&
-    ['da', 'en'].every(locale => exactKeys(block[locale], ['heading', 'body']) && clean(block[locale].heading, 100, false) &&
-      clean(block[locale].body, 500, true))) && new Set(blocks.map(block => block.id)).size === blocks.length;
+    exactKeys(block, ['id', 'kind', 'da', 'en']) && uuid(block.id) &&
+    validCopy(block.kind, block.da) && validCopy(block.kind, block.en) &&
+    block.da.items?.length === block.en.items?.length) && new Set(blocks.map(block => block.id)).size === blocks.length;
 }
 
 export function readRoomModulesPublished(fetcher, backendOrigin, signal) {
@@ -290,7 +302,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !roomModules)
         return error('unknown_operation', 404);
-      const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
+      const body = await readJson(request, { limit: roomModules ? projectionLimit : 64 * 1024, oversizeStatus: 413 });
       // Never rebind a page posted from an earlier org, installation, or release catalogue.
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))

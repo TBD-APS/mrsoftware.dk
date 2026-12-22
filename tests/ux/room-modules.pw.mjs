@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 const files = new Map([
+  ['/cms/assets/_astro/section-templates.js', ['section-templates.js', 'text/javascript']],
   ['/cms/', ['index.html', 'text/html']],
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
@@ -52,6 +53,12 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
         state = {...state, publishedRevision: body.revision, canRollback: true};
         return route.fulfill({ json: state });
       }
+      if (op === 'room-modules-rollback') {
+        expect(body.revision).toBe(state.publishedRevision);
+        expect(body.confirmed).toBe(true);
+        state = {...state, version: randomUUID(), publishedRevision:null, canRollback:false};
+        return route.fulfill({ json: state });
+      }
       return route.fulfill({status: 404});
     });
     await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
@@ -92,6 +99,35 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
 
     await page.reload();
     await expect(preview.getByRole('heading', {name:'En enkel morgen'})).toBeVisible();
+    await cms.getByRole('button', {name:'Tilføj produktfordele'}).click();
+    const card = cms.getByRole('group',{name:'Fordel 1',exact:true});
+    await card.getByLabel('Overskrift · Dansk').fill('Lille format');
+    await card.getByLabel('Tekst · Dansk').fill('Passer på køkkenbordet');
+    await expect(preview.locator('ul h3')).toHaveText(['Lille format']);
+    await cms.getByRole('button', {name:'Tilføj trin for trin'}).click();
+    const step = n => cms.getByRole('group',{name:'Trin ' + n,exact:true});
+    await step(1).getByLabel('Overskrift · Dansk').fill('Vælg');
+    await cms.getByRole('button',{name:'Tilføj trin',exact:true}).click();
+    await step(2).getByLabel('Overskrift · Dansk').fill('Læs');
+    await cms.getByLabel('Sprog').selectOption('en');
+    await step(1).getByLabel('Overskrift · English').fill('Choose');
+    await step(2).getByLabel('Overskrift · English').fill('Read');
+    await cms.getByRole('button',{name:'Flyt trin 2 op'}).click();
+    await expect(preview.locator('ol h3')).toHaveText(['Read','Choose']);
+    await cms.getByRole('button',{name:'Tilføj kompakt knap'}).click();
+    await cms.getByLabel('Knaptekst · English').fill('View Mint');
+    await expect(preview.getByText('View Mint')).toBeVisible();
+    await cms.getByLabel('Sprog').selectOption('da');
+    await expect(preview.locator('ol h3')).toHaveText(['Læs','Vælg']);
+    await cms.getByLabel('Knaptekst · Dansk').fill('Vis Mint');
+    await expect(cms.getByRole('button',{name:'Udgiv moduler'})).toBeDisabled();
+    await cms.getByRole('button', {name:'Gem modulkladde'}).click();
+    await expect(cms.getByRole('status')).toContainText('Butikken er uændret');
+    expect(releaseCalls).toBe(0);
+    expect(state.draft.blocks.map(x => x.kind)).toEqual(['faq','story','benefits','steps','cta']);
+    await page.reload();
+    await expect(preview.getByText('Vis Mint')).toBeVisible();
+    await expect(preview.locator('ol h3')).toHaveText(['Læs','Vælg']);
     await cms.getByRole('button', {name:'Udgiv moduler'}).click();
     await page.getByRole('dialog').getByRole('button', {name:'Annuller'}).click();
     expect(releaseCalls).toBe(0);
@@ -99,6 +135,10 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
     await page.getByRole('dialog').getByRole('button', {name:'Bekræft', exact:true}).click();
     await expect(cms.getByRole('status')).toContainText('udgivet på forsiden');
     expect(releaseCalls).toBe(1);
+    await cms.getByRole('button',{name:'Fortryd moduludgivelsen'}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Bekræft',exact:true}).click();
+    await expect(cms.getByRole('status')).toContainText('Din kladde er uændret');
+    await expect(preview.getByText('Vis Mint')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

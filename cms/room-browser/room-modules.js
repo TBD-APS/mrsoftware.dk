@@ -1,5 +1,8 @@
+import { sectionStarter, sectionLimits } from './section-templates.js';
+
 // The editor owns the order and translations; the public shop only receives a published revision.
-const types = Object.freeze({ story: 'Tekstsektion', faq: 'Spørgsmål og svar', callout: 'Fremhævet boks' });
+const types = Object.freeze({ story: 'Tekstsektion', faq: 'Spørgsmål og svar', callout: 'Fremhævet boks',
+  benefits: 'Produktfordele', steps: 'Trin for trin', cta: 'Kompakt knap' });
 const languages = { da: 'Dansk', en: 'English' };
 const cta = { da: 'Se Mint-blenderen', en: 'See the Mint blender' };
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
@@ -11,11 +14,21 @@ const button = (text, run, label) => {
   b.addEventListener('click', run);
   return b;
 };
-const canonical = (blocks) => blocks.map(({id, kind, da, en}) => ({id, kind,
-  da: {heading: da.heading.trim(), body: da.body.trim()},
-  en: {heading: en.heading.trim(), body: en.body.trim()}}));
-const plain = (s, max, body) => s.length > 0 && s.length <= max &&
-  !(body ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u : /[<>\u0000-\u001f\u007f-\u009f]/u).test(s);
+const paired = (kind) => kind === 'benefits' || kind === 'steps';
+const starter = (kind, locale) => paired(kind) || kind === 'cta'
+  ? sectionStarter(kind, locale) : {heading: '', body: ''};
+const trimCopy = copy => copy.items
+  ? {items: copy.items.map(({heading, text}) => ({heading: heading.trim(), text: text.trim()}))}
+  : Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, value.trim()]));
+const canonical = blocks => blocks.map(({id, kind, da, en}) => ({id, kind, da:trimCopy(da), en:trimCopy(en)}));
+const plain = (s, max, body = false) => s.length > 0 && s.length <= max &&
+  !(body ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(s);
+const validCopy = (kind, copy) => {
+  if (paired(kind)) return copy.items.every(item =>
+    plain(item.heading, sectionLimits.heading) && plain(item.text, sectionLimits.text));
+  if (kind === 'cta') return plain(copy.heading, sectionLimits.heading) && plain(copy.label, sectionLimits.label);
+  return plain(copy.heading, 100) && plain(copy.body, 500, true);
+};
 
 export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
   const list = root.querySelector('[data-module-list]');
@@ -73,14 +86,28 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
       const section = node('section');
       section.className = 'room-content-block room-content-' + block.kind;
       section.dataset.kind = block.kind;
+      if (paired(block.kind)) {
+        const items = node(block.kind === 'steps' ? 'ol' : 'ul');
+        items.className = 'room-content-' + block.kind;
+        items.dataset.kind = block.kind;
+        for (const item of copy.items) {
+          const row = node('li');
+          row.className = 'room-content-block';
+          row.append(node('h3', item.heading || '…'), node('p', item.text));
+          items.append(row);
+        }
+        canvas.append(items);
+        continue;
+      }
       if (block.kind === 'faq') {
         const details = node('details');
         details.append(node('summary', copy.heading || '…'), node('p', copy.body));
         section.append(details);
       } else {
-        section.append(node('h3', copy.heading || '…'), node('p', copy.body));
-        if (block.kind === 'callout') {
-          const previewLink = node('span', cta[locale]);
+        section.append(node('h3', copy.heading || '…'));
+        if (block.kind !== 'cta') section.append(node('p', copy.body));
+        if (block.kind === 'callout' || block.kind === 'cta') {
+          const previewLink = node('span', block.kind === 'cta' ? copy.label : cta[locale]);
           previewLink.className = 'room-module-cta';
           section.append(previewLink);
         }
@@ -112,23 +139,65 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
       tools.append(up, down, button('Fjern', () => {
         blocks.splice(index, 1);
         const adjacent = blocks[Math.min(index, blocks.length - 1)];
-        fields(adjacent?.id, 'heading'); paint();
+        fields(adjacent?.id, paired(adjacent?.kind) ? 'item-0' : 'heading'); paint();
         if (!adjacent) choices.querySelector('button')?.focus();
       }, 'Fjern modul ' + (index + 1)));
       field.append(title, tools);
-      for (const [key, labelText, max] of [
-        ['heading', block.kind === 'faq' ? 'Spørgsmål' : 'Overskrift', 100],
-        ['body', block.kind === 'faq' ? 'Svar' : 'Tekst', 500],
-      ]) {
+      function edit(parent, copy, key, labelText, max, control = key) {
         const label = node('label', labelText + ' · ' + languages[locale]);
-        const input = node(key === 'heading' ? 'input' : 'textarea');
-        input.dataset.control = key;
-        input.value = block[locale][key];
+        const input = node(key === 'body' || key === 'text' ? 'textarea' : 'input');
+        input.dataset.control = control;
+        input.value = copy[key];
         input.maxLength = max;
         input.lang = locale;
-        input.addEventListener('input', () => { block[locale][key] = input.value; paint(); });
+        input.addEventListener('input', () => { copy[key] = input.value; paint(); });
         label.append(input);
-        field.append(label);
+        parent.append(label);
+      }
+      const copy = block[locale];
+      if (paired(block.kind)) {
+        const name = block.kind === 'steps' ? 'Trin' : 'Fordel';
+        const count = copy.items.length;
+        field.append(node('p', 'Tilføj, flyt og fjern punkter på begge sprog samtidig.'));
+        const change = (position, apply) => {
+          for (const language of Object.keys(languages)) apply(block[language].items, language);
+          fields(block.id, 'item-' + position);
+          paint();
+        };
+        for (const [position, item] of copy.items.entries()) {
+          const row = node('fieldset');
+          row.append(node('legend', name + ' ' + (position + 1)));
+          const itemTools = node('div');
+          itemTools.className = 'actions';
+          const itemName = name.toLowerCase() + ' ' + (position + 1);
+          const reorder = offset => change(position + offset, items => {
+            const [moved] = items.splice(position, 1);
+            items.splice(position + offset, 0, moved);
+          });
+          const earlier = button('Op', () => reorder(-1), 'Flyt ' + itemName + ' op');
+          const later = button('Ned', () => reorder(1), 'Flyt ' + itemName + ' ned');
+          const remove = button('Fjern', () => change(Math.min(position, count - 2),
+            items => items.splice(position, 1)), 'Fjern ' + itemName);
+          earlier.dataset.edge = String(position === 0);
+          later.dataset.edge = String(position === count - 1);
+          remove.dataset.edge = String(count === 1);
+          itemTools.append(earlier, later, remove);
+          row.append(itemTools);
+          edit(row, item, 'heading', 'Overskrift', sectionLimits.heading, 'item-' + position);
+          edit(row, item, 'text', 'Tekst', sectionLimits.text);
+          field.append(row);
+        }
+        const add = button('Tilføj ' + name.toLowerCase(), () => change(count, (items, language) =>
+          items.push(starter(block.kind, language).items[0])));
+        add.dataset.edge = String(count >= sectionLimits.items);
+        field.append(add);
+      } else if (block.kind === 'cta') {
+        edit(field, copy, 'heading', 'Overskrift', sectionLimits.heading);
+        edit(field, copy, 'label', 'Knaptekst', sectionLimits.label);
+        field.append(node('p', 'Knappen åbner produktsiden for Mint-blenderen.'));
+      } else {
+        edit(field, copy, 'heading', block.kind === 'faq' ? 'Spørgsmål' : 'Overskrift', 100);
+        edit(field, copy, 'body', block.kind === 'faq' ? 'Svar' : 'Tekst', 500);
       }
       list.append(field);
     }
@@ -144,8 +213,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     if (kind === 'draft') {
       input.blocks = canonical(blocks);
       const invalid = input.blocks.findIndex(block => ['da', 'en'].some(locale =>
-        !plain(block[locale].heading, 100, false) || !plain(block[locale].body, 500, true)));
-      if (invalid !== -1) return report('Udfyld overskrift og tekst på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.');
+        !validCopy(block.kind, block[locale])));
+      if (invalid !== -1) return report('Udfyld alle felter på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.');
     } else {
       input.revision = kind === 'publish' ? state.draft.revision : state.publishedRevision;
       input.confirmed = true;
@@ -167,9 +236,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
   for (const [kind, label] of Object.entries(types)) {
     choices.append(button(label, () => {
       if (!canEdit || busy || blocks.length >= 8) return;
-      const block = {id: crypto.randomUUID(), kind, da: {heading: '', body: ''}, en: {heading: '', body: ''}};
+      const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
       blocks.push(block);
-      fields(block.id, 'heading');
+      fields(block.id, paired(kind) ? 'item-0' : 'heading');
       paint();
     }, 'Tilføj ' + label.toLocaleLowerCase('da-DK')));
   }
