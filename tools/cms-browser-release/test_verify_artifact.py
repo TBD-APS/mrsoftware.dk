@@ -13,11 +13,11 @@ class ImageReceiptTests(unittest.TestCase):
     image_id = "sha256:" + "f" * 64
     image = b"synthetic reviewed image"
 
-    def bundle(self, root, overrides=None, compression=zipfile.ZIP_DEFLATED):
+    def bundle(self, root, overrides=None, compression=zipfile.ZIP_DEFLATED, archive_name=ARCHIVE):
         receipt = json.dumps({
             "revision": self.revision, "platform": "linux/amd64", "imageId": self.image_id,
         }).encode()
-        files = {ARCHIVE: self.image, RECEIPT: receipt}
+        files = {archive_name: self.image, RECEIPT: receipt}
         files["SHA256SUMS"] = "".join(
             f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in files.items()
         ).encode()
@@ -70,3 +70,18 @@ class ImageReceiptTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Image checksum mismatch"):
                 verify(*self.bundle(root, {ARCHIVE: b"another image"}), self.revision, out)
             self.assertFalse(out.exists())
+
+    def test_room_image_verifies_only_under_its_own_name(self):
+        room = "the-room-cms-browser.tar.gz"
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            out = root / "out"
+            bundle = self.bundle(root, archive_name=room)
+            self.assertEqual(self.image_id, verify(*bundle, self.revision, out, "the-room-cms-browser"))
+            self.assertEqual([room], [file.name for file in out.iterdir()])
+            # The MR Software editor never accepts a Room archive, and no other name is accepted.
+            with self.assertRaisesRegex(ValueError, "Expected exactly the image, receipt and checksums"):
+                verify(*bundle, self.revision, root / "editor")
+            with self.assertRaisesRegex(ValueError, "Unknown CMS browser image"):
+                verify(*bundle, self.revision, root / "other", "platform-cms")
+            self.assertFalse((root / "editor").exists() or (root / "other").exists())
