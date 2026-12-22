@@ -188,6 +188,17 @@ accepts `translate` for The Room and the Argos queues from platformy
 (`infra/room-cms-host`, `infra/shared-storage`); release those before this
 editor image.
 
+**Publish The Room CMS browser image** (`cms-room-browser-publish.yml`) is
+the one way the Room image reaches `platform/cms-browser`. Only the owner
+starts it, on main, with the ID of the successful **Build The Room CMS
+browser image** push run for the current main commit. It waits for that
+commit's Tests, then checks the retained artifact, its checksums and its
+receipt. It pushes that exact image as `room-git-<sha>-a<artifact>` with the
+CMS browser publisher identity, pulls it back and compares the image ID, and
+prints the digest. It changes no app. `infra/room-cms-browser` in
+TBD-APS/platformy takes that digest in a reviewed plan, with the same
+cloudflared digest and tunnel secret version.
+
 ## Private full-layout homepage preview
 
 The Azure editor packages Danish and English markup from the **same homepage
