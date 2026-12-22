@@ -43,6 +43,8 @@ export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 // label because that environment is internal as a whole.
 export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.internal\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
 export const roomPublishedPath = '/api/cms/room-published';
+export const roomModulesPublishedPath = '/api/cms/room-modules-published';
+const moduleOperations = ['room-modules-read', 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
@@ -70,7 +72,7 @@ class CmsProblem extends Error {
 }
 
 const admittedCodes = new Map([
-  ['forbidden', 403], ['feature_disabled', 403], ['stale_catalogue', 409], ['catalogue_unavailable', 409],
+  ['unknown_operation', 404], ['forbidden', 403], ['feature_disabled', 403], ['stale_catalogue', 409], ['catalogue_unavailable', 409],
   ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
   ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404], ['stale_revision', 409], ['invalid_transition', 409], ['write_conflict', 409],
 ]);
@@ -152,6 +154,41 @@ function projectRoomPublished(body) {
   };
 }
 
+
+export function projectRoomModules(body) {
+  if (!exactKeys(body, ['schemaVersion', 'installationId', 'document', 'revision', 'blocks']) ||
+      body.schemaVersion !== 'room-modules-v1' || body.installationId !== roomInstallationId ||
+      body.document !== roomBrowser.document || !uuid(body.revision) || !validRoomBlocks(body.blocks)) return null;
+  const copy = value => {
+    if (value.items) return { items: value.items.map(({ heading, text }) => ({ heading, text })) };
+    if (value.label) return { heading: value.heading, label: value.label };
+    return { heading: value.heading, body: value.body };
+  };
+  return { schemaVersion: body.schemaVersion, installationId: roomInstallationId, document: roomBrowser.document,
+    revision: body.revision, blocks: body.blocks.map(({ id, kind, da, en }) => ({ id, kind, da: copy(da), en: copy(en) })) };
+}
+
+function validRoomBlocks(blocks) {
+  const clean = (text, max, lines = false) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
+    !(lines ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(text);
+  function validCopy(kind, copy) {
+    if (kind === 'cta') return exactKeys(copy, ['heading', 'label']) && clean(copy.heading, 80) && clean(copy.label, 80);
+    if (kind === 'benefits' || kind === 'steps')
+      return exactKeys(copy, ['items']) && Array.isArray(copy.items) && copy.items.length >= 1 && copy.items.length <= 6 &&
+        copy.items.every(item => exactKeys(item, ['heading', 'text']) && clean(item.heading, 80) && clean(item.text, 280));
+    return ['story', 'faq', 'callout'].includes(kind) && exactKeys(copy, ['heading', 'body']) &&
+      clean(copy.heading, 100) && clean(copy.body, 500, true);
+  }
+  return Array.isArray(blocks) && blocks.length <= 8 && blocks.every(block =>
+    exactKeys(block, ['id', 'kind', 'da', 'en']) && uuid(block.id) &&
+    validCopy(block.kind, block.da) && validCopy(block.kind, block.en) &&
+    block.da.items?.length === block.en.items?.length) && new Set(blocks.map(block => block.id)).size === blocks.length;
+}
+
+export function readRoomModulesPublished(fetcher, backendOrigin, signal) {
+  return readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, projectRoomModules);
+}
+
 async function readLimited(response, limit) {
   const reader = response.body?.getReader();
   if (!reader) return new Uint8Array();
@@ -181,13 +218,13 @@ async function readLimited(response, limit) {
 // Anonymous on purpose. The shop reads this from the visitor's browser, so the
 // answer is checked and written again. A draft, an extra field, or a credential
 // is not forwarded.
-export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal) {
+export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal, path = roomPublishedPath, validate = projectRoomPublished) {
   const unavailable = () => projectJson({ error: { code: 'platform_unavailable' } }, 503);
   const notPublished = () => projectJson({ error: { code: 'not_published' } }, 404);
   let endpoint;
-  try { endpoint = new URL(roomPublishedPath, backendOrigin); }
+  try { endpoint = new URL(path, backendOrigin); }
   catch { return unavailable(); }
-  if (endpoint.protocol !== 'https:' || endpoint.pathname !== roomPublishedPath || endpoint.search || endpoint.username || endpoint.password)
+  if (endpoint.protocol !== 'https:' || endpoint.pathname !== path || endpoint.search || endpoint.username || endpoint.password)
     return unavailable();
   let response;
   try {
@@ -211,7 +248,7 @@ export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(
   let payload;
   try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { return notPublished(); }
-  const projected = projectRoomPublished(payload);
+  const projected = validate(payload);
   return projected ? projectJson(projected, 200) : notPublished();
 }
 
@@ -279,10 +316,12 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const operation = url.pathname.slice(browser.api.length);
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
       const roomTranslation = browser === roomBrowser && operation === 'translate';
+      const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
-          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !roomTranslation)
+          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !roomTranslation &&
+          !roomModules)
         return error('unknown_operation', 404);
-      const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
+      const body = await readJson(request, { limit: roomModules ? projectionLimit : 64 * 1024, oversizeStatus: 413 });
       // Never rebind a page posted from an earlier org, installation, or release catalogue.
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
@@ -303,6 +342,27 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const homepage = document === browser.document;
       if (!homepage && ['suggest', 'publish-preview', 'publish-status'].includes(operation)) return error('unknown_operation', 404);
       const bound = { target: config.target, document };
+      if (roomModules) {
+        if (body.document !== browser.document) return error('invalid_request', 400);
+        if (operation !== 'room-modules-read' && !site.permissions.includes('edit')) return error('forbidden', 403);
+        if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
+          return error('forbidden', 403);
+        const input = {};
+        if (operation !== 'room-modules-read') {
+          if (body.expectedVersion !== null && !uuid(body.expectedVersion)) return error('invalid_request', 400);
+          input.expectedVersion = body.expectedVersion;
+        }
+        if (operation === 'room-modules-draft') {
+          if (!validRoomBlocks(body.blocks)) return error('invalid_content', 400);
+          input.blocks = body.blocks;
+        }
+        if (operation === 'room-modules-publish' || operation === 'room-modules-rollback') {
+          if (!uuid(body.revision) || body.confirmed !== true) return error('invalid_request', 400);
+          input.revision = body.revision;
+          input.confirmed = true;
+        }
+        return json(await call(operation, input));
+      }
       if (operation === 'open') {
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);

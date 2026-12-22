@@ -1,3 +1,5 @@
+@font-face { font-family: Room Newsreader; src: url('./newsreader.woff2') format('woff2'); font-style: normal; font-weight: 300 500; font-display: swap; }
+@font-face { font-family: Room Geist; src: url('./geist-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -86,9 +88,40 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   border-radius: 8px;
   cursor: default;
 }
+
+#room-modules { border-top: 1px solid #d6d3d1; margin: 32px 0; padding-top: 24px; }
+.module-toolbar, .module-workspace { display: grid; gap: 12px; margin-block: 16px; }
+.module-toolbar { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+.module-toolbar select, #room-modules input { min-height: 44px; width: 100%; padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
+.module-workspace > * { min-width: 0; }
+.module-preview-wrap { min-width: 0; background: #f5f8f6; padding: 12px; border-radius: 12px; }
+.module-preview-wrap h3 { margin-top: 0; }
+[data-module-preview] { container-type: inline-size; font-family: Room Geist, system-ui, sans-serif; display: grid; gap: 16px; width: 100%; margin-inline: auto; }
+[data-module-preview][data-width="phone"] { max-width: 390px; }
+.room-content-block { min-width: 0; color: #20352e; background: white; border: 1px solid #dce5df; border-radius: 12px; padding: clamp(16px, 4cqw, 36px); overflow-wrap: anywhere; }
+.room-content-block :is(h3, p) { margin: 0; }
+.room-content-block :is(h3, summary) { font: 500 1.35rem/1.2 Room Newsreader, Georgia, serif; }
+.room-content-block p { margin-top: 8px; white-space: pre-wrap; }
+.room-content-faq summary { cursor: pointer; }
+.room-content-callout { background: #e7f2eb; }
+.room-module-cta { display: inline-flex; min-height: 44px; margin-top: 12px; align-items: center; padding: 8px 14px; color: white; background: #285d46; border-radius: 8px; }
+#room-modules dialog { max-width: min(32rem, calc(100vw - 32px)); padding: 24px; color: inherit; border: 1px solid #a8a29e; border-radius: 12px; }
+#room-modules dialog::backdrop { background: rgba(32,53,46,.45); }
+@media (min-width: 960px) { .module-workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+
 @media (max-width: 899px) {
   .hero:not(.is-active) { display: none; }
 }
 @media (min-width: 900px) {
   .previews { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+#room-modules fieldset { min-width: 0; }
+#room-modules fieldset fieldset { margin-block: 12px; }
+#room-modules label, #room-modules input { min-width: 0; }
+.room-content-benefits, .room-content-steps { display: grid; gap: 12px; margin: 0; padding: 0; }
+.room-content-benefits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); list-style: none; }
+.room-content-steps { list-style: decimal inside; }
+.room-content-steps li::marker { font: 500 1.35rem/1.2 Room Newsreader, Georgia, serif; color: #285d46; }
+.room-content-steps h3 { display: inline; }
+.room-content-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #e7f2eb; padding-block: 16px; }
+.room-content-cta .room-module-cta { margin: 0; max-width: 100%; }
