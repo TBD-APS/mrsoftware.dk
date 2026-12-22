@@ -287,3 +287,41 @@ test('Room CMS explains why picture sections wait when nothing is approved', asy
     await expect(cms.getByRole('button', { name: 'Tilføj tryghedsrække' })).toBeEnabled();
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+test('Room CMS says when a file cannot be fetched and shows it after the next try', async ({ page }) => {
+  const [picture, clip] = ['a', 'b'].map(letter => 'ast_' + letter.repeat(64));
+  const clipBytes = await readFile(new URL('../fixtures/room-clip.mp4', import.meta.url));
+  const server = await serve();
+  let down = true;
+  try {
+    await page.clock.install();
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (op === 'room-media-preview') {
+        if (down) return route.fulfill({ status: 503, json: { error: { code: 'platform_unavailable' } } });
+        return route.request().postDataJSON().assetId === clip ? route.fulfill({ contentType: 'video/mp4', body: clipBytes })
+          : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"/>' });
+      }
+      return route.fulfill({ json: op === 'open' ? { context: { catalogueVersion }, canEdit: true, canPublish: true, record: { catalogueVersion, fields: [fixtureField] } }
+        : op === 'room-media-list' ? { assets: [{ assetId: picture, type: 'image/svg+xml' }, { assetId: clip, type: 'video/mp4' }] }
+          : { version: null, draft: null, publishedRevision: null, canRollback: false } });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    const hero = cms.locator('[data-module-preview] .room-content-hero');
+    const heading = cms.locator('[data-module-list]').getByLabel('Overskrift · Dansk', { exact: true });
+    await cms.getByRole('button', { name: 'Tilføj stort banner' }).click();
+    await cms.getByRole('button', { name: 'Video 1', exact: true }).click();
+    await expect(hero.getByText('Filen kunne ikke hentes')).toBeVisible();
+    // The message stays while the owner types, instead of turning into an empty player.
+    await heading.fill('Første');
+    await expect(hero.getByText('Første')).toBeVisible();
+    await expect(hero.getByText('Filen kunne ikke hentes')).toBeVisible();
+    await expect(hero.locator('video')).toHaveCount(0);
+    down = false;
+    await page.clock.fastForward(6000);
+    await heading.fill('Anden');
+    await expect.poll(() => hero.locator('video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
+    await expect(hero.getByText('Filen kunne ikke hentes')).toHaveCount(0);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});

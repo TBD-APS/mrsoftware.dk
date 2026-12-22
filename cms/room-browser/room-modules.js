@@ -125,7 +125,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   function load(id) {
     if (!media.has(id)) media.set(id, loadMedia({context, document: 'page-room-home', assetId: id})
-      .then(blob => ({url: URL.createObjectURL(blob)})).catch(() => ({})));
+      .then(blob => ({url: URL.createObjectURL(blob)}))
+      // A failed file is tried again later, but not on every key press.
+      .catch(() => { setTimeout(() => media.delete(id), 5000); return {}; }));
     return media.get(id);
   }
   // The element is in place at once and gets its content when the file arrives, so nothing jumps while typing.
@@ -181,6 +183,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         if (!player) players.set(block.videoAssetId, player = Object.assign(showFile(block.videoAssetId, ''), {loop: true, controls: true}));
         player.setAttribute('aria-label', block.images[0].alt[locale]);
         if (block.images[0].assetId) void load(block.images[0].assetId).then(({url}) => { player.poster = url ?? ''; });
+        void load(block.videoAssetId).then(({url}) => { if (!url) players.delete(block.videoAssetId); });
         frame.append(player);
       } else frame.append(showPicture(block.images[0], locale));
       text.className = 'room-hero-copy';
