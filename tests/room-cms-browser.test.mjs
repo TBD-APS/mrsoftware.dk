@@ -94,6 +94,18 @@ test('the Room editor retries only a transient draft read, once', async () => {
   }
 });
 
+test('a translate request that never settles ends with translation_timeout', async () => {
+  const { roomCmsRequest } = await import('../cms/room-browser/room-editor.js');
+  const hanging = (path, request) => new Promise((resolve, reject) => {
+    request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+  await assert.rejects(roomCmsRequest('translate', {}, hanging, { timeout: 20, timeoutCode: 'translation_timeout' }),
+    /^Error: translation_timeout$/);
+  const answered = await roomCmsRequest('translate', {}, async () => Response.json({ ok: true }),
+    { timeout: 20, timeoutCode: 'translation_timeout' });
+  assert.deepEqual(answered, { ok: true });
+});
+
 test('translation asks for the filled-in Danish text and is used only while that text is unchanged', () => {
   const texts = [{ id: 'cms_2b3zvb6f', maxLength: 120 }, { id: 'cms_a6d8pmjn', maxLength: 240 }];
   const values = { cms_2b3zvb6f: { da: 'Smoothies på lidt plads', en: 'Old' }, cms_a6d8pmjn: { da: '  ', en: 'Kept' } };
@@ -107,6 +119,8 @@ test('translation asks for the filled-in Danish text and is used only while that
   assert.equal(applyRoomTranslation(request, changed, answer), null);
   assert.equal(applyRoomTranslation(request, values, { ...answer, to: 'de' }), null);
   assert.equal(applyRoomTranslation(request, values, { ...answer, translations: ['One', 'Two'] }), null);
+  // A blank answer would clear English text the owner already has.
+  assert.equal(applyRoomTranslation(request, values, { ...answer, translations: request.ids.map(() => '  ') }), null);
   assert.deepEqual(roomTranslationRequest(texts, { cms_2b3zvb6f: { da: '' }, cms_a6d8pmjn: { da: '' } }).ids, []);
 });
 
@@ -186,7 +200,8 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.match(script, /call\('draft'/);
   assert.match(script, /call\('publish-room'/);
   assert.match(script, /call\('rollback-room'/);
-  assert.match(script, /call\('translate'/);
+  assert.match(script, /roomCmsRequest\('translate'/);
+  assert.match(script, /timeoutCode: 'translation_timeout'/);
   assert.match(script, /roomPreviewCopy/);
   assert.match(script, /Gemt\. Den udgivne tekst er uændret\./);
   assert.match(script, /Udgivet\. Butikken kan hente teksten\./);

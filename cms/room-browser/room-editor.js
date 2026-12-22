@@ -81,7 +81,7 @@ export function roomTranslationRequest(texts, values) {
 export function applyRoomTranslation(request, values, answer) {
   const translations = answer?.translations;
   if (answer?.from !== 'da' || answer?.to !== 'en' || !Array.isArray(translations) ||
-      translations.length !== request.ids.length || translations.some(text => typeof text !== 'string')) return null;
+      translations.length !== request.ids.length || translations.some(text => typeof text !== 'string' || !text.trim())) return null;
   if (request.ids.some((id, index) => values?.[id]?.da !== request.body.texts[index])) return null;
   const next = Object.fromEntries(Object.entries(values).map(([id, row]) => [id, { ...row }]));
   request.ids.forEach((id, index) => { next[id].en = translations[index]; });
@@ -125,22 +125,32 @@ export function rememberRoomRelease(record, action, receipt) {
 
 const transientReadStatus = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
-export async function roomCmsRequest(operation, body, fetcher = fetch) {
+// A translate request that never settles must not leave the editor locked. Cloudflare ends an answer
+// after 100 s, so the editor gives up a little later.
+export const translationWaitMs = 105_000;
+
+export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
   async function send() {
+    const limit = timeout ? new AbortController() : null;
+    const timer = limit && setTimeout(() => limit.abort(), timeout);
     let response;
-    try {
-      response = await fetcher('/api/cms/room/' + operation, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
-        body: JSON.stringify(body),
-      });
-    } catch (issue) {
-      if (operation === 'open' && issue instanceof TypeError)
-        throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
-      throw issue;
-    }
     let result = null;
-    try { result = await response.json(); } catch { result = null; }
+    try {
+      try {
+        response = await fetcher('/api/cms/room/' + operation, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
+          body: JSON.stringify(body), signal: limit?.signal,
+        });
+      } catch (issue) {
+        if (limit?.signal.aborted) throw new Error(timeoutCode);
+        if (operation === 'open' && issue instanceof TypeError)
+          throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
+        throw issue;
+      }
+      try { result = await response.json(); } catch { result = null; }
+      if (limit?.signal.aborted) throw new Error(timeoutCode);
+    } finally { clearTimeout(timer); }
     if (!response.ok) {
       const code = result?.error?.code || 'platform_unavailable';
       throw Object.assign(new Error(code), {
@@ -350,7 +360,8 @@ function boot() {
     report('Oversætter til engelsk… Første gang kan det tage op til et minut.');
     failure.hidden = true;
     try {
-      const answer = await call('translate', { context, document: 'page-room-home', ...request.body });
+      const answer = await roomCmsRequest('translate', { context, document: 'page-room-home', ...request.body }, fetch,
+        { timeout: translationWaitMs, timeoutCode: 'translation_timeout' });
       const next = applyRoomTranslation(request, currentValues(), answer);
       if (!next) throw new Error('translation_unavailable');
       for (const id of request.ids) {

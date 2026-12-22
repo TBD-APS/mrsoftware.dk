@@ -78,7 +78,10 @@ const admittedCodes = new Map([
 ]);
 // Argos answers through the CMS. The CMS waits 90 seconds, which covers Argos starting from zero
 // replicas, and Cloudflare waits 100 seconds for this origin, so the proxy waits in between.
-const translationTimeoutMs = 95_000;
+// One deadline for the whole translate request, counted from when it reaches this Worker. The CMS waits
+// up to 90 s for Argos, and Cloudflare ends any answer after 100 s, so sign-in, the site lookup and
+// translate together stay under 95 s.
+const translationDeadlineMs = 95_000;
 const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], ['translation_unavailable', 503],
   ['translation_timeout', 504], ['payload_too_large', 413], ['result_too_large', 413]]);
 const roomLanguagePairs = [['da', 'en'], ['en', 'da']];
@@ -282,6 +285,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
     settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth,
   });
   return async (request, env, context) => {
+    const started = Date.now();
     const url = new URL(request.url);
     const page = [browser.page, browser.page.slice(0, -1), browser.page + 'index.html'].includes(url.pathname);
     const api = url.pathname.startsWith(browser.api);
@@ -432,8 +436,16 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!site.permissions.includes('edit')) return error('forbidden', 403);
         const input = roomTranslationInput(body);
         if (!input) return error('invalid_request', 400);
-        const result = await sendOperation(fetcher, backendOrigin, 'translate', input, token, request.signal,
-          { timeout: translationTimeoutMs, admitted: translationCodes });
+        const remaining = started + translationDeadlineMs - Date.now();
+        if (remaining < 1000) return error('translation_timeout', 504);
+        let result;
+        try {
+          result = await sendOperation(fetcher, backendOrigin, 'translate', input, token, request.signal,
+            { timeout: remaining, admitted: translationCodes });
+        } catch (failure) {
+          if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
+          throw failure;
+        }
         const translations = result?.translations;
         if (result?.from !== input.from || result?.to !== input.to || !Array.isArray(translations) ||
             translations.length !== input.texts.length ||
