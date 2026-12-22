@@ -171,6 +171,21 @@ origin only. The homepage relay, publisher and suggestion switches stay
 refused. This change does not set the publication switches or the shop URL,
 and it does not deploy the editor image.
 
+The Room editor can also translate. **Oversæt til engelsk** sends the
+filled-in Danish headline and lead to `POST /api/cms/room/translate`. The
+origin forwards only `from`, `to` and the texts to the CMS operation
+`translate`, and the CMS asks Argos (`services/argos-translation` in
+TBD-APS/platformy). Only the owner, with edit permission, may translate, only
+from Danish to English or back, and at most the two fields. The origin waits
+up to 95 seconds: the CMS waits 90 for Argos, which may start from zero
+replicas, and Cloudflare waits 100 for this origin. Translating writes
+nothing. The English fields fill in, the Danish fields stay locked until the
+answer arrives, an answer for Danish text that has changed is dropped, and
+the owner saves and publishes as before. The button needs the CMS image that
+accepts `translate` for The Room and the Argos queues from platformy
+(`infra/room-cms-host`, `infra/shared-storage`); release those before this
+editor image.
+
 ## Private full-layout homepage preview
 
 The Azure editor packages Danish and English markup from the **same homepage
