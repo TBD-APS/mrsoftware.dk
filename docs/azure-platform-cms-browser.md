@@ -217,3 +217,46 @@ sections in both languages; the header/footer labels, fixed brand/product
 names, and other pages are not yet editable in this layout. Expanding that
 scope needs additional versioned catalogue fields and an independently
 reviewed activation; do not silently change the live catalogue.
+
+## The Room's content modules
+
+The Room's editor (see the Room private text browser transport above) builds, below the text fields, the content modules of the front
+page and the product page. The shop shows them only while the CMS has
+`room_modules_enabled` on, and without it the editor hides the whole part.
+
+The owner can add these five sections, besides the six text modules:
+
+| Module | Holds |
+| --- | --- |
+| Kampagnebar | One bar for every page, with an optional end time and button. The shop counts down and removes it at that time. |
+| Stort banner | A picture, an optional MP4 clip and an optional button. The picture shows until the clip is ready. |
+| Tryghedsrække | Two to four promises, each with one of six icons. |
+| Sammenligning | Two named columns and two to eight rows. Write only what can be proved. |
+| Det følger med | Two to twelve parts, each with a picture. |
+
+A layout holds 16 modules. Each one names its page, except the bar, which is on
+every page, and the compact button, which would do nothing on the product page.
+Buttons lead to the product or the range; the shop owns the addresses.
+
+`cms/room-browser/room-contract.js` holds the rules. The editor uses them before
+it saves, and the origin uses them on every draft and every published layout, so
+change them together with `room-modules-v3` in TBD-APS/platformy and the reader
+in TBD-APS/shoppy.
+
+The origin adds two public, anonymous reads for the shop:
+
+- `GET /api/cms/room-modules-published` answers with the published layout as
+  `room-modules-v1`, `v2` or `v3`, for the shop origin only. A layout that breaks
+  a rule, or holds a module newer than its version, is not forwarded.
+- `GET /cms-media/{assetId}` answers with a PNG, WebP or MP4 file that the
+  published layout uses, at most 4 MB. It forwards one plain `Range` and returns
+  `Content-Range`, because Safari plays a clip only in ranges. No cookie, token
+  or other header from the visitor is sent on.
+
+Pictures and clips come from the approved bundle in the CMS (`Cms__RoomMediaRoot`).
+Without one, the banner and the contents module cannot be added, and the editor
+says so. The CMS shows the editor a file only when the saved draft uses it, so a
+newly chosen picture appears after the draft is saved. It arrives as bytes over
+the signed-in API and never gets an address of its own.
+
+Release this image before `room_modules_enabled` is switched on.
