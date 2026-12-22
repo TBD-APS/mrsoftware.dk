@@ -3,6 +3,7 @@ import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-ses
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
 import { isRoomAsset, roomModulesVersion, validRoomBlocks } from './room-browser/room-contract.js';
+import { homepageFields } from './azure-homepage-fields.mjs';
 
 export const pilotPage = '/backoffice/cms/platform/';
 const privateOrigin = 'https://backoffice.mrsoftware.dk';
@@ -33,8 +34,11 @@ export function platformCmsSettings(env) {
   return { clientId, target: { organizationId, applicationId: 'website', installationId }, catalogueVersion };
 }
 
+// The website translates Danish to English only. One call carries at most one text per homepage field.
+const websiteTranslation = Object.freeze({ pairs: [['da', 'en']], limit: Math.min(homepageFields.length, 128) });
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
-  cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings };
+  cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
+  translation: websiteTranslation };
 export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
 export const roomCmsClient = 'cc51da09-446d-462a-9c52-5f4d23bd2752';
 export const roomInstallationId = '0cf85498-bd8b-5a2e-8d7a-41f971d13909';
@@ -59,6 +63,8 @@ const roomBrowser = {
   name: 'The Room CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
   document: 'page-room-home', domain: 'theroom.mrsoftware.dk',
+  // The Room translates its two text fields between its two languages, and nothing else.
+  translation: Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: roomTextFields.length }),
   settings(env) {
     const config = platformCmsSettings(env);
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
@@ -88,13 +94,13 @@ const admittedCodes = new Map([
 const translationDeadlineMs = 95_000;
 const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], ['translation_unavailable', 503],
   ['translation_timeout', 504], ['payload_too_large', 413], ['result_too_large', 413]]);
-const roomLanguagePairs = [['da', 'en'], ['en', 'da']];
 
-// The Room translates its two text fields between its two languages, and nothing else.
-export function roomTranslationInput(body) {
+// Each editor names the language pairs it may ask for and how many texts one call carries.
+// Only from, to and the texts reach the CMS, never a document or a draft.
+export function translationInput(body, { pairs, limit }) {
   const texts = body?.texts;
-  if (!roomLanguagePairs.some(([from, to]) => body?.from === from && body?.to === to) || !Array.isArray(texts) ||
-      texts.length < 1 || texts.length > roomTextFields.length ||
+  if (!pairs.some(([from, to]) => body?.from === from && body?.to === to) || !Array.isArray(texts) ||
+      texts.length < 1 || texts.length > limit ||
       texts.some(text => typeof text !== 'string' || !text.trim() || text.length > 1200)) return null;
   return { from: body.from, to: body.to, texts };
 }
@@ -354,10 +360,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
 
       const operation = url.pathname.slice(browser.api.length);
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
-      const roomTranslation = browser === roomBrowser && operation === 'translate';
+      const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
-          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !roomTranslation &&
+          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !translation &&
           !roomModules)
         return error('unknown_operation', 404);
       const body = await readJson(request, { limit: roomModules ? projectionLimit : 64 * 1024, oversizeStatus: 413 });
@@ -481,7 +487,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       if (operation === 'translate') {
         // Translating writes nothing. The editor saves the answer as an ordinary draft.
         if (!site.permissions.includes('edit')) return error('forbidden', 403);
-        const input = roomTranslationInput(body);
+        const input = translationInput(body, browser.translation);
         if (!input) return error('invalid_request', 400);
         const remaining = started + translationDeadlineMs - Date.now();
         if (remaining < 1000) return error('translation_timeout', 504);

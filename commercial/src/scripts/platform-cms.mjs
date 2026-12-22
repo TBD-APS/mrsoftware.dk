@@ -1,11 +1,13 @@
 import { inlineField } from './inline-field.mjs';
 import { homepageFields, homepageModuleTitles } from '../../../cms/azure-homepage-fields.mjs';
+import { applyWebsiteTranslation, translationWaitMs, websiteTranslationRequest } from './platform-cms-translation.mjs';
 
 const byId = id => document.getElementById(id);
 const form = byId('cms-draft'), fields = byId('cms-fields'), button = byId('cms-save');
 const status = byId('cms-status'), failure = byId('cms-error'), contextLabel = byId('cms-site');
 const preview = byId('cms-preview'), previewValues = byId('cms-preview-value');
 const pagePicker = byId('cms-page');
+const translateButton = byId('cms-translate');
 const languages = { da: 'Dansk', en: 'English' };
 const pages = [
   ['home-page', 'Forside'],
@@ -236,25 +238,32 @@ suggestionButton.addEventListener('click', async () => {
 
 const transientOpenStatuses = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
-async function request(operation, input) {
+// A timeout covers the answer and its body, so a request that never settles still ends with timeoutCode.
+async function request(operation, input, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
+  const limit = timeout ? new AbortController() : null;
+  const timer = limit && setTimeout(() => limit.abort(), timeout);
   let response;
-  try {
-    response = await fetch('/api/cms/platform/' + operation, {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
-      body: JSON.stringify(input),
-    });
-  } catch (issue) {
-    if (operation === 'open' && issue instanceof TypeError) {
-      throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
-    }
-    throw issue;
-  }
   let result;
-  try { result = await response.json(); }
-  catch (issue) {
-    if (operation !== 'open' || !transientOpenStatuses.has(response.status)) throw issue;
-  }
+  try {
+    try {
+      response = await fetch('/api/cms/platform/' + operation, {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' },
+        body: JSON.stringify(input), signal: limit?.signal,
+      });
+    } catch (issue) {
+      if (limit?.signal.aborted) throw new Error(timeoutCode);
+      if (operation === 'open' && issue instanceof TypeError) {
+        throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
+      }
+      throw issue;
+    }
+    try { result = await response.json(); }
+    catch (issue) {
+      if (limit?.signal.aborted) throw new Error(timeoutCode);
+      if (operation !== 'open' || !transientOpenStatuses.has(response.status)) throw issue;
+    }
+  } finally { clearTimeout(timer); }
   if (!response.ok) {
     const code = result?.error?.code || 'platform_unavailable';
     throw Object.assign(new Error(code), {
@@ -275,6 +284,7 @@ function notify(error, fallback = 'Kunne ikke hente eller gemme kladden. Prøv i
   const code = error.message;
   if (['stale_installation', 'stale_version', 'stale_catalogue', 'stale_revision', 'sign_in_required', 'forbidden'].includes(code)) {
     button.disabled = true;
+    translateButton.disabled = true;
     active = null;
     closeVisualField();
     setLayoutOpen(false);
@@ -323,6 +333,7 @@ function showForm(info, { keepLayout = false } = {}) {
   buildModularVisual(modular);
   suggestionPanel.hidden = !modular || !info.canSuggest;
   publishPanel.hidden = !modular || !info.canPublish;
+  translateButton.hidden = !info.canEdit || !specs.length;
   if (!info.canEdit || !specs.length) {
     status.textContent = info.canEdit ? 'Der er endnu ingen tekstfelter for denne side i denne version.' : 'Du har kun læseadgang til denne installation.';
     form.hidden = true;
@@ -415,7 +426,68 @@ async function saveAndPreview(content) {
 function busy(value) {
   button.disabled = value;
   publishButton.disabled = value;
+  translateButton.disabled = value;
 }
+
+const translationMessages = {
+  unknown_operation: 'Oversættelse er ikke slået til endnu.',
+  translation_timeout: 'Oversættelsen tog for lang tid. Prøv igen.',
+  translation_unavailable: 'Oversættelsen svarer ikke lige nu. Prøv igen om lidt.',
+};
+
+translateButton.addEventListener('click', async () => {
+  if (!active || translateButton.hidden || translateButton.disabled || button.disabled || suggestionButton.disabled) return;
+  failure.hidden = true;
+  const rows = () => activeInputs.map(({ locale, id, input }) => ({ locale, id, value: input.value }));
+  const asked = websiteTranslationRequest(rows());
+  if (!asked.ids.length) {
+    notify(new Error('empty_danish'), 'Skriv den danske tekst først.');
+    return;
+  }
+  const context = active;
+  const name = documentKey;
+  const inputs = activeInputs;
+  busy(true);
+  suggestionButton.disabled = true;
+  pagePicker.disabled = true;
+  form.setAttribute('aria-busy', 'true');
+  // The text and the page stay as they were asked for until the answer is in.
+  for (const { input } of inputs) input.disabled = true;
+  status.textContent = 'Oversætter til engelsk… Første gang kan det tage op til et minut.';
+  status.scrollIntoView({ block: 'nearest' });
+  try {
+    const answer = await request('translate', { context, document: name, ...asked.body },
+      { timeout: translationWaitMs, timeoutCode: 'translation_timeout' });
+    // Another page or a reloaded editor has its own fields; this answer is not for them.
+    if (active !== context || name !== documentKey || activeInputs !== inputs) return;
+    const english = applyWebsiteTranslation(asked, rows(), answer);
+    if (!english) throw new Error('translation_unavailable');
+    const tooLong = [];
+    for (const row of inputs) {
+      if (row.locale !== 'en' || !english.has(row.id)) continue;
+      row.input.value = english.get(row.id);
+      // The changed field shows Annullér and Gem, so the owner saves the draft as usual.
+      row.input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (row.input.maxLength > 0 && row.input.value.length > row.input.maxLength) tooLong.push(row.label);
+    }
+    closeVisualField();
+    visualLang.value = 'en';
+    renderVisual();
+    status.textContent = tooLong.length
+      ? 'Oversat, men den engelske tekst i “' + tooLong[0] + '” er længere end feltet tillader. Gør den kortere, før du gemmer.'
+      : 'Oversat. Læs den engelske tekst igennem, og gem kladden.';
+    status.scrollIntoView({ block: 'nearest' });
+  } catch (issue) {
+    if (active === context && name === documentKey)
+      notify(issue, translationMessages[issue.message] ?? translationMessages.translation_unavailable);
+  } finally {
+    for (const { input } of inputs) input.disabled = false;
+    form.removeAttribute('aria-busy');
+    suggestionButton.disabled = false;
+    pagePicker.disabled = false;
+    if (active) busy(false);
+  }
+});
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
@@ -526,6 +598,7 @@ async function openPage(name) {
   visualToggle.textContent = 'Redigér i preview';
   status.textContent = 'Henter sidens felter…';
   button.disabled = false;
+  translateButton.disabled = false;
   pending = null;
   reviewed = undefined;
   publication = undefined;
