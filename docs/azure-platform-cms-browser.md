@@ -123,6 +123,38 @@ Media is a separate follow-up: Filey can supply versioned, explicitly approved
 images or videos for named CMS slots. Never project Filey credentials or private
 originals. Text preview and publication do not depend on Filey availability.
 
+## English translation in the editor
+
+**Oversæt til engelsk** fills the English text from the Danish. It sends the
+filled-in Danish fields of the open page to `POST /api/cms/platform/translate`.
+The origin forwards only `from`, `to` and the texts to the Platform CMS
+operation `translate`, and the CMS asks Argos (`services/argos-translation` in
+TBD-APS/platformy). Only the owner, with edit permission, may translate, only
+from Danish to English, and only for a page this editor may open. One request
+carries 1 to 21 texts (one per homepage field in
+`cms/azure-homepage-fields.mjs`, never more than 128) of at most 1,200
+characters each. The Room keeps its own rules: Danish to English or back, at
+most its two fields.
+
+The timing is the same as The Room's. The origin gives the whole request 95
+seconds, sign-in and site lookup included, and passes what is left to the CMS.
+The editor gives up after 105 seconds, so a request that never settles still
+unlocks it with "Oversættelsen tog for lang tid. Prøv igen." An answer with
+other languages, another number of texts, a blank text or a text over 2,400
+characters is refused as `translation_unavailable`.
+
+Translating writes nothing. While it runs, the text fields and the page picker
+are locked. The English fields fill in only if the Danish text is still the
+text that was sent, and a blank answer is refused. The preview switches to
+English, and every changed field shows its own Save, so the owner reads the
+English text and saves the draft as usual. A translation longer than its field
+is named in the status before saving.
+
+The button needs the Platform CMS (`ca-platform-cms-prod`, root
+`infra/cms-rebuild-host` in TBD-APS/platformy) to have the Argos queue
+settings, and the queue roles for `rg-platform-cms-prod/id-platform-cms-prod`
+in `infra/shared-storage`. Release both before this editor image.
+
 ## The Room private text browser transport
 
 The optional Room scope belongs to a separately provisioned Azure browser origin,
