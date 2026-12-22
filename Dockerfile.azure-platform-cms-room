@@ -9,6 +9,7 @@ COPY vendor/webmcp/*.tgz vendor/webmcp/
 COPY vendor/whitelabel/*.tgz vendor/whitelabel/
 RUN npm ci --no-audit --no-fund
 COPY cms/room-browser cms/room-browser
+COPY assets/fonts/newsreader.woff2 assets/fonts/geist-variable.woff2 assets/fonts/
 COPY tools/package-azure-platform-cms-room.mjs tools/package-azure-platform-cms-room.mjs
 RUN node tools/package-azure-platform-cms-room.mjs cms/room-browser /cms-browser
 
