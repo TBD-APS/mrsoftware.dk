@@ -1,0 +1,119 @@
+name: Publish The Room CMS browser image
+
+# Pushes the image that "Build The Room CMS browser image" built and smoke-tested on main,
+# unchanged, to platform/cms-browser. It changes no app: infra/room-cms-browser in
+# TBD-APS/platformy takes the printed digest in a reviewed plan.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful main push run of "Build The Room CMS browser image" for the current main commit
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: cms-browser-image-production
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'TBD-APS/mrsoftware.dk' &&
+      github.repository_id == '1367464772' && github.repository_owner_id == '286907234' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == 1 && github.actor_id == '31623093' && github.triggering_actor == 'rasm105k'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    environment: cms-browser-image-production
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      SUBSCRIPTION: ${{ vars.CMS_BROWSER_AZURE_SUBSCRIPTION_ID }}
+      TENANT: ${{ vars.CMS_BROWSER_AZURE_TENANT_ID }}
+      REGISTRY: ${{ vars.CMS_BROWSER_ACR_NAME }}
+      LOGIN_SERVER: ${{ vars.CMS_BROWSER_ACR_LOGIN_SERVER }}
+      PUBLISHER: ${{ vars.CMS_BROWSER_PUBLISHER_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Admit and verify the exact main Room image before Azure sign-in
+        id: image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: ${{ inputs.build_run }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ "$BUILD_RUN" =~ ^[1-9][0-9]{0,18}$ ]]
+          guid='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+          [[ "$PUBLISHER" =~ $guid && "$SUBSCRIPTION" =~ $guid && "$TENANT" =~ $guid ]]
+          [[ "$REGISTRY" =~ ^[a-z0-9]{5,50}$ && "$LOGIN_SERVER" =~ ^[a-z0-9]+(-[a-z0-9]+)?[.]azurecr[.]io$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cms-room-browser-azure.yml" --jq .id)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN")
+          revision=$(jq -er --arg id "$BUILD_RUN" --arg workflow "$workflow_id" '
+            select((.id|tostring) == $id and (.workflow_id|tostring) == $workflow and
+              .path == ".github/workflows/cms-room-browser-azure.yml" and .head_branch == "main" and
+              .event == "push" and .repository.id == 1367464772 and .head_repository.id == 1367464772 and
+              .status == "completed" and .conclusion == "success")
+            | .head_sha | select(test("^[0-9a-f]{40}$"))
+          ' <<<"$run")
+          [[ "$revision" == "$GITHUB_SHA" ]]
+          bash tools/cms-browser-release/await_main_ux.sh "$revision"
+          metadata="$RUNNER_TEMP/room-browser-artifact.env"
+          GITHUB_OUTPUT="$metadata" bash tools/cms-browser-release/admit_artifact.sh "$revision" the-room-cms-browser
+          artifact_id=$(grep -E '^artifact_id=[0-9]{1,19}$' "$metadata" | cut -d= -f2)
+          archive_digest=$(grep -E '^digest=sha256:[0-9a-f]{64}$' "$metadata" | cut -d= -f2)
+          archive="$RUNNER_TEMP/room-browser.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$archive"
+          image_id=$(python3 -B tools/cms-browser-release/verify_artifact.py \
+            "$archive" "$archive_digest" "$revision" "$RUNNER_TEMP/room-browser-verified" the-room-cms-browser)
+          docker load --input "$RUNNER_TEMP/room-browser-verified/the-room-cms-browser.tar.gz"
+          docker image inspect the-room-cms-browser:ci | jq -e --arg sha "$revision" --arg id "$image_id" '
+            length == 1 and (.[0] | .Id == $id and .Os == "linux" and .Architecture == "amd64" and
+              .Config.Labels["org.opencontainers.image.revision"] == $sha and
+              .Config.Labels["org.opencontainers.image.title"] == "the-room-cms-browser")
+          ' >/dev/null
+          printf 'image_id=%s\nartifact_id=%s\n' "$image_id" "$artifact_id" >> "$GITHUB_OUTPUT"
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ env.PUBLISHER }}
+          tenant-id: ${{ env.TENANT }}
+          subscription-id: ${{ env.SUBSCRIPTION }}
+      - name: Publish only the Room image to platform/cms-browser and verify the registry digest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_ID: ${{ steps.image.outputs.image_id }}
+          ARTIFACT_ID: ${{ steps.image.outputs.artifact_id }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ && "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+          [[ "$(az account show --query tenantId -o tsv)" == "$TENANT" ]]
+          az acr show --subscription "$SUBSCRIPTION" --resource-group rg-mrsoftware-prod --name "$REGISTRY" -o json |
+            jq -e --arg login "$LOGIN_SERVER" '
+                .loginServer == $login and .roleAssignmentMode == "AbacRepositoryPermissions" and
+                .adminUserEnabled == false and .anonymousPullEnabled == false
+            ' >/dev/null
+          DOCKER_CONFIG=$(mktemp -d "$RUNNER_TEMP/room-browser-docker.XXXXXX")
+          export DOCKER_CONFIG
+          trap 'docker logout "$LOGIN_SERVER" >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          az acr login --subscription "$SUBSCRIPTION" --name "$REGISTRY" --only-show-errors
+          repo="$LOGIN_SERVER/platform/cms-browser"
+          target="$repo:room-git-$GITHUB_SHA-a$ARTIFACT_ID"
+          docker tag "$IMAGE_ID" "$target"
+          docker push "$target" | tee "$RUNNER_TEMP/room-browser-push.log"
+          digest=$(sed -nE 's/^.*digest: (sha256:[0-9a-f]{64}) size: [0-9]+$/\1/p' "$RUNNER_TEMP/room-browser-push.log" | tail -1)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker pull --platform linux/amd64 "$repo@$digest"
+          [[ "$(docker image inspect "$repo@$digest" --format '{{.Id}}')" == "$IMAGE_ID" ]]
+          printf 'Verified Room browser image: `%s@%s`. No app or DNS was changed.\n' "$repo" "$digest" >> "$GITHUB_STEP_SUMMARY"

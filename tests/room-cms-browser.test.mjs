@@ -276,6 +276,13 @@ test('the Room image build stays separate from the MR Software editor image', as
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(workflow, /platform-cms-browser-\$\{\{ github\.sha \}\}/);
+  // The owner publishes the checked Room artifact by hand; nothing publishes it on a push.
+  const publish = await readFile(new URL('../.github/workflows/cms-room-browser-publish.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(publish, /workflow_run|pull_request|push:/);
+  assert.match(publish, /cms-room-browser-azure\.yml/);
+  assert.match(publish, /admit_artifact\.sh "\$revision" the-room-cms-browser/);
+  assert.match(publish, /room-git-\$GITHUB_SHA-a\$ARTIFACT_ID/);
+  assert.doesNotMatch(publish, /proxy|containerapp|terraform/);
 });
 
 test('the Room projection requires bounded bilingual lists and shop-owned CTA destinations', () => {

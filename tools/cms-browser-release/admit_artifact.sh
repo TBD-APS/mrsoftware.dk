@@ -3,6 +3,12 @@
 set -Eeuo pipefail
 
 source_revision="${1:?Pass the reviewed CI revision.}"
+# The MR Software editor by default; The Room's publish workflow names its own image.
+image_name="${2:-platform-cms-browser}"
+[[ "$image_name" == platform-cms-browser || "$image_name" == the-room-cms-browser ]] || {
+  echo 'Unknown CMS browser image.' >&2
+  exit 1
+}
 : "${BUILD_RUN:?Pass the reviewed CI run ID.}"
 : "${GITHUB_REPOSITORY:?Missing repository.}"
 : "${GITHUB_OUTPUT:?Missing workflow output file.}"
@@ -15,8 +21,8 @@ if ! list=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$BU
   echo 'Unable to list all artifacts for the reviewed CMS browser build.' >&2
   exit 1
 fi
-if ! artifact=$(jq -cer --arg sha "$source_revision" '
-  [.[] | .artifacts[] | select(.name == ("platform-cms-browser-" + $sha))] | select(length == 1) | .[0]
+if ! artifact=$(jq -cer --arg sha "$source_revision" --arg image "$image_name" '
+  [.[] | .artifacts[] | select(.name == ($image + "-" + $sha))] | select(length == 1) | .[0]
 ' <<<"$list"); then
   echo 'Expected exactly one artifact for the reviewed CMS browser build.' >&2
   exit 1

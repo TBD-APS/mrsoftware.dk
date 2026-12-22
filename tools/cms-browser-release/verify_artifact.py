@@ -11,6 +11,8 @@ import sys
 import zipfile
 import zlib
 
+# The MR Software editor and The Room's editor are both retained by their own main build.
+IMAGES = ("platform-cms-browser", "the-room-cms-browser")
 ARCHIVE = "platform-cms-browser.tar.gz"
 RECEIPT = "receipt.json"
 LIMITS = {ARCHIVE: 250 * 1024**2, RECEIPT: 4096, "SHA256SUMS": 4096}
@@ -47,7 +49,11 @@ def read_small_entry(archive, name):
     return payload
 
 
-def verify(bundle, digest, revision, dest):
+def verify(bundle, digest, revision, dest, image_name=IMAGES[0]):
+    if image_name not in IMAGES:
+        raise ValueError("Unknown CMS browser image")
+    image_archive = f"{image_name}.tar.gz"
+    limits = {image_archive: LIMITS[ARCHIVE], RECEIPT: LIMITS[RECEIPT], "SHA256SUMS": LIMITS["SHA256SUMS"]}
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
         raise ValueError("Invalid source revision")
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
@@ -62,23 +68,23 @@ def verify(bundle, digest, revision, dest):
 
     with io.BytesIO(snapshot) as verified, zipfile.ZipFile(verified) as archive:
         entries = archive.infolist()
-        if sorted(info.filename for info in entries) != sorted(LIMITS):
+        if sorted(info.filename for info in entries) != sorted(limits):
             raise ValueError("Expected exactly the image, receipt and checksums")
         for info in entries:
             if (
                 info.is_dir()
                 or stat.S_ISLNK(info.external_attr >> 16)
                 or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
-                or not 0 < info.file_size <= LIMITS[info.filename]
+                or not 0 < info.file_size <= limits[info.filename]
             ):
                 raise ValueError("Unexpected archive entry size or type")
         expected = {}
         for line in read_small_entry(archive, "SHA256SUMS").decode("ascii").splitlines():
-            match = re.fullmatch(r"([a-f0-9]{64})  (platform-cms-browser[.]tar[.]gz|receipt[.]json)", line)
-            if not match or match[2] in expected:
+            match = re.fullmatch(r"([a-f0-9]{64})  (\S+)", line)
+            if not match or match[2] not in (image_archive, RECEIPT) or match[2] in expected:
                 raise ValueError("Invalid image checksum list")
             expected[match[2]] = match[1]
-        if set(expected) != {ARCHIVE, RECEIPT}:
+        if set(expected) != {image_archive, RECEIPT}:
             raise ValueError("Missing image checksums")
         receipt_bytes = read_small_entry(archive, RECEIPT)
         if hashlib.sha256(receipt_bytes).hexdigest() != expected[RECEIPT]:
@@ -95,12 +101,12 @@ def verify(bundle, digest, revision, dest):
             raise ValueError("Image receipt does not match the reviewed Linux AMD64 build")
 
         dest.mkdir(mode=0o700, exist_ok=False)
-        image = dest / ARCHIVE
-        staged = dest / (ARCHIVE + ".part")
+        image = dest / image_archive
+        staged = dest / (image_archive + ".part")
         try:
-            with archive.open(ARCHIVE) as source, staged.open("xb") as target:
-                copy_exact(source, target, archive.getinfo(ARCHIVE).file_size)
-            if sha256_file(staged) != expected[ARCHIVE]:
+            with archive.open(image_archive) as source, staged.open("xb") as target:
+                copy_exact(source, target, archive.getinfo(image_archive).file_size)
+            if sha256_file(staged) != expected[image_archive]:
                 raise ValueError("Image checksum mismatch")
             staged.replace(image)
         except BaseException:
@@ -116,9 +122,9 @@ def verify(bundle, digest, revision, dest):
 
 def main(argv):
     try:
-        if len(argv) != 5:
-            raise ValueError("Pass ZIP, artifact digest, source revision and output directory")
-        print(verify(Path(argv[1]), argv[2], argv[3], Path(argv[4])))
+        if len(argv) not in (5, 6):
+            raise ValueError("Pass ZIP, artifact digest, source revision, output directory and optional image name")
+        print(verify(Path(argv[1]), argv[2], argv[3], Path(argv[4]), *argv[5:]))
     except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error) as exc:
         sys.exit(f"CMS image denied: {exc}")
 
