@@ -412,6 +412,17 @@ test('Room origin returns only the checked published headline and lead to the sh
   assert.equal((await send('/api/cms/room-published', { method: 'POST' })).status, 404);
   assert.equal(calls.length, before);
   next = () => Response.json(published);
+  const asset = '/cms-media/ast_' + 'a'.repeat(64);
+  next = () => new Response('part', { status: 206, headers: { 'content-type': 'video/mp4', 'content-range': 'bytes 0-3/9' } });
+  const clip = await send(asset, { headers: { Range: 'bytes=0-3', Cookie: '__Host-room-cms=cms-fixture-token' } });
+  assert.deepEqual([clip.status, clip.data, clip.headers['content-type'], clip.headers['content-range'], clip.headers['content-length']],
+    [206, 'part', 'video/mp4', 'bytes 0-3/9', '4']);
+  assert.deepEqual([calls.at(-1).href, calls.at(-1).cookie, calls.at(-1).authorization], [roomBackend + asset, null, null]);
+  const sent = calls.length;
+  assert.equal((await send(asset + '?draft=1')).status, 404);
+  assert.equal((await send(asset, { method: 'POST' })).status, 404);
+  assert.equal(calls.length, sent);
+  next = () => Response.json(published);
   const head = await send('/api/cms/room-published', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.data, '');

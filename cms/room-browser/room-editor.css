@@ -92,7 +92,7 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 #room-modules { border-top: 1px solid #d6d3d1; margin: 32px 0; padding-top: 24px; }
 .module-toolbar, .module-workspace { display: grid; gap: 12px; margin-block: 16px; }
 .module-toolbar { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-.module-toolbar select, #room-modules input { min-height: 44px; width: 100%; padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
+#room-modules select, #room-modules input { min-height: 44px; width: 100%; padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
 .module-workspace > * { min-width: 0; }
 .module-preview-wrap { min-width: 0; background: #f5f8f6; padding: 12px; border-radius: 12px; }
 .module-preview-wrap h3 { margin-top: 0; }
@@ -125,3 +125,41 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .room-content-steps h3 { display: inline; }
 .room-content-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #e7f2eb; padding-block: 16px; }
 .room-content-cta .room-module-cta { margin: 0; max-width: 100%; }
+
+/* The five shop sections. They follow Shoppy's room-content-modules.css with the preview's own width. */
+.room-module-page { margin: 0; font-weight: 650; }
+.room-module-missing { margin: 0; padding: 16px; display: grid; place-items: center; min-height: 9rem; text-align: center; color: #44403c; background: #e7f2eb; border: 1px dashed #66756d; border-radius: 12px; }
+.room-content-announcement { color: white; background: #285d46; }
+.room-content-announcement p { margin: 0; padding: 8px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; font-size: .875rem; text-align: center; overflow-wrap: anywhere; }
+.room-content-announcement :is(strong, span, u) { min-width: 0; }
+.room-content-hero { display: grid; color: #20352e; background: #e7f2eb; }
+.room-content-hero > * { grid-area: 1 / 1; min-width: 0; }
+.room-hero-media { height: clamp(300px, 42cqw, 620px); }
+.room-hero-media > * { width: 100%; height: 100%; display: block; object-fit: cover; }
+.room-hero-media > .room-module-missing { display: grid; border-radius: 0; }
+.room-hero-copy { align-self: end; justify-self: start; max-width: min(32rem, calc(100% - 32px)); margin: 16px; padding: 20px; background: white; border-radius: 12px; overflow-wrap: anywhere; }
+.room-hero-copy h3 { font: 400 clamp(1.75rem, 3.4cqw, 2.625rem)/1.15 Room Newsreader, Georgia, serif; }
+:is(.room-content-trust, .room-content-comparison, .room-content-included, .room-content-imageText, .room-content-gallery) { min-width: 0; padding-block: 16px; display: grid; gap: 16px; color: #20352e; overflow-wrap: anywhere; }
+:is(.room-content-trust, .room-content-comparison, .room-content-included, .room-content-imageText, .room-content-gallery) h3 { font: 500 1.5rem/1.2 Room Newsreader, Georgia, serif; }
+:is(.room-hero-copy, .room-content-trust, .room-content-comparison, .room-content-included, .room-content-imageText, .room-content-gallery) :is(h3, h4, p) { margin: 0; }
+:is(.room-hero-copy, .room-content-comparison, .room-content-included) p:not(.room-module-missing) { margin-top: 8px; white-space: pre-wrap; }
+:is(.room-content-trust, .room-content-included) ul { margin: 0; padding: 0; display: grid; gap: 16px; list-style: none; }
+.room-content-trust ul { padding-block: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); border-block: 1px solid #dce5df; }
+.room-content-trust li { min-width: 0; display: flex; gap: 12px; }
+.room-content-trust li > svg { flex: none; color: #285d46; }
+.room-content-trust li > div { min-width: 0; }
+.room-content-included ul, .room-content-gallery .room-module-pictures { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9rem, 22cqw)), 1fr)); }
+.room-content-included li { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.room-module-pictures { display: grid; gap: 16px; }
+:is(.room-content-included, .room-module-pictures) img { width: 100%; aspect-ratio: 1; display: block; object-fit: contain; background: #e7f2eb; border-radius: 12px; }
+.room-content-comparison table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border: 1px solid #dce5df; border-radius: 12px; overflow: hidden; background: white; }
+.room-content-comparison :is(th, td) { width: 50%; padding: 14px clamp(12px, 3cqw, 24px); text-align: left; vertical-align: top; }
+.room-content-comparison td { border-top: 1px solid #dce5df; }
+.room-content-comparison :is(th, td):first-child { background: #e7f2eb; }
+@container (max-width: 759px) {
+  .room-content-hero > * { grid-area: auto; }
+  .room-hero-media { height: auto; aspect-ratio: 4 / 3; }
+  .room-hero-copy { max-width: none; justify-self: stretch; margin: 0; padding: 20px; background: transparent; }
+}
+/* A layout can be long, so the preview follows the module being edited. */
+@media (min-width: 960px) { .module-preview-wrap { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }

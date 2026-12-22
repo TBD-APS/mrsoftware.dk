@@ -8,6 +8,7 @@ const files = new Map([
   ['/cms/', ['index.html', 'text/html']],
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-contract.js', ['room-contract.js', 'text/javascript']],
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
 ]);
 const catalogueVersion = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';

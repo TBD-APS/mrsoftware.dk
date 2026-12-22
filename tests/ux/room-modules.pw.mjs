@@ -3,9 +3,11 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { validRoomBlocks } from '../../cms/room-browser/room-contract.js';
 
 const files = new Map([
   ['/cms/assets/_astro/section-templates.js', ['section-templates.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-contract.js', ['room-contract.js', 'text/javascript']],
   ['/cms/', ['index.html', 'text/html']],
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
@@ -19,13 +21,11 @@ const catalogueVersion = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81c
 const fixtureField = { id: 'cms_2b3zvb6f', label: 'Overskrift', kind: 'plain', maxLength: 100,
   defaults: { da: { text: 'Den eksisterende hero' }, en: { text: 'Existing hero' } } };
 
-test('Room CMS inserts bilingual modules, changes order, and saves without publishing', async ({ page }) => {
-  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
-  let releaseCalls = 0;
+async function serve() {
   const server = createServer(async (req, res) => {
     const file = files.get(req.url);
     if (file) {
-      res.writeHead(200, { 'content-type': file[1], 'content-security-policy': "default-src 'self'; form-action 'none'" });
+      res.writeHead(200, { 'content-type': file[1], 'content-security-policy': "default-src 'self'; img-src 'self' blob:; media-src blob:; form-action 'none'" });
       res.end(await readFile(new URL('../../cms/room-browser/' + file[0], import.meta.url)));
     } else if (fonts.has(req.url)) {
       res.writeHead(200, {'content-type':'font/woff2'});
@@ -33,6 +33,13 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
     } else res.writeHead(404).end();
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
+  return server;
+}
+
+test('Room CMS inserts bilingual modules, changes order, and saves without publishing', async ({ page }) => {
+  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
+  let releaseCalls = 0;
+  const server = await serve();
   try {
     await page.route('**/api/cms/room/*', async route => {
       const op = new URL(route.request().url()).pathname.split('/').at(-1);
@@ -133,12 +140,146 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
     expect(releaseCalls).toBe(0);
     await cms.getByRole('button', {name:'Udgiv moduler'}).click();
     await page.getByRole('dialog').getByRole('button', {name:'Bekræft', exact:true}).click();
-    await expect(cms.getByRole('status')).toContainText('udgivet på forsiden');
+    await expect(cms.getByRole('status')).toContainText('udgivet i butikken');
     expect(releaseCalls).toBe(1);
     await cms.getByRole('button',{name:'Fortryd moduludgivelsen'}).click();
     await page.getByRole('dialog').getByRole('button',{name:'Bekræft',exact:true}).click();
     await expect(cms.getByRole('status')).toContainText('Din kladde er uændret');
     await expect(preview.getByText('Vis Mint')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room CMS builds the five shop sections with approved pictures and saves them for both pages', async ({ page }) => {
+  const ids = ['a', 'b', 'c'].map(letter => 'ast_' + letter.repeat(64));
+  const [cup, lid, clip] = ids;
+  const files = { [cup]: ['image/svg+xml', 'cup'], [lid]: ['image/svg+xml', 'lid'],
+    [clip]: ['video/mp4', await readFile(new URL('../fixtures/room-clip.mp4', import.meta.url))] };
+  const svg = color => `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="${color}"/></svg>`;
+  files[cup][1] = svg('#7fa08c'); files[lid][1] = svg('#c9a27a');
+  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
+  let refuse = '';
+  const server = await serve();
+  try {
+    await page.route('**/api/cms/room/*', async route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      const body = route.request().postDataJSON();
+      if (op === 'open') return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: true,
+        record: { catalogueVersion, fields: [fixtureField] } } });
+      if (op === 'room-modules-read') return route.fulfill({ json: state });
+      if (op === 'room-media-list') return route.fulfill({ json: { assetIds: ids } });
+      if (op === 'room-media-preview') {
+        // The CMS serves only what the saved draft uses.
+        if (body.revision !== state.draft?.revision || !JSON.stringify(state.draft.blocks).includes(body.assetId)) return route.fulfill({ status: 404, json: {} });
+        const [contentType, bytes] = files[body.assetId];
+        return route.fulfill({ contentType, body: bytes });
+      }
+      if (op === 'room-modules-draft') {
+        if (refuse) return route.fulfill({ status: 400, json: { error: { code: refuse } } });
+        expect(validRoomBlocks(body.blocks)).toBe(true);
+        state = { ...state, version: randomUUID(), draft: { revision: randomUUID(), blocks: body.blocks } };
+        return route.fulfill({ json: state });
+      }
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    const preview = cms.locator('[data-module-preview]');
+    const language = value => cms.getByLabel('Sprog').selectOption(value);
+    const module = number => cms.locator('[data-module-list] > fieldset').nth(number - 1);
+    const part = (number, name) => module(number).getByRole('group', { name, exact: true });
+    const save = async () => {
+      await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
+      await expect(cms.getByRole('status')).toContainText('Butikken er uændret');
+    };
+
+    await cms.getByRole('button', { name: 'Tilføj kampagnebar' }).click();
+    await expect(cms.getByRole('button', { name: 'Tilføj kampagnebar' })).toBeDisabled();
+    await module(1).getByLabel('Kampagnen slutter').fill('2099-12-24T23:59');
+    await module(1).getByRole('combobox', { name: 'Knap', exact: true }).selectOption('collection');
+    await cms.getByRole('button', { name: 'Tilføj stort banner' }).click();
+    await module(2).getByRole('combobox', { name: 'Billede', exact: true }).selectOption(cup);
+    await module(2).getByLabel('Video').selectOption(clip);
+    await module(2).getByRole('combobox', { name: 'Knap', exact: true }).selectOption('product');
+    await cms.getByRole('button', { name: 'Tilføj tryghedsrække' }).click();
+    await part(3, 'Løfte 2').getByLabel('Ikon').selectOption('returns');
+    await expect(part(3, 'Løfte 2').getByRole('button', { name: 'Fjern løfte 2' })).toBeDisabled();
+    await cms.getByRole('button', { name: 'Tilføj sammenligning' }).click();
+    await module(4).getByLabel('Vises på').selectOption('product');
+    await cms.getByRole('button', { name: 'Tilføj det følger med' }).click();
+    await expect(module(5).getByLabel('Vises på')).toHaveValue('product');
+    await part(5, 'Del 1').getByRole('combobox', { name: 'Billede', exact: true }).selectOption(cup);
+
+    for (const [locale, suffix] of [['da', 'Dansk'], ['en', 'English']]) {
+      await language(locale);
+      const write = (scope, label, text) => scope.getByLabel(label + ' · ' + suffix, { exact: true }).first().fill(text + ' ' + locale);
+      await write(module(1), 'Overskrift', 'Juletilbud');
+      await write(module(2), 'Overskrift', 'Frisk hver morgen');
+      await write(module(2), 'Beskriv billedet for blinde', 'Grøn kop');
+      await write(module(3), 'Overskrift', 'Handl trygt');
+      for (const n of [1, 2]) await write(part(3, 'Løfte ' + n), 'Overskrift', 'Eksempel ' + n);
+      await write(module(4), 'Overskrift', 'Se forskellen');
+      await write(module(4), 'Navn på den anden side', 'Alternativ');
+      for (const n of [1, 2]) for (const side of ['Vores', 'Den anden']) await write(part(4, 'Række ' + n), side, side + ' ' + n);
+      for (const n of [1, 2]) {
+        await write(part(5, 'Del ' + n), 'Overskrift', 'Del ' + n);
+        await write(part(5, 'Del ' + n), 'Beskriv billedet for blinde', 'Billede ' + n);
+      }
+    }
+    await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
+    await expect(cms.getByRole('status')).toContainText('Vælg billeder i modul 5');
+    await part(5, 'Del 2').getByRole('combobox', { name: 'Billede', exact: true }).selectOption(lid);
+    await expect(preview.getByText('Gem kladden for at se billedet').first()).toBeVisible();
+    refuse = 'unavailable_image';
+    await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
+    await expect(cms.getByRole('status')).toContainText('MP4');
+    refuse = '';
+    await save();
+    expect(state.draft.blocks.map(block => [block.kind, block.page ?? 'home'])).toEqual([
+      ['announcement', 'home'], ['hero', 'home'], ['trust', 'home'], ['comparison', 'product'], ['included', 'product']]);
+    expect(state.draft.blocks[1]).toMatchObject({ images: [{ assetId: cup }], videoAssetId: clip,
+      action: { target: 'product', da: 'Se produktet', en: 'See the product' } });
+    expect(state.draft.blocks[0].endsAt).toBe(await page.evaluate(() => new Date('2099-12-24T23:59').toISOString()));
+
+    // Saved media shows in the preview, in the order customers meet the sections.
+    await expect(preview.locator('video')).toBeVisible();
+    await expect(preview.getByRole('img', { name: 'Billede 2 en' })).toBeVisible();
+    await expect(preview.locator('.room-module-page')).toHaveText(['Forsiden', 'Produktsiden']);
+    await expect(preview.locator('[data-kind=announcement]')).toContainText('Ends in');
+
+    // On a computer the preview stays beside the list and shows the module being edited.
+    if (test.info().project.name === 'desktop') {
+      await part(5, 'Del 2').getByLabel('Overskrift · English', { exact: true }).focus();
+      await expect(preview.getByRole('heading', { name: 'Del 2 en' })).toBeInViewport();
+    }
+
+    await page.reload();
+    await expect(preview.getByRole('heading', { name: 'Frisk hver morgen da' })).toBeVisible();
+    await expect(cms.getByRole('button', { name: 'Gem modulkladde' })).toBeDisabled();
+    await expect(module(1).getByLabel('Kampagnen slutter')).toHaveValue('2099-12-24T23:59');
+    await expect(module(2).getByRole('combobox', { name: 'Billede', exact: true })).toHaveValue(cup);
+    for (const width of ['wide', 'phone']) {
+      await cms.getByLabel('Visning').selectOption(width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    if (process.env.ROOM_SHOTS) await page.screenshot({ path: process.env.ROOM_SHOTS + '/' + test.info().project.name + '.png', fullPage: true });
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room CMS explains why picture sections wait when nothing is approved', async ({ page }) => {
+  const server = await serve();
+  try {
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      return route.fulfill({ json: op === 'open' ? { context: { catalogueVersion }, canEdit: true, canPublish: true, record: { catalogueVersion, fields: [fixtureField] } }
+        : op === 'room-media-list' ? { assetIds: [] } : { version: null, draft: null, publishedRevision: null, canRollback: false } });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    await expect(cms.getByText('når der er godkendte billeder')).toBeVisible();
+    await expect(cms.getByRole('button', { name: 'Tilføj stort banner' })).toBeDisabled();
+    await expect(cms.getByRole('button', { name: 'Tilføj det følger med' })).toBeDisabled();
+    await expect(cms.getByRole('button', { name: 'Tilføj tryghedsrække' })).toBeEnabled();
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

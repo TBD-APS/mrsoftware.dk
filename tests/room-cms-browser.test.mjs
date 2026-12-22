@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
 import { applyRoomTranslation, rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { projectRoomModules, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
 const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
 const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -183,7 +183,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/section-templates.js']);
+  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-contract.js', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/section-templates.js']);
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
   assert.equal(createHash('sha256').update(await readFile(join(output, '_astro/section-templates.js'))).digest('hex'),
     '1dd12a56f0d882f716653be4a73c13e31c450059c51bd186b8f4ca69cfa12887');
@@ -271,7 +271,10 @@ test('the Room image build stays separate from the MR Software editor image', as
   assert.match(room, /package-azure-platform-cms-room\.mjs cms\/room-browser/);
   assert.doesNotMatch(room, /ROOM_CMS_BROWSER|MR_CMS_BROWSER_PUBLISH|MR_CMS_PUBLIC_HOME_RELAY|cms-browser-tunnel|build:commercial/);
   assert.match(website, /package-azure-platform-cms\.mjs/);
-  assert.doesNotMatch(website, /package-azure-platform-cms-room|cms\/room-browser/);
+  // Both images run the same origin, which needs the module rules. The website image takes nothing else of the Room editor.
+  const rules = 'COPY cms/room-browser/room-contract.js cms/room-browser/\n';
+  assert.ok(room.includes(rules) && website.includes(rules));
+  assert.doesNotMatch(website.replace(rules, ''), /package-azure-platform-cms-room|cms\/room-browser/);
   const workflow = await readFile(new URL('../.github/workflows/cms-room-browser-azure.yml', import.meta.url), 'utf8');
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);
@@ -302,4 +305,81 @@ test('the Room projection requires bounded bilingual lists and shop-owned CTA de
     {...steps, da:{items:[{...item,price:'1 kr'}]}},
     {...cta, da:{...action,path:'/checkout'}}, {...cta, en:{...action,label:'<a>'}},
   ]) assert.equal(projectRoomModules({...value,blocks:[bad]}),null);
+});
+
+const contract = JSON.parse(await readFile(new URL('./fixtures/room-modules-v3.json', import.meta.url), 'utf8'));
+const roomBackendOrigin = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+
+test('the relay passes the five shop sections on and refuses anything the contract does not name', () => {
+  assert.deepEqual(projectRoomModules(contract), contract);
+  const [announcement, hero, trust, comparison, included] = contract.blocks;
+  const withBlock = (...blocks) => projectRoomModules({ ...contract, blocks });
+  for (const bad of [
+    { ...announcement, page: 'home' }, { ...announcement, endsAt: '2099-12-24T22:59:59+01:00' },
+    { ...announcement, action: { ...announcement.action, target: 'https://evil.example' } },
+    { ...hero, images: [] }, { ...hero, videoAssetId: 'https://evil.example/clip.mp4' }, { ...hero, page: 'checkout' },
+    { ...trust, items: trust.items.slice(1) }, { ...trust, items: [{ ...trust.items[0], icon: 'star' }, trust.items[1]] },
+    { ...comparison, rows: comparison.rows.slice(1) }, { ...comparison, price: '1 kr.' },
+    { ...included, items: [{ ...included.items[0], image: undefined }, included.items[1]] },
+    { ...included, da: { ...included.da, heading: '' } }, { ...included, kind: 'constructor' },
+  ]) assert.equal(withBlock(bad), null, JSON.stringify(bad).slice(0, 80));
+  assert.equal(withBlock(announcement, { ...announcement, id: hero.id }), null);
+  // A reader that only knows an older version must never be sent a newer section under the old name.
+  for (const schemaVersion of ['room-modules-v1', 'room-modules-v2', 'room-modules-v4'])
+    assert.equal(projectRoomModules({ ...contract, schemaVersion }), null);
+  const story = { id: hero.id, kind: 'story', da: { heading: 'A', body: 'B' }, en: { heading: 'A', body: 'B' } };
+  assert.equal(projectRoomModules({ ...contract, schemaVersion: 'room-modules-v2', blocks: [{ ...story, page: 'product' }] }), null);
+  assert.ok(withBlock({ ...story, page: 'product' }));
+  const many = count => Array.from({ length: count }, (_, index) => ({ ...story, id: story.id.slice(0, -2) + String(index + 10) }));
+  assert.ok(withBlock(...many(16)));
+  assert.equal(withBlock(...many(17)), null);
+});
+
+test('a full layout of Danish letters, six bytes each in the CMS answer, still reaches the shop', async () => {
+  const text = 'æ'.repeat(500);
+  const blocks = Array.from({ length: 16 }, (_, index) => ({ ...contract.blocks[2], id: '33333333-3333-4333-8333-3333333333' + (index + 10),
+    da: { heading: 'æ'.repeat(100), body: text }, en: { heading: 'æ'.repeat(100), body: text },
+    items: Array.from({ length: 4 }, () => ({ icon: 'support', da: { heading: 'æ'.repeat(100), body: 'æ'.repeat(160) }, en: { heading: 'æ'.repeat(100), body: 'æ'.repeat(160) } })) }));
+  const escaped = JSON.stringify({ ...contract, blocks }).replaceAll('æ', '\\u00E6');
+  assert.ok(escaped.length > 256 * 1024);
+  const response = await readRoomModulesPublished(async () => new Response(escaped, { headers: { 'content-type': 'application/json' } }), roomBackendOrigin);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).blocks.length, 16);
+});
+
+test('the media relay forwards a safe Range and nothing about the visitor, and only returns approved types', async () => {
+  const [{ images: [{ assetId }] }] = contract.blocks.slice(1);
+  const calls = [];
+  let next;
+  const read = (id, range) => readRoomMedia(async (url, init) => { calls.push({ url: String(url), init }); return next(); }, roomBackendOrigin, id, range);
+  next = () => new Response('part', { status: 206, headers: { 'content-type': 'video/mp4', 'content-range': 'bytes 0-3/9', 'accept-ranges': 'bytes', 'set-cookie': 'a=b' } });
+  const part = await read(assetId, 'bytes=0-3');
+  assert.deepEqual([part.status, part.headers.get('content-range'), part.headers.get('accept-ranges'), part.headers.get('content-length'), part.headers.get('set-cookie')],
+    [206, 'bytes 0-3/9', 'bytes', '4', null]);
+  assert.equal(calls[0].url, roomBackendOrigin + '/cms-media/' + assetId);
+  assert.equal(calls[0].init.headers.Range, 'bytes=0-3');
+  assert.equal(calls[0].init.credentials, 'omit');
+  assert.equal(Object.hasOwn(calls[0].init.headers, 'Authorization'), false);
+  await read(assetId, 'bytes=0-3,5-6');
+  assert.equal(Object.hasOwn(calls[1].init.headers, 'Range'), false);
+  next = () => new Response(null, { status: 416, headers: { 'content-range': 'bytes */9' } });
+  assert.deepEqual([(await read(assetId, 'bytes=99-')).status, (await read(assetId, 'bytes=99-')).headers.get('content-range')], [416, 'bytes */9']);
+  next = () => new Response('<script>', { headers: { 'content-type': 'text/html' } });
+  assert.equal((await read(assetId)).status, 503);
+  next = () => new Response(new Uint8Array(4 * 1024 * 1024 + 1), { headers: { 'content-type': 'image/png' } });
+  assert.equal((await read(assetId)).status, 503);
+  next = () => new Response(null, { status: 404 });
+  assert.equal((await read(assetId)).status, 404);
+  const before = calls.length;
+  for (const id of ['', 'ast_1', '../api/cms/v2/read', assetId + '/x']) assert.equal((await read(id)).status, 404);
+  assert.equal(calls.length, before);
+});
+
+test('an unchanged draft reads the same however the CMS wrote it', async () => {
+  const { canonical, countdown } = await import('../cms/room-browser/room-modules.js');
+  const [announcement, hero] = contract.blocks;
+  const reordered = Object.fromEntries(Object.entries(hero).reverse());
+  assert.equal(JSON.stringify(canonical([{ ...reordered, page: 'home' }])), JSON.stringify(canonical([hero])));
+  assert.equal(canonical([announcement])[0].endsAt, '2099-12-24T22:59:59.000Z');
+  assert.deepEqual([countdown(90_061_000, 'da'), countdown(3_600_000, 'en'), countdown(61_000, 'da')], ['1 dag 1 t.', '1 hr 0 min.', '1 min. 1 sek.']);
 });

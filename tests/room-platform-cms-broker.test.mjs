@@ -14,6 +14,7 @@ const env = { BACKOFFICE_HOST: new URL(roomCmsOrigin).host, PLATFORM_CMS_ENABLED
   PLATFORM_CMS_INSTALLATION_ID: target.installationId, PLATFORM_CMS_CATALOGUE_VERSION: version };
 const signed = { Cookie: '__Host-room-cms=cms-fixture-token' };
 const field = 'cms_2b3zvb6f';
+const asset = 'ast_' + 'a'.repeat(64);
 function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) {
   return new Request(requestOrigin + '/api/cms/room/' + operation, {
     method: 'POST', body: JSON.stringify(body), headers: { Origin: requestOrigin, 'X-Requested-With': 'MRSoftware',
@@ -38,6 +39,9 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, s
     // The CMS reads translate strictly: from, to and texts, and nothing that names a draft.
     if (operation === 'translate') return translate(input, request);
     if (operation === 'room-modules-read') return Response.json({version:null,draft:null,publishedRevision:null,canRollback:false});
+    if (operation === 'room-media-list') return Response.json({assetIds:[asset], path:'/srv/private'});
+    if (operation === 'room-media-preview') return input.assetId === asset
+      ? new Response('picture', {headers:{'content-type':'image/webp'}}) : Response.json({error:{code:'not_found'}}, {status:404});
     if (operation === 'room-modules-draft' || operation === 'room-modules-publish') return Response.json({version:fixtureRevision});
     assert.deepEqual(input.target, target);
     assert.equal(input.document, 'page-room-home');
@@ -276,6 +280,23 @@ test('module drafts require the exact owner context and permission; publishing i
   assert.equal((await owner.handler(post('room-modules-publish', {...publish,confirmed:false}),env)).status,400);
   assert.equal((await owner.handler(post('room-modules-publish',publish),env)).status,200);
   assert.equal((await owner.handler(new Request(roomCmsOrigin+'/api/cms/room-modules-published'),env)).status,404);
+});
+
+test('the Room owner lists approved media and sees a draft picture as bytes, never as an address', async () => {
+  const { handler, calls } = setup(roomAuthy, { permissions:['read'] });
+  const bound = { context, document:'page-room-home' };
+  const listed = await handler(post('room-media-list', bound), env);
+  assert.deepEqual([listed.status, await listed.json()], [200, { assetIds:[asset] }]);
+  const picture = await handler(post('room-media-preview', { ...bound, revision:fixtureRevision, assetId:asset }), env);
+  assert.deepEqual([picture.status, picture.headers.get('content-type'), picture.headers.get('cache-control'), await picture.text()],
+    [200, 'image/webp', 'private, no-store', 'picture']);
+  assert.deepEqual(calls.at(-1).input, { revision:fixtureRevision, assetId:asset });
+  const missing = await handler(post('room-media-preview', { ...bound, revision:fixtureRevision, assetId:'ast_' + 'b'.repeat(64) }), env);
+  assert.equal(missing.status, 404);
+  const before = calls.filter(call => call.operation === 'room-media-preview').length;
+  assert.equal((await handler(post('room-media-preview', { ...bound, revision:fixtureRevision, assetId:'../read' }), env)).status, 400);
+  assert.equal((await handler(post('room-media-preview', { ...bound, revision:fixtureRevision, assetId:asset }, {}), env)).status, 401);
+  assert.equal(calls.filter(call => call.operation === 'room-media-preview').length, before);
 });
 
 test('refuses sibling installations reported by the backend before fetching a draft', async () => {

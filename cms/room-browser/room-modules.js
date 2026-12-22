@@ -1,8 +1,13 @@
 import { sectionStarter, sectionLimits } from './section-templates.js';
+import { isRoomImage, roomBlockLimit, validRoomBlock } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
-const types = Object.freeze({ story: 'Tekstsektion', faq: 'Spørgsmål og svar', callout: 'Fremhævet boks',
-  benefits: 'Produktfordele', steps: 'Trin for trin', cta: 'Kompakt knap' });
+const types = Object.freeze({ announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
+  comparison: 'Sammenligning', included: 'Det følger med', story: 'Tekstsektion', faq: 'Spørgsmål og svar',
+  callout: 'Fremhævet boks', benefits: 'Produktfordele', steps: 'Trin for trin', cta: 'Kompakt knap' });
+// A layout made outside this editor can hold these two. Their text and pictures can be changed here, not added.
+const names = { ...types, imageText: 'Billede og tekst', gallery: 'Billedgalleri' };
+const needsPicture = kind => kind === 'hero' || kind === 'included';
 const languages = { da: 'Dansk', en: 'English' };
 const cta = { da: 'Se Mint-blenderen', en: 'See the Mint blender' };
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
@@ -16,21 +21,72 @@ const button = (text, run, label) => {
 };
 const paired = (kind) => kind === 'benefits' || kind === 'steps';
 const starter = (kind, locale) => paired(kind) || kind === 'cta'
-  ? sectionStarter(kind, locale) : {heading: '', body: ''};
-const trimCopy = copy => copy.items
-  ? {items: copy.items.map(({heading, text}) => ({heading: heading.trim(), text: text.trim()}))}
-  : Object.fromEntries(Object.entries(copy).map(([key, value]) => [key, value.trim()]));
-const canonical = blocks => blocks.map(({id, kind, da, en}) => ({id, kind, da:trimCopy(da), en:trimCopy(en)}));
-const plain = (s, max, body = false) => s.length > 0 && s.length <= max &&
-  !(body ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(s);
-const validCopy = (kind, copy) => {
-  if (paired(kind)) return copy.items.every(item =>
-    plain(item.heading, sectionLimits.heading) && plain(item.text, sectionLimits.text));
-  if (kind === 'cta') return plain(copy.heading, sectionLimits.heading) && plain(copy.label, sectionLimits.label);
-  return plain(copy.heading, 100) && plain(copy.body, 500, true);
+  ? sectionStarter(kind, locale) : {heading: kind === 'included' ? {da: 'Det følger med', en: 'What is included'}[locale] : '', body: ''};
+const picture = () => ({assetId: '', alt: {da: '', en: ''}});
+const words = () => ({da: {heading: '', body: ''}, en: {heading: '', body: ''}});
+const pair = () => ({da: {ours: '', theirs: ''}, en: {ours: '', theirs: ''}});
+// The lists that belong to a block beside its two texts. A new block starts with the fewest it may have.
+const lists = {
+  trust: {key: 'items', name: 'Løfte', min: 2, max: 4, make: () => ({...words(), icon: 'guarantee'})},
+  included: {key: 'items', name: 'Del', min: 2, max: 12, make: () => ({...words(), image: picture()})},
+  comparison: {key: 'rows', name: 'Række', min: 2, max: 8, make: pair},
 };
+const create = kind => {
+  const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
+  const list = lists[kind];
+  if (list) block[list.key] = Array.from({length: list.min}, list.make);
+  if (kind === 'hero') block.images = [picture()];
+  if (kind === 'comparison') block.columns = {da: {ours: 'The Room', theirs: ''}, en: {ours: 'The Room', theirs: ''}};
+  // What comes in the box belongs beside the product.
+  if (kind === 'included') block.page = 'product';
+  return block;
+};
+const targets = {
+  product: {label: 'Produktsiden', da: 'Se produktet', en: 'See the product'},
+  collection: {label: 'Udvalget på forsiden', da: 'Se udvalget', en: 'See the range'},
+};
+// Lucide drawings, the same six the shop shows (ISC licence).
+const icons = {
+  guarantee: ['Garanti', 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4'],
+  shipping: ['Levering', 'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2 M15 18H9 M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14 M15 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M5 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
+  returns: ['Returret', 'M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11'],
+  support: ['Kundeservice', 'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719'],
+  payment: ['Betaling', 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M2 10h20'],
+  donation: ['Donation', 'M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762'],
+};
+function drawing(name) {
+  const space = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(space, 'svg');
+  for (const [key, value] of Object.entries({viewBox: '0 0 24 24', width: 24, height: 24, fill: 'none', stroke: 'currentColor',
+    'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'})) svg.setAttribute(key, value);
+  const path = document.createElementNS(space, 'path');
+  path.setAttribute('d', icons[name][1]);
+  svg.append(path);
+  return svg;
+}
+// The same words as the countdown in the shop.
+export function countdown(milliseconds, locale) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+  const days = Math.floor(seconds / 86400), hours = Math.floor(seconds / 3600) % 24, minutes = Math.floor(seconds / 60) % 60;
+  const da = locale === 'da';
+  if (days > 0) return days + ' ' + (da ? (days === 1 ? 'dag' : 'dage') : days === 1 ? 'day' : 'days') + ' ' + hours + (da ? ' t.' : ' hr');
+  if (hours > 0) return hours + (da ? ' t. ' : ' hr ') + minutes + ' min.';
+  return minutes + ' min. ' + seconds % 60 + (da ? ' sek.' : ' sec.');
+}
+const localTime = iso => {
+  const time = new Date(iso);
+  return new Date(time - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+const trimmed = value => typeof value === 'string' ? value.trim() : Array.isArray(value) ? value.map(trimmed)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, trimmed(inner)])) : value;
+// One spelling per layout, so an unchanged draft never looks changed: the front page is the default and is left out.
+export const canonical = blocks => blocks.map(({id, kind, da, en, page, endsAt, ...rest}) => ({id, kind, da: trimmed(da), en: trimmed(en),
+  ...(page === 'product' ? {page} : {}), ...(endsAt ? {endsAt: new Date(endsAt).toISOString()} : {}),
+  ...Object.fromEntries(Object.keys(rest).sort().filter(key => rest[key] !== undefined).map(key => [key, trimmed(rest[key])]))}));
+const ended = block => block.endsAt !== undefined && Date.parse(block.endsAt) <= Date.now();
+const pictures = block => [...(block.images ?? []), ...(block.items ?? []).flatMap(item => item.image ? [item.image] : [])];
 
-export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
+export function mountRoomModules(root, { context, canEdit, canPublish, call, loadMedia }) {
   const list = root.querySelector('[data-module-list]');
   const choices = root.querySelector('[data-module-choices]');
   const canvas = root.querySelector('[data-module-preview]');
@@ -40,16 +96,20 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
   const rollback = root.querySelector('[data-module-rollback]');
   const localeInput = root.querySelector('[data-module-language]');
   const widthInput = root.querySelector('[data-module-width]');
+  const mediaNote = root.querySelector('[data-module-media-note]');
   const dialog = root.querySelector('dialog');
   const dialogCopy = dialog.querySelector('p');
   let action = null;
   let state, blocks = [], baseline = '[]', busy = false;
+  let approved = [];
+  // Asset names are content hashes, so what one holds never changes while the page is open.
+  const media = new Map();
   const dirty = () => baseline !== JSON.stringify(canonical(blocks));
 
   const confirm = (kind) => {
     action = kind;
-    dialogCopy.textContent = kind === 'publish' ? 'Den gemte rækkefølge og tekst bliver synlig på butikkens forside.'
-      : 'Den forrige udgivelse gendannes. Hvis dette er den første, fjernes modulerne fra forsiden. Kladden bevares.';
+    dialogCopy.textContent = kind === 'publish' ? 'Den gemte kladde bliver synlig i butikken.'
+      : 'Den forrige udgivelse gendannes. Hvis dette er den første, fjernes modulerne fra butikken. Kladden bevares.';
     dialog.returnValue = 'cancel';
     dialog.showModal();
   };
@@ -59,14 +119,113 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     if (dialog.returnValue === 'confirm' && next) void update(next);
   });
 
+  const known = id => media.get(id)?.type;
+  const isVideo = id => known(id) === 'video/mp4';
+
+  // The CMS shows the editor only media that the saved draft uses.
+  function load(id) {
+    if (!id || media.has(id) || !state?.draft) return;
+    media.set(id, {});
+    loadMedia({context, document: 'page-room-home', revision: state.draft.revision, assetId: id}).then(blob => {
+      media.set(id, {type: blob.type, url: URL.createObjectURL(blob)});
+      paint();
+    }).catch(() => {});
+  }
+  function showPicture(image, locale) {
+    load(image.assetId);
+    if (known(image.assetId)?.startsWith('image/')) {
+      const shown = node('img');
+      shown.src = media.get(image.assetId).url;
+      shown.alt = image.alt[locale];
+      return shown;
+    }
+    const empty = node('p', !image.assetId ? 'Vælg et billede' : isVideo(image.assetId) ? 'Det er en video. Vælg et billede.' : 'Gem kladden for at se billedet');
+    empty.className = 'room-module-missing';
+    empty.lang = 'da';
+    return empty;
+  }
+  // The shop leaves out a button to the page the customer is already on.
+  const opens = (block, target) => !(target === 'product' && block.page === 'product');
+  function showLink(action, locale) {
+    const link = node('span', action[locale] || '…');
+    link.className = 'room-module-cta';
+    return link;
+  }
+  function showSection(block, locale) {
+    const copy = block[locale];
+    const section = node('section');
+    section.className = 'room-content-' + block.kind;
+    section.dataset.kind = block.kind;
+    if (block.kind === 'announcement') {
+      const line = node('p');
+      line.append(node('strong', copy.heading || '…'));
+      if (copy.body) line.append(node('span', copy.body));
+      if (block.endsAt) line.append(node('span', ended(block) ? (locale === 'da' ? 'Slut' : 'Ended')
+        : (locale === 'da' ? 'Slutter om ' : 'Ends in ') + countdown(Date.parse(block.endsAt) - Date.now(), locale)));
+      if (block.action) line.append(node('u', block.action[locale] || '…'));
+      section.append(line);
+      return section;
+    }
+    const text = node('div');
+    text.append(node('h3', copy.heading || '…'));
+    if (copy.body) text.append(node('p', copy.body));
+    if (block.kind === 'hero') {
+      const frame = node('div');
+      frame.className = 'room-hero-media';
+      load(block.videoAssetId);
+      if (block.videoAssetId && isVideo(block.videoAssetId)) {
+        const entry = media.get(block.videoAssetId);
+        // Kept between repaints, so typing does not restart the clip.
+        entry.player ??= Object.assign(node('video'), {src: entry.url, muted: true, loop: true, playsInline: true, controls: true});
+        entry.player.poster = media.get(block.images[0].assetId)?.url ?? '';
+        entry.player.setAttribute('aria-label', block.images[0].alt[locale]);
+        frame.append(entry.player);
+      } else frame.append(showPicture(block.images[0], locale));
+      text.className = 'room-hero-copy';
+      if (block.action && opens(block, block.action.target)) text.append(showLink(block.action, locale));
+      section.append(frame, text);
+      return section;
+    }
+    section.append(text);
+    if (block.kind === 'comparison') {
+      const table = node('table');
+      const line = (tag, value) => {
+        const row = node('tr');
+        row.append(node(tag, value.ours || '…'), node(tag, value.theirs || '…'));
+        return row;
+      };
+      table.append(line('th', block.columns[locale]), ...block.rows.map(row => line('td', row[locale])));
+      section.append(table);
+    } else if (block.images) {
+      const frame = node('div');
+      frame.className = 'room-module-pictures';
+      frame.append(...block.images.map(image => showPicture(image, locale)));
+      section.append(frame);
+    } else {
+      const items = node('ul');
+      for (const item of block.items) {
+        const row = node('li');
+        const itemText = node('div');
+        itemText.append(node('h4', item[locale].heading || '…'));
+        if (item[locale].body) itemText.append(node('p', item[locale].body));
+        row.append(item.image ? showPicture(item.image, locale) : drawing(item.icon), itemText);
+        items.append(row);
+      }
+      section.append(items);
+    }
+    return section;
+  }
+
   function controls() {
     save.disabled = busy || !canEdit || !dirty();
     publish.hidden = !canPublish;
     publish.disabled = busy || !canPublish || dirty() || !state?.draft || state.draft.revision === state.publishedRevision;
     rollback.hidden = !canPublish || !state?.publishedRevision || state.canRollback !== true;
     rollback.disabled = busy || rollback.hidden;
-    for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= 8;
-    for (const element of list.querySelectorAll('input, textarea, button')) {
+    for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
+      needsPicture(add.dataset.kind) && !approved.length ||
+      add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
+    for (const element of list.querySelectorAll('input, textarea, select, button')) {
       element.disabled = busy || !canEdit || element.dataset.edge === 'true';
     }
   }
@@ -77,19 +236,38 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     canvas.dataset.width = widthInput.value;
     canvas.replaceChildren();
     if (!blocks.length) {
-      const empty = node('p', 'Tilføj et modul for at se, hvordan det placeres på forsiden.');
+      const empty = node('p', 'Tilføj et modul for at se, hvordan det ser ud i butikken.');
       empty.lang = 'da';
       canvas.append(empty);
     }
-    for (const block of blocks) {
+    // The order customers meet them in: the campaign bar on every page, then the front page, then the product page.
+    const place = block => block.kind === 'announcement' ? 0 : block.page === 'product' ? 2 : 1;
+    const labelled = blocks.some(block => place(block) === 2);
+    let group = 0;
+    for (const block of blocks.toSorted((a, b) => place(a) - place(b))) {
+      if (labelled && place(block) !== group) {
+        group = place(block);
+        const label = node('p', group === 1 ? 'Forsiden' : 'Produktsiden');
+        label.className = 'room-module-page';
+        label.lang = 'da';
+        canvas.append(label);
+      }
+      if (block.images || lists[block.kind] || block.kind === 'announcement') {
+        const shown = showSection(block, locale);
+        shown.dataset.previewOf = block.id;
+        canvas.append(shown);
+        continue;
+      }
       const copy = block[locale];
       const section = node('section');
       section.className = 'room-content-block room-content-' + block.kind;
       section.dataset.kind = block.kind;
+      section.dataset.previewOf = block.id;
       if (paired(block.kind)) {
         const items = node(block.kind === 'steps' ? 'ol' : 'ul');
         items.className = 'room-content-' + block.kind;
         items.dataset.kind = block.kind;
+        items.dataset.previewOf = block.id;
         for (const item of copy.items) {
           const row = node('li');
           row.className = 'room-content-block';
@@ -106,7 +284,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
       } else {
         section.append(node('h3', copy.heading || '…'));
         if (block.kind !== 'cta') section.append(node('p', copy.body));
-        if (block.kind === 'callout' || block.kind === 'cta') {
+        if (block.kind === 'cta' || block.kind === 'callout' && opens(block, 'product')) {
           const previewLink = node('span', block.kind === 'cta' ? copy.label : cta[locale]);
           previewLink.className = 'room-module-cta';
           section.append(previewLink);
@@ -117,13 +295,24 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     controls();
   }
 
+  // Beside a long list the preview scrolls on its own, so bring the module being edited into it.
+  function follow(id) {
+    const shown = canvas.querySelector('[data-preview-of="' + id + '"]');
+    const frame = canvas.parentElement;
+    if (shown) frame.scrollTop += shown.getBoundingClientRect().top - frame.getBoundingClientRect().top - 12;
+  }
+  list.addEventListener('focusin', event => {
+    const id = event.target.closest('[data-module-id]')?.dataset.moduleId;
+    if (id) follow(id);
+  });
+
   function fields(focusId, focusControl) {
     list.replaceChildren();
     const locale = localeInput.value;
     for (const [index, block] of blocks.entries()) {
       const field = node('fieldset');
       field.dataset.moduleId = block.id;
-      const title = node('legend', (index + 1) + '. ' + types[block.kind]);
+      const title = node('legend', (index + 1) + '. ' + names[block.kind]);
       const move = (offset, control) => {
         const to = index + offset;
         if (to < 0 || to >= blocks.length) return;
@@ -154,17 +343,43 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
         label.append(input);
         parent.append(label);
       }
-      const copy = block[locale];
-      if (paired(block.kind)) {
-        const name = block.kind === 'steps' ? 'Trin' : 'Fordel';
-        const count = copy.items.length;
-        field.append(node('p', 'Tilføj, flyt og fjern punkter på begge sprog samtidig.'));
+      function choose(parent, labelText, options, value, change) {
+        const label = node('label', labelText);
+        const input = node('select');
+        for (const [key, text] of options) input.append(Object.assign(node('option', text), {value: key}));
+        input.value = value;
+        input.addEventListener('change', () => { change(input.value); paint(); });
+        label.append(input);
+        parent.append(label);
+      }
+      const mediaOptions = (empty, current, fits) => [['', empty], ...[...new Set([...approved, ...(current ? [current] : [])])]
+        .map((id, position) => [id, 'Fil ' + (position + 1) + ' (' + id.slice(4, 10) + ')', id])
+        .filter(([id]) => id === current || !known(id) || fits(id)).map(([id, text]) => [id, text])];
+      function editPicture(parent, image) {
+        choose(parent, 'Billede', mediaOptions('Vælg billede', image.assetId, id => !isVideo(id)), image.assetId,
+          value => { image.assetId = value; });
+        edit(parent, image.alt, locale, 'Beskriv billedet for blinde', 240, 'alt');
+      }
+      function editAction() {
+        choose(field, 'Knap', [['', 'Ingen knap'], ...Object.entries(targets).map(([key, target]) => [key, target.label])],
+          block.action?.target ?? '', value => {
+            const {label, ...copy} = targets[value] ?? {};
+            if (value) block.action = {target: value, ...copy};
+            else delete block.action;
+            fields(block.id, 'action');
+          });
+        field.lastChild.querySelector('select').dataset.control = 'action';
+        if (block.action) edit(field, block.action, locale, 'Knaptekst', 80, 'action-text');
+      }
+      // Each source is one list; the paired kinds keep one per language and change them together.
+      function repeat(name, sources, {min, max, make}, draw) {
+        const count = sources[0].length;
         const change = (position, apply) => {
-          for (const language of Object.keys(languages)) apply(block[language].items, language);
+          sources.forEach(apply);
           fields(block.id, 'item-' + position);
           paint();
         };
-        for (const [position, item] of copy.items.entries()) {
+        for (let position = 0; position < count; position += 1) {
           const row = node('fieldset');
           row.append(node('legend', name + ' ' + (position + 1)));
           const itemTools = node('div');
@@ -180,24 +395,77 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
             items => items.splice(position, 1)), 'Fjern ' + itemName);
           earlier.dataset.edge = String(position === 0);
           later.dataset.edge = String(position === count - 1);
-          remove.dataset.edge = String(count === 1);
+          remove.dataset.edge = String(count <= min);
           itemTools.append(earlier, later, remove);
           row.append(itemTools);
-          edit(row, item, 'heading', 'Overskrift', sectionLimits.heading, 'item-' + position);
-          edit(row, item, 'text', 'Tekst', sectionLimits.text);
+          draw(row, position);
           field.append(row);
         }
-        const add = button('Tilføj ' + name.toLowerCase(), () => change(count, (items, language) =>
-          items.push(starter(block.kind, language).items[0])));
-        add.dataset.edge = String(count >= sectionLimits.items);
+        const add = button('Tilføj ' + name.toLowerCase(), () => change(count, (items, source) => items.push(make(source))));
+        add.dataset.edge = String(count >= max);
         field.append(add);
+      }
+      const copy = block[locale];
+      // The compact button opens the product page, so it would do nothing there. The campaign bar is on every page.
+      if (block.kind !== 'announcement' && block.kind !== 'cta')
+        choose(field, 'Vises på', [['home', 'Forsiden'], ['product', 'Produktsiden']], block.page ?? 'home', value => { block.page = value; });
+      if (paired(block.kind)) {
+        field.append(node('p', 'Tilføj, flyt og fjern punkter på begge sprog samtidig.'));
+        const locales = Object.keys(languages);
+        repeat(block.kind === 'steps' ? 'Trin' : 'Fordel', locales.map(language => block[language].items),
+          {min: 1, max: sectionLimits.items, make: source => starter(block.kind, locales[source]).items[0]}, (row, position) => {
+            edit(row, copy.items[position], 'heading', 'Overskrift', sectionLimits.heading, 'item-' + position);
+            edit(row, copy.items[position], 'text', 'Tekst', sectionLimits.text);
+          });
       } else if (block.kind === 'cta') {
         edit(field, copy, 'heading', 'Overskrift', sectionLimits.heading);
         edit(field, copy, 'label', 'Knaptekst', sectionLimits.label);
         field.append(node('p', 'Knappen åbner produktsiden for Mint-blenderen.'));
+      } else if (types[block.kind] && (lists[block.kind] || block.images || block.kind === 'announcement')) {
+        edit(field, copy, 'heading', 'Overskrift', 100);
+        edit(field, copy, 'body', 'Tekst (kan være tom)', 500);
+        if (block.kind === 'announcement') {
+          field.append(node('p', 'Baren vises øverst på forsiden og produktsiden.'));
+          const label = node('label', 'Kampagnen slutter (kan være tom)');
+          const input = Object.assign(node('input'), {type: 'datetime-local', value: block.endsAt ? localTime(block.endsAt) : ''});
+          input.addEventListener('input', () => {
+            if (input.value) block.endsAt = new Date(input.value).toISOString();
+            else delete block.endsAt;
+            paint();
+          });
+          label.append(input);
+          field.append(label, node('p', 'Butikken tæller ned og fjerner baren på det tidspunkt. Skriv kun en rigtig slutdato.'));
+          editAction();
+        } else if (block.kind === 'hero') {
+          editPicture(field, block.images[0]);
+          choose(field, 'Video (kan udelades)', mediaOptions('Ingen video', block.videoAssetId, isVideo), block.videoAssetId ?? '',
+            value => { if (value) block.videoAssetId = value; else delete block.videoAssetId; });
+          field.append(node('p', 'Billedet vises, indtil videoen er klar, og når kunden har slået bevægelse fra.'));
+          editAction();
+        } else {
+          const list = lists[block.kind];
+          if (block.kind === 'comparison') {
+            edit(field, block.columns[locale], 'ours', 'Navn på vores side', 100);
+            edit(field, block.columns[locale], 'theirs', 'Navn på den anden side', 100);
+            field.append(node('p', 'Skriv kun det, vi kan dokumentere, og nævn ikke en konkurrent ved navn.'));
+          }
+          repeat(list.name, [block[list.key]], list, (row, position) => {
+            const item = block[list.key][position];
+            if (block.kind === 'comparison') {
+              edit(row, item[locale], 'ours', 'Vores', 100, 'item-' + position);
+              edit(row, item[locale], 'theirs', 'Den anden', 100);
+              return;
+            }
+            edit(row, item[locale], 'heading', 'Overskrift', 100, 'item-' + position);
+            edit(row, item[locale], 'body', 'Tekst (kan være tom)', block.kind === 'trust' ? 160 : 240);
+            if (item.image) editPicture(row, item.image);
+            else choose(row, 'Ikon', Object.entries(icons).map(([key, [label]]) => [key, label]), item.icon, value => { item.icon = value; });
+          });
+        }
       } else {
         edit(field, copy, 'heading', block.kind === 'faq' ? 'Spørgsmål' : 'Overskrift', 100);
         edit(field, copy, 'body', block.kind === 'faq' ? 'Svar' : 'Tekst', 500);
+        for (const image of block.images ?? []) editPicture(field, image);
       }
       list.append(field);
     }
@@ -212,9 +480,10 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     const input = { context, document: 'page-room-home', expectedVersion: state.version };
     if (kind === 'draft') {
       input.blocks = canonical(blocks);
-      const invalid = input.blocks.findIndex(block => ['da', 'en'].some(locale =>
-        !validCopy(block.kind, block[locale])));
-      if (invalid !== -1) return report('Udfyld alle felter på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.');
+      const invalid = input.blocks.findIndex(block => !validRoomBlock(block));
+      if (invalid !== -1) return report(pictures(input.blocks[invalid]).every(isRoomImage)
+        ? 'Udfyld alle felter på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.'
+        : 'Vælg billeder i modul ' + (invalid + 1) + ', og beskriv dem på både dansk og engelsk.');
     } else {
       input.revision = kind === 'publish' ? state.draft.revision : state.publishedRevision;
       input.confirmed = true;
@@ -223,24 +492,33 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     controls();
     try {
       state = await call('room-modules-' + kind, input);
-      if (kind === 'draft') baseline = JSON.stringify(input.blocks);
+      if (kind === 'draft') {
+        baseline = JSON.stringify(input.blocks);
+        // A picture chosen since the last save can be shown now.
+        for (const [id, entry] of media) if (!entry.type) media.delete(id);
+        paint();
+      }
       report(kind === 'draft' ? 'Modulkladden er gemt. Butikken er uændret.'
-        : kind === 'publish' ? 'Modulerne er udgivet på forsiden.' : 'Forrige visning er gendannet. Din kladde er uændret.');
+        : kind === 'publish' ? 'Modulerne er udgivet i butikken.' : 'Forrige visning er gendannet. Din kladde er uændret.');
     } catch (issue) {
       report(issue.message === 'stale_version' || issue.message === 'stale_revision'
         ? 'Der findes en nyere version. Kopiér evt. dine ændringer, og genindlæs siden.'
+        : issue.message === 'campaign_ended' ? 'Kampagnens sluttidspunkt er passeret. Ret det i kampagnebaren, og gem igen.'
+        : issue.message === 'unavailable_image' ? 'En valgt fil kan ikke bruges. Vælg en billedfil som billede og en MP4-fil som video.'
         : 'Ændringen kunne ikke gennemføres. Din kladde står stadig på skærmen.');
     } finally { busy = false; controls(); }
   }
 
   for (const [kind, label] of Object.entries(types)) {
-    choices.append(button(label, () => {
-      if (!canEdit || busy || blocks.length >= 8) return;
-      const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
+    const add = button(label, () => {
+      if (!canEdit || busy || add.disabled) return;
+      const block = create(kind);
       blocks.push(block);
       fields(block.id, paired(kind) ? 'item-0' : 'heading');
       paint();
-    }, 'Tilføj ' + label.toLocaleLowerCase('da-DK')));
+    }, 'Tilføj ' + label.toLocaleLowerCase('da-DK'));
+    add.dataset.kind = kind;
+    choices.append(add);
   }
   localeInput.addEventListener('change', () => { fields(); paint(); });
   widthInput.addEventListener('change', paint);
@@ -255,6 +533,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call }) {
     root.hidden = false;
     fields();
     paint();
+    void call('room-media-list', {context, document: 'page-room-home'}).then(({assetIds}) => {
+      approved = assetIds;
+      mediaNote.textContent = approved.length ? '' : 'Stort banner og Det følger med kan tilføjes, når der er godkendte billeder.';
+      if (approved.length && blocks.some(block => pictures(block).length)) fields();
+      controls();
+    }).catch(() => { mediaNote.textContent = 'Billederne kunne ikke hentes. Genindlæs for at tilføje Stort banner og Det følger med.'; });
   }).catch(issue => {
     if (issue.message === 'unknown_operation') return; // Server flag off.
     report('Indholdsmoduler kunne ikke hentes. Genindlæs for at prøve igen.');
