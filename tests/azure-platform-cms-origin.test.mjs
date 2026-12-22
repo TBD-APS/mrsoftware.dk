@@ -233,6 +233,11 @@ test('the Azure pilot refuses a different verified Authy subject before loading 
     Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
   }, body: {} });
   assert.equal(apiResult.status, 401);
+  // Only the owner may ask Argos to translate.
+  const translation = await send('/api/cms/platform/translate', { method: 'POST', headers: {
+    Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
+  }, body: { context, document: 'home-page', from: 'da', to: 'en', texts: ['Hej'] } });
+  assert.equal(translation.status, 401);
   assert.equal(api.calls.length, 0);
 
   const authRoute = '/auth/platform-cms';
