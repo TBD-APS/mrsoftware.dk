@@ -388,14 +388,15 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
           return error('forbidden', 403);
         if (operation === 'room-media-list') {
-          const { assetIds } = await call(operation, {}) ?? {};
-          return Array.isArray(assetIds) && assetIds.every(isRoomAsset) ? json({ assetIds }) : error('platform_unavailable', 503);
+          const { assets } = await call(operation, {}) ?? {};
+          return Array.isArray(assets) && assets.every(asset => isRoomAsset(asset?.assetId) && mediaTypes.includes(asset.type))
+            ? json({ assets: assets.map(({ assetId, type }) => ({ assetId, type })) }) : error('platform_unavailable', 503);
         }
         if (operation === 'room-media-preview') {
-          if (!uuid(body.revision) || !isRoomAsset(body.assetId)) return error('invalid_request', 400);
+          if (!isRoomAsset(body.assetId)) return error('invalid_request', 400);
           return await roomMedia(fetcher, new URL('/api/cms/v2/' + operation, backendOrigin), { method: 'POST',
             headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: mediaTypes.join(', ') },
-            body: JSON.stringify({ revision: body.revision, assetId: body.assetId }) }, request.signal);
+            body: JSON.stringify({ assetId: body.assetId }) }, request.signal);
         }
         const input = {};
         if (!reads) {

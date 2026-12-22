@@ -255,8 +255,10 @@ The origin adds two public, anonymous reads for the shop:
 
 Pictures and clips come from the approved bundle in the CMS (`Cms__RoomMediaRoot`).
 Without one, the banner and the contents module cannot be added, and the editor
-says so. The CMS shows the editor a file only when the saved draft uses it, so a
-newly chosen picture appears after the draft is saved. It arrives as bytes over
-the signed-in API and never gets an address of its own.
+says so. The owner chooses among small
+previews of the approved files, and a chosen one shows at once. Files arrive as
+bytes over the signed-in API and never get an address of their own. This needs
+the CMS image whose `room-media-list` names each file's type and whose
+`room-media-preview` accepts a file without a draft revision; release that first.
 
 Release this image before `room_modules_enabled` is switched on.

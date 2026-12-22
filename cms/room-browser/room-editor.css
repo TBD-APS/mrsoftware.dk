@@ -161,5 +161,14 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   .room-hero-media { height: auto; aspect-ratio: 4 / 3; }
   .room-hero-copy { max-width: none; justify-self: stretch; margin: 0; padding: 20px; background: transparent; }
 }
+/* Approved files to choose from */
+.room-module-files-label { margin: 12px 0 6px; }
+.room-module-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: 8px; max-height: 18rem; overflow-y: auto; padding: 3px; }
+#room-modules .room-module-files button { width: 100%; aspect-ratio: 1; padding: 4px; overflow: hidden; border-color: #a8a29e; font-size: .875rem; }
+.room-module-files :is(img, video) { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
+#room-modules .room-module-files button:has(video) { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.room-module-files .room-module-missing { min-height: 0; padding: 0; border: 0; font-size: .75rem; }
+#room-modules .room-module-files button[aria-pressed="true"] { outline: 3px solid #285d46; border-color: #285d46; }
+
 /* A layout can be long, so the preview follows the module being edited. */
 @media (min-width: 960px) { .module-preview-wrap { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
