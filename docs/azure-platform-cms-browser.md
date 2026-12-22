@@ -176,9 +176,11 @@ filled-in Danish headline and lead to `POST /api/cms/room/translate`. The
 origin forwards only `from`, `to` and the texts to the CMS operation
 `translate`, and the CMS asks Argos (`services/argos-translation` in
 TBD-APS/platformy). Only the owner, with edit permission, may translate, only
-from Danish to English or back, and at most the two fields. The origin waits
-up to 95 seconds: the CMS waits 90 for Argos, which may start from zero
-replicas, and Cloudflare waits 100 for this origin. Translating writes
+from Danish to English or back, and at most the two fields. The origin gives
+the whole request 95 seconds, sign-in and site lookup included, and passes
+what is left to the CMS, which waits up to 90 for Argos, which may start
+from zero replicas. Cloudflare waits 100 for this origin, and the editor
+gives up after 105, so a request that never settles still unlocks it. Translating writes
 nothing. The English fields fill in, the Danish fields stay locked until the
 answer arrives, an answer for Danish text that has changed is dropped, and
 the owner saves and publishes as before. The button needs the CMS image that
