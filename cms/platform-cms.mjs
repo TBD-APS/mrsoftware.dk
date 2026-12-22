@@ -97,11 +97,14 @@ const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], 
 
 // Each editor names the language pairs it may ask for and how many texts one call carries.
 // Only from, to and the texts reach the CMS, never a document or a draft.
+const translationTextLength = 1200;
+// The body must fit every request the rules accept: a character can take six bytes as JSON (\u0001).
+const translationBodyLimit = ({ limit }) => 64 * 1024 + limit * translationTextLength * 6;
 export function translationInput(body, { pairs, limit }) {
   const texts = body?.texts;
   if (!pairs.some(([from, to]) => body?.from === from && body?.to === to) || !Array.isArray(texts) ||
       texts.length < 1 || texts.length > limit ||
-      texts.some(text => typeof text !== 'string' || !text.trim() || text.length > 1200)) return null;
+      texts.some(text => typeof text !== 'string' || !text.trim() || text.length > translationTextLength)) return null;
   return { from: body.from, to: body.to, texts };
 }
 
@@ -366,7 +369,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !translation &&
           !roomModules)
         return error('unknown_operation', 404);
-      const body = await readJson(request, { limit: roomModules ? projectionLimit : 64 * 1024, oversizeStatus: 413 });
+      const body = await readJson(request, { oversizeStatus: 413, limit: roomModules ? projectionLimit
+        : translation ? translationBodyLimit(browser.translation) : 64 * 1024 });
       // Never rebind a page posted from an earlier org, installation, or release catalogue.
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
