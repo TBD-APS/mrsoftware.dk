@@ -12,6 +12,9 @@ const messages = {
   invalid_transition: 'Den tekst er allerede den udgivne.',
   sign_in_required: 'Log ind for at se kladden.',
   request_too_large: 'Teksten er for lang. Gør den kortere, og gem igen.',
+  unknown_operation: 'Oversættelse er ikke slået til endnu.',
+  translation_unavailable: 'Oversættelsen svarer ikke lige nu. Prøv igen om lidt.',
+  translation_timeout: 'Oversættelsen tog for lang tid. Prøv igen.',
 };
 
 export function roomTexts(record) {
@@ -68,6 +71,23 @@ export function roomPreviewCopy(texts, values, locale) {
   };
 }
 
+// Argos translates the Danish text that is filled in. A field with no Danish text keeps its English text.
+export function roomTranslationRequest(texts, values) {
+  const ids = (Array.isArray(texts) ? texts : []).map(text => text.id).filter(id => (values?.[id]?.da ?? '').trim());
+  return { ids, body: { from: 'da', to: 'en', texts: ids.map(id => values[id].da) } };
+}
+
+// An answer counts only while the Danish text it was asked for is still the text on screen.
+export function applyRoomTranslation(request, values, answer) {
+  const translations = answer?.translations;
+  if (answer?.from !== 'da' || answer?.to !== 'en' || !Array.isArray(translations) ||
+      translations.length !== request.ids.length || translations.some(text => typeof text !== 'string' || !text.trim())) return null;
+  if (request.ids.some((id, index) => values?.[id]?.da !== request.body.texts[index])) return null;
+  const next = Object.fromEntries(Object.entries(values).map(([id, row]) => [id, { ...row }]));
+  request.ids.forEach((id, index) => { next[id].en = translations[index]; });
+  return next;
+}
+
 export function roomDraftRevision(record) {
   const id = record?.draft?.info?.id;
   return isRevision(id) ? id : null;
@@ -105,22 +125,32 @@ export function rememberRoomRelease(record, action, receipt) {
 
 const transientReadStatus = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530]);
 
-export async function roomCmsRequest(operation, body, fetcher = fetch) {
+// A translate request that never settles must not leave the editor locked. Cloudflare ends an answer
+// after 100 s, so the editor gives up a little later.
+export const translationWaitMs = 105_000;
+
+export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
   async function send() {
+    const limit = timeout ? new AbortController() : null;
+    const timer = limit && setTimeout(() => limit.abort(), timeout);
     let response;
-    try {
-      response = await fetcher('/api/cms/room/' + operation, {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
-        body: JSON.stringify(body),
-      });
-    } catch (issue) {
-      if (operation === 'open' && issue instanceof TypeError)
-        throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
-      throw issue;
-    }
     let result = null;
-    try { result = await response.json(); } catch { result = null; }
+    try {
+      try {
+        response = await fetcher('/api/cms/room/' + operation, {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
+          body: JSON.stringify(body), signal: limit?.signal,
+        });
+      } catch (issue) {
+        if (limit?.signal.aborted) throw new Error(timeoutCode);
+        if (operation === 'open' && issue instanceof TypeError)
+          throw Object.assign(new Error('platform_unavailable'), { retryOpen: true });
+        throw issue;
+      }
+      try { result = await response.json(); } catch { result = null; }
+      if (limit?.signal.aborted) throw new Error(timeoutCode);
+    } finally { clearTimeout(timer); }
     if (!response.ok) {
       const code = result?.error?.code || 'platform_unavailable';
       throw Object.assign(new Error(code), {
@@ -149,6 +179,7 @@ function boot() {
   const save = document.getElementById('cms-save');
   const publish = document.getElementById('cms-publish');
   const rollback = document.getElementById('cms-rollback');
+  const translate = document.getElementById('cms-translate');
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
   let context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
@@ -219,9 +250,11 @@ function boot() {
       save.disabled = true;
       publish.disabled = true;
       rollback.disabled = true;
+      translate.disabled = true;
       return;
     }
     save.disabled = !canEdit;
+    translate.disabled = !canEdit;
     refreshRelease();
   }
 
@@ -268,6 +301,8 @@ function boot() {
       fields.append(group);
     }
     save.disabled = !canEdit;
+    translate.hidden = !canEdit;
+    translate.disabled = !canEdit;
     form.hidden = false;
     preview.hidden = false;
     activate('da');
@@ -304,6 +339,44 @@ function boot() {
     } catch (error) {
       fail(error.message);
     } finally {
+      setBusy(false);
+    }
+  });
+
+  function inputs() {
+    return [...form.querySelectorAll('textarea[data-field]')];
+  }
+
+  translate.addEventListener('click', async () => {
+    if (!context || !record || translate.hidden || translate.disabled || main.getAttribute('aria-busy') === 'true') return;
+    const request = roomTranslationRequest(texts, currentValues());
+    if (!request.ids.length) {
+      fail('', 'Skriv den danske tekst først.');
+      return;
+    }
+    setBusy(true);
+    // The Danish text stays as it was asked for until the answer is in.
+    for (const input of inputs()) input.disabled = true;
+    report('Oversætter til engelsk… Første gang kan det tage op til et minut.');
+    failure.hidden = true;
+    try {
+      const answer = await roomCmsRequest('translate', { context, document: 'page-room-home', ...request.body }, fetch,
+        { timeout: translationWaitMs, timeoutCode: 'translation_timeout' });
+      const next = applyRoomTranslation(request, currentValues(), answer);
+      if (!next) throw new Error('translation_unavailable');
+      for (const id of request.ids) {
+        const input = form.querySelector(`[data-field="${id}"][data-locale="en"]`);
+        if (input) input.value = next[id].en;
+      }
+      activate('en');
+      paint();
+      const tooLong = texts.some(text => next[text.id].en.length > text.maxLength);
+      report(tooLong ? 'Oversat, men en engelsk tekst er længere end feltet tillader. Gør den kortere, før du gemmer.'
+        : 'Oversat. Læs den engelske tekst igennem, og gem kladden.');
+    } catch (error) {
+      fail(error.message, 'Oversættelsen svarer ikke lige nu. Prøv igen om lidt.');
+    } finally {
+      for (const input of inputs()) input.disabled = !canEdit;
       setBusy(false);
     }
   });

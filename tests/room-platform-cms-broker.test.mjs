@@ -20,7 +20,7 @@ function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) 
       'Content-Type': 'application/json', ...headers },
   });
 }
-function setup(authy = roomAuthy, { permissions = ['read', 'edit'] } = {}) {
+function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, sites = () => {} } = {}) {
   const calls = [];
   let active = target;
   let revision = null;
@@ -32,8 +32,11 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'] } = {}) {
     const operation = url.pathname.split('/').at(-1);
     const input = JSON.parse(request.body);
     calls.push({ operation, input });
+    if (operation === 'sites') sites();
     if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: ['theroom.mrsoftware.dk'],
       catalogueVersion: version, permissions }] });
+    // The CMS reads translate strictly: from, to and texts, and nothing that names a draft.
+    if (operation === 'translate') return translate(input, request);
     if (operation === 'room-modules-read') return Response.json({version:null,draft:null,publishedRevision:null,canRollback:false});
     if (operation === 'room-modules-draft' || operation === 'room-modules-publish') return Response.json({version:fixtureRevision});
     assert.deepEqual(input.target, target);
@@ -164,6 +167,75 @@ test('the Room owner publishes and rolls back the saved text without the homepag
   assert.equal(calls.some(call => call.operation === 'publish-preview' || call.operation === 'suggest'), false);
 });
 
+test('the Room owner translates the two text fields between Danish and English through the CMS', async () => {
+  let signal;
+  const { handler, calls } = setup(roomAuthy, { translate: (input, request) => {
+    signal = request.signal;
+    return Response.json({ from: input.from, to: input.to, translations: input.texts.map(text => 'EN ' + text) });
+  } });
+  const asked = { context, document: 'page-room-home', from: 'da', to: 'en', texts: ['Smoothies på lidt plads', 'Frisk frugt'] };
+  const response = await handler(post('translate', asked), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  assert.deepEqual(await response.json(), { from: 'da', to: 'en', translations: ['EN Smoothies på lidt plads', 'EN Frisk frugt'] });
+  assert.deepEqual(calls.map(call => call.operation), ['sites', 'translate']);
+  assert.deepEqual(calls[1].input, { from: 'da', to: 'en', texts: ['Smoothies på lidt plads', 'Frisk frugt'] });
+  assert.equal(signal.aborted, false);
+  const back = await handler(post('translate', { ...asked, from: 'en', to: 'da', texts: ['Fresh fruit'] }), env);
+  assert.equal(back.status, 200);
+});
+
+test('refuses other languages, extra texts, readers and stale tabs before Argos is asked', async () => {
+  const { handler, calls } = setup(roomAuthy, { translate: () => assert.fail('Argos was asked') });
+  for (const body of [
+    { from: 'da', to: 'de', texts: ['Hej'] }, { from: 'en', to: 'fr', texts: ['Hello'] },
+    { from: 'da', to: 'en', texts: ['Et', 'To', 'Tre'] }, { from: 'da', to: 'en', texts: [] },
+    { from: 'da', to: 'en', texts: ['  '] }, { from: 'da', to: 'en', texts: ['x'.repeat(1201)] }, { from: 'da', to: 'en' },
+  ]) assert.equal((await handler(post('translate', { context, ...body }), env)).status, 400);
+  assert.equal((await handler(post('translate', { context: { ...context, installationId: otherInstallation },
+    from: 'da', to: 'en', texts: ['Hej'] }), env)).status, 409);
+  const reader = setup(roomAuthy, { permissions: ['read'], translate: () => assert.fail('Argos was asked') });
+  assert.equal((await reader.handler(post('translate', { context, from: 'da', to: 'en', texts: ['Hej'] }), env)).status, 403);
+  assert.equal(calls.some(call => call.operation === 'translate'), false);
+});
+
+test('passes the CMS translation errors on and refuses an answer that does not fit the question', async () => {
+  const body = { context, from: 'da', to: 'en', texts: ['Hej', 'Farvel'] };
+  const answer = (status, payload) => setup(roomAuthy, { translate: () => Response.json(payload, { status }) }).handler;
+  for (const [status, code] of [[504, 'translation_timeout'], [503, 'translation_unavailable'], [404, 'unknown_operation']]) {
+    const response = await answer(status, { error: { code } })(post('translate', body), env);
+    assert.equal(response.status, status);
+    assert.deepEqual(await response.json(), { error: { code } });
+  }
+  const other = await answer(500, { error: { code: 'internal' } })(post('translate', body), env);
+  assert.deepEqual([other.status, (await other.json()).error.code], [503, 'platform_unavailable']);
+  for (const payload of [
+    { from: 'da', to: 'en', translations: ['Hi'] }, { from: 'da', to: 'de', translations: ['Hallo', 'Tschüss'] },
+    { from: 'da', to: 'en', translations: ['Hi', ''] }, { from: 'da', to: 'en', translations: ['Hi', 'x'.repeat(2401)] },
+  ]) {
+    const response = await answer(200, payload)(post('translate', body), env);
+    assert.deepEqual([response.status, (await response.json()).error.code], [503, 'translation_unavailable']);
+  }
+});
+
+test('one deadline covers sign-in, the site lookup and translate, so Cloudflare never ends the answer first', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const body = { context, from: 'da', to: 'en', texts: ['Hej'] };
+  // A site lookup that eats the whole budget leaves no time to ask Argos.
+  const late = setup(roomAuthy, { sites: () => { now += 94_500; }, translate: () => assert.fail('Argos was asked') });
+  const response = await late.handler(post('translate', body), env);
+  assert.deepEqual([response.status, (await response.json()).error.code], [504, 'translation_timeout']);
+  // A slow lookup shortens the wait for Argos; when that runs out, the editor hears translation_timeout.
+  let signal;
+  const slow = setup(roomAuthy, { sites: () => { now += 7000; }, translate: (input, request) => {
+    signal = request.signal;
+    throw new DOMException('The operation timed out.', 'TimeoutError');
+  } });
+  const timedOut = await slow.handler(post('translate', body), env);
+  assert.deepEqual([timedOut.status, (await timedOut.json()).error.code], [504, 'translation_timeout']);
+  assert.ok(signal);
+});
 
 test('module drafts require the exact owner context and permission; publishing is separate', async () => {
   const block = { id: fixtureRevision, kind: 'story', da: {heading:'En titel',body:'Tekst'}, en: {heading:'A title',body:'Text'} };

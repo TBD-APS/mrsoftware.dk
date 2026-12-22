@@ -17,7 +17,7 @@
     </header>
     <main id="main">
       <h1>Redigér forsiden</h1>
-      <p>Ret teksten og gem kladden. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
+      <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
@@ -43,6 +43,7 @@
       <form id="cms-draft" hidden>
         <div id="cms-fields"></div>
         <div class="actions">
+          <button id="cms-translate" class="quiet" type="button" hidden>Oversæt til engelsk</button>
           <button id="cms-save" type="submit">Gem kladden</button>
           <button id="cms-publish" type="button" hidden>Udgiv</button>
           <button id="cms-rollback" class="quiet" type="button" hidden>Fortryd udgivelsen</button>

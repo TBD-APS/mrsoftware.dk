@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
-import { rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts } from '../cms/room-browser/room-editor.js';
+import { applyRoomTranslation, rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { projectRoomModules, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
@@ -94,6 +94,36 @@ test('the Room editor retries only a transient draft read, once', async () => {
   }
 });
 
+test('a translate request that never settles ends with translation_timeout', async () => {
+  const { roomCmsRequest } = await import('../cms/room-browser/room-editor.js');
+  const hanging = (path, request) => new Promise((resolve, reject) => {
+    request.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  });
+  await assert.rejects(roomCmsRequest('translate', {}, hanging, { timeout: 20, timeoutCode: 'translation_timeout' }),
+    /^Error: translation_timeout$/);
+  const answered = await roomCmsRequest('translate', {}, async () => Response.json({ ok: true }),
+    { timeout: 20, timeoutCode: 'translation_timeout' });
+  assert.deepEqual(answered, { ok: true });
+});
+
+test('translation asks for the filled-in Danish text and is used only while that text is unchanged', () => {
+  const texts = [{ id: 'cms_2b3zvb6f', maxLength: 120 }, { id: 'cms_a6d8pmjn', maxLength: 240 }];
+  const values = { cms_2b3zvb6f: { da: 'Smoothies på lidt plads', en: 'Old' }, cms_a6d8pmjn: { da: '  ', en: 'Kept' } };
+  const request = roomTranslationRequest(texts, values);
+  assert.deepEqual(request, { ids: ['cms_2b3zvb6f'], body: { from: 'da', to: 'en', texts: ['Smoothies på lidt plads'] } });
+  const answer = { from: 'da', to: 'en', translations: ['Smoothies in a small space'] };
+  const next = applyRoomTranslation(request, values, answer);
+  assert.deepEqual(next, { cms_2b3zvb6f: { da: 'Smoothies på lidt plads', en: 'Smoothies in a small space' }, cms_a6d8pmjn: { da: '  ', en: 'Kept' } });
+  assert.equal(values.cms_2b3zvb6f.en, 'Old');
+  const changed = { ...values, cms_2b3zvb6f: { da: 'Ny tekst', en: 'Old' } };
+  assert.equal(applyRoomTranslation(request, changed, answer), null);
+  assert.equal(applyRoomTranslation(request, values, { ...answer, to: 'de' }), null);
+  assert.equal(applyRoomTranslation(request, values, { ...answer, translations: ['One', 'Two'] }), null);
+  // A blank answer would clear English text the owner already has.
+  assert.equal(applyRoomTranslation(request, values, { ...answer, translations: request.ids.map(() => '  ') }), null);
+  assert.deepEqual(roomTranslationRequest(texts, { cms_2b3zvb6f: { da: '' }, cms_a6d8pmjn: { da: '' } }).ids, []);
+});
+
 test('the hero preview follows the language being edited', () => {
   const texts = roomTexts(record);
   const values = {
@@ -170,6 +200,8 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.match(script, /call\('draft'/);
   assert.match(script, /call\('publish-room'/);
   assert.match(script, /call\('rollback-room'/);
+  assert.match(script, /roomCmsRequest\('translate'/);
+  assert.match(script, /timeoutCode: 'translation_timeout'/);
   assert.match(script, /roomPreviewCopy/);
   assert.match(script, /Gemt\. Den udgivne tekst er uændret\./);
   assert.match(script, /Udgivet\. Butikken kan hente teksten\./);
@@ -222,6 +254,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.match(page.data, /data-room-cms-bundle="text-v1"/);
   assert.match(page.data, /Gem kladden/);
   assert.match(page.data, /id="cms-publish"[^>]*hidden>Udgiv</);
+  assert.match(page.data, /id="cms-translate"[^>]*hidden>Oversæt til engelsk</);
   assert.match(page.data, /Fortryd udgivelsen/);
   assert.match(page.data, /Forhåndsvisning på dansk/);
   assert.match(page.data, /Forhåndsvisning på engelsk/);
