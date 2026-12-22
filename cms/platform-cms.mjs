@@ -97,8 +97,9 @@ export function roomTranslationInput(body) {
 
 async function sendOperation(fetcher, backendOrigin, operation, input, token, signal,
   { timeout = 6000, admitted = admittedCodes } = {}) {
+  const deadline = AbortSignal.timeout(timeout);
   const response = await fetcher(new URL('/api/cms/v2/' + operation, backendOrigin), {
-    method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, deadline]),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(input),
   });
@@ -108,7 +109,11 @@ async function sendOperation(fetcher, backendOrigin, operation, input, token, si
   if (response.redirected || !type?.startsWith('application/json')) throw new CmsProblem('platform_unavailable', 503);
   let payload;
   try { payload = await readJson(response, { limit: 1_048_576 }); }
-  catch { throw new CmsProblem('platform_unavailable', 503); }
+  catch {
+    // readJson hides why the body ended, so ask the deadline itself.
+    if (deadline.aborted) throw deadline.reason;
+    throw new CmsProblem('platform_unavailable', 503);
+  }
   if (!response.ok) {
     const code = payload?.error?.code;
     if (response.status === 413 && code === 'invalid_request') throw new CmsProblem('request_too_large', 413);
