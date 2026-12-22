@@ -74,9 +74,26 @@ const admittedCodes = new Map([
   ['stale_version', 409], ['idempotency_key_reused', 409], ['invalid_field', 400], ['invalid_content', 400],
   ['invalid_request', 400], ['unknown_entry', 404], ['revision_not_found', 404], ['stale_revision', 409], ['invalid_transition', 409], ['write_conflict', 409],
 ]);
-async function sendOperation(fetcher, backendOrigin, operation, input, token, signal) {
+// Argos answers through the CMS. The CMS waits 90 seconds, which covers Argos starting from zero
+// replicas, and Cloudflare waits 100 seconds for this origin, so the proxy waits in between.
+const translationTimeoutMs = 95_000;
+const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], ['translation_unavailable', 503],
+  ['translation_timeout', 504], ['payload_too_large', 413], ['result_too_large', 413]]);
+const roomLanguagePairs = [['da', 'en'], ['en', 'da']];
+
+// The Room translates its two text fields between its two languages, and nothing else.
+export function roomTranslationInput(body) {
+  const texts = body?.texts;
+  if (!roomLanguagePairs.some(([from, to]) => body?.from === from && body?.to === to) || !Array.isArray(texts) ||
+      texts.length < 1 || texts.length > roomTextFields.length ||
+      texts.some(text => typeof text !== 'string' || !text.trim() || text.length > 1200)) return null;
+  return { from: body.from, to: body.to, texts };
+}
+
+async function sendOperation(fetcher, backendOrigin, operation, input, token, signal,
+  { timeout = 6000, admitted = admittedCodes } = {}) {
   const response = await fetcher(new URL('/api/cms/v2/' + operation, backendOrigin), {
-    method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(input),
   });
@@ -90,7 +107,7 @@ async function sendOperation(fetcher, backendOrigin, operation, input, token, si
   if (!response.ok) {
     const code = payload?.error?.code;
     if (response.status === 413 && code === 'invalid_request') throw new CmsProblem('request_too_large', 413);
-    if (admittedCodes.get(code) === response.status) throw new CmsProblem(code, response.status);
+    if (admitted.get(code) === response.status) throw new CmsProblem(code, response.status);
     throw new CmsProblem('platform_unavailable', 503);
   }
   return payload;
@@ -261,8 +278,9 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
 
       const operation = url.pathname.slice(browser.api.length);
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
+      const roomTranslation = browser === roomBrowser && operation === 'translate';
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
-          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease)
+          !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !roomTranslation)
         return error('unknown_operation', 404);
       const body = await readJson(request, { limit: 64 * 1024, oversizeStatus: 413 });
       // Never rebind a page posted from an earlier org, installation, or release catalogue.
@@ -348,6 +366,20 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!uuid(result?.version) || result.revision !== body.revision || result.publishedRevision !== body.revision)
           return error('platform_unavailable', 503);
         return json({ version: result.version, revision: result.revision, publishedRevision: result.publishedRevision });
+      }
+      if (operation === 'translate') {
+        // Translating writes nothing. The editor saves the answer as an ordinary draft.
+        if (!site.permissions.includes('edit')) return error('forbidden', 403);
+        const input = roomTranslationInput(body);
+        if (!input) return error('invalid_request', 400);
+        const result = await sendOperation(fetcher, backendOrigin, 'translate', input, token, request.signal,
+          { timeout: translationTimeoutMs, admitted: translationCodes });
+        const translations = result?.translations;
+        if (result?.from !== input.from || result?.to !== input.to || !Array.isArray(translations) ||
+            translations.length !== input.texts.length ||
+            translations.some(text => typeof text !== 'string' || !text.trim() || text.length > 2400))
+          return error('translation_unavailable', 503);
+        return json({ from: input.from, to: input.to, translations });
       }
       if (!uuid(body.revision)) return error('invalid_request', 400);
       return json(await call('preview', { ...bound, revision: body.revision }));
