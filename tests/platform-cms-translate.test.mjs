@@ -49,6 +49,18 @@ test('the website owner translates every filled-in Danish homepage text to Engli
   assert.equal((await handler(post('translate', { context, from: 'da', to: 'en', texts: ['Hej'] }), env)).status, 200);
 });
 
+test('a full website batch of long texts fits the request body the origin reads', async () => {
+  // 21 texts of 1,200 three-byte characters are about 74 KB, more than the 64 KB other operations get.
+  const texts = homepageFields.map(() => '€'.repeat(1200));
+  const { handler, calls } = setup({ translate: input => Response.json({ from: 'da', to: 'en', translations: input.texts }) });
+  const response = await handler(post('translate', { context, from: 'da', to: 'en', texts }), env);
+  assert.equal(response.status, 200);
+  assert.equal(calls.find(call => call.operation === 'translate').input.texts.length, homepageFields.length);
+  // Anything larger than the rules allow is still refused before it is read in full.
+  const oversized = await handler(post('translate', { context, from: 'da', to: 'en', texts, padding: 'x'.repeat(300_000) }), env);
+  assert.deepEqual([oversized.status, (await oversized.json()).error.code], [413, 'request_too_large']);
+});
+
 test('refuses other languages, too many texts, other pages, readers and stale tabs before Argos is asked', async () => {
   const { handler, calls } = setup();
   for (const body of [

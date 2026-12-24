@@ -38,7 +38,9 @@ test('the owner fills the English homepage text from the Danish with Argos, then
   try {
     const button = page.getByRole('button', { name: 'Oversæt til engelsk' });
     await expect(button).toBeVisible();
-    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(24);
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.height).toBeGreaterThanOrEqual(24);
     await button.click();
     await expect(page.locator('#cms-status')).toHaveText('Oversætter til engelsk… Første gang kan det tage op til et minut.');
     await expect(field(page, 'Dansk', heading.label)).toBeDisabled();
