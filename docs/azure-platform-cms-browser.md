@@ -294,3 +294,26 @@ the CMS image whose `room-media-list` names each file's type and whose
 `room-media-preview` accepts a file without a draft revision; release that first.
 
 Release this image before `room_modules_enabled` is switched on.
+
+### Private candidate-language proposal bridge
+
+The existing Room owner session may request `POST /api/cms/room/locale-proposal`
+on the dedicated CMS browser only. The request names the exact existing
+context, saved bilingual draft version and revision, and one of sv, nb, de,
+fi or nl. The broker binds the server-selected document and target, checks
+the existing read/edit grant, exact catalogue, Origin and CSRF header, and
+forwards to the private Platformy `room-locale-proposal` operation. It rejects
+arbitrary source/fields, other installations and malformed or unbound proposal
+responses; no anonymous, public storefront, corporate or other tenant path is
+added. The same 95-second deadline covers session, lookup and translation.
+Response is private/no-store/noindex; it names the actual correlated Argos
+job and hashes. Raw proposal strings are untrusted text, not markup.
+
+This operation is read-only. It cannot save a candidate, alter the DA/EN
+draft, approve or publish. The private UI must keep candidates separately and
+show their limited coverage; a later durable review route must record raw
+text only via a trusted server-owned job bound to exact source and CAS, and
+accept corrections from the editor without allowing raw provenance to change.
+That path requires the separately versioned Boney review store and audited
+package pin; no production activation, permission change or public locale is
+part of this broker increment.

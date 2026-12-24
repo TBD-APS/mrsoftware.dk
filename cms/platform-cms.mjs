@@ -55,6 +55,7 @@ const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-pu
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
+const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
 const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
@@ -94,6 +95,7 @@ const admittedCodes = new Map([
 const translationDeadlineMs = 95_000;
 const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], ['translation_unavailable', 503],
   ['translation_timeout', 504], ['payload_too_large', 413], ['result_too_large', 413]]);
+const roomProposalCodes = new Map([...translationCodes, ['invalid_translation', 502], ['incomplete_source', 400]]);
 
 // Each editor names the language pairs it may ask for and how many texts one call carries.
 // Only from, to and the texts reach the CMS, never a document or a draft.
@@ -147,6 +149,26 @@ const roomProjectionHeaders = {
 const projectJson = (body, status) => Response.json(body, { status, headers: roomProjectionHeaders });
 const exactKeys = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+// This read-only result is not a publishable locale map. Only the exact
+// backend-generated source-bound job may be displayed in an owner review.
+function roomLocaleProposalResult(result, input) {
+  const sha = value => typeof value === 'string' && hex.test(value);
+  if (!exactKeys(result, ['reviewOnly', 'reviewRequired', 'document', 'catalogueVersion', 'expectedVersion',
+    'sourceRevision', 'sourceLocale', 'locale', 'provider', 'providerJobId', 'requestSha256', 'resultSha256', 'fields']) ||
+      result.reviewOnly !== true || result.reviewRequired !== true || result.document !== input.document ||
+      result.catalogueVersion !== input.catalogueVersion || result.expectedVersion !== input.expectedVersion ||
+      result.sourceRevision !== input.revision || result.sourceLocale !== 'en' || result.locale !== input.locale ||
+      result.provider !== 'argos' || !uuid(result.providerJobId) || !sha(result.requestSha256) ||
+      !sha(result.resultSha256) || !Array.isArray(result.fields) || result.fields.length !== roomTextFields.length)
+    return null;
+  const validText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
+  if (new Set(result.fields.map(field => field?.fieldId)).size !== roomTextFields.length ||
+      result.fields.some(field => !exactKeys(field, ['fieldId', 'sourceDa', 'sourceEn', 'sourceSha256', 'proposal']) ||
+        !roomTextFields.includes(field.fieldId) || !sha(field.sourceSha256) ||
+        ![field.sourceDa, field.sourceEn, field.proposal].every(validText))) return null;
+  return result;
+}
+
 
 function publishedRoomText(value) {
   return value?.kind === 'plain' && typeof value.text === 'string' && value.text.length >= 1 && value.text.length <= 1200
@@ -365,9 +387,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
+      const roomProposal = browser === roomBrowser && operation === 'locale-proposal';
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !translation &&
-          !roomModules)
+          !roomModules && !roomProposal)
         return error('unknown_operation', 404);
       const body = await readJson(request, { oversizeStatus: 413, limit: roomModules ? projectionLimit
         : translation ? translationBodyLimit(browser.translation) : 64 * 1024 });
@@ -487,6 +510,27 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!uuid(result?.version) || result.revision !== body.revision || result.publishedRevision !== body.revision)
           return error('platform_unavailable', 503);
         return json({ version: result.version, revision: result.revision, publishedRevision: result.publishedRevision });
+      }
+      if (roomProposal) {
+        if (!site.permissions.includes('edit')) return error('forbidden', 403);
+        if (!exactKeys(body, ['context', 'locale', 'expectedVersion', 'revision']) ||
+            !exactKeys(body.context, ['organizationId', 'applicationId', 'installationId', 'catalogueVersion']) ||
+            !roomReviewLocales.includes(body.locale) || !uuid(body.expectedVersion) || !uuid(body.revision))
+          return error('invalid_request', 400);
+        const input = { ...bound, catalogueVersion: config.catalogueVersion, expectedVersion: body.expectedVersion,
+          revision: body.revision, locale: body.locale };
+        const remaining = started + translationDeadlineMs - Date.now();
+        if (remaining < 1000) return error('translation_timeout', 504);
+        let result;
+        try {
+          result = await sendOperation(fetcher, backendOrigin, 'room-locale-proposal', input, token, request.signal,
+            { timeout: remaining, admitted: roomProposalCodes });
+        } catch (failure) {
+          if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
+          throw failure;
+        }
+        const proposed = roomLocaleProposalResult(result, input);
+        return proposed ? json(proposed) : error('translation_unavailable', 503);
       }
       if (operation === 'translate') {
         // Translating writes nothing. The editor saves the answer as an ordinary draft.
