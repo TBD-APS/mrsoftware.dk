@@ -325,3 +325,98 @@ test('Room CMS says when a file cannot be fetched and shows it after the next tr
     await expect(hero.getByText('Filen kunne ikke hentes')).toHaveCount(0);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+
+test('Room CMS renews an expired session while saving a module draft', async ({ page }) => {
+  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
+  let draftCalls = 0;
+  let refreshCalls = 0;
+  const server = await serve();
+  try {
+    await page.route('**/auth/room-cms/refresh', route => {
+      refreshCalls++;
+      return route.fulfill({ status: 204 });
+    });
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (op === 'open') return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: true,
+        record: { catalogueVersion, fields: [fixtureField] } } });
+      if (op === 'room-modules-read') return route.fulfill({ json: state });
+      if (op === 'room-modules-draft') {
+        draftCalls++;
+        if (draftCalls === 1) return route.fulfill({ status: 401, json: { error: { code: 'sign_in_required' } } });
+        const body = route.request().postDataJSON();
+        state = { ...state, version: randomUUID(), draft: { revision: randomUUID(), blocks: body.blocks } };
+        return route.fulfill({ json: state });
+      }
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    await cms.getByRole('button', { name: 'Tilføj tekstsektion' }).click();
+    await cms.getByLabel('Overskrift · Dansk', { exact: true }).fill('En enkel morgen');
+    await cms.getByLabel('Tekst · Dansk', { exact: true }).fill('Vores morgenrutine begynder her.');
+    await cms.getByLabel('Sprog').selectOption('en');
+    await cms.getByLabel('Overskrift · English', { exact: true }).fill('A simple morning');
+    await cms.getByLabel('Tekst · English', { exact: true }).fill('Our morning routine starts here.');
+    await cms.getByRole('button', { name: 'Gem modulkladde' }).click();
+    await expect(cms.getByRole('status')).toContainText('Modulkladden er gemt. Butikken er uændret.');
+    await cms.getByLabel('Sprog').selectOption('da');
+    await expect(cms.getByLabel('Overskrift · Dansk', { exact: true })).toHaveValue('En enkel morgen');
+    expect(draftCalls).toBe(2);
+    expect(refreshCalls).toBe(1);
+    expect(state.draft.blocks[0].da.heading).toBe('En enkel morgen');
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room CMS preserves a module draft when session renewal is refused', async ({ page }) => {
+  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
+  let refuse = true;
+  let draftCalls = 0;
+  let refreshCalls = 0;
+  const server = await serve();
+  try {
+    await page.route('**/auth/room-cms/refresh', route => {
+      refreshCalls++;
+      return route.fulfill({ status: 403 });
+    });
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (op === 'open') return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: true,
+        record: { catalogueVersion, fields: [fixtureField] } } });
+      if (op === 'room-modules-read') return route.fulfill({ json: state });
+      if (op === 'room-modules-draft') {
+        draftCalls++;
+        if (refuse) return route.fulfill({ status: 401, json: { error: { code: 'sign_in_required' } } });
+        const body = route.request().postDataJSON();
+        state = { ...state, version: randomUUID(), draft: { revision: randomUUID(), blocks: body.blocks } };
+        return route.fulfill({ json: state });
+      }
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
+    await cms.getByRole('button', { name: 'Tilføj tekstsektion' }).click();
+    await cms.getByLabel('Overskrift · Dansk', { exact: true }).fill('Teksten bliver bevaret');
+    await cms.getByLabel('Tekst · Dansk', { exact: true }).fill('Også efter en afvist fornyelse.');
+    await cms.getByLabel('Sprog').selectOption('en');
+    await cms.getByLabel('Overskrift · English', { exact: true }).fill('The text is preserved');
+    await cms.getByLabel('Tekst · English', { exact: true }).fill('Also after a refused renewal.');
+    const save = cms.getByRole('button', { name: 'Gem modulkladde' });
+    await save.click();
+    await expect(cms.getByRole('status')).toContainText('Ændringen kunne ikke gennemføres. Din kladde står stadig på skærmen.');
+    await cms.getByLabel('Sprog').selectOption('da');
+    await expect(cms.getByLabel('Overskrift · Dansk', { exact: true })).toHaveValue('Teksten bliver bevaret');
+    await expect(save).toBeEnabled();
+    expect(draftCalls).toBe(1);
+    expect(refreshCalls).toBe(1);
+
+    refuse = false;
+    await save.click();
+    await expect(cms.getByRole('status')).toContainText('Modulkladden er gemt. Butikken er uændret.');
+    await cms.getByLabel('Sprog').selectOption('da');
+    await expect(cms.getByLabel('Overskrift · Dansk', { exact: true })).toHaveValue('Teksten bliver bevaret');
+    expect(draftCalls).toBe(2);
+    expect(refreshCalls).toBe(1);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
