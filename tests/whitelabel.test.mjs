@@ -86,16 +86,11 @@ test('writing the first-paint slice twice changes nothing', async () => {
   assert.equal(withFirstPaint(site, slice), site);
 });
 
-test('site.js installs the hover line on every page, Danish names on Danish pages, and loads the rest of the sheet after the page', async () => {
+test('site.js installs the hover line on every page except on navigation, and loads the rest of the sheet after the page', async () => {
   const site = await text('js/site.js');
   assert.match(site, /getAttribute\('data-mr-buttons'\) === 'kinds'/);
   assert.match(site, /window\.addEventListener\('load', function \(\) \{[\s\S]*?href = '\/css\/whitelabel\.css'/);
   assert.doesNotMatch(site, /root\.lang === 'en'/, 'the package speaks Danish since 0.2.0');
-  assert.match(site, /import\('\/js\/whitelabel\/hints\.js'\)\.then\(function \(whitelabel\) \{\s*whitelabel\.installButtonHints\(root\.lang === 'da' \? \{ pageNames: danishPageNames \} : \{\}\);/);
-  const names = site.match(/var danishPageNames = \{([\s\S]*?)\};/)?.[1] ?? '';
-  const danishFolders = (await publicSources(new URL('da/', root).pathname)).map(file => file.split('/')[0]).filter(part => !part.includes('.'));
-  for (const folder of new Set(danishFolders)) {
-    if (['cases', 'foodtrader'].includes(folder)) continue; // product and case names read the same in Danish
-    assert.match(names, new RegExp(`(?:^|\\s|')${folder}'?:`), `name /da/${folder}/ in Danish`);
-  }
+  assert.match(site, /import\('\/js\/whitelabel\/hints\.js'\), import\('\/js\/whitelabel\/kinds\.js'\)/);
+  assert.match(site, /kinds\.buttonKind\(element\) === 'nav' \? null : kinds\.buttonHint\(element, title, options\)/);
 });
