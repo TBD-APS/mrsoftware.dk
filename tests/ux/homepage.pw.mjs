@@ -251,7 +251,7 @@ test('Homepage keeps white surfaces in English and Danish', async ({ page, conte
   }
 });
 
-test('Buttons rest in ink, slide to what they do on hover and say where they go, in English and Danish', async ({ page, context }, testInfo) => {
+test('Buttons rest in ink, slide to what they do on hover and show no navigation line, in English and Danish', async ({ page, context }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'pointer hover');
   const app = await startSite();
   try {
@@ -262,20 +262,17 @@ test('Buttons rest in ink, slide to what they do on hover and say where they go,
     await expect(walkthrough).toHaveCSS('color', 'rgb(255, 255, 255)');
     await walkthrough.hover();
     await expect(walkthrough).toHaveCSS('border-top-color', 'rgb(0, 87, 216)');
-    const line = page.locator('.mr-hint');
-    await expect(line).toBeVisible();
-    await expect(line).toContainText('Navigation');
-    await expect(line).toContainText('Goes to Contact');
+    // The line would appear 160 ms after the pointer lands.
+    await page.waitForTimeout(500);
+    await expect(page.locator('.mr-hint')).toHaveCount(0);
 
     await page.goto(publicBase(app.base) + 'da/');
     const danish = page.locator('.hero .button-primary').first();
     await expect(danish).toHaveCSS('background-color', 'rgb(0, 0, 0)');
     await danish.hover();
     await expect(danish).toHaveCSS('border-top-color', 'rgb(0, 87, 216)');
-    const danishLine = page.locator('.mr-hint');
-    await expect(danishLine).toBeVisible();
-    await expect(danishLine).toContainText('Navigation');
-    await expect(danishLine).toContainText('Går til Kontakt');
+    await page.waitForTimeout(500);
+    await expect(page.locator('.mr-hint')).toHaveCount(0);
   } finally {
     await app.close();
   }

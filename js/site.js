@@ -84,25 +84,14 @@
       delightSheet.href = '/css/delight.css';
       document.head.appendChild(delightSheet);
     });
-    var danishPageNames = {
-      contact: 'Kontakt',
-      stories: 'Historier',
-      demo: 'Demo',
-      operations: 'Drift',
-      'roady-live': 'Roady-demo',
-      mobility: 'Trafikatlas',
-      integrations: 'Integrationer',
-      products: 'Produkter',
-      roadmap: 'Planer',
-      research: 'Forskning',
-      status: 'Systemstatus',
-      'sikkerhed-og-dataprivatliv': 'Sikkerhed',
-      'privacy-policy': 'Privatlivspolitik',
-      'terms-of-service': 'Vilkår',
-      'data-deletion': 'Sletning af data'
-    };
-    import('/js/whitelabel/hints.js').then(function (whitelabel) {
-      whitelabel.installButtonHints(root.lang === 'da' ? { pageNames: danishPageNames } : {});
+    // Links, tabs and menu openers get no hover line: their own text already says where they go.
+    Promise.all([import('/js/whitelabel/hints.js'), import('/js/whitelabel/kinds.js')]).then(function (modules) {
+      var kinds = modules[1];
+      modules[0].installButtonHints({
+        hintFor: function (element, title, options) {
+          return kinds.buttonKind(element) === 'nav' ? null : kinds.buttonHint(element, title, options);
+        }
+      });
     }, function () {});
     import('/js/delight/index.js').then(function (delight) { delight.installDelight(); }, function () {});
   }
