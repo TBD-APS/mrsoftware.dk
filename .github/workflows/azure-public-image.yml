@@ -21,6 +21,7 @@ on:
       - 'tools/boney-telemetry.mjs'
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
+      - 'tools/azure-product-pages.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
@@ -57,6 +58,7 @@ on:
       - 'tools/boney-telemetry.mjs'
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
+      - 'tools/azure-product-pages.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
@@ -113,7 +115,8 @@ jobs:
             test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
             test "$(grep -cF "$agent_tools" "$RUNNER_TEMP/front.html")" = 1
             # Check a file, not a pipe: grep -q stops at the first match, and the writer's broken pipe would hide it under pipefail.
-            sed -e 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' \
+            # The JSON-LD block is data the browser never runs; "<" is escaped inside it, so it ends at the first "<".
+            sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' \
               "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
             ! grep -Eq '<script|<noscript|<iframe|<form|demos[.]mrsoftware[.]dk|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
             # The HTML page names its Markdown copy, and an agent that asks for Markdown gets it.
@@ -169,16 +172,18 @@ jobs:
           for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
-          for page in /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
+          for page in /products/tradey/ /da/products/roady/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             ! grep -Eq 'foodtrader|href="/(da/)?(terms-of-service|data-deletion)/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
             # Count tags, not lines, so two copies on one line still fail.
             test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
-            sed 's|<script type="module" src="/js/consent[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
+            sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
             ! grep -Eq '<script|<noscript|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
-          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/products/shippy/")" = "301 $base/da/#shippy"
+          test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/demos/shippy/")" = "301 $base/da/#shippy"
+          # www leads to the canonical name with the same path and query.
+          test "$(curl -sS -H 'Host: www.mrsoftware.dk' -o /dev/null -w '%{http_code} %{redirect_url}' "$base/robots.txt?a=1")" = "308 https://mrsoftware.dk/robots.txt?a=1"
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/data-deletion/")" = "301 $base/da/privacy-policy/"
           test "$(curl -sS -H 'Accept: text/html' -o "$RUNNER_TEMP/front.html" -w '%{http_code}' "$base/unknown/")" = 404
           grep -q '<h1>Page not found</h1>' "$RUNNER_TEMP/front.html"

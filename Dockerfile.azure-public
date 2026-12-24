@@ -13,7 +13,7 @@ COPY vendor/boney/mr-software-content-0.2.0.tgz /tmp/mr-software-content.tgz
 RUN mkdir -p node_modules/@mr-software/content \
  && tar -xzf /tmp/mr-software-content.tgz -C node_modules/@mr-software/content --strip-components=1 \
  && rm /tmp/mr-software-content.tgz
-COPY tools/azure-public-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/azure-mcp.mjs tools/azure-a2a.mjs tools/
+COPY tools/azure-public-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/azure-product-pages.mjs tools/azure-mcp.mjs tools/azure-a2a.mjs tools/
 COPY cms/azure-homepage-fields.mjs cms/
 COPY tools/boney-telemetry.mjs tools/app-insights.mjs tools/
 COPY dashboard/handler.mjs dashboard/error-snapshot.mjs dashboard/

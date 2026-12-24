@@ -4,6 +4,7 @@ import { observeHttp } from './boney-telemetry.mjs';
 import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
 import { agentProductIds, publicContentSignal } from './azure-minimum-pages.mjs';
+import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-product-pages.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -21,6 +22,10 @@ const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
 ]);
+// The front page and the product pages, in both languages: /, /da/, /products/tradey/, and /…/index.md for Markdown.
+const contentPage = new RegExp(`^(/da)?/(?:products/(${agentProductIds.join('|')})/)?(index\\.md)?$`);
+// The www name only leads to the canonical name, with the same path and query. 308 keeps the method, also for /mcp and /a2a.
+const wwwHost = /^www\.mrsoftware\.dk(?::[0-9]{1,5})?$/i;
 // Former website addresses lead to the product they were about, otherwise to the product list.
 const formerPage = /^\/(?:cases|demos?|features|foodtrader|integrations|products|research|roadmap|stories|status)(?:\/[a-z0-9-]+)*\/?$/;
 const formerProducts = new Map([
@@ -86,7 +91,8 @@ export function prefersMarkdown(accept = '') {
 const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
   + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"';
 
-const minimumSitemap = ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
+const minimumSitemap = ['/', '/da/', ...agentProductIds.flatMap(id => [`/products/${id}/`, `/da/products/${id}/`]),
+  '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
@@ -135,7 +141,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   }
 
   return observeAppInsights(observeHttp(createServer(async (req, res) => {
-    let result, forAgents = false;
+    let result, forAgents = false, moved = false;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
@@ -153,8 +159,11 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const blocked = !agentFile && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
         || decoded.split('/').some(part => part.startsWith('.')));
-      const former = minimum ? formerPageTarget(publicPath) : null;
-      if (blocked) result = notFound();
+      const content = minimum ? contentPage.exec(url.pathname) : null;
+      const former = minimum && !content && !contentPage.test(url.pathname + '/') ? formerPageTarget(publicPath) : null;
+      moved = minimum && wwwHost.test(req.headers.host ?? '');
+      if (moved) result = new Response(null, { status: 308, headers: { Location: origin + req.url } });
+      else if (blocked) result = notFound();
       else if (endpoint) {
         result = await endpoint({ method: req.method, headers: req.headers, url, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
       }
@@ -175,24 +184,29 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         ? `User-agent: *\n${publicContentSignal}\nDisallow:\nSitemap: ${origin}/sitemap.xml\n`
         : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-      else if (minimum && (url.pathname === '/' || url.pathname === '/da/')) {
-        const markdown = prefersMarkdown(req.headers.accept);
+      else if (content) {
+        const [, danish, product, markdownCopy] = content;
+        const locale = danish ? 'da' : 'en';
+        const path = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1);
+        const markdown = Boolean(markdownCopy) || prefersMarkdown(req.headers.accept);
         let published;
         try {
-          published = homepage && await homepage(url.pathname === '/da/' ? 'da' : 'en');
+          published = homepage && await homepage(locale);
         } catch (error) {
           // A cold or prolonged CMS outage must not take the public homepage offline.
           // The bundled page gets no revision receipt and cannot satisfy a publish check.
           if (!(error instanceof PublicHomeUnavailable)) throw error;
         }
         result = published
-          ? new Response(markdown ? published.markdown : published.html, {headers: {
+          ? new Response(product
+            ? (markdown ? renderAzureProductMarkdown : renderAzureProductPage)(locale, product, published.snapshot)
+            : markdown ? published.markdown : published.html, {headers: {
             'Content-Type': mime[markdown ? '.md' : '.html'], [homeRevisionHeader]: published.revision,
           }})
-          : await asset(new Request(new URL(url.pathname + (markdown ? 'index.md' : ''), origin), {method: req.method}));
+          : await asset(new Request(new URL(path + (markdown ? 'index.md' : ''), origin), {method: req.method}));
         if (result.ok) {
           result.headers.set('Vary', 'Accept');
-          if (!markdown) result.headers.set('Link', markdownLink(url.pathname));
+          if (!markdown) result.headers.set('Link', markdownLink(path));
         }
       }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
@@ -220,8 +234,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       'cache-control': 'no-store', ...headers,
       // The minimum site's policy wins over any policy a response brought with it.
       ...(minimum ? { 'content-security-policy': minimumContentSecurityPolicy } : {}),
+      // The www redirect carries no index rule of its own; the page it leads to does.
       // Markdown copies and agent files stay out of search results; the HTML page is the one to index.
-      ...(!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown')
+      ...(!moved && (!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown'))
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));

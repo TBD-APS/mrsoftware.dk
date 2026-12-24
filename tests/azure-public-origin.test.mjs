@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
 import { renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
+import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
 const SHIPPY_PRICING = 'https://demos.mrsoftware.dk/pricing/?product=shippy';
@@ -144,9 +145,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
     assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
-    // The only scripts are the consent banner and the front page's read-only agent tools.
+    // The only scripts are the consent banner and the front page's read-only agent tools. The JSON-LD block is data.
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]),
-      ['<script type="module" src="/js/consent.js">', '<script type="module" src="/js/agent-tools.js">']);
+      ['<script type="application/ld+json">', '<script type="module" src="/js/consent.js">', '<script type="module" src="/js/agent-tools.js">']);
     assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     assert.doesNotMatch(html, /<\/li>\\n/);
@@ -165,7 +166,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
       const markdown = await agent.text();
       assert.equal(markdown, await (await get(path + 'index.md')).text(), accept);
       assert.match(markdown, /^# \S/);
-      assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:da\/)?#tradey\)[\s\S]+\[Roady\]/);
+      assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:da\/)?products\/tradey\/\)[\s\S]+\[Roady\]/);
       assert.match(markdown, /\]\(mailto:wp@mrsoftware\.dk\)/);
       assert.doesNotMatch(markdown, /<[a-z/]/i);
     }
@@ -249,7 +250,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
   const text = bytes.toString('utf8');
   assert.equal(text.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/)?.slice(1).join('|'), entry.name + '|' + entry.description);
   assert.ok(entry.description.length <= 1024);
-  for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/#' + id + '\\b'));
+  for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/products/' + id + '/'));
   assert.match(text, /wp@mrsoftware\.dk/);
   const searchEndpoint = text.match(/^- Search .*? at (\S+)\.$/m)?.[1];
   assert.equal(searchEndpoint, 'https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp');
@@ -281,7 +282,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match((await raw('/robots.txt', host)).body, /Sitemap:/);
     assert.equal((await raw('/', host)).headers['x-robots-tag'], undefined);
   }
-  for (const host of ['www.mrsoftware.dk:443', 'mrsoftware.dk.evil.example:443', 'mrsoftware.dk:invalid']) {
+  for (const host of ['preview.mrsoftware.dk:443', 'www.mrsoftware.dk.evil.example', 'mrsoftware.dk.evil.example:443', 'mrsoftware.dk:invalid']) {
     assert.match((await raw('/robots.txt', host)).body, /Disallow: \//);
     assert.match((await raw('/', host)).headers['x-robots-tag'], /noindex/);
   }
@@ -384,6 +385,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     assert.ok(page.includes(danish ? 'data-consent="allow">Tillad</button>' : 'data-consent="allow">Allow</button>'), path);
     assert.ok(page.includes(danish ? 'data-consent="necessary">Kun nødvendige</button>' : 'data-consent="necessary">Only necessary</button>'), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '')
+      .replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
       .replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
     assert.doesNotMatch(html, /<script|<noscript|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\/|facebook\.(?:net|com)|fbq/i, path);
   }
@@ -422,7 +424,6 @@ test('every page of the former website leads to a page of the minimum site', asy
     // Terms and data deletion were only about the closed foodtrader desk; the policy says how to ask for deletion.
     ['/terms-of-service/', '/privacy-policy/'], ['/da/terms-of-service/', '/da/privacy-policy/'],
     ['/data-deletion?source=meta', '/privacy-policy/?source=meta'], ['/da/data-deletion/', '/da/privacy-policy/'],
-    ['/products/shippy/', '/#shippy'], ['/da/products/shippy', '/da/#shippy'], ['/da/products/producey/', '/da/#producey'],
     ['/demo/roady-live/', '/#roady'], ['/da/cases/dansk-auto-logik/', '/da/#roady'],
     ['/stories/the-offer/', '/#tradey'], ['/stories/the-choices/', '/#tradey'], ['/da/stories/the-shipment/', '/da/#shippy'],
     ['/da/roadmap/', '/da/#products'], ['/foodtrader/', '/#products'],
@@ -430,7 +431,7 @@ test('every page of the former website leads to a page of the minimum site', asy
     // Addresses without a page of their own, still linked from other apps and old emails.
     ['/demos/', '/#products'], ['/demos/shippy/install/', '/#shippy'], ['/da/products/workslip/', '/da/#products'],
     ['/products/greeny/', '/#products'], ['/features', '/#products'],
-    ['/da/products/tradey/?utm_source=mail', '/da/?utm_source=mail#tradey'],
+    ['/da/demos/tradey/?utm_source=mail', '/da/?utm_source=mail#tradey'],
   ]) {
     const response = await get(path);
     assert.equal(response.status, 301, path);
@@ -503,4 +504,145 @@ test('the private homepage renderer generates inert markup rather than filtering
     assert.match(preview, /href="\/private-assets\/css\/azure-minimum\.css"/);
     assert.match(publicHtml, /src="\/js\/consent\.js"/);
   }
+});
+
+async function minimumSite(t, options = {}) {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-seo-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  await packageAzurePublic(join(temp, 'bundle'), undefined, { profile: 'minimum' });
+  const server = createAzurePublicOrigin(join(temp, 'bundle'), { profile: 'minimum', indexPublic: true, ...options });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  // fetch() does not let a caller set Host, and it normalizes the path.
+  return (path, { host = 'mrsoftware.dk', method = 'GET', headers = {} } = {}) => new Promise((resolve, reject) => {
+    request(base, { path, method, headers: { Host: host, ...headers } }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject).end();
+  });
+}
+
+test('the www name leads permanently to the same path and query on the canonical name', async t => {
+  const get = await minimumSite(t);
+  for (const path of ['/', '/da/?utm_source=mail&x=%C3%A6', '/robots.txt', '/sitemap.xml', '/products/tradey/?a=1', '/privacy?b=2', '/unknown', '/backoffice/', '/health']) {
+    for (const host of ['www.mrsoftware.dk', 'WWW.mrsoftware.dk:443']) {
+      const response = await get(path, { host });
+      assert.equal(response.status, 308, path);
+      assert.equal(response.headers.location, 'https://mrsoftware.dk' + path, path);
+      assert.equal(response.headers['x-robots-tag'], undefined, path);
+    }
+  }
+  assert.equal((await get('/mcp', { host: 'www.mrsoftware.dk', method: 'POST' })).headers.location, 'https://mrsoftware.dk/mcp');
+  // An address the site refuses to read is refused on www too, never forwarded.
+  for (const path of ['//evil.example/', '/\\evil.example/', '/%E0%A4%A']) assert.equal((await get(path, { host: 'www.mrsoftware.dk' })).status, 400, path);
+  // Every other host keeps answering, unindexed.
+  for (const host of ['preview.mrsoftware.dk', 'app.azurecontainerapps.io', 'www.mrsoftware.dk.evil.example']) {
+    const response = await get('/', { host });
+    assert.equal(response.status, 200, host);
+    assert.match(response.headers['x-robots-tag'], /noindex/, host);
+  }
+});
+
+test('every page in the sitemap describes itself in the server HTML', async t => {
+  const get = await minimumSite(t);
+  const paths = [...(await get('/sitemap.xml')).body.matchAll(/<loc>https:\/\/mrsoftware\.dk([^<]+)<\/loc>/g)].map(match => match[1]);
+  assert.equal(paths.length, 14);
+  const titles = new Set(), summaries = new Set();
+  const unescape = text => text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  for (const path of paths) {
+    const { status, body, headers } = await get(path);
+    assert.equal(status, 200, path);
+    assert.equal(headers['x-robots-tag'], undefined, path);
+    const one = pattern => { const found = [...body.matchAll(pattern)]; assert.equal(found.length, 1, path + ' ' + pattern); return found[0][1]; };
+    const title = one(/<title>([^<]+)<\/title>/g), description = one(/<meta name="description" content="([^"]+)">/g);
+    assert.ok(unescape(description).length >= 70 && unescape(description).length <= 160, path + ' ' + description.length);
+    titles.add(title); summaries.add(description);
+    const url = 'https://mrsoftware.dk' + path, plain = path.replace(/^\/da\//, '/');
+    assert.equal(one(/<link rel="canonical" href="([^"]+)">/g), url);
+    assert.deepEqual(Object.fromEntries([...body.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(match => match.slice(1))),
+      { en: 'https://mrsoftware.dk' + plain, da: 'https://mrsoftware.dk/da' + plain, 'x-default': 'https://mrsoftware.dk' + plain }, path);
+    assert.equal(one(/<meta property="og:title" content="([^"]+)">/g), title);
+    assert.equal(one(/<meta property="og:description" content="([^"]+)">/g), description);
+    assert.equal(one(/<meta property="og:url" content="([^"]+)">/g), url);
+    const data = JSON.parse(one(/<script type="application\/ld\+json">([^<]+)<\/script>/g));
+    assert.equal(data['@context'], 'https://schema.org');
+    const product = path.match(/\/products\/([a-z]+)\//)?.[1];
+    assert.deepEqual(data['@graph'].map(node => node['@type']),
+      plain === '/' ? ['Organization', 'WebSite'] : product ? ['SoftwareApplication', 'BreadcrumbList'] : ['BreadcrumbList'], path);
+    // No price, rating or review is claimed while the page shows none.
+    assert.doesNotMatch(JSON.stringify(data), /"(?:offers|price\w*|aggregateRating|review)":/i, path);
+    if (plain === '/') {
+      const [organization] = data['@graph'];
+      assert.deepEqual([organization.legalName, organization.vatID, organization.email, organization.address.streetAddress, organization.address.postalCode, organization.address.addressLocality],
+        ['MR software I/S', 'DK46743091', 'wp@mrsoftware.dk', 'Ceresbyen 66, st. 1.', '8000', 'Aarhus C']);
+      const policy = (await get('/privacy-policy/')).body;
+      assert.ok(policy.includes('MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C') && policy.includes('DK46743091'));
+      assert.equal((await get(new URL(organization.logo).pathname)).status, 200);
+    } else assert.equal(data['@graph'].at(-1).itemListElement[1].item, url, path);
+    if (product) for (const feature of data['@graph'][0].featureList) assert.ok(unescape(body).includes('<h3>' + feature + '</h3>'), path + ' ' + feature);
+  }
+  assert.deepEqual([titles.size, summaries.size], [14, 14]);
+  // A page that is not there describes nothing.
+  assert.doesNotMatch((await get('/unknown/', { headers: { Accept: 'text/html' } })).body, /ld\+json|og:|name="description"/);
+});
+
+test('product pages answer in HTML and Markdown, in both languages, with the homepage\'s summary and price', async t => {
+  const get = await minimumSite(t);
+  const { locales } = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  for (const [locale, prefix, headings] of [
+    ['en', '', ['Who is it for?', 'What can it do?', 'What it does not do today', 'How do you get started?', 'What does it cost?']],
+    ['da', '/da', ['Hvem er det til?', 'Hvad kan det?', 'Det kan det ikke i dag', 'Hvordan kommer I i gang?', 'Hvad koster det?']],
+  ]) {
+    const home = (await get(prefix + '/')).body;
+    for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
+      const path = `${prefix}/products/${id}/`;
+      // The card links to the page and keeps its old anchor.
+      assert.match(home, new RegExp(`<li id="${id}"><h3><a href="${path}">`));
+      const html = await get(path);
+      assert.equal(html.headers.vary, 'Accept');
+      assert.ok(html.headers.link.startsWith(`<${path}index.md>; rel="alternate"; type="text/markdown"`));
+      assert.match(html.body, new RegExp('<html lang="' + locale + '"'));
+      assert.equal(html.body.match(/<h1>/g).length, 1);
+      const markdown = await get(path, { headers: { Accept: 'text/markdown' } });
+      assert.match(markdown.headers['content-type'], /^text\/markdown/);
+      assert.match(markdown.headers['x-robots-tag'], /noindex/);
+      assert.equal(markdown.body, (await get(path + 'index.md')).body);
+      assert.doesNotMatch(markdown.body, /<[a-z/]/i);
+      for (const heading of headings) {
+        assert.ok(html.body.includes('<h2>' + heading + '</h2>'), path + heading);
+        assert.ok(markdown.body.includes('\n## ' + heading + '\n'), path + heading);
+      }
+      for (const text of [locales[locale].products[id], locales[locale].pricing.intro]) {
+        assert.ok(html.body.includes(text), path); assert.ok(markdown.body.includes(text), path);
+      }
+      const bare = await get(path.slice(0, -1) + '?utm_source=mail');
+      assert.deepEqual([bare.status, bare.headers.location], [308, path + '?utm_source=mail']);
+      assert.equal((await get(path, { method: 'POST' })).status, 405);
+    }
+  }
+});
+
+test('a published homepage text reaches the product pages, and an outage serves the bundled page', async t => {
+  const snapshot = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
+  snapshot.locales.da.products.tradey = 'Ny <b>tekst</b> fra redaktøren.';
+  snapshot.locales.da.pricing.intro = 'Ny pristekst.';
+  let down = false;
+  const get = await minimumSite(t, { homepage: async () => {
+    if (down) throw new PublicHomeUnavailable();
+    return { revision: 'r', html: 'home', markdown: 'home', catalogue: {}, snapshot };
+  } });
+  for (const path of ['/da/products/tradey/', '/da/products/tradey/index.md']) {
+    const page = await get(path);
+    assert.equal(page.headers['x-mr-home-revision'], 'r');
+    assert.match(page.body, /Ny pristekst\./);
+    assert.doesNotMatch(page.body, /<b>tekst/);
+  }
+  down = true;
+  const bundled = await get('/da/products/tradey/');
+  assert.deepEqual([bundled.status, bundled.headers['x-mr-home-revision']], [200, undefined]);
+  assert.doesNotMatch(bundled.body, /Ny pristekst/);
 });

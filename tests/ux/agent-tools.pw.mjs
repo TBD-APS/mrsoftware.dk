@@ -63,9 +63,9 @@ for (const [locale, path, demoSubject] of [['en', '/', 'Roady%20demo'], ['da', '
     expect(shown.map(product => product.id)).toEqual(['tradey', 'producey', 'shippy', 'roady']);
     const home = 'https://mrsoftware.dk' + path;
     const listed = await page.evaluate(() => window.__agent.call('list_products', {}));
-    expect(listed).toEqual({ language: locale, products: shown.map(product => ({ ...product, url: home + '#' + product.id })) });
+    expect(listed).toEqual({ language: locale, products: shown.map(product => ({ ...product, url: home + 'products/' + product.id + '/' })) });
     expect(await page.evaluate(() => window.__agent.call('get_product', { id: 'roady' })))
-      .toEqual({ language: locale, ...shown[3], url: home + '#roady' });
+      .toEqual({ language: locale, ...shown[3], url: home + 'products/roady/' });
     expect((await page.evaluate(() => window.__agent.call('get_product', { id: 'workslip' }))).error.code).toBe('invalid_arguments');
     expect((await page.evaluate(() => window.__agent.call('get_product', {}))).error.code).toBe('invalid_arguments');
 
@@ -90,9 +90,9 @@ test('agent tools: a browser without WebMCP shows the same page with no error', 
 });
 
 test('agent tools: pages other than the front pages load only the consent script', async ({ page }) => {
-  for (const [path, status] of [['/privacy-policy/', 200], ['/da/privacy-policy/', 200], ['/sikkerhed-og-dataprivatliv/', 200], ['/unknown/', 404]]) {
+  for (const [path, status] of [['/privacy-policy/', 200], ['/da/privacy-policy/', 200], ['/sikkerhed-og-dataprivatliv/', 200], ['/products/tradey/', 200], ['/unknown/', 404]]) {
     expect((await page.goto(origin + path)).status(), path).toBe(status);
-    expect(await page.locator('script').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), path)
+    expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), path)
       .toEqual(['/js/consent.js']);
   }
 });

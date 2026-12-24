@@ -32,6 +32,7 @@ const agentCatalogFiles = [
   ['.agent/api-catalog.json', JSON.stringify(apiCatalog, null, 2) + '\n'],
 ];
 import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
+import { renderAzureProductPages } from './azure-product-pages.mjs';
 
 const sourceRoot = fileURLToPath(new URL('../', import.meta.url));
 export const publicTrees = [
@@ -87,7 +88,8 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
+      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot),
+        ...await renderAzureProductPages(root, homepageSnapshot), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
         ...agentCatalogFiles]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
