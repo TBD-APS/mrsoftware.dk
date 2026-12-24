@@ -28,7 +28,7 @@ test('Platform CMS edits both locales on the bound installation and leaves publi
 });
 
 for (const failure of ['gateway', 'connection']) {
-  test(`opening the draft recovers once from a transient ${failure} failure`, async ({ context, page }) => {
+  test(`opening the draft recovers from a transient ${failure} failure`, async ({ context, page }) => {
     const platform = platformFixture();
     const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
     try {
@@ -48,11 +48,37 @@ for (const failure of ['gateway', 'connection']) {
   });
 }
 
-test('the draft editor neither retries a forbidden open nor retries a gateway failure indefinitely', async ({ context, page }) => {
+const starting = 'Editoren starter op. Det kan tage op til et minut.';
+
+test('opening the draft waits for a stopped Platform CMS to start', async ({ context, page }) => {
   const platform = platformFixture();
   const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
   try {
     await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    await page.clock.install();
+    let calls = 0;
+    // A stopped CMS needs about half a minute, so the origin answers 503 four times before the draft arrives.
+    await page.route('**/api/cms/platform/open', route => ++calls <= 4
+      ? route.fulfill({ status: 503, json: { error: { code: 'platform_unavailable' } } }) : route.continue());
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    await expect(page.locator('#cms-status')).toHaveText(starting);
+    await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.getByRole('alert')).toBeHidden();
+    await expect.poll(async () => { await page.clock.fastForward(5_000); return calls; }, { intervals: [50] }).toBe(5);
+    await expect(page.locator('#cms-site')).toBeVisible();
+    await expect(page.locator('#cms-status')).not.toHaveText(starting);
+    await expect(page.getByRole('alert')).toBeHidden();
+    await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'false');
+    expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(0);
+  } finally { await app.close(); }
+});
+
+test('the draft editor neither retries a forbidden open nor waits forever for a stopped Platform CMS', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    await page.clock.install();
     let calls = 0;
     let status = 403;
     await page.route('**/api/cms/platform/open', route => {
@@ -65,8 +91,19 @@ test('the draft editor neither retries a forbidden open nor retries a gateway fa
     status = 503;
     calls = 0;
     await page.reload();
+    await expect(page.locator('#cms-status')).toHaveText(starting);
+    let waited = 0;
+    await expect.poll(async () => {
+      await page.clock.fastForward(2_000);
+      waited += 2_000;
+      return page.getByRole('alert').isVisible();
+    }, { intervals: [50], timeout: 30_000 }).toBe(true);
+    // The old editor gave up after one more try; this one waits most of 90 seconds, then still ends.
+    expect(waited).toBeGreaterThanOrEqual(60_000);
+    expect(calls).toBeGreaterThanOrEqual(5);
+    expect(calls).toBeLessThanOrEqual(21);
     await expect(page.getByRole('alert')).toContainText('Kunne ikke hente kladden');
-    expect(calls).toBe(2);
+    await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'false');
     await expect(page.getByRole('button', { name: 'Gem og se kladde' })).toBeHidden();
   } finally { await app.close(); }
 });

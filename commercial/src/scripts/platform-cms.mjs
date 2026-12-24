@@ -585,8 +585,15 @@ async function refreshPreview() {
 window.setInterval(refreshPreview, 6000);
 document.addEventListener('visibilitychange', refreshPreview);
 
+// Platform CMS stops when nobody edits and answers again after about half a minute.
+// Each try ends after the origin's own six seconds, so the first open keeps reading for up to 90 seconds.
+const openWaitMs = 90_000;
+const openPauses = [400, 1000, 2000, 3000, 5000];
+const main = byId('main');
+
 async function openPage(name) {
   const serial = ++openSerial;
+  main.setAttribute('aria-busy', 'true');
   failure.hidden = true;
   preview.hidden = true;
   form.hidden = true;
@@ -603,22 +610,28 @@ async function openPage(name) {
   reviewed = undefined;
   publication = undefined;
   publishedSignature = undefined;
+  const started = Date.now();
   try {
     let info;
-    try {
-      info = await request('open', { document: name });
-    } catch (issue) {
-      if (!issue.retryOpen || serial !== openSerial) throw issue;
-      // Opening only reads the draft. Never replay a save, publication, or an older selection.
-      await new Promise(resolve => setTimeout(resolve, 400));
-      if (serial !== openSerial) return;
-      info = await request('open', { document: name });
+    for (let attempt = 0; !info; attempt += 1) {
+      try {
+        info = await request('open', { document: name });
+      } catch (issue) {
+        const pause = openPauses[Math.min(attempt, openPauses.length - 1)];
+        if (!issue.retryOpen || serial !== openSerial || Date.now() - started + pause >= openWaitMs) throw issue;
+        // Opening only reads the draft. Never replay a save, publication, or an older selection.
+        status.textContent = 'Editoren starter op. Det kan tage op til et minut.';
+        await new Promise(resolve => setTimeout(resolve, pause));
+        if (serial !== openSerial) return;
+      }
     }
     if (serial !== openSerial) return;
     showForm(info);
   } catch (issue) {
     if (serial !== openSerial) return;
     notify(issue, 'Kunne ikke hente kladden. Genindlæs siden for at prøve igen.');
+  } finally {
+    if (serial === openSerial) main.setAttribute('aria-busy', 'false');
   }
 }
 

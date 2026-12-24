@@ -139,7 +139,14 @@ export async function roomMediaRequest(body, fetcher = fetch) {
   return response.blob();
 }
 
-export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
+// A CMS that has just started answers again after about half a minute, and each try ends after the
+// origin's own six seconds, so the first read keeps trying for up to 90 seconds.
+export const openWaitMs = 90_000;
+const openPauses = [400, 1000, 2000, 3000, 5000];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable',
+  onWait, pause = sleep, now = Date.now } = {}) {
   async function send() {
     const limit = timeout ? new AbortController() : null;
     const timer = limit && setTimeout(() => limit.abort(), timeout);
@@ -170,12 +177,16 @@ export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout
     return result;
   }
 
-  try { return await send(); }
-  catch (issue) {
-    if (operation !== 'open' || !issue.retryOpen) throw issue;
-    // The initial open is read-only. Save, publish and rollback are never replayed here.
-    await new Promise(resolve => setTimeout(resolve, 400));
-    return send();
+  const started = now();
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await send(); }
+    catch (issue) {
+      const wait = openPauses[Math.min(attempt, openPauses.length - 1)];
+      if (operation !== 'open' || !issue.retryOpen || now() - started + wait >= openWaitMs) throw issue;
+      // The initial open is read-only. Save, publish and rollback are never replayed here.
+      onWait?.();
+      await pause(wait);
+    }
   }
 }
 
@@ -450,7 +461,9 @@ function boot() {
   });
 
   main.setAttribute('aria-busy', 'true');
-  call('open', {}).then(show).catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
+  const starting = () => { status.textContent = 'Editoren starter op. Det kan tage op til et minut.'; };
+  roomCmsRequest('open', {}, fetch, { onWait: starting }).then(show)
+    .catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
     .finally(() => main.setAttribute('aria-busy', 'false'));
 }
 

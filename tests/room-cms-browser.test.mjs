@@ -64,10 +64,16 @@ test('the Room draft keeps the two plain text fields', () => {
   assert.equal(content.da.fields['not-a-field'], undefined);
 });
 
-test('the Room editor retries only a transient draft read, once', async () => {
-  const { roomCmsRequest } = await import('../cms/room-browser/room-editor.js');
+test('the Room editor keeps reading a transient draft while the CMS starts, and replays nothing else', async () => {
+  const { openWaitMs, roomCmsRequest } = await import('../cms/room-browser/room-editor.js');
   const expected = { record };
   const failed = () => new Response('Temporarily unavailable', { status: 503 });
+  // Each try costs the origin's six seconds, as it does while a stopped CMS starts.
+  const clock = () => {
+    let time = 0, waits = 0;
+    return { now: () => time, pause: async ms => { time += ms; }, onWait: () => { waits += 1; },
+      spend: () => { time += 6000; }, get time() { return time; }, get waits() { return waits; } };
+  };
   for (const firstFailure of [failed, () => { throw new TypeError('Fixture: failed to fetch'); }]) {
     const paths = [];
     const result = await roomCmsRequest('open', {}, async (path, request) => {
@@ -75,16 +81,28 @@ test('the Room editor retries only a transient draft read, once', async () => {
       assert.equal(request.credentials, 'same-origin');
       assert.equal(request.redirect, 'error');
       return paths.length === 1 ? firstFailure() : Response.json(expected);
-    });
+    }, { pause: async () => {} });
     assert.deepEqual(result, expected);
     assert.deepEqual(paths, ['/api/cms/room/open', '/api/cms/room/open']);
   }
+  // A CMS that answers after about half a minute opens the draft without an error.
+  const starting = clock();
   let calls = 0;
-  await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; return failed(); }), /platform_unavailable/);
-  assert.equal(calls, 2);
+  assert.deepEqual(await roomCmsRequest('open', {}, async () => {
+    ++calls;
+    starting.spend();
+    return starting.time < 34_000 ? failed() : Response.json(expected);
+  }, starting), expected);
+  assert.deepEqual([calls, starting.waits], [5, 4]);
+  // A CMS that never answers still ends with an error inside the wait.
+  const stopped = clock();
+  calls = 0;
+  await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; stopped.spend(); return failed(); }, stopped), /platform_unavailable/);
+  assert.deepEqual([calls, stopped.waits], [10, 9]);
+  assert.ok(stopped.time > 60_000 && stopped.time < openWaitMs + 6000, String(stopped.time));
   for (const operation of ['draft', 'publish-room', 'rollback-room']) {
     calls = 0;
-    await assert.rejects(roomCmsRequest(operation, {}, async () => { ++calls; return failed(); }), /platform_unavailable/);
+    await assert.rejects(roomCmsRequest(operation, {}, async () => { ++calls; return failed(); }, { pause: async () => {} }), /platform_unavailable/);
     assert.equal(calls, 1);
   }
   for (const [status, code] of [[401, 'sign_in_required'], [403, 'forbidden'], [409, 'stale_catalogue']]) {
