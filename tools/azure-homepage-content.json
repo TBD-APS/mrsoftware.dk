@@ -10,7 +10,7 @@
         "title": "Products",
         "tradey": "Keep purchasing, supplier quotes and purchase orders in one place.",
         "producey": "Record goods received and keep track of stock.",
-        "shippy": "Keep orders, shipments and tracking updates together.",
+        "shippy": "Keep orders, shipments and delivery status together.",
         "roady": "See transport stops and follow delivery progress."
       },
       "proof": {
@@ -45,7 +45,7 @@
         "title": "Produkter",
         "tradey": "Saml indkøb, leverandørtilbud og indkøbsordrer.",
         "producey": "Registrér lagerindgang, og hold styr på beholdningen.",
-        "shippy": "Saml ordrer, forsendelser og sporingsopdateringer.",
+        "shippy": "Saml ordrer, forsendelser og leveringsstatus.",
         "roady": "Se transportstop, og følg leveringen undervejs."
       },
       "proof": {
