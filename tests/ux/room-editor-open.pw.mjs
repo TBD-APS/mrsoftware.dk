@@ -16,7 +16,7 @@ const fields = [
   { id: 'cms_2b3zvb6f', label: 'Overskrift', kind: 'plain', maxLength: 100,
     defaults: { da: { text: 'Smoothies på lidt plads' }, en: { text: '' } } },
 ];
-const starting = 'Editoren starter op. Det kan tage op til et minut.';
+const starting = 'Editoren starter op. Det tager som regel under et minut.';
 
 async function editor(page, failures) {
   const server = createServer(async (req, res) => {
@@ -25,21 +25,26 @@ async function editor(page, failures) {
     res.writeHead(200, { 'content-type': file[1], 'content-security-policy': "default-src 'self'; form-action 'none'" });
     res.end(await readFile(new URL('../../cms/room-browser/' + file[0], import.meta.url)));
   }).listen(0, '127.0.0.1');
-  await once(server, 'listening');
   const seen = { open: 0 };
-  await page.route('**/api/cms/room/*', route => {
-    const op = new URL(route.request().url()).pathname.split('/').at(-1);
-    if (op === 'open') {
-      // A stopped CMS: the origin answers 503 until the CMS is up.
-      if (++seen.open <= failures) return route.fulfill({ status: 503, json: { error: { code: 'platform_unavailable' } } });
-      return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: false,
-        record: { catalogueVersion, fields } } });
-    }
-    if (op === 'room-modules-read') return route.fulfill({ json: { version: null, draft: null, publishedRevision: null, canRollback: false } });
-    return route.fulfill({ status: 404 });
-  });
-  await page.clock.install();
-  await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+  try {
+    await once(server, 'listening');
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (op === 'open') {
+        // A stopped CMS: the origin answers 503 until the CMS is up.
+        if (++seen.open <= failures) return route.fulfill({ status: 503, json: { error: { code: 'platform_unavailable' } } });
+        return route.fulfill({ json: { context: { catalogueVersion }, canEdit: true, canPublish: false,
+          record: { catalogueVersion, fields } } });
+      }
+      if (op === 'room-modules-read') return route.fulfill({ json: { version: null, draft: null, publishedRevision: null, canRollback: false } });
+      return route.fulfill({ status: 404 });
+    });
+    await page.clock.install();
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+  } catch (issue) {
+    server.close();
+    throw issue;
+  }
   return { server, seen };
 }
 

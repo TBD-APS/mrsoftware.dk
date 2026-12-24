@@ -48,7 +48,7 @@ for (const failure of ['gateway', 'connection']) {
   });
 }
 
-const starting = 'Editoren starter op. Det kan tage op til et minut.';
+const starting = 'Editoren starter op. Det tager som regel under et minut.';
 
 test('opening the draft waits for a stopped Platform CMS to start', async ({ context, page }) => {
   const platform = platformFixture();
@@ -70,6 +70,22 @@ test('opening the draft waits for a stopped Platform CMS to start', async ({ con
     await expect(page.getByRole('alert')).toBeHidden();
     await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'false');
     expect(platform.calls.filter(call => call.operation === 'draft')).toHaveLength(0);
+  } finally { await app.close(); }
+});
+
+test('a failed connection gets one quick retry, not the wait for a starting CMS', async ({ context, page }) => {
+  const platform = platformFixture();
+  const app = await startCommercialSite({ platformCms: { authy: fakeAuthy, fetcher: platform.fetcher }, bindings: settings });
+  try {
+    await context.addCookies([{ name: '__Host-mr-platform-cms', value: 'cms-fixture-token', url: app.privateBase.replace('http:', 'https:'), secure: true, httpOnly: true }]);
+    let calls = 0;
+    // A blocked redirect ends the same way in the browser, so it must not keep the owner waiting.
+    await page.route('**/api/cms/platform/open', route => { calls += 1; return route.abort('failed'); });
+    await page.goto(app.privateBase + 'backoffice/cms/platform/');
+    await expect(page.getByRole('alert')).toContainText('Kunne ikke hente kladden');
+    await expect(page.locator('#cms-status')).not.toHaveText(starting);
+    await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'false');
+    expect(calls).toBe(2);
   } finally { await app.close(); }
 });
 

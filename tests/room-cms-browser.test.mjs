@@ -100,6 +100,11 @@ test('the Room editor keeps reading a transient draft while the CMS starts, and 
   await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; stopped.spend(); return failed(); }, stopped), /platform_unavailable/);
   assert.deepEqual([calls, stopped.waits], [10, 9]);
   assert.ok(stopped.time > 60_000 && stopped.time < openWaitMs + 6000, String(stopped.time));
+  // A failed connection, which is also how a blocked redirect ends, gets one quick retry and no wait.
+  const refused = clock();
+  calls = 0;
+  await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; throw new TypeError('Fixture: failed to fetch'); }, refused), /platform_unavailable/);
+  assert.deepEqual([calls, refused.waits], [2, 0]);
   for (const operation of ['draft', 'publish-room', 'rollback-room']) {
     calls = 0;
     await assert.rejects(roomCmsRequest(operation, {}, async () => { ++calls; return failed(); }, { pause: async () => {} }), /platform_unavailable/);
