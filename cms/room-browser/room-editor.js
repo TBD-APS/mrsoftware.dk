@@ -139,7 +139,15 @@ export async function roomMediaRequest(body, fetcher = fetch) {
   return response.blob();
 }
 
-export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable' } = {}) {
+// A CMS that has just started answers again after about half a minute. Until then the origin answers 503
+// after its own six seconds, so the first read starts new tries for up to 90 seconds. A failed connection,
+// which is also how a blocked redirect ends, gets one quick retry only.
+export const openWaitMs = 90_000;
+const openPauses = [400, 1000, 2000, 3000, 5000];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout, timeoutCode = 'platform_unavailable',
+  onWait, pause = sleep, now = Date.now } = {}) {
   async function send() {
     const limit = timeout ? new AbortController() : null;
     const timer = limit && setTimeout(() => limit.abort(), timeout);
@@ -163,19 +171,23 @@ export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout
     } finally { clearTimeout(timer); }
     if (!response.ok) {
       const code = result?.error?.code || 'platform_unavailable';
-      throw Object.assign(new Error(code), {
-        retryOpen: operation === 'open' && code === 'platform_unavailable' && transientReadStatus.has(response.status),
-      });
+      const starting = operation === 'open' && code === 'platform_unavailable' && transientReadStatus.has(response.status);
+      throw Object.assign(new Error(code), { retryOpen: starting, starting });
     }
     return result;
   }
 
-  try { return await send(); }
-  catch (issue) {
-    if (operation !== 'open' || !issue.retryOpen) throw issue;
-    // The initial open is read-only. Save, publish and rollback are never replayed here.
-    await new Promise(resolve => setTimeout(resolve, 400));
-    return send();
+  const started = now();
+  for (let attempt = 0; ; attempt += 1) {
+    try { return await send(); }
+    catch (issue) {
+      const wait = openPauses[Math.min(attempt, openPauses.length - 1)];
+      const waiting = issue.starting && now() - started + wait < openWaitMs;
+      if (operation !== 'open' || !issue.retryOpen || !(waiting || attempt === 0)) throw issue;
+      // The initial open is read-only. Save, publish and rollback are never replayed here.
+      if (issue.starting) onWait?.();
+      await pause(wait);
+    }
   }
 }
 
@@ -450,7 +462,9 @@ function boot() {
   });
 
   main.setAttribute('aria-busy', 'true');
-  call('open', {}).then(show).catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
+  const starting = () => { status.textContent = 'Editoren starter op. Det tager som regel under et minut.'; };
+  roomCmsRequest('open', {}, fetch, { onWait: starting }).then(show)
+    .catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
     .finally(() => main.setAttribute('aria-busy', 'false'));
 }
 

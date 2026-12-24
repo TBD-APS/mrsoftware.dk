@@ -266,9 +266,8 @@ async function request(operation, input, { timeout, timeoutCode = 'platform_unav
   } finally { clearTimeout(timer); }
   if (!response.ok) {
     const code = result?.error?.code || 'platform_unavailable';
-    throw Object.assign(new Error(code), {
-      retryOpen: operation === 'open' && code === 'platform_unavailable' && transientOpenStatuses.has(response.status),
-    });
+    const starting = operation === 'open' && code === 'platform_unavailable' && transientOpenStatuses.has(response.status);
+    throw Object.assign(new Error(code), { retryOpen: starting, starting });
   }
   return result;
 }
@@ -585,8 +584,16 @@ async function refreshPreview() {
 window.setInterval(refreshPreview, 6000);
 document.addEventListener('visibilitychange', refreshPreview);
 
+// Platform CMS stops when nobody edits and answers again after about half a minute. Until then the
+// origin answers 503 after its own six seconds, so the editor starts new tries for up to 90 seconds.
+// A failed connection, which is also how a blocked redirect ends, gets one quick retry only.
+const openWaitMs = 90_000;
+const openPauses = [400, 1000, 2000, 3000, 5000];
+const main = byId('main');
+
 async function openPage(name) {
   const serial = ++openSerial;
+  main.setAttribute('aria-busy', 'true');
   failure.hidden = true;
   preview.hidden = true;
   form.hidden = true;
@@ -603,22 +610,29 @@ async function openPage(name) {
   reviewed = undefined;
   publication = undefined;
   publishedSignature = undefined;
+  const started = Date.now();
   try {
     let info;
-    try {
-      info = await request('open', { document: name });
-    } catch (issue) {
-      if (!issue.retryOpen || serial !== openSerial) throw issue;
-      // Opening only reads the draft. Never replay a save, publication, or an older selection.
-      await new Promise(resolve => setTimeout(resolve, 400));
-      if (serial !== openSerial) return;
-      info = await request('open', { document: name });
+    for (let attempt = 0; !info; attempt += 1) {
+      try {
+        info = await request('open', { document: name });
+      } catch (issue) {
+        const pause = openPauses[Math.min(attempt, openPauses.length - 1)];
+        const waiting = issue.starting && Date.now() - started + pause < openWaitMs;
+        if (!issue.retryOpen || serial !== openSerial || !(waiting || attempt === 0)) throw issue;
+        // Opening only reads the draft. Never replay a save, publication, or an older selection.
+        if (issue.starting) status.textContent = 'Editoren starter op. Det tager som regel under et minut.';
+        await new Promise(resolve => setTimeout(resolve, pause));
+        if (serial !== openSerial) return;
+      }
     }
     if (serial !== openSerial) return;
     showForm(info);
   } catch (issue) {
     if (serial !== openSerial) return;
     notify(issue, 'Kunne ikke hente kladden. Genindlæs siden for at prøve igen.');
+  } finally {
+    if (serial === openSerial) main.setAttribute('aria-busy', 'false');
   }
 }
 
