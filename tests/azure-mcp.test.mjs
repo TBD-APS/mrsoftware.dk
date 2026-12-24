@@ -70,7 +70,7 @@ test('the MCP server answers a client that starts with initialize, with the cont
   assert.deepEqual(products.structuredContent, { language: 'en', products: page.en.products });
   assert.deepEqual(JSON.parse(products.content[0].text), products.structuredContent);
   assert.deepEqual((await tool('get_product', { id: 'roady', language: 'da' })).structuredContent,
-    { language: 'da', id: 'roady', name: 'Roady', summary: page.da.products[3].summary, url: 'https://mrsoftware.dk/da/#roady' });
+    { language: 'da', id: 'roady', name: 'Roady', summary: page.da.products[3].summary, url: 'https://mrsoftware.dk/da/products/roady/' });
   const contact = (await tool('get_contact', { language: 'da' })).structuredContent;
   assert.deepEqual(contact, { language: 'da', ...page.da.contact });
   assert.equal(contact.email, 'wp@mrsoftware.dk');

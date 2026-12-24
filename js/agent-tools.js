@@ -6,15 +6,16 @@ import { registerTools, WebMcpToolError } from './webmcp/index.js';
 const text = selector => document.querySelector(selector)?.textContent.trim() ?? '';
 // Links point at the canonical page (https://mrsoftware.dk/ or /da/), not at the address the page was opened on.
 const page = () => document.querySelector('link[rel="canonical"]')?.href ?? location.href.split(/[?#]/)[0];
-const address = id => new URL('#' + id, page()).href;
+// A card's name links to the product's own page; that is the address an agent should give.
+const address = item => new URL(item.querySelector('h3 a')?.getAttribute('href') ?? '#' + item.id, page()).href;
 
-// The product cards: <li id="tradey"><h3>Tradey</h3><p data-home-field="products.tradey">…</p></li>.
+// The product cards: <li id="tradey"><h3><a href="/products/tradey/">Tradey</a></h3><p data-home-field="products.tradey">…</p></li>.
 function products() {
   return [...document.querySelectorAll('#products li[id]')].map(item => ({
     id: item.id,
     name: item.querySelector('h3')?.textContent.trim() ?? item.id,
     summary: item.querySelector('[data-home-field^="products."]')?.textContent.trim() ?? '',
-    url: address(item.id),
+    url: address(item),
   }));
 }
 

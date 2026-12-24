@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 
-const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
-const origin = 'https://mrsoftware.dk';
-const publicHomeFile = 'tools/azure-homepage-content.json';
+export const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
+export const origin = 'https://mrsoftware.dk';
+export const publicHomeFile = 'tools/azure-homepage-content.json';
 const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
 const copy = {
   en: {
@@ -23,6 +23,19 @@ const copy = {
 };
 
 const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
+// One description per page and language, for search results and link previews. Keep each under about 160 characters.
+const descriptions = {
+  en: {
+    home: 'Software for purchasing, inventory, orders and delivery. Tradey, Producey, Shippy and Roady from MR Software in Aarhus. Start with one workflow.',
+    'privacy-policy': 'How MR Software handles personal data on mrsoftware.dk and in campaign emails: consent to the Meta Pixel, email enquiries and your rights.',
+    'sikkerhed-og-dataprivatliv': 'How MR Software protects your data: access is closed by default, a person approves important actions, and each customer\'s data is kept apart.',
+  },
+  da: {
+    home: 'Software til indkøb, lager, ordrer og levering. Tradey, Producey, Shippy og Roady fra MR Software i Aarhus. Start med den arbejdsgang, I vil forbedre.',
+    'privacy-policy': 'Sådan behandler MR Software persondata på mrsoftware.dk og i kampagnemails: samtykke til Meta Pixel, henvendelser på e-mail og dine rettigheder.',
+    'sikkerhed-og-dataprivatliv': 'Sådan beskytter MR Software dine data: adgang er lukket som standard, en person godkender vigtige handlinger, og hver kundes data holdes adskilt.',
+  },
+};
 const mail = `<a href="mailto:${contact}">${contact}</a>`;
 // The privacy source describes the former website: tags, forms, Cloudflare hosting and the closed foodtrader desk.
 // This site has none of them, so only the Saley section comes from the source. Every page loads js/consent.js, which
@@ -77,18 +90,45 @@ const privacyCopy = {
 
 const productIds = ['tradey', 'producey', 'shippy', 'roady'];
 export const agentProductIds = productIds;
-const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
+export const productNames = { tradey: 'Tradey', producey: 'Producey', shippy: 'Shippy', roady: 'Roady' };
 const demoSubject = { en: 'Roady demo', da: 'Roady-demo' };
 const homeFields = Map.groupBy(homepageFields, spec => spec.module);
 const homeFieldIds = new Map(homepageFields.map(spec => [spec.module + '.' + spec.key, spec.id]));
 
-const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+// Structured data (schema.org JSON-LD), written into the HTML by the server. It states only facts that the public
+// pages show. The browser never runs it, so the script policy and the privacy policy's list of scripts are unchanged.
+export const organizationId = origin + '/#organization';
+const organization = {
+  '@type': 'Organization', '@id': organizationId, name: 'MR Software', legalName: 'MR software I/S', url: origin + '/',
+  logo: origin + '/assets/images/brand/mr-mark.svg', email: contact, vatID: 'DK46743091',
+  address: {
+    '@type': 'PostalAddress', streetAddress: 'Ceresbyen 66, st. 1.', postalCode: '8000', addressLocality: 'Aarhus C', addressCountry: 'DK',
+  },
+};
+const website = {
+  '@type': 'WebSite', '@id': origin + '/#website', name: 'MR Software', url: origin + '/', inLanguage: ['en', 'da'],
+  publisher: { '@id': organizationId },
+};
+// The trail a page shows above its heading: the front page, then the page itself.
+export const breadcrumbs = (locale, name, url) => ({
+  '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: privacyCopy[locale].home, item: origin + (locale === 'da' ? '/da/' : '/') },
+    { '@type': 'ListItem', position: 2, name, item: url },
+  ],
+});
+// "<" is escaped, so no text can close the script element.
+const structuredData = graph => `  <script type="application/ld+json">${
+  JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')}</script>\n`;
+
+export const escapeText = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 // Content is plain text in Markdown too: no emphasis, link syntax, HTML, heading or list can come from it.
 // A bare address in the text stays as written, as on the HTML page; a GFM reader may still show it as a link.
-const escapeMarkdown = text => text.replace(/\s+/g, ' ').trim()
+export const escapeMarkdown = text => text.replace(/\s+/g, ' ').trim()
   .replace(/[\\`*_[\]<>&~]/g, '\\$&')
   .replace(/^(?:#|[-+](?=\s))/, '\\$&')
   .replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2');
+
+const escapeAttribute = text => escapeText(text).replaceAll('"', '&quot;');
 
 function exactKeys(value, keys, path) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -137,7 +177,7 @@ function renderHome(locale, modules, preview = false) {
     <ul>${['products', 'demo', 'pricing', 'contact'].map(module =>
       `<li><a${navigationHref(local + '#' + module, preview)}>${field(module, 'title')}</a></li>`).join('')}</ul>
   </nav>`;
-  const cards = productIds.map(id => `<li id="${id}"><h3>${productNames[id]}</h3>
+  const cards = productIds.map(id => `<li id="${id}"><h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       ${editable('p', 'products', id)}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
@@ -162,7 +202,7 @@ function renderHomeMarkdown(locale, modules) {
     `# ${text('hero', 'title')}`,
     text('hero', 'intro'),
     `## ${text('products', 'title')}`,
-    productIds.map(id => `- [${productNames[id]}](${local}#${id}): ${text('products', id)}`).join('\n'),
+    productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${text('products', id)}`).join('\n'),
     `## ${text('proof', 'title')}`,
     text('proof', 'kicker'),
     ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
@@ -187,7 +227,7 @@ function catalogueOf(home) {
     const modules = home[locale];
     const local = origin + (locale === 'da' ? '/da/' : '/');
     return [locale, {
-      products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + '#' + id })),
+      products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + 'products/' + id + '/' })),
       contact: {
         email: contact, contact: modules.contact.intro, demo: modules.demo.intro,
         demoLink: 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]), pricing: modules.pricing.intro,
@@ -217,9 +257,9 @@ MR Software is ${company}, Denmark. Its public website is ${origin}/ in English 
 
 ## Products
 
-Each product has its own section on the front page:
+Each product has its own page:
 
-${productIds.map(id => `- ${productNames[id]}: ${origin}/#${id} (Danish: ${origin}/da/#${id})`).join('\n')}
+${productIds.map(id => `- ${productNames[id]}: ${origin}/products/${id}/ (Danish: ${origin}/da/products/${id}/)`).join('\n')}
 
 ## Reading the front page
 
@@ -279,7 +319,8 @@ function minimumPrivacy(locale, source) {
   </main>`;
 }
 
-function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false, previewAsset } = {}) {
+// heading is HTML; description and jsonLd are plain text and data.
+export function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false, previewAsset, description, jsonLd } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -295,7 +336,14 @@ ${missing || preview ? '' : `  <link rel="canonical" href="${origin + local + su
   <link rel="alternate" hreflang="en" href="${origin}/${suffix}">
   <link rel="alternate" hreflang="da" href="${origin}/da/${suffix}">
   <link rel="alternate" hreflang="x-default" href="${origin}/${suffix}">
-`}  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="${escapeAttribute(description)}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MR Software">
+  <meta property="og:locale" content="${locale === 'da' ? 'da_DK' : 'en_GB'}">
+  <meta property="og:title" content="${heading.replaceAll('"', '&quot;')} | MR Software">
+  <meta property="og:description" content="${escapeAttribute(description)}">
+  <meta property="og:url" content="${origin + local + suffix}">
+${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="${asset('/assets/images/brand/favicon.svg')}" type="image/svg+xml">
   <link rel="stylesheet" href="${asset('/css/site.css')}">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
@@ -321,7 +369,9 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 
 function homepage(locale, content, previewAsset) {
   const rendered = renderHome(locale, content, Boolean(previewAsset));
-  return page(locale, '', escapeText(content.hero.title), rendered.main, { nav: rendered.nav, agentTools: true, previewAsset });
+  return page(locale, '', escapeText(content.hero.title), rendered.main, {
+    nav: rendered.nav, agentTools: true, previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
+  });
 }
 
 export function renderAzureHomepage(locale, snapshot) {
@@ -380,7 +430,11 @@ export async function renderAzureMinimumPages(root, snapshot) {
         .replace(/Læs mere om\s+<a href="\/da\/data-deletion\/">sletning af data<\/a>/, 'Læs mere i <a href="/da/privacy-policy/">privatlivspolitikken</a>')
         // The separate validation artefact is outside the minimum site.
         .replace(/<section>(?:(?!<\/section>)[\s\S])*?<a href="\/(?:da\/)?sikkerhed-og-dataprivatliv\/saadan-validerer-vi-os-selv\/">[\s\S]*?<\/section>/g, '');
-      pages.set(file, page(locale, slug, [c.privacy, c.security][i], main));
+      const heading = [c.privacy, c.security][i];
+      pages.set(file, page(locale, slug, heading, main, {
+        description: descriptions[locale][slug],
+        jsonLd: [breadcrumbs(locale, heading.replaceAll('&amp;', '&'), `${origin}/${prefix}${slug}/`)],
+      }));
     }
   }
   return pages;

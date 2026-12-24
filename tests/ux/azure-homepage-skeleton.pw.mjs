@@ -46,7 +46,7 @@ for (const [locale, path, labels] of [
       await expect(page.getByRole('region', { name: 'Cookies' })).toBeVisible();
       // Let every script finish loading first, so a script added later would show here and in the request list.
       await page.waitForLoadState('networkidle');
-      expect(await page.locator('script').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
+      expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
         .toEqual(['/js/consent.js', '/js/agent-tools.js']);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

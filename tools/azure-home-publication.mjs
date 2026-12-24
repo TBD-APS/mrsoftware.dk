@@ -133,7 +133,7 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
       validateAzureHomepageContent(body.snapshot);
       const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, body.snapshot)]));
       const markdown = Object.fromEntries(both.map(locale => [locale, renderAzureHomepageMarkdown(locale, body.snapshot)]));
-      return {revision: body.revision, pages, markdown, catalogue: agentCatalogue(body.snapshot)};
+      return {revision: body.revision, snapshot: body.snapshot, pages, markdown, catalogue: agentCatalogue(body.snapshot)};
     },
   });
   return async locale => {
@@ -144,7 +144,7 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
     }
     return {
       revision: result.revision, html: result.document.pages[locale], markdown: result.document.markdown[locale],
-      catalogue: result.document.catalogue[locale],
+      catalogue: result.document.catalogue[locale], snapshot: result.document.snapshot,
     };
   };
 }
