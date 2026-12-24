@@ -129,12 +129,42 @@ const transientReadStatus = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530
 // after 100 s, so the editor gives up a little later.
 export const translationWaitMs = 105_000;
 
+// The access-token cookie can expire while the editor is open. Share one renewal between
+// simultaneous calls, and use a Web Lock so tabs do not consume the refresh token together.
+let roomSessionRenewal;
+
+function renewRoomSession(fetcher = fetch) {
+  roomSessionRenewal ??= (async () => {
+    const renew = async () => {
+      const response = await fetcher('/auth/room-cms/refresh', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { 'X-Requested-With': 'MRSoftware' }, signal: AbortSignal.timeout(15_000),
+      });
+      return response.status === 204;
+    };
+    try {
+      return await (globalThis.navigator?.locks
+        ? globalThis.navigator.locks.request('the-room-cms-session', renew)
+        : renew());
+    } catch { return false; }
+    finally { roomSessionRenewal = undefined; }
+  })();
+  return roomSessionRenewal;
+}
+
+async function roomSessionFetch(path, init, fetcher = fetch) {
+  const request = () => fetcher(path, { credentials: 'same-origin', ...init });
+  const response = await request();
+  if (response.status !== 401 || !await renewRoomSession(fetcher)) return response;
+  return request();
+}
+
 // A draft picture comes back as bytes, so it never gets an address that could be shared or cached.
 export async function roomMediaRequest(body, fetcher = fetch) {
-  const response = await fetcher('/api/cms/room/room-media-preview', {
+  const response = await roomSessionFetch('/api/cms/room/room-media-preview', {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' }, body: JSON.stringify(body),
-  });
+  }, fetcher);
   if (!response.ok) throw new Error('media_unavailable');
   return response.blob();
 }
@@ -147,11 +177,11 @@ export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout
     let result = null;
     try {
       try {
-        response = await fetcher('/api/cms/room/' + operation, {
+        response = await roomSessionFetch('/api/cms/room/' + operation, {
           method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'MRSoftware' },
           body: JSON.stringify(body), signal: limit?.signal,
-        });
+        }, fetcher);
       } catch (issue) {
         if (limit?.signal.aborted) throw new Error(timeoutCode);
         if (operation === 'open' && issue instanceof TypeError)

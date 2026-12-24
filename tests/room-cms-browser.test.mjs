@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
-import { applyRoomTranslation, rememberRoomRelease, roomDraftContent, roomDraftRevision, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
+import { applyRoomTranslation, rememberRoomRelease, roomCmsRequest, roomDraftContent, roomDraftRevision, roomMediaRequest, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
 
@@ -87,11 +87,119 @@ test('the Room editor retries only a transient draft read, once', async () => {
     await assert.rejects(roomCmsRequest(operation, {}, async () => { ++calls; return failed(); }), /platform_unavailable/);
     assert.equal(calls, 1);
   }
-  for (const [status, code] of [[401, 'sign_in_required'], [403, 'forbidden'], [409, 'stale_catalogue']]) {
+  for (const [status, code] of [[403, 'forbidden'], [409, 'stale_catalogue']]) {
     calls = 0;
     await assert.rejects(roomCmsRequest('open', {}, async () => { ++calls; return Response.json({ error: { code } }, { status }); }), new RegExp(code));
     assert.equal(calls, 1);
   }
+  const expired = [];
+  await assert.rejects(roomCmsRequest('open', {}, async path => {
+    expired.push(path);
+    return path === '/auth/room-cms/refresh' ? new Response(null, { status: 403 })
+      : Response.json({ error: { code: 'sign_in_required' } }, { status: 401 });
+  }), /sign_in_required/);
+  assert.deepEqual(expired, ['/api/cms/room/open', '/auth/room-cms/refresh']);
+});
+
+test('the Room editor renews an expired session and repeats the same draft once', async () => {
+  const body = { context: { catalogueVersion: catalogue }, document: 'page-room-home', blocks: [] };
+  const saved = { version: '11111111-1111-4111-8111-111111111111', draft: null };
+  const calls = [];
+  const result = await roomCmsRequest('room-modules-draft', body, async (path, init) => {
+    calls.push({ path, init });
+    if (path === '/auth/room-cms/refresh') return new Response(null, { status: 204 });
+    return calls.filter(call => call.path.endsWith('/room-modules-draft')).length === 1
+      ? Response.json({ error: { code: 'sign_in_required' } }, { status: 401 })
+      : Response.json(saved);
+  });
+  assert.deepEqual(result, saved);
+  assert.deepEqual(calls.map(call => call.path), [
+    '/api/cms/room/room-modules-draft', '/auth/room-cms/refresh', '/api/cms/room/room-modules-draft',
+  ]);
+  assert.equal(calls[0].init.body, JSON.stringify(body));
+  assert.equal(calls[2].init.body, calls[0].init.body);
+  assert.equal(calls[1].init.method, 'POST');
+  assert.equal(calls[1].init.credentials, 'same-origin');
+  assert.equal(calls[1].init.cache, 'no-store');
+  assert.equal(calls[1].init.redirect, 'error');
+  assert.equal(calls[1].init.headers['X-Requested-With'], 'MRSoftware');
+  assert.ok(calls[1].init.signal instanceof AbortSignal);
+});
+
+test('the Room editor keeps the original sign-in error when renewal is refused', async () => {
+  const refused = [
+    ['HTTP 200', () => new Response(null, { status: 200 })],
+    ['HTTP 401', () => new Response(null, { status: 401 })],
+    ['HTTP 403', () => new Response(null, { status: 403 })],
+    ['HTTP 503', () => new Response(null, { status: 503 })],
+    ['a network failure', () => { throw new TypeError('Fixture: refresh failed'); }],
+  ];
+  for (const [name, refresh] of refused) {
+    const paths = [];
+    await assert.rejects(roomCmsRequest('room-modules-draft', { text: 'Bevaret' }, async path => {
+      paths.push(path);
+      return path === '/auth/room-cms/refresh' ? refresh()
+        : Response.json({ error: { code: 'sign_in_required' } }, { status: 401 });
+    }), /sign_in_required/, name);
+    assert.deepEqual(paths, ['/api/cms/room/room-modules-draft', '/auth/room-cms/refresh'], name);
+  }
+});
+
+test('the Room editor does not renew again when the repeated request is still unauthorized', async () => {
+  let drafts = 0;
+  let renewals = 0;
+  await assert.rejects(roomCmsRequest('room-modules-draft', {}, async path => {
+    if (path === '/auth/room-cms/refresh') {
+      ++renewals;
+      return new Response(null, { status: 204 });
+    }
+    ++drafts;
+    return Response.json({ error: { code: 'sign_in_required' } }, { status: 401 });
+  }), /sign_in_required/);
+  assert.equal(drafts, 2);
+  assert.equal(renewals, 1);
+});
+
+test('simultaneous Room requests share one renewal and each repeat once', async () => {
+  const operations = [];
+  let renewals = 0;
+  const fetcher = async path => {
+    if (path === '/auth/room-cms/refresh') {
+      ++renewals;
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return new Response(null, { status: 204 });
+    }
+    operations.push(path);
+    return operations.filter(item => item === path).length === 1
+      ? Response.json({ error: { code: 'sign_in_required' } }, { status: 401 })
+      : Response.json({ operation: path });
+  };
+  const result = await Promise.all([
+    roomCmsRequest('room-modules-read', {}, fetcher),
+    roomCmsRequest('room-media-list', {}, fetcher),
+  ]);
+  assert.deepEqual(result, [
+    { operation: '/api/cms/room/room-modules-read' },
+    { operation: '/api/cms/room/room-media-list' },
+  ]);
+  assert.equal(renewals, 1);
+  assert.equal(operations.filter(path => path.endsWith('/room-modules-read')).length, 2);
+  assert.equal(operations.filter(path => path.endsWith('/room-media-list')).length, 2);
+});
+
+test('a private Room media request renews an expired session and repeats once', async () => {
+  const paths = [];
+  const blob = await roomMediaRequest({ assetId: 'ast_' + 'a'.repeat(64) }, async path => {
+    paths.push(path);
+    if (path === '/auth/room-cms/refresh') return new Response(null, { status: 204 });
+    return paths.filter(item => item.endsWith('/room-media-preview')).length === 1
+      ? new Response(null, { status: 401 })
+      : new Response(new Blob(['Mint']), { headers: { 'Content-Type': 'image/webp' } });
+  });
+  assert.equal(await blob.text(), 'Mint');
+  assert.deepEqual(paths, [
+    '/api/cms/room/room-media-preview', '/auth/room-cms/refresh', '/api/cms/room/room-media-preview',
+  ]);
 });
 
 test('a translate request that never settles ends with translation_timeout', async () => {
