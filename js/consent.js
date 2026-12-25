@@ -4,12 +4,18 @@
 // in tools/azure-minimum-pages.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
-const key = 'mr-software-consent-2';
-// The first question named Meta only. A no still counts; an old Allow does not cover the others, so the page asks again.
-const metaOnlyKey = 'mr-software-consent';
+const key = 'mr-software-consent-3';
+// The first question named Meta only, and the second only page views. A no still counts; an old Allow does not cover
+// the rest, so the page asks again.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2'];
 const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
+// A product page names its product on <main>. The other pages have none.
+const product = document.querySelector('main[data-product]')?.dataset.product;
+const about = product ? [{ content_name: product }] : [];
 let reopened = false;
+// True while the visitor's Allow holds and the pixel is loaded.
+let measuring = false;
 
 function stored(name) {
   try { return localStorage.getItem(name); } catch { return null; }
@@ -18,12 +24,12 @@ function forget(name) {
   try { localStorage.removeItem(name); } catch { /* nothing kept */ }
 }
 function answer() {
-  return stored(key) ?? (stored(metaOnlyKey) === 'necessary' ? 'necessary' : null);
+  return stored(key) ?? (olderKeys.some(name => stored(name) === 'necessary') ? 'necessary' : null);
 }
 function remember(value) {
   // Without room for the new answer, an old Allow must not outlive it: forget it, so the next page asks again.
   try { localStorage.setItem(key, value); } catch { forget(key); }
-  forget(metaOnlyKey);
+  olderKeys.forEach(forget);
 }
 
 // Meta's own Pixel base code (with Meta's n.push=n). The noscript image from the same
@@ -38,12 +44,22 @@ function loadMetaPixel() {
   t.src=v;s=b.getElementsByTagName(e)[0];
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
-  // Meta's automatic events would also report the visitor's button clicks (the withdrawal click too) and page
-  // details. The visitor allowed page views only, so they stay off, before init as Meta requires.
+  // Meta's automatic events would also report every button click (the withdrawal click too) and page details. The
+  // visitor allowed page views, the product shown and the click to email us, so the automatic events stay off, before
+  // init as Meta requires.
   window.fbq('set', 'autoConfig', false, pixelId);
   window.fbq('init', pixelId);
   window.fbq('track', 'PageView');
+  if (product) window.fbq('track', 'ViewContent', ...about);
+  measuring = true;
 }
+
+// A click on a button that opens an email to us. The plain addresses in the privacy policy do not count: people use
+// them to ask about their data or to complain to the authority. After a withdrawal the pixel would keep the event and
+// send it on a later Allow, so nothing is handed to it then.
+document.addEventListener('click', event => {
+  if (measuring && event.target.closest('a.button[href^="mailto:"]')) window.fbq('track', 'Contact', ...about);
+});
 
 // Google Tag Manager holds the LinkedIn Insight Tag and Google Ads. Each tag there names the consent it needs. The
 // visitor allowed ads only, so analytics_storage stays denied and the container's Google Analytics tag never starts:
@@ -54,9 +70,9 @@ const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_persona
 function loadTagManager() {
   if (window.gtag) return;
   // The LinkedIn tag would also report clicks and time on the page (LinkedIn's Website Actions). The visitor allowed
-  // page views only, and LinkedIn has no documented switch, so this marks that part as already started and the tag
-  // skips it. The content security policy is the second lock: it lets the tag send its page view image, not the
-  // requests that carry clicks.
+  // LinkedIn page views only, and LinkedIn has no documented switch, so this marks that part as already started and
+  // the tag skips it. The content security policy is the second lock: it lets the tag send its page view image, not
+  // the requests that carry clicks.
   window.ORIBILI = { scriptInitialized: true };
   window.dataLayer = [];
   window.gtag = function () { window.dataLayer.push(arguments); };
@@ -89,11 +105,12 @@ function forgetTags() {
 
 function choose(value) {
   // A browser that refuses storage forgets the earlier Allow, but the loaded pixel shows it.
-  const allowed = [key, metaOnlyKey].some(name => stored(name) === 'allow') || Boolean(window.fbq);
+  const allowed = [key, ...olderKeys].some(name => stored(name) === 'allow') || Boolean(window.fbq);
   const withdrawn = allowed && value !== 'allow';
   remember(value);
   banner.hidden = true;
   if (withdrawn) {
+    measuring = false;
     // Meta's and Google's own switches stop the loaded tags from sending anything more from this page. The LinkedIn
     // tag sent its one page view when it loaded and sends nothing more by itself.
     window.fbq?.('consent', 'revoke');
@@ -110,6 +127,7 @@ function choose(value) {
     // Tags this page switched off on withdrawal are switched on again; otherwise they load now.
     if (window.fbq) {
       window.fbq('consent', 'grant');
+      measuring = true;
       window.gtag('consent', 'update', adConsent('granted'));
     } else {
       loadTags();

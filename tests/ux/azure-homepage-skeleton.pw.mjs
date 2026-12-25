@@ -79,6 +79,8 @@ for (const [locale, path, labels] of [
       await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: locale === 'da' ? 'Hvad kan det?' : 'What can it do?' })).toBeVisible();
       await expect(page.locator('.minimum-product .minimum-hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.locator('main.minimum-product')).toHaveAttribute('data-product', 'Tradey');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator('.minimum-product [data-placeholder="video"]')).toBeVisible();
       await expect(page.locator('.minimum-flow')).toBeVisible();
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))

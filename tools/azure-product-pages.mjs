@@ -224,7 +224,8 @@ export function renderAzureProductPage(locale, id, snapshot) {
       ${productPlaceholder(locale, stop[locale], stop.kind, stop.shape)}
       <h2>${escapeText(stop[locale])}</h2>
     </section>`).join('\n    ');
-  const main = `<main id="main" class="minimum-product minimum-product-${id}">
+  // js/consent.js reads the product name for consented product-view events.
+  const main = `<main id="main" class="minimum-product minimum-product-${id}" data-product="${name}">
     <section class="minimum-hero">
       <div class="minimum-hero-copy">
       <p class="breadcrumbs"><a href="${home(locale)}">${t.home}</a> · ${name}</p>
