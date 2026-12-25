@@ -1,0 +1,65 @@
+name: Measure answer times for 24 hours
+# Temporary. Runs once from this branch, stops by itself after 24 hours, and is never merged. Delete the branch afterwards.
+on:
+  push:
+    branches: [measure-answer-times-24h]
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: ubuntu-24.04
+    outputs:
+      end: ${{ steps.end.outputs.end }}
+    steps:
+      - id: end
+        run: echo "end=$(( $(date +%s) + 86400 ))" >>"$GITHUB_OUTPUT"
+  part1:
+    needs: [start]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/measure/probe.py "${{ needs.start.outputs.end }}" 20400
+  part2:
+    needs: [start, part1]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/measure/probe.py "${{ needs.start.outputs.end }}" 20400
+  part3:
+    needs: [start, part2]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/measure/probe.py "${{ needs.start.outputs.end }}" 20400
+  part4:
+    needs: [start, part3]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/measure/probe.py "${{ needs.start.outputs.end }}" 20400
+  part5:
+    needs: [start, part4]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tools/measure/probe.py "${{ needs.start.outputs.end }}" 20400
