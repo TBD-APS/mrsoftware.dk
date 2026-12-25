@@ -357,7 +357,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-privacy-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const bundle = join(temp, 'bundle');
-  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum', whatsapp: '' });
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

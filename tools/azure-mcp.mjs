@@ -72,7 +72,7 @@ export function mcpTools(productIds) {
 }
 
 // The tool answers, the same shapes as the WebMCP tools: { language, products }, { language, ...product } and
-// { language, email, contact, demo, demoLink, pricing }. An argument the schema does not allow is a tool error.
+// { language, email, whatsapp (when offered), contact, demo, demoLink, pricing }. An argument the schema does not allow is a tool error.
 function runTool(name, args, productIds) {
   if (args === undefined) args = {};
   if (!args || typeof args !== 'object' || Array.isArray(args)) return { error: 'The arguments must be an object.' };
