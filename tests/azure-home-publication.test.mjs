@@ -8,6 +8,7 @@ import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.
 import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../tools/package-azure-public.mjs';
 import { createPublicHomeReader, createPublicHomeRelay, homeRevisionHeader, projectPlatformPublicHome, PublicHomeUnavailable, publishedHomeVisible } from '../tools/azure-home-publication.mjs';
+import { publicHomePaths } from '../tools/azure-locales.mjs';
 
 const seed = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
 const specs = buildAzureHomeCatalogue(seed).documents['home-page'].fields;
@@ -102,12 +103,14 @@ test('both public routes serve the published CMS revision, with bounded fallback
   current = payload();
   current.fields.da[field].text = 'Ny dansk forside';
   current.fields.en[field].text = 'New English homepage';
-  const [da, en] = await Promise.all([fetch(base + '/da/'), fetch(base + '/')]);
+  const [da, en, sv] = await Promise.all([fetch(base + '/da/'), fetch(base + '/'), fetch(base + '/sv/')]);
   assert.equal(da.headers.get(homeRevisionHeader), revision);
   assert.equal(en.headers.get(homeRevisionHeader), revision);
+  assert.equal(sv.headers.get(homeRevisionHeader), revision);
   assert.match(await da.text(), /Ny dansk forside/);
   assert.match(await en.text(), /New English homepage/);
-  assert.equal(calls, 2, 'both language requests use one internal read');
+  assert.match(await sv.text(), /<html lang="sv"/);
+  assert.equal(calls, 2, 'the language requests use one internal read');
   // An agent that asks for Markdown gets the same published revision as Markdown.
   const markdown = await fetch(base + '/da/', {headers: {Accept: 'text/markdown'}});
   assert.equal(markdown.headers.get(homeRevisionHeader), revision);
@@ -127,7 +130,7 @@ test('both public routes serve the published CMS revision, with bounded fallback
   assert.equal((await fetch(base + '/')).headers.get(homeRevisionHeader), null);
 });
 
-test('the editor only confirms live once both public languages return the exact receipt', async () => {
+test('the editor only confirms live once every public language returns the exact receipt', async () => {
   const calls = [];
   const verify = (url, opts) => {
     calls.push(url);
@@ -135,7 +138,7 @@ test('the editor only confirms live once both public languages return the exact 
     return Promise.resolve(new Response(null, {headers: {[homeRevisionHeader]: revision}}));
   };
   assert.equal(await publishedHomeVisible(revision, verify), true);
-  assert.deepEqual(calls, ['https://mrsoftware.dk/', 'https://mrsoftware.dk/da/']);
+  assert.deepEqual(calls, [...publicHomePaths]);
   assert.equal(await publishedHomeVisible(revision, url => Promise.resolve(new Response(null,
     {headers: url.endsWith('/da/') ? {} : {[homeRevisionHeader]: revision}}))), false);
 });

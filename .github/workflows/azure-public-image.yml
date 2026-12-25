@@ -26,6 +26,9 @@ on:
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
+      - 'tools/azure-locales.mjs'
+      - 'tools/azure-site-copy.mjs'
+      - 'tools/azure-security-copy.mjs'
       - 'cms/azure-homepage-fields.mjs'
       - 'tests/azure-public-origin.test.mjs'
       - 'tests/azure-mcp.test.mjs'
@@ -63,6 +66,9 @@ on:
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
       - 'tools/azure-homepage-content.json'
+      - 'tools/azure-locales.mjs'
+      - 'tools/azure-site-copy.mjs'
+      - 'tools/azure-security-copy.mjs'
       - 'cms/azure-homepage-fields.mjs'
       - 'css/**'
       - 'assets/fonts/**'
@@ -108,7 +114,7 @@ jobs:
           # The ad tags are not on the page; the banner loads them only after the visitor allows it.
           consent='<script type="module" src="/js/consent.js"></script>'
           agent_tools='<script type="module" src="/js/agent-tools.js"></script>'
-          for page in / /da/; do
+          for page in / /da/ /sv/ /nb/ /de/ /fi/ /nl/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
             # Count tags, not lines, so two copies on one line still fail.
@@ -172,7 +178,7 @@ jobs:
           for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
-          for page in /products/tradey/ /da/products/roady/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
+          for page in /products/tradey/ /da/products/roady/ /sv/products/tradey/ /de/privacy-policy/ /fi/sikkerhed-og-dataprivatliv/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
             ! grep -Eq 'foodtrader|href="/(da/)?(terms-of-service|data-deletion)/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
             # Count tags, not lines, so two copies on one line still fail.
@@ -191,7 +197,7 @@ jobs:
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
           # The policy lets in the hosts of our ad tags, and only for what they do there: the whole header line must match.
           csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk"
-          for page in / /da/ /privacy-policy/ /unknown/; do
+          for page in / /da/ /sv/ /privacy-policy/ /unknown/; do
             curl -sS -D "$RUNNER_TEMP/csp-headers.txt" -o /dev/null "$base$page"
             tr -d '\r' < "$RUNNER_TEMP/csp-headers.txt" > "$RUNNER_TEMP/csp-lines.txt"
             test "$(grep -ci '^content-security-policy:' "$RUNNER_TEMP/csp-lines.txt")" = 1

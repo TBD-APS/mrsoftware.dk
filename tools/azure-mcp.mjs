@@ -1,3 +1,5 @@
+import { languageList, publicLocales } from './azure-locales.mjs';
+
 // A read-only MCP server (Streamable HTTP) for the products and contact details on the front page.
 // It is stateless: no sessions, nothing stored. The tools return what the WebMCP tools in js/agent-tools.js read
 // from the page, built from the same homepage content.
@@ -17,7 +19,7 @@ const maxBody = 64 * 1024;
 
 export const mcpServerInfo = {
   name: 'mr-software', title: 'MR Software', version: '1.0.0',
-  description: 'Read-only MR Software products and contact details, in English and Danish.',
+  description: 'Read-only MR Software products and contact details in seven site languages.',
   websiteUrl: 'https://mrsoftware.dk/',
 };
 // The MCP Server Card (SEP-2127), written into the public bundle, and its AI Catalog entry.
@@ -45,7 +47,7 @@ const cors = {
   'Access-Control-Allow-Headers': 'Content-Type, Accept, MCP-Protocol-Version, Mcp-Method, Mcp-Name',
   'Access-Control-Max-Age': '86400',
 };
-const language = { type: 'string', enum: ['en', 'da'], description: 'The page language: en (the default) or da.' };
+const language = { type: 'string', enum: [...publicLocales], description: 'The page language: ' + languageList + '. Default en.' };
 const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 export function mcpTools(productIds) {
@@ -79,7 +81,7 @@ function runTool(name, args, productIds) {
   const allowed = name === 'get_product' ? ['id', 'language'] : ['language'];
   const extra = Object.keys(args).find(key => !allowed.includes(key));
   if (extra) return { error: `Unknown argument: ${extra}.` };
-  if (args.language !== undefined && !['en', 'da'].includes(args.language)) return { error: 'The language must be en or da.' };
+  if (args.language !== undefined && !publicLocales.includes(args.language)) return { error: 'The language must be one of ' + languageList + '.' };
   const locale = args.language ?? 'en';
   return { locale, run: page => {
     if (name === 'list_products') return { language: locale, products: page.products };

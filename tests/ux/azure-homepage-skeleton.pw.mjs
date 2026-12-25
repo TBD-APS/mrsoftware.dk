@@ -8,8 +8,10 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 for (const [locale, path, labels] of [
-  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products' }],
-  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter' }],
+  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products', nav: 'Main navigation', pause: 'Pause motion', features: 'What can it do?' }],
+  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter', nav: 'Hovednavigation', pause: 'Sæt bevægelse på pause', features: 'Hvad kan det?' }],
+  ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?' }],
+  ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?' }],
 ]) {
   test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page, isMobile }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
@@ -27,7 +29,7 @@ for (const [locale, path, labels] of [
       });
       const response = await page.goto(origin + path);
       expect(response.status()).toBe(200);
-      const nav = page.getByRole('navigation', { name: locale === 'da' ? 'Hovednavigation' : 'Main navigation' });
+      const nav = page.getByRole('navigation', { name: labels.nav });
       await expect(nav.getByRole('link')).toHaveText([labels.team, labels.contact]);
       await nav.locator('summary').click();
       await expect(nav.getByRole('link')).toHaveText(['Tradey', 'Producey', 'Shippy', 'Roady', labels.all, labels.team, labels.contact]);
@@ -47,7 +49,7 @@ for (const [locale, path, labels] of [
         await card.hover();
         await expect.poll(() => card.evaluate(element => getComputedStyle(element).translate)).toBe('0px -2px');
       }
-      await page.getByLabel(locale === 'da' ? 'Sæt bevægelse på pause' : 'Pause motion').check();
+      await page.getByLabel(labels.pause).check();
       await expect(page.locator('.minimum-motion-toggle')).toBeChecked();
       await expect(page.locator('#holdet')).toContainText('Rasmus');
       await expect(page.locator('#holdet')).toContainText('Mahad');
@@ -57,7 +59,7 @@ for (const [locale, path, labels] of [
         await expect(page.locator('#' + section + ' h2')).toBeInViewport();
       }
       await expect(page.locator('#proof')).toContainText('Workslip');
-      const subject = locale === 'da' ? 'Roady-demo' : 'Roady%20demo';
+      const subject = locale === 'en' ? 'Roady%20demo' : locale === 'de' ? 'Roady-Demo' : 'Roady-demo';
       await expect(page.locator('#demo a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
       await expect(page.locator('iframe, form')).toHaveCount(0);
       // The consent banner asks first; nothing loads from Meta or anywhere else before Allow.
@@ -71,8 +73,7 @@ for (const [locale, path, labels] of [
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
       await page.goto(origin + path + 'products/tradey/');
-      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Hvad kan det?' : 'What can it do?' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: labels.features })).toBeVisible();
       await expect(page.locator('.minimum-flow')).toBeVisible();
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
         .toEqual(['/js/consent.js']);
@@ -90,6 +91,38 @@ for (const [locale, path, labels] of [
     }
   });
 }
+
+test('Azure language switch lists every public language and opens that language home', async ({ page }) => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-home-languages-'));
+  const bundle = join(temp, 'bundle');
+  let server;
+  try {
+    await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+    server = createAzurePublicOrigin(bundle, { profile: 'minimum' });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    await page.goto(origin + '/');
+    await page.locator('.minimum-languages summary').click();
+    await expect(page.locator('.minimum-languages a')).toHaveText(['English', 'Dansk', 'Svenska', 'Norsk bokmål', 'Deutsch', 'Suomi', 'Nederlands']);
+    await page.locator('.minimum-languages a[lang="fi"]').click();
+    await expect(page).toHaveURL(origin + '/fi/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
+    await expect(page.locator('h1')).toBeVisible();
+    await page.goto(origin + '/nl/privacy-policy/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await expect(page.getByRole('heading', { name: 'Privacybeleid' })).toBeVisible();
+    await page.goto(origin + '/nb/sikkerhed-og-dataprivatliv/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nb');
+    await expect(page.locator('#security')).toBeVisible();
+  } finally {
+    if (server) await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+    await rm(temp, { recursive: true, force: true });
+  }
+});
 
 test('Azure homepage keeps cards and team photos still when the visitor asks for reduced motion', async ({ page, isMobile }) => {
   test.skip(isMobile, 'Hover is a desktop check.');

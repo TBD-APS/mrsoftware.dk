@@ -2,6 +2,7 @@
 // front page. It is read-only and keeps nothing: it reads a message only to pick the language and whether the
 // person asks about contact, a demo or a price, and answers at once with a message, never a task.
 import { randomUUID } from 'node:crypto';
+import { isPublicLocale } from './azure-locales.mjs';
 
 const site = 'https://mrsoftware.dk';
 const maxBody = 64 * 1024;
@@ -25,12 +26,12 @@ export const a2aAgentCard = {
   skills: [
     {
       id: 'products', name: 'Products', tags: ['products', 'software'],
-      description: 'Lists the four MR Software products with a one-line summary and a link to each, in English or Danish.',
+      description: 'Lists the four MR Software products with a one-line summary and a link to each, in the site languages.',
       examples: ['What does MR Software make?', 'Hvilke produkter har MR Software?'],
     },
     {
       id: 'contact', name: 'Contact', tags: ['contact', 'demo', 'pricing'],
-      description: 'Says how to contact MR Software, book a Roady demo and ask for a price, in English or Danish.',
+      description: 'Says how to contact MR Software, book a Roady demo and ask for a price, in the site languages.',
       examples: ['How do I book a Roady demo?', 'Hvordan kontakter jeg MR Software?'],
     },
   ],
@@ -44,11 +45,28 @@ export const a2aCatalogEntry = {
 };
 
 const danish = /[æøå]|\b(?:hvad|hvem|hvordan|hvor|hvilke|hvornår|kontakt|kontakte|pris|priser|produkter|jeres|jer|ikke|skal|gerne|tak)\b/i;
-const contactTopic = /\b(?:contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|cost\w*|koste\w*|quote|tilbud|e-?mail|mail|book\w*|reach|call|ring\w*)\b/i;
+const contactTopic = /\b(?:contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|preis\w*|prijs\w*|hinta\w*|cost\w*|koste\w*|quote|tilbud|offert\w*|tarjous|yhteys\w*|e-?mail|mail|book\w*|boka\w*|varaa\w*|reach|call|ring\w*)\b/i;
 const words = {
   en: { products: 'MR Software makes four products:', contact: 'Contact', email: 'Email', demo: 'Book a Roady demo', subject: 'with the subject', pricing: 'Pricing' },
   da: { products: 'MR Software laver fire produkter:', contact: 'Kontakt', email: 'E-mail', demo: 'Book en Roady-demo', subject: 'med emnet', pricing: 'Priser' },
+  sv: { products: 'MR Software gör fyra produkter:', contact: 'Kontakt', email: 'E-post', demo: 'Boka en Roady-demo', subject: 'med ämnet', pricing: 'Priser' },
+  nb: { products: 'MR Software lager fire produkter:', contact: 'Kontakt', email: 'E-post', demo: 'Book en Roady-demo', subject: 'med emnet', pricing: 'Priser' },
+  de: { products: 'MR Software macht vier Produkte:', contact: 'Kontakt', email: 'E-Mail', demo: 'Eine Roady-Demo buchen', subject: 'mit dem Betreff', pricing: 'Preise' },
+  fi: { products: 'MR Software tekee neljä tuotetta:', contact: 'Yhteystiedot', email: 'Sähköposti', demo: 'Varaa Roady-demo', subject: 'aiheella', pricing: 'Hinnoittelu' },
+  nl: { products: 'MR Software maakt vier producten:', contact: 'Contact', email: 'E-mail', demo: 'Boek een Roady-demo', subject: 'met het onderwerp', pricing: 'Prijzen' },
 };
+const finnish = /\b(?:mitä|miten|mikä|tuotteet|yhteystiedot|hinta|hinnat)\b/i;
+const dutch = /\b(?:welke|hoe|producten|prijs|prijzen|offerte)\b/i;
+const german = /ß|\b(?:welche|wie|produkte|preis|preise|angebot)\b/i;
+const swedish = /[äö]|\b(?:vilka|hur|vad|och)\b/i;
+function detectLocale(asked, text) {
+  if (isPublicLocale(asked)) return asked;
+  if (finnish.test(text)) return 'fi';
+  if (dutch.test(text)) return 'nl';
+  if (german.test(text)) return 'de';
+  if (swedish.test(text) && !/[æø]/i.test(text)) return 'sv';
+  return danish.test(text) ? 'da' : 'en';
+}
 
 // The answer: the same data as the MCP and WebMCP tools, and a short text version of it.
 function answer(text, page, locale) {
@@ -113,8 +131,7 @@ export function createA2aHandler({ read }) {
       if (params.configuration?.taskPushNotificationConfig) return failure(id, errors.pushNotSupported);
       if (sent.parts.some(part => part.raw !== undefined || part.url !== undefined)) return failure(id, errors.contentType);
       const text = sent.parts.map(part => typeof part.text === 'string' ? part.text : '').join('\n').slice(0, 4000);
-      const asked = params.metadata?.language;
-      const locale = asked === 'da' || asked === 'en' ? asked : danish.test(text) ? 'da' : 'en';
+      const locale = detectLocale(params.metadata?.language, text);
       const reply = answer(text, await read(locale), locale);
       return json({ jsonrpc: '2.0', id, result: { message: {
         messageId: randomUUID(), contextId: typeof sent.contextId === 'string' && sent.contextId ? sent.contextId : randomUUID(),
