@@ -4,14 +4,14 @@
     "en": {
       "hero": {
         "title": "Software for orders, inventory and delivery",
-        "intro": "Keep purchasing, stock and shipments in view. Start with the one workflow you want to improve."
+        "intro": "The same manual steps repeat in purchasing, stock, logistics and delivery. Start with one product. You do not need the whole package."
       },
       "products": {
         "title": "Products",
-        "tradey": "Keep purchasing, supplier quotes and purchase orders in one place.",
-        "producey": "Record goods received and keep track of stock.",
-        "shippy": "Keep orders, shipments and delivery status together.",
-        "roady": "See transport stops and follow delivery progress."
+        "tradey": "For trading teams. Keep supplier offers, documents and order drafts together.",
+        "producey": "For factories. Record goods received, and see stock by product, location, batch and expiry date.",
+        "shippy": "For forwarders and their customers. Share purchase orders, documents and delivery status.",
+        "roady": "For stores and head office. See orders, planned stops and goods received."
       },
       "proof": {
         "kicker": "Workslip · Customer story",
@@ -28,25 +28,25 @@
       },
       "pricing": {
         "title": "Pricing",
-        "intro": "Price on request. Tell us which workflow you need and we can scope it with you."
+        "intro": "Price on request. You can start with one product. Tell us which workflow you want to improve."
       },
       "contact": {
         "title": "Contact",
-        "intro": "Tell us what you want to improve. We’ll start with that workflow.",
+        "intro": "Tell us which part of the work you want under control. We start with the product that fits.",
         "cta": "Contact MR Software"
       }
     },
     "da": {
       "hero": {
         "title": "Software til ordre, lager og levering",
-        "intro": "Få overblik over indkøb, lager og forsendelser. Start med den arbejdsgang, I helst vil forbedre."
+        "intro": "De samme manuelle trin går igen i indkøb, lager, logistik og levering. Start med ét produkt. I behøver ikke købe hele pakken."
       },
       "products": {
         "title": "Produkter",
-        "tradey": "Saml indkøb, leverandørtilbud og indkøbsordrer.",
-        "producey": "Registrér lagerindgang, og hold styr på beholdningen.",
-        "shippy": "Saml ordrer, forsendelser og leveringsstatus.",
-        "roady": "Se transportstop, og følg leveringen undervejs."
+        "tradey": "Til handelsteams. Saml leverandørtilbud, bilag og ordrekladder.",
+        "producey": "Til fabrikker. Registrér varemodtagelse, og se lageret pr. vare, lokation, batch og udløb.",
+        "shippy": "Til speditører og deres kunder. Del indkøbsordrer, dokumenter og leveringsstatus.",
+        "roady": "Til butikker og hovedkontor. Se ordrer, planlagte stop og varemodtagelse."
       },
       "proof": {
         "kicker": "Workslip · Kundecase",
@@ -63,11 +63,11 @@
       },
       "pricing": {
         "title": "Priser",
-        "intro": "Pris efter aftale. Fortæl os, hvilken arbejdsgang I vil forbedre, så afgrænser vi løsningen sammen."
+        "intro": "Pris efter aftale. I kan starte med ét produkt. Fortæl os, hvilken arbejdsgang I vil forbedre."
       },
       "contact": {
         "title": "Kontakt",
-        "intro": "Fortæl os, hvad I gerne vil forbedre. Så tager vi udgangspunkt i den arbejdsgang.",
+        "intro": "Fortæl os, hvilken del af arbejdet I vil have styr på. Vi starter med det produkt, der passer.",
         "cta": "Kontakt MR Software"
       }
     }

@@ -29,7 +29,12 @@ The default Docker profile is now `minimum`. It exposes Danish and English landi
 ### Homepage modules and editorial handoff
 
 The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
-Workslip case, with no demo), `demo`, `pricing` and `contact`. It keeps
+Workslip case, with no demo), `demo`, `pricing` and `contact`. The hero pairs the
+module text with the warehouse photograph already used on the shipment story.
+Product rows, the Workslip screen and the team names stay in the template, so the
+Platform CMS catalogue remains the same 21 text fields. The team block is not a
+CMS module: Rasmus, Mahad and William are named with the roles already agreed,
+and no founder video is shown because none has been recorded. It keeps
 `#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as bookmark
 targets. The Roady call to action requests a walkthrough by email for now.
 It must not promise a live demo until the direct Roady destination is verified.

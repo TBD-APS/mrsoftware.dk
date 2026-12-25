@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/mr-mark\.svg|brand\/favicon\.svg|stories\/workslip\/filey-frame\.webp))$/;
+const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/ramp(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
 const previewName = 'homepage-preview/';
 const page = '/backoffice/cms/platform/';
 const assetBase = page + 'assets/';

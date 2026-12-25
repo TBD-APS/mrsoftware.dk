@@ -8,10 +8,10 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 for (const [locale, path, labels] of [
-  ['en', '/', ['Products', 'Demo', 'Pricing', 'Contact']],
-  ['da', '/da/', ['Produkter', 'Demo', 'Priser', 'Kontakt']],
+  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products' }],
+  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter' }],
 ]) {
-  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page }) => {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page, isMobile }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
     const bundle = join(temp, 'bundle');
     let server;
@@ -28,12 +28,30 @@ for (const [locale, path, labels] of [
       const response = await page.goto(origin + path);
       expect(response.status()).toBe(200);
       const nav = page.getByRole('navigation', { name: locale === 'da' ? 'Hovednavigation' : 'Main navigation' });
-      await expect(nav.getByRole('link')).toHaveText(labels);
-      for (const [index, section] of ['products', 'demo', 'pricing', 'contact'].entries()) {
-        await nav.getByRole('link', { name: labels[index], exact: true }).click();
-        expect(new URL(page.url()).hash).toBe('#' + section);
-        await expect(page.locator('#' + section + ' h2')).toBeInViewport();
+      await expect(nav.getByRole('link')).toHaveText([labels.team, labels.contact]);
+      await nav.locator('summary').click();
+      await expect(nav.getByRole('link')).toHaveText(['Tradey', 'Producey', 'Shippy', 'Roady', labels.all, labels.team, labels.contact]);
+      await nav.getByRole('link', { name: labels.all, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#products');
+      await expect(page.locator('#products h2')).toBeInViewport();
+      await nav.getByRole('link', { name: labels.team, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#holdet');
+      await expect(page.locator('#holdet h2')).toBeInViewport();
+      await nav.getByRole('link', { name: labels.contact, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#contact');
+      await expect(page.locator('#contact h2')).toBeInViewport();
+      await expect(page.locator('#hero img')).toBeVisible();
+      await expect(page.locator('.minimum-flow')).toBeVisible();
+      if (!isMobile) {
+        const card = page.locator('.minimum-products li').first();
+        await card.hover();
+        await expect.poll(() => card.evaluate(element => getComputedStyle(element).translate)).toBe('0px -2px');
       }
+      await page.getByLabel(locale === 'da' ? 'Sæt bevægelse på pause' : 'Pause motion').check();
+      await expect(page.locator('.minimum-motion-toggle')).toBeChecked();
+      await expect(page.locator('#holdet')).toContainText('Rasmus');
+      await expect(page.locator('#holdet')).toContainText('Mahad');
+      await expect(page.locator('#holdet')).toContainText('William');
       for (const [fragment, section] of [['solutions', 'products'], ['produkter', 'products'], ['kontakt', 'contact']]) {
         await page.goto(origin + path + '#' + fragment);
         await expect(page.locator('#' + section + ' h2')).toBeInViewport();
@@ -52,6 +70,15 @@ for (const [locale, path, labels] of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
+      await page.goto(origin + path + 'products/tradey/');
+      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Hvad kan det?' : 'What can it do?' })).toBeVisible();
+      await expect(page.locator('.minimum-flow')).toBeVisible();
+      expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
+        .toEqual(['/js/consent.js']);
+      await page.waitForLoadState('networkidle');
+      expect(external).toEqual([]);
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
     } finally {
       if (server) await new Promise(resolve => {
         server.close(resolve);
@@ -63,3 +90,32 @@ for (const [locale, path, labels] of [
     }
   });
 }
+
+test('Azure homepage keeps cards and team photos still when the visitor asks for reduced motion', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Hover is a desktop check.');
+  const temp = await mkdtemp(join(tmpdir(), 'public-home-motion-'));
+  const bundle = join(temp, 'bundle');
+  let server;
+  try {
+    await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+    server = createAzurePublicOrigin(bundle, { profile: 'minimum' });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(origin + '/da/');
+    const card = page.locator('.minimum-products li').first();
+    const photo = page.locator('.minimum-team img').first();
+    await card.hover();
+    await photo.hover();
+    expect(await card.evaluate(element => getComputedStyle(element).translate)).toBe('none');
+    expect(await photo.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    await expect(page.locator('.minimum-motion-toggle')).toBeHidden();
+  } finally {
+    if (server) await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+    await rm(temp, { recursive: true, force: true });
+  }
+});
