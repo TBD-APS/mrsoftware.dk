@@ -223,6 +223,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.deepEqual(codeLinesNaming(/\binit\b/), [autoConfigLine + 1]);
   assert.deepEqual(consentLines.slice(autoConfigLine + 1, autoConfigLine + 3), ["window.fbq('init', pixelId);", "window.fbq('track', 'PageView');"]);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
+  // The question and the privacy policy name everything the pixel reports. Another event needs new text and a new key.
+  assert.deepEqual([...consentSource.matchAll(/fbq\('track(?:Custom)?', '(\w+)'/g)].map(match => match[1]), ['PageView', 'ViewContent', 'Contact']);
   // Every response of the minimum site allows exactly the ad tags' hosts, and only for what they do there.
   // No LinkedIn host is in connect-src: the tag would report clicks that way.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
@@ -361,12 +363,12 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   for (const [path, expected] of [
     ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta, LinkedIn or Google/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
       /No page loads any other script unless you allow the ad tags/,
-      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /sets the cookie _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
+      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /which product the page is about and when you click a button to email us/, /does not send your email or what you write in it/, /sets the cookie _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
       /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
       /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
     ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
       /Ingen sider indlæser andre scripts, medmindre du tillader annoncetags/,
-      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /sætter cookien _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
+      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /hvilket produkt siden handler om, og når du klikker på en knap for at skrive til os/, /sender ikke din e-mail eller det, du skriver i den/, /sætter cookien _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
       /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
       /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {

@@ -165,7 +165,8 @@ export function renderAzureProductPage(locale, id, snapshot) {
   const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
   const button = `<a class="button button-primary" data-kind="nav" href="${mailto(name)}">${t.cta} ${name}</a>`;
-  const main = `<main id="main">
+  // js/consent.js reads the product's name here, to tell the Meta Pixel which product was viewed.
+  const main = `<main id="main" data-product="${name}">
     <div class="page-hero on-dark minimum-product">
       <div class="page-width">
       <p class="breadcrumbs"><a href="${home(locale)}">${t.home}</a> · ${name}</p>
