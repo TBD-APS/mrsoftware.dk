@@ -294,3 +294,25 @@ the CMS image whose `room-media-list` names each file's type and whose
 `room-media-preview` accepts a file without a draft revision; release that first.
 
 Release this image before `room_modules_enabled` is switched on.
+
+### Private candidate-language proposal bridge
+
+The existing Room owner session may request `POST /api/cms/room/locale-proposal`
+on the dedicated CMS browser only. The request names the exact existing
+context, saved bilingual draft version and revision, and one of sv, nb, de,
+fi or nl. The broker binds the server-selected document and target, checks
+the existing read/edit grant, exact catalogue, Origin and CSRF header, and
+forwards to the private Platformy `room-locale-proposal` operation. It rejects
+arbitrary source/fields, other installations and malformed or unbound proposal
+responses; no anonymous, public storefront, corporate or other tenant path is
+added. The same 95-second deadline covers session, lookup and translation.
+Response is private/no-store/noindex; it names the actual correlated Argos
+job and hashes. Raw proposal strings are untrusted text, not markup.
+
+This proposal operation remains read-only. The Room-only owner broker also supports three private durable review POST paths beneath `/api/cms/room/` when the trusted backend implements them:
+
+- `locale-review-read` requires existing `context` and candidate `locale`.
+- `locale-review-record` additionally requires exact saved DA/EN source `expectedVersion`, `revision`, nullable `expectedReviewVersion`, and opaque `key`. The server generates trusted raw text and provider provenance; the browser never supplies them.
+- `locale-review-edit` additionally requires exact `expectedReviewVersion`, `reviewRevision`, `key`, and `edited` object with both existing text field IDs. It cannot replace saved raw text or provenance.
+
+The broker binds all three to the existing owner grant and catalogue; it rejects a stale installation, DA/EN as candidates, malformed backend receipts, wrong-locale drafts, or additional browser fields. Audit actor/time stays backend-side. A backend without explicit `Cms:RoomLocaleReview=true` capability returns 404; the UI must preserve DA/EN editing. This source increment changes no production configuration, permissions, publication or public language routes.

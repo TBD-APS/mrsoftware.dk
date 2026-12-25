@@ -55,6 +55,7 @@ const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-pu
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
+const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
 const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
@@ -94,6 +95,11 @@ const admittedCodes = new Map([
 const translationDeadlineMs = 95_000;
 const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], ['translation_unavailable', 503],
   ['translation_timeout', 504], ['payload_too_large', 413], ['result_too_large', 413]]);
+const roomProposalCodes = new Map([...translationCodes, ['invalid_translation', 502], ['incomplete_source', 400]]);
+const roomReviewOperations = ['locale-review-read', 'locale-review-record', 'locale-review-edit'];
+const roomReviewCodes = new Map([...roomProposalCodes, ['catalogue_unavailable', 503], ['stale_locale_policy', 400], ['invalid_locale', 400]]);
+const reviewKey = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{8,90}$/.test(value);
+const reviewText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
 
 // Each editor names the language pairs it may ask for and how many texts one call carries.
 // Only from, to and the texts reach the CMS, never a document or a draft.
@@ -147,6 +153,53 @@ const roomProjectionHeaders = {
 const projectJson = (body, status) => Response.json(body, { status, headers: roomProjectionHeaders });
 const exactKeys = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+// This read-only result is not a publishable locale map. Only the exact
+// backend-generated source-bound job may be displayed in an owner review.
+function roomLocaleProposalResult(result, input) {
+  const sha = value => typeof value === 'string' && hex.test(value);
+  if (!exactKeys(result, ['reviewOnly', 'reviewRequired', 'document', 'catalogueVersion', 'expectedVersion',
+    'sourceRevision', 'sourceLocale', 'locale', 'provider', 'providerJobId', 'requestSha256', 'resultSha256', 'fields']) ||
+      result.reviewOnly !== true || result.reviewRequired !== true || result.document !== input.document ||
+      result.catalogueVersion !== input.catalogueVersion || result.expectedVersion !== input.expectedVersion ||
+      result.sourceRevision !== input.revision || result.sourceLocale !== 'en' || result.locale !== input.locale ||
+      result.provider !== 'argos' || !uuid(result.providerJobId) || !sha(result.requestSha256) ||
+      !sha(result.resultSha256) || !Array.isArray(result.fields) || result.fields.length !== roomTextFields.length)
+    return null;
+  const validText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
+  if (new Set(result.fields.map(field => field?.fieldId)).size !== roomTextFields.length ||
+      result.fields.some(field => !exactKeys(field, ['fieldId', 'sourceDa', 'sourceEn', 'sourceSha256', 'proposal']) ||
+        !roomTextFields.includes(field.fieldId) || !sha(field.sourceSha256) ||
+        ![field.sourceDa, field.sourceEn, field.proposal].every(validText))) return null;
+  return result;
+}
+
+
+function roomReviewReceipt(result, sourceRevision = null) {
+  return exactKeys(result, ['version', 'revision', 'sourceRevision']) &&
+    uuid(result.version) && uuid(result.revision) && uuid(result.sourceRevision) &&
+    (sourceRevision === null || sourceRevision === result.sourceRevision) ? result : null;
+}
+function roomReviewResult(result, input) {
+  if (!exactKeys(result, ['version', 'draft', 'stale', 'reviewOnly', 'reviewRequired']) ||
+      result.reviewOnly !== true || result.reviewRequired !== true || typeof result.stale !== 'boolean') return null;
+  if (result.draft === null) return result.version === null && result.stale === false ? result : null;
+  const draft = result.draft;
+  if (!uuid(result.version) || !exactKeys(draft, ['id', 'content', 'actor', 'at']) || !uuid(draft.id)) return null;
+  const data = draft.content;
+  const sha = value => typeof value === 'string' && hex.test(value);
+  if (!exactKeys(data, ['sourceVersion', 'sourceRevision', 'catalogueVersion', 'policyVersion', 'locale', 'translator',
+    'providerJobId', 'providerRequestSha256', 'providerResultSha256', 'rawProposalSha256', 'fields']) ||
+    !uuid(data.sourceVersion) || !uuid(data.sourceRevision) || !uuid(data.providerJobId) ||
+    data.catalogueVersion !== input.catalogueVersion || data.locale !== input.locale || data.translator !== 'argos' ||
+    ![data.policyVersion, data.providerRequestSha256, data.providerResultSha256, data.rawProposalSha256].every(sha) ||
+    !Array.isArray(data.fields) || data.fields.length !== roomTextFields.length ||
+    new Set(data.fields.map(field => field?.fieldId)).size !== roomTextFields.length ||
+    data.fields.some(field => !exactKeys(field, ['fieldId', 'sourceSha256', 'raw', 'edited']) ||
+      !roomTextFields.includes(field.fieldId) || !sha(field.sourceSha256) || !reviewText(field.raw) || !reviewText(field.edited))) return null;
+  // Actor identity and audit time are unnecessary for editing; keep them on the private backend.
+  return { ...result, draft: { id: draft.id, content: data } };
+}
+
 
 function publishedRoomText(value) {
   return value?.kind === 'plain' && typeof value.text === 'string' && value.text.length >= 1 && value.text.length <= 1200
@@ -365,9 +418,11 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
+      const roomProposal = browser === roomBrowser && operation === 'locale-proposal';
+      const roomReview = browser === roomBrowser && roomReviewOperations.includes(operation);
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !translation &&
-          !roomModules)
+          !roomModules && !roomProposal && !roomReview)
         return error('unknown_operation', 404);
       const body = await readJson(request, { oversizeStatus: 413, limit: roomModules ? projectionLimit
         : translation ? translationBodyLimit(browser.translation) : 64 * 1024 });
@@ -487,6 +542,63 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!uuid(result?.version) || result.revision !== body.revision || result.publishedRevision !== body.revision)
           return error('platform_unavailable', 503);
         return json({ version: result.version, revision: result.revision, publishedRevision: result.publishedRevision });
+      }
+      if (roomReview) {
+        if (!site.permissions.includes('edit')) return error('forbidden', 403);
+        const common = ['context', 'locale'];
+        const keys = operation === 'locale-review-read' ? common : operation === 'locale-review-record'
+          ? [...common, 'expectedVersion', 'revision', 'expectedReviewVersion', 'key']
+          : [...common, 'expectedReviewVersion', 'reviewRevision', 'key', 'edited'];
+        if (!exactKeys(body, keys) || !exactKeys(body.context, ['organizationId', 'applicationId', 'installationId', 'catalogueVersion']) ||
+            !roomReviewLocales.includes(body.locale)) return error('invalid_request', 400);
+        const input = { ...bound, catalogueVersion: config.catalogueVersion, locale: body.locale };
+        if (operation === 'locale-review-record') {
+          if (!uuid(body.expectedVersion) || !uuid(body.revision) ||
+              (body.expectedReviewVersion !== null && !uuid(body.expectedReviewVersion)) || !reviewKey(body.key))
+            return error('invalid_request', 400);
+          Object.assign(input, { expectedVersion: body.expectedVersion, revision: body.revision,
+            expectedReviewVersion: body.expectedReviewVersion, key: body.key });
+        } else if (operation === 'locale-review-edit') {
+          if (!uuid(body.expectedReviewVersion) || !uuid(body.reviewRevision) || !reviewKey(body.key) ||
+              !exactKeys(body.edited, roomTextFields) || !Object.values(body.edited).every(reviewText))
+            return error('invalid_request', 400);
+          Object.assign(input, { expectedReviewVersion: body.expectedReviewVersion, reviewRevision: body.reviewRevision,
+            key: body.key, edited: body.edited });
+        }
+        const remaining = started + translationDeadlineMs - Date.now();
+        if (remaining < 1000) return error('translation_timeout', 504);
+        let result;
+        try {
+          result = await sendOperation(fetcher, backendOrigin, 'room-' + operation, input, token, request.signal,
+            { timeout: remaining, admitted: roomReviewCodes });
+        } catch (failure) {
+          if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
+          throw failure;
+        }
+        const reviewed = operation === 'locale-review-read' ? roomReviewResult(result, input)
+          : roomReviewReceipt(result, input.revision ?? null);
+        return reviewed ? json(reviewed) : error('platform_unavailable', 503);
+      }
+      if (roomProposal) {
+        if (!site.permissions.includes('edit')) return error('forbidden', 403);
+        if (!exactKeys(body, ['context', 'locale', 'expectedVersion', 'revision']) ||
+            !exactKeys(body.context, ['organizationId', 'applicationId', 'installationId', 'catalogueVersion']) ||
+            !roomReviewLocales.includes(body.locale) || !uuid(body.expectedVersion) || !uuid(body.revision))
+          return error('invalid_request', 400);
+        const input = { ...bound, catalogueVersion: config.catalogueVersion, expectedVersion: body.expectedVersion,
+          revision: body.revision, locale: body.locale };
+        const remaining = started + translationDeadlineMs - Date.now();
+        if (remaining < 1000) return error('translation_timeout', 504);
+        let result;
+        try {
+          result = await sendOperation(fetcher, backendOrigin, 'room-locale-proposal', input, token, request.signal,
+            { timeout: remaining, admitted: roomProposalCodes });
+        } catch (failure) {
+          if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
+          throw failure;
+        }
+        const proposed = roomLocaleProposalResult(result, input);
+        return proposed ? json(proposed) : error('translation_unavailable', 503);
       }
       if (operation === 'translate') {
         // Translating writes nothing. The editor saves the answer as an ordinary draft.
