@@ -81,6 +81,12 @@
   .minimum-motion-toggle:checked ~ .minimum-flow .minimum-flow-track,
   body:has(.minimum-motion-toggle:checked) .minimum-hero img,
   body:has(.minimum-motion-toggle:checked) .minimum-proof-image { animation-play-state: paused; }
+  body:has(.minimum-motion-toggle:checked) .minimum-products li,
+  body:has(.minimum-motion-toggle:checked) .page-body .card,
+  body:has(.minimum-motion-toggle:checked) .minimum-team img { transition: none; }
+  body:has(.minimum-motion-toggle:checked) .minimum-products li:hover,
+  body:has(.minimum-motion-toggle:checked) .page-body .card:hover { translate: none; }
+  body:has(.minimum-motion-toggle:checked) .minimum-team li:hover img { transform: none; }
   @supports (animation-timeline: view()) {
     .minimum-products li, .minimum-proof > div, .minimum-team li, .page-body > section, .page-body .card {
       animation: minimum-rise linear both;

@@ -49,6 +49,14 @@ for (const [locale, path, labels] of [
       }
       await page.getByLabel(locale === 'da' ? 'Sæt bevægelse på pause' : 'Pause motion').check();
       await expect(page.locator('.minimum-motion-toggle')).toBeChecked();
+      if (!isMobile) {
+        const pausedCard = page.locator('.minimum-products li').first();
+        const pausedPhoto = page.locator('.minimum-team img').first();
+        await pausedCard.hover();
+        await pausedPhoto.hover();
+        expect(await pausedCard.evaluate(element => getComputedStyle(element).translate)).toBe('none');
+        expect(await pausedPhoto.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+      }
       await expect(page.locator('#holdet')).toContainText('Rasmus');
       await expect(page.locator('#holdet')).toContainText('Mahad');
       await expect(page.locator('#holdet')).toContainText('William');
