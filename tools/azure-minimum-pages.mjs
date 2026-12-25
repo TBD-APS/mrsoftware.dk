@@ -26,12 +26,12 @@ const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
 // One description per page and language, for search results and link previews. Keep each under about 160 characters.
 const descriptions = {
   en: {
-    home: 'Software for purchasing, inventory, orders and delivery. Tradey, Producey, Shippy and Roady from MR Software in Aarhus. Start with one workflow.',
+    home: 'Software for purchasing, stock, logistics and delivery. Start with one product from MR Software in Aarhus. You do not need the whole package.',
     'privacy-policy': 'How MR Software handles personal data on mrsoftware.dk and in campaign emails: consent to the Meta Pixel, email enquiries and your rights.',
     'sikkerhed-og-dataprivatliv': 'How MR Software protects your data: access is closed by default, a person approves important actions, and each customer\'s data is kept apart.',
   },
   da: {
-    home: 'Software til indkøb, lager, ordrer og levering. Tradey, Producey, Shippy og Roady fra MR Software i Aarhus. Start med den arbejdsgang, I vil forbedre.',
+    home: 'Software til indkøb, lager, logistik og levering. Start med ét produkt fra MR Software i Aarhus. I behøver ikke købe hele pakken.',
     'privacy-policy': 'Sådan behandler MR Software persondata på mrsoftware.dk og i kampagnemails: samtykke til Meta Pixel, henvendelser på e-mail og dine rettigheder.',
     'sikkerhed-og-dataprivatliv': 'Sådan beskytter MR Software dine data: adgang er lukket som standard, en person godkender vigtige handlinger, og hver kundes data holdes adskilt.',
   },
@@ -161,7 +161,34 @@ function navigationHref(href, preview) {
   return preview ? '' : ` href="${href}"`;
 }
 
-function renderHome(locale, modules, preview = false) {
+const teamCopy = {
+  en: {
+    title: 'The team',
+    people: [
+      ['Rasmus', 'Product and development', '/assets/images/home/rasmus.jpg'],
+      ['Mahad', 'System architecture', '/assets/images/home/mahad.jpg'],
+      ['William', 'Sales', ''],
+    ],
+  },
+  da: {
+    title: 'Holdet',
+    people: [
+      ['Rasmus', 'Produkt og udvikling', '/assets/images/home/rasmus.jpg'],
+      ['Mahad', 'Systemarkitektur', '/assets/images/home/mahad.jpg'],
+      ['William', 'Sælger', ''],
+    ],
+  },
+};
+const heroAlt = {
+  en: 'A warehouse colleague straps a carton on the unloading ramp',
+  da: 'En lagermedarbejder spænder en kasse fast på læsserampen',
+};
+const proofAlt = {
+  en: 'A fictional Workslip case record, with the steps registered on the job',
+  da: 'En fiktiv Workslip-sag med de trin, der blev registreret på opgaven',
+};
+
+function renderHome(locale, modules, preview = false, asset = path => path) {
   const local = locale === 'da' ? '/da/' : '/';
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
@@ -169,23 +196,50 @@ function renderHome(locale, modules, preview = false) {
   const section = (module, styles, body, aliases = []) =>
     `<section id="${module}" class="${styles}" data-home-module="${module}" aria-labelledby="home-${module}-title">
       ${aliases.map(id => `<span id="${id}" class="minimum-anchor" aria-hidden="true"></span>`).join('')}
-      ${editable(module === 'hero' ? 'h1' : 'h2', module, 'title', ` id="home-${module}-title"`)}
+      ${editable('h2', module, 'title', ` id="home-${module}-title"`)}
       ${body}
     </section>`;
   const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
+  const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${locale === 'da' ? 'Hovednavigation' : 'Main navigation'}">
-    <ul>${['products', 'demo', 'pricing', 'contact'].map(module =>
-      `<li><a${navigationHref(local + '#' + module, preview)}>${field(module, 'title')}</a></li>`).join('')}</ul>
+    <details class="minimum-products-menu">
+      <summary>${field('products', 'title')}</summary>
+      <ul>${productIds.map(id => `<li><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></li>`).join('')}
+        <li><a${navigationHref(local + '#products', preview)}>${locale === 'da' ? 'Alle produkter' : 'All products'}</a></li></ul>
+    </details>
+    <a${navigationHref(local + '#holdet', preview)}>${team.title}</a>
+    <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const cards = productIds.map(id => `<li id="${id}"><h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       ${editable('p', 'products', id)}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
+  const people = team.people.map(([name, role, photo]) => `<li>${photo
+    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
+    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
   return { nav, main: `<main id="main">
-    ${section('hero', 'minimum-hero', `${editable('p', 'hero', 'intro')}
-      <a class="button button-primary" data-kind="nav"${navigationHref('#products', preview)}>${field('products', 'title')}</a>`)}
+    <section id="hero" class="minimum-hero" data-home-module="hero" aria-labelledby="home-hero-title">
+      <div class="minimum-hero-copy">
+        ${editable('h1', 'hero', 'title', ' id="home-hero-title"')}
+        ${editable('p', 'hero', 'intro')}
+        <p class="minimum-hero-actions">
+          <a class="button button-primary" data-kind="nav"${navigationHref('#contact', preview)}>${field('contact', 'cta')}</a>
+          <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
+        </p>
+      </div>
+      <picture>
+        <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
+        <img src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
+      </picture>
+    </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
-    ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}<div class="minimum-proof">${proof}</div>`, ['results'])}
+    ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
+      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      <div class="minimum-proof">${proof}</div>`, ['results'])}
+    <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
+      <h2 id="home-team-title">${team.title}</h2>
+      <ul>${people}</ul>
+    </section>
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
       ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]))}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
@@ -206,6 +260,8 @@ function renderHomeMarkdown(locale, modules) {
     `## ${text('proof', 'title')}`,
     text('proof', 'kicker'),
     ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
+    `## ${teamCopy[locale].title}`,
+    teamCopy[locale].people.map(([name, role]) => `- ${name}: ${role}`).join('\n'),
     `## ${text('demo', 'title')}`,
     text('demo', 'intro'),
     link('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale])),
@@ -357,7 +413,7 @@ ${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : 
     ${nav}
   </header>
   ${content}
-  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
+  <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Produkter' : 'Products'}">${productIds.map(id => `<a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a>`).join('')}</nav><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a${navigationHref(local + 'sikkerhed-og-dataprivatliv/', preview)}>${c.security}</a><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
 ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>
     <p>${c.consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
     <div><button type="button" class="button" data-kind="nav" data-consent="allow">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button></div>
@@ -368,7 +424,7 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 }
 
 function homepage(locale, content, previewAsset) {
-  const rendered = renderHome(locale, content, Boolean(previewAsset));
+  const rendered = renderHome(locale, content, Boolean(previewAsset), previewAsset ?? (path => path));
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
     nav: rendered.nav, agentTools: true, previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
   });

@@ -8,8 +8,8 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 for (const [locale, path, labels] of [
-  ['en', '/', ['Products', 'Demo', 'Pricing', 'Contact']],
-  ['da', '/da/', ['Produkter', 'Demo', 'Priser', 'Kontakt']],
+  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products' }],
+  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter' }],
 ]) {
   test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
@@ -28,12 +28,22 @@ for (const [locale, path, labels] of [
       const response = await page.goto(origin + path);
       expect(response.status()).toBe(200);
       const nav = page.getByRole('navigation', { name: locale === 'da' ? 'Hovednavigation' : 'Main navigation' });
-      await expect(nav.getByRole('link')).toHaveText(labels);
-      for (const [index, section] of ['products', 'demo', 'pricing', 'contact'].entries()) {
-        await nav.getByRole('link', { name: labels[index], exact: true }).click();
-        expect(new URL(page.url()).hash).toBe('#' + section);
-        await expect(page.locator('#' + section + ' h2')).toBeInViewport();
-      }
+      await expect(nav.getByRole('link')).toHaveText([labels.team, labels.contact]);
+      await nav.locator('summary').click();
+      await expect(nav.getByRole('link')).toHaveText(['Tradey', 'Producey', 'Shippy', 'Roady', labels.all, labels.team, labels.contact]);
+      await nav.getByRole('link', { name: labels.all, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#products');
+      await expect(page.locator('#products h2')).toBeInViewport();
+      await nav.getByRole('link', { name: labels.team, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#holdet');
+      await expect(page.locator('#holdet h2')).toBeInViewport();
+      await nav.getByRole('link', { name: labels.contact, exact: true }).click();
+      expect(new URL(page.url()).hash).toBe('#contact');
+      await expect(page.locator('#contact h2')).toBeInViewport();
+      await expect(page.locator('#hero img')).toBeVisible();
+      await expect(page.locator('#holdet')).toContainText('Rasmus');
+      await expect(page.locator('#holdet')).toContainText('Mahad');
+      await expect(page.locator('#holdet')).toContainText('William');
       for (const [fragment, section] of [['solutions', 'products'], ['produkter', 'products'], ['kontakt', 'contact']]) {
         await page.goto(origin + path + '#' + fragment);
         await expect(page.locator('#' + section + ' h2')).toBeInViewport();
