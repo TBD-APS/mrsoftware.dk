@@ -222,6 +222,137 @@ export async function roomCmsRequest(operation, body, fetcher = fetch, { timeout
 }
 
 
+// The native Room browser is the deployed editor; keep candidate text separate
+// from both its actual bilingual hero and modules/publication controls.
+const candidateIds = Object.values(roomHeroFields);
+const candidateSha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const candidatePlain = (value, limit=1200) => typeof value === 'string' && value.trim() && value.length <= limit &&
+  !/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);
+function readCandidate(value, source, locale, durable) {
+  if (value?.reviewOnly !== true || value.reviewRequired !== true) throw new Error('platform_unavailable');
+  if (durable && value.version === null && value.draft === null && value.stale === false)
+    return {version:null, revision:null, stale:false, fields:null};
+  const data = durable ? value.draft?.content : value;
+  if (!data || data.catalogueVersion !== source.context.catalogueVersion || data.locale !== locale || !isRevision(data.providerJobId) ||
+      !Array.isArray(data.fields) || data.fields.length !== candidateIds.length) throw new Error('platform_unavailable');
+  if (durable) {
+    if (!isRevision(value.version) || !isRevision(value.draft?.id) || typeof value.stale !== 'boolean' ||
+        !isRevision(data.sourceVersion) || !isRevision(data.sourceRevision) || data.translator !== 'argos' ||
+        ![data.policyVersion, data.providerRequestSha256, data.providerResultSha256, data.rawProposalSha256].every(candidateSha) ||
+        (!value.stale && (data.sourceVersion !== source.version || data.sourceRevision !== source.revision))) throw new Error('platform_unavailable');
+  } else if (data.document !== 'page-room-home' || data.expectedVersion !== source.version || data.sourceRevision !== source.revision ||
+      data.sourceLocale !== 'en' || data.provider !== 'argos' || !candidateSha(data.requestSha256) || !candidateSha(data.resultSha256))
+    throw new Error('platform_unavailable');
+  const fields = Object.fromEntries(candidateIds.map(id => {
+    const matching = data.fields.filter(field => field?.fieldId === id);
+    const field = matching[0];
+    const raw = durable ? field?.raw : field?.proposal;
+    const edited = durable ? field?.edited : raw;
+    if (matching.length !== 1 || !candidateSha(field.sourceSha256) || typeof raw !== 'string' || !raw.trim() || raw.length > 1200 ||
+        (durable && (!candidatePlain(raw) || !candidatePlain(edited))) ||
+        (!durable && (field.sourceDa !== source.values[id].da || field.sourceEn !== source.values[id].en))) throw new Error('platform_unavailable');
+    return [id,{raw,edited}];
+  }));
+  return {version:durable?value.version:null, revision:durable?value.draft.id:null, stale:durable&&value.stale, fields};
+}
+
+function mountLocaleReview(root, { source, allowed, request }) {
+  const get = name => root.querySelector('[data-locale-review-' + name + ']');
+  const language=get('language'), status=get('status'), propose=get('propose'), reload=get('reload'),
+    fields=get('fields'), preview=get('preview'), save=get('save');
+  let active=null, generation=0, mode='loading', busy=false, state=null, pending=null;
+  function controls() {
+    language.disabled=busy;
+    propose.disabled=busy || !['durable','proposal'].includes(mode);
+    propose.textContent=busy?'Arbejder…':mode==='durable'?'Foreslå og gem privat':'Foreslå oversættelse';
+    reload.hidden=mode!=='failed';
+    save.hidden=mode!=='durable'||!state?.fields;
+    save.disabled=busy||state?.stale||!state?.fields||!candidateIds.every(id=>candidatePlain(state.fields[id].edited));
+    for (const input of fields.querySelectorAll('textarea')) input.disabled=busy||state?.stale;
+  }
+  function paint() {
+    preview.hidden=!state?.fields;
+    if(state?.fields) {
+      preview.lang=language.value;
+      preview.querySelector('h3').textContent=state.fields[roomHeroFields.headline].edited;
+      preview.querySelector('p').textContent=state.fields[roomHeroFields.lead].edited;
+    }
+    controls();
+  }
+  function render(current) {
+    fields.replaceChildren();
+    if(state?.fields) for(const id of candidateIds) {
+      const spec=current.texts.find(text=>text.id===id);
+      const group=document.createElement('fieldset'), legend=document.createElement('legend');
+      legend.textContent=spec.label; group.append(legend);
+      if(!state.stale) for(const [code,label] of languages) {
+        const line=document.createElement('p');line.textContent=label+': '+current.values[id][code];group.append(line);
+      }
+      const raw=document.createElement('p'); raw.lang=language.value;raw.textContent='Oprindeligt maskinforslag: '+state.fields[id].raw;group.append(raw);
+      const label=document.createElement('label');label.textContent=spec.label+' · Privat rettelse';
+      const input=document.createElement('textarea');input.lang=language.value;input.maxLength=spec.maxLength;input.value=state.fields[id].edited;
+      input.addEventListener('input',()=>{state.fields[id].edited=input.value;paint();}); label.append(input);group.append(label);fields.append(group);
+    }
+    paint();
+  }
+  async function load(current, ticket) {
+    try {
+      const result=await request('locale-review-read',{context:current.context,locale:language.value});
+      if(ticket!==generation)return;
+      state=readCandidate(result,current,language.value,true);mode='durable';
+      status.textContent=state.stale?'Kildeteksten er ændret. Foreslå igen før rettelse.':state.fields?'Den private sprogkladde er åbnet. Den kræver stadig gennemgang.':'Opret et privat maskinforslag.';
+    } catch(error) {
+      if(ticket!==generation)return;
+      mode=error.message==='unknown_operation'?'proposal':'failed';
+      status.textContent=mode==='proposal'?'Privat gemning er ikke aktiv endnu. Forslag og rettelser gemmes ikke.':messages[error.message]||'Sprogkladden kunne ikke åbnes.';
+    } finally { if(ticket===generation){busy=false;render(current);} }
+  }
+  function sync(force=false) {
+    root.hidden=!allowed();
+    const current=source();
+    const signature=root.open&&current?JSON.stringify([current.context,current.version,current.revision,language.value]):null;
+    if(!force&&active===signature)return;
+    active=signature; const ticket=++generation;
+    busy=false;state=null;pending=null;mode='loading';fields.replaceChildren();preview.hidden=true;
+    if(!signature){status.textContent='Gem dansk og engelsk først.';controls();return;}
+    busy=true;status.textContent='Åbner sprogkladde…';controls();void load(current,ticket);
+  }
+  async function change(edit=false) {
+    const current=source();if(!current||busy||!active||!['durable','proposal'].includes(mode))return;
+    const ticket=generation, locale=language.value;
+    let body={context:current.context,locale,expectedVersion:current.version,revision:current.revision};
+    const operation=mode==='proposal'?'locale-proposal':edit?'locale-review-edit':'locale-review-record';
+    if(mode==='durable') {
+      if(edit) {
+        if(state?.stale||!candidateIds.every(id=>candidatePlain(state.fields?.[id]?.edited)))return;
+        body={context:current.context,locale,expectedReviewVersion:state.version,reviewRevision:state.revision,
+          edited:Object.fromEntries(candidateIds.map(id=>[id,state.fields[id].edited]))};
+      } else body.expectedReviewVersion=state.version;
+      const fingerprint=JSON.stringify([operation,body]);
+      if(pending?.fingerprint!==fingerprint)pending={fingerprint,key:crypto.randomUUID()};
+      body={...body,key:pending.key};
+    }
+    busy=true;status.textContent='Arbejder…';controls();
+    try {
+      const reply=await request(operation,body);
+      if(ticket!==generation)return;
+      if(mode==='proposal'){state=readCandidate(reply,current,locale,false);status.textContent='Maskinforslag modtaget. Det er ikke gemt.';}
+      else {
+        if(!isRevision(reply?.version)||!isRevision(reply?.revision)||reply.sourceRevision!==current.revision)throw new Error('platform_unavailable');
+        const opened=readCandidate(await request('locale-review-read',{context:current.context,locale}),current,locale,true);
+        if(ticket!==generation)return;
+        if(opened.version!==reply.version||opened.revision!==reply.revision||opened.stale)throw new Error('stale_version');
+        state=opened;pending=null;status.textContent=edit?'Privat rettelse gemt. Intet er udgivet.':'Maskinforslaget er gemt privat. Det kræver sproglig gennemgang.';
+      }
+    } catch(error) {if(ticket===generation)status.textContent=messages[error.message]||'Gemningen kunne ikke bekræftes. Prøv igen eller åbn kladden igen.';}
+    finally {if(ticket===generation){busy=false;render(current);}}
+  }
+  root.addEventListener('toggle',()=>sync(true));language.addEventListener('change',()=>sync());reload.addEventListener('click',()=>sync(true));
+  propose.addEventListener('click',()=>void change());save.addEventListener('click',()=>void change(true));
+  return {sync};
+}
+
+
 function boot() {
   const form = document.getElementById('cms-draft');
   const fields = document.getElementById('cms-fields');
@@ -286,7 +417,14 @@ function boot() {
     for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
   }
 
+  const localeReview=mountLocaleReview(document.getElementById('room-locale-review'), {
+    allowed:()=>canEdit, source:()=>canEdit&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
+      candidateIds.every(id=>texts.some(text=>text.id===id)) ? {context,version:record.version,revision:roomDraftRevision(record),texts,values:currentValues()} : null,
+    request:(operation,body)=>roomCmsRequest(operation,body,fetch,{timeout:translationWaitMs,timeoutCode:'translation_timeout'}),
+  });
+
   function refreshRelease() {
+    localeReview.sync();
     const revision = roomDraftRevision(record);
     const same = Boolean(revision) && revision === record?.publishedRevision;
     publish.hidden = !canPublish;
