@@ -100,7 +100,7 @@ jobs:
               .Config.Labels["org.opencontainers.image.revision"] == $sha)
           ' >/dev/null
           printf 'image_id=%s\nartifact_id=%s\n' "$image_id" "$artifact_id" >> "$GITHUB_OUTPUT"
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e
         with:
           client-id: ${{ env.PUBLISHER }}
           tenant-id: ${{ env.TENANT }}
