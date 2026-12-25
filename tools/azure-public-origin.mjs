@@ -21,9 +21,9 @@ const origin = 'https://mrsoftware.dk';
 // The LinkedIn Insight Tag: its loader from snap.licdn.com and its page view, an image from px.ads.linkedin.com that
 // LinkedIn redirects through px4.ads.linkedin.com and www.linkedin.com. No LinkedIn host is in connect-src, on
 // purpose: the tag reports clicks and time on the page that way, and the visitor allowed page views only.
-// Nothing else may load or send.
+// The contact form (js/contact.js) sends the enquiry to Saley, our own sales system. Nothing else may load or send.
 export const minimumContentSecurityPolicy = securityHeaders['Content-Security-Policy'] +
-  "; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk";
+  "; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk";
 const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
@@ -98,7 +98,7 @@ const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/mar
   + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"';
 
 const minimumSitemap = ['/', '/da/', ...agentProductIds.flatMap(id => [`/products/${id}/`, `/da/products/${id}/`]),
-  '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
+  '/contact/', '/da/contact/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
   .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
@@ -216,9 +216,8 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         }
       }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
-      else if (minimum && /^\/(?:contact|pricing(?:\/(?:shippy|tradey|workslip))?)\/?$/.test(publicPath)) {
-        const section = publicPath.startsWith('/contact') ? '#contact' : '#pricing';
-        result = new Response(null, { status: 307, headers: { Location: (decoded.startsWith('/da/') ? '/da/' : '/') + section } });
+      else if (minimum && /^\/pricing(?:\/(?:shippy|tradey|workslip))?\/?$/.test(publicPath)) {
+        result = new Response(null, { status: 307, headers: { Location: (decoded.startsWith('/da/') ? '/da/' : '/') + '#pricing' } });
       } else if (former) {
         const target = new URL(localePrefix + former, origin);
         result = new Response(null, { status: 301, headers: { Location: target.pathname + url.search + target.hash } });

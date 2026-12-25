@@ -18,13 +18,29 @@ The generated bundle admits only enumerated public assets. Health, static EN/DA 
 
 ## Minimal public recovery profile
 
-The default Docker profile is now `minimum`. It exposes Danish and English landing pages, email contact, the privacy policy, the security page and a health endpoint. Pricing/contact paths redirect to the local sections. Each product has its own page at `/products/<id>/` in both languages. `www.mrsoftware.dk` redirects permanently (308) to the same path and query on `mrsoftware.dk`. Other pages of the former website (demos, stories, cases, roadmap, status and the like) redirect permanently to the product they were about, otherwise to the product list. An unknown address shows a page in both languages with a link to the front page; pictures and API calls keep the short `Not found`. The privacy policy is written for this site in `tools/azure-minimum-pages.mjs` (`privacyCopy`), because the source page describes the former website with its tags, forms, Cloudflare hosting and closed foodtrader desk. Only the Saley section comes from the source page. Review the text whenever this site starts to load a script, set a cookie or take a form. The terms and data deletion pages were only about foodtrader, so their addresses redirect to the privacy policy. Retired demo, dashboard, API and Backoffice paths do not serve an app. The larger historical candidate remains buildable with `--build-arg MR_PUBLIC_PROFILE=candidate` and is not the first production release.
+The default Docker profile is now `minimum`. It exposes Danish and English landing pages, a contact page with a form, the privacy policy, the security page and a health endpoint. Pricing paths redirect to the local section. Each product has its own page at `/products/<id>/` in both languages. `www.mrsoftware.dk` redirects permanently (308) to the same path and query on `mrsoftware.dk`. Other pages of the former website (demos, stories, cases, roadmap, status and the like) redirect permanently to the product they were about, otherwise to the product list. An unknown address shows a page in both languages with a link to the front page; pictures and API calls keep the short `Not found`. The privacy policy is written for this site in `tools/azure-minimum-pages.mjs` (`privacyCopy`), because the source page describes the former website with its tags, forms, Cloudflare hosting and closed foodtrader desk. Only the Saley section comes from the source page. Review the text whenever this site starts to load a script, set a cookie or take a form. The terms and data deletion pages were only about foodtrader, so their addresses redirect to the privacy policy. Retired demo, dashboard, API and Backoffice paths do not serve an app. The larger historical candidate remains buildable with `--build-arg MR_PUBLIC_PROFILE=candidate` and is not the first production release.
 
 - The CI workflow `azure-public-image.yml` builds an amd64 image, runs it without Azure credentials and retains the exact verified main artifact. It does not publish to a registry or change traffic.
 - Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
 - Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
 - Application Insights stays off unless `APPLICATIONINSIGHTS_CONNECTION_STRING` is set on the Container App. The sender uses `cloud_RoleName` from `APPLICATIONINSIGHTS_CLOUD_ROLE_NAME`, otherwise the Container App name, otherwise `ca-mrsoftware-public-prod`. It records page requests, 4xx/5xx, warnings, errors and exceptions, and drops health probes, favicon, robots/sitemap and successful static assets. Query strings, cookies, headers and client addresses are not sent.
+
+### Contact form
+
+`/contact/` and `/da/contact/` hold the one form on the site (`tools/azure-contact-page.mjs`, `js/contact.js`). Every contact button leads there, and `?product=shippy` chooses the product. The form's journeys:
+
+| Start | Steps | Result |
+| --- | --- | --- |
+| A product page | Press the button, fill in name, company and email, press Send | A receipt with a reference. The product is already chosen |
+| The front page | Press Contact or Request a Roady demo, then the same | The same |
+| Someone who prefers email | Press the address next to the button or in the form | Their own mail program opens |
+
+- The browser posts straight to `https://saley.mrsoftware.dk/api/enquiries`; this site stores nothing and never sees the text. Saley shows it under **Today → New enquiries**. The contract is in `docs/features/website-enquiries.md` in TBD-APS/saley.
+- **Release order:** Saley must run with `public_enquiries = true` first. Before that every send ends in "We could not confirm that the message arrived" with the email address next to it.
+- Saley scales to zero. The form asks it to wake when the visitor enters the first field, says that it is still sending after five seconds and gives up after a minute. The same details keep the same request id, so a retry is never a second enquiry.
+- Saley has no Roady or Producey in its own product list, so those go as `other`, with `Product: Roady` first in the message.
+- After a confirmed enquiry, and only with an Allow, `js/consent.js` reports the Meta event `Lead` with the product's name. Nothing the visitor wrote goes to an ad tag. Keep automatic advanced matching off at Meta: it reads email fields on the page.
 
 ### Homepage modules and editorial handoff
 
@@ -37,7 +53,8 @@ template, so the Platform CMS catalogue remains the same 21 text fields. The tea
 block is not a CMS module: Rasmus, Mahad and William are named with the roles
 already agreed, and no founder video is shown because none has been recorded. It
 keeps `#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as
-bookmark targets. The Roady call to action requests a walkthrough by email for now.
+bookmark targets. The Roady call to action opens the contact form with Roady
+chosen, and shows the email address next to it.
 It must not promise a live demo until the direct Roady destination is verified.
 
 The checked-in bilingual copy in `tools/azure-homepage-content.json` is the
