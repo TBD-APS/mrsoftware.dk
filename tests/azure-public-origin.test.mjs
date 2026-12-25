@@ -196,12 +196,19 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
   assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
-  // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code.
+  // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code and our Tag Manager container.
   const consent = await get('/js/consent.js');
   assert.equal(consent.status, 200);
   assert.equal(consent.headers.get('content-type'), 'text/javascript; charset=utf-8');
   const consentSource = await consent.text();
-  assert.deepEqual([...consentSource.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js']);
+  assert.deepEqual([...consentSource.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://www.googletagmanager.com/gtm.js?id=']);
+  assert.match(consentSource, /const containerId = 'GTM-NXM5QX56';/);
+  // Before the container loads: statistics are denied, and LinkedIn's click and dwell reports are switched off.
+  const analyticsOff = consentSource.indexOf("analytics_storage: 'denied'");
+  assert.ok(analyticsOff > 0 && analyticsOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js denies statistics first');
+  assert.doesNotMatch(consentSource, /analytics_storage: 'granted'/);
+  const clicksOff = consentSource.indexOf('window.ORIBILI = { scriptInitialized: true };');
+  assert.ok(clicksOff > 0 && clicksOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js switches Website Actions off first');
   assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
   // Meta's base code says n.push=n; a pasted copy that says n.push=n.loaded=!0 replaces the queue's push with true.
   assert.match(consentSource, /n\.push=n;n\.loaded=!0;/);
@@ -216,9 +223,10 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.deepEqual(codeLinesNaming(/\binit\b/), [autoConfigLine + 1]);
   assert.deepEqual(consentLines.slice(autoConfigLine + 1, autoConfigLine + 3), ["window.fbq('init', pixelId);", "window.fbq('track', 'PageView');"]);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
-  // Every response of the minimum site allows exactly the Pixel's two hosts, and only for what it does there.
+  // Every response of the minimum site allows exactly the ad tags' hosts, and only for what they do there.
+  // No LinkedIn host is in connect-src: the tag would report clicks that way.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
-    "script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com");
+    "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk");
   for (const path of ['/js/agent-tools.js', '/js/webmcp/index.js']) {
     const script = await get(path);
     assert.equal(script.status, 200, path);
@@ -351,21 +359,21 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
-    ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
-      /No page loads any other script unless you allow the Meta Pixel/,
-      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and the Meta Pixel<\/h2>/, /sets the cookie _fbp/,
+    ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta, LinkedIn or Google/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
+      /No page loads any other script unless you allow the ad tags/,
+      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /sets the cookie _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
       /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
-      /Microsoft Azure hosts the site in Sweden/, /applies from 20 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
-    ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
-      /Ingen sider indlæser andre scripts, medmindre du tillader Meta Pixel/,
-      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og Meta Pixel<\/h2>/, /sætter cookien _fbp/,
+      /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+    ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
+      /Ingen sider indlæser andre scripts, medmindre du tillader annoncetags/,
+      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /sætter cookien _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
       /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
-      /Microsoft Azure hoster websitet i Sverige/, /gælder fra 20\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+      /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
     // Tags, website forms, Cloudflare hosting and the closed WhatsApp desk belong to the former website.
-    assert.doesNotMatch(html, /Google|GTM-|Reddit|Cloudflare|foodtrader|WhatsApp|form on the site|formular på websitet/i, path);
+    assert.doesNotMatch(html, /GTM-|Reddit|Cloudflare|foodtrader|WhatsApp|form on the site|formular på websitet/i, path);
     assert.equal(html.match(/<section id="saley-email">/g)?.length, 1, path);
     assert.equal(html.match(/<h1>/g)?.length, 1, path);
   }
@@ -374,7 +382,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     const response = await fetch(base + path, { headers: { accept: 'text/html' } });
     assert.equal(response.headers.get('set-cookie'), null, path);
     // Every page loads the consent banner's script, and only the front pages also load the agent tools.
-    // Nothing from Meta is on the page itself: the banner loads the Pixel only after Allow.
+    // Nothing from Meta, LinkedIn or Google is on the page itself: the banner loads the tags only after Allow.
     const page = await response.text();
     assert.equal(page.split('<script type="module" src="/js/consent.js"></script>').length, 2, path);
     assert.match(page, /<section class="minimum-consent" id="consent" aria-label="Cookies" hidden>/, path);

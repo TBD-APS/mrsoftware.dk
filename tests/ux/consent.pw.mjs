@@ -7,6 +7,8 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 const pixel = 'https://connect.facebook.net/en_US/fbevents.js';
+const container = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
+const tags = [pixel, container];
 
 let server, origin, temp;
 test.beforeAll(async () => {
@@ -22,8 +24,8 @@ test.afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
 
-// Records every request that leaves the site and every blocked resource. Meta's loader is answered
-// here with a stand-in, so the test never talks to Meta and still sees what the real one would be sent.
+// Records every request that leaves the site and every blocked resource. Both loaders are answered
+// here with a stand-in, so the test never talks to Meta or Google and still sees what the real ones would be sent.
 async function watch(page) {
   const external = [];
   const errors = [];
@@ -31,6 +33,7 @@ async function watch(page) {
   page.on('console', message => { if (/Content Security Policy/i.test(message.text())) errors.push(message.text()); });
   page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await page.route('https://connect.facebook.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.fbeventsStandIn = true;' }));
+  await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.gtmStandIn = true;' }));
   await page.route('https://www.facebook.com/**', route => route.fulfill({ status: 204 }));
   await page.addInitScript(() => {
     window.cspViolations = [];
@@ -38,13 +41,17 @@ async function watch(page) {
   });
   return { external, errors };
 }
+// What the container is told before it starts: ads allowed, statistics not, and LinkedIn's click reports off.
+const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value });
+const started = [['consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' }], 'gtm.js'];
+const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => entry.event ?? [...entry]) ?? null);
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
 for (const [locale, path, labels] of [
   ['en', '/', { allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read more' }],
   ['da', '/da/', { allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs mere' }],
 ]) {
-  test(`consent: the ${locale} site sends nothing to Meta until Allow`, async ({ page }) => {
+  test(`consent: the ${locale} site sends nothing to Meta, LinkedIn or Google until Allow`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + path);
     const banner = page.getByRole('region', { name: 'Cookies' });
@@ -79,22 +86,25 @@ for (const [locale, path, labels] of [
     expect(errors).toEqual([]);
   });
 
-  test(`consent: after Allow every ${locale} page sends one PageView, and withdrawing stops it`, async ({ page }) => {
+  test(`consent: after Allow every ${locale} page loads the ad tags, and withdrawing stops it`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + path);
     const banner = page.getByRole('region', { name: 'Cookies' });
     await banner.getByRole('button', { name: labels.allow, exact: true }).click();
     await expect(banner).toBeHidden();
-    await expect.poll(() => external).toEqual([pixel]);
+    await expect.poll(() => external.toSorted()).toEqual(tags);
     expect(await queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
+    expect(await dataLayer(page)).toEqual(started);
+    expect(await page.evaluate(() => window.ORIBILI)).toEqual({ scriptInitialized: true });
     // The request starts before the loaded script runs, so wait for it to run.
+    await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     await expect.poll(() => page.evaluate(() => window.fbeventsStandIn)).toBe(true);
 
     // The next page loads the pixel straight away, without asking again.
     external.length = 0;
     await page.goto(origin + path + 'privacy-policy/');
     await expect(banner).toBeHidden();
-    await expect.poll(() => external).toEqual([pixel]);
+    await expect.poll(() => external.toSorted()).toEqual(tags);
     expect(await queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
     expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
 
@@ -102,8 +112,14 @@ for (const [locale, path, labels] of [
     await page.context().addCookies([
       { name: '_fbp', value: 'fb.1.1.1', url: origin },
       { name: '_fbc', value: 'fb.1.1.abc', url: origin },
+      { name: 'li_fat_id', value: 'a', url: origin },
+      { name: 'li_giant', value: 'b', url: origin },
+      { name: 'li_adsId', value: 'c', url: origin },
+      { name: '_gcl_au', value: 'd', url: origin },
+      { name: '_gcl_aw', value: 'e', url: origin },
       { name: 'kept', value: '1', url: origin },
     ]);
+    await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls']) localStorage.setItem(name, 'c'); });
     external.length = 0;
     const settings = page.getByRole('button', { name: labels.settings, exact: true });
     await settings.click();
@@ -115,17 +131,57 @@ for (const [locale, path, labels] of [
     ]);
     await expect(banner).toBeHidden();
     expect(await queue(page)).toBeNull();
+    expect(await dataLayer(page)).toBeNull();
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-2']);
     expect(external).toEqual([]);
 
     // Opening the settings and allowing again returns focus to the footer.
     await settings.click();
     await banner.getByRole('button', { name: labels.allow, exact: true }).click();
     await expect(settings).toBeFocused();
-    await expect.poll(() => external).toEqual([pixel]);
+    await expect.poll(() => external.toSorted()).toEqual(tags);
     expect(errors).toEqual([]);
   });
 }
+
+// Before LinkedIn and Google, the banner asked about Meta only and stored the answer under another name.
+async function answeredBefore(page, value) {
+  await page.addInitScript(answer => {
+    if (sessionStorage.getItem('seeded')) return;
+    localStorage.setItem('mr-software-consent', answer);
+    sessionStorage.setItem('seeded', '1');
+  }, value);
+}
+
+test('consent: an Allow for Meta alone does not cover the others, so the page asks again', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  await answeredBefore(page, 'allow');
+  await page.goto(origin + '/');
+  const banner = page.getByRole('region', { name: 'Cookies' });
+  await expect(banner).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(external).toEqual([]);
+  // Refusing now withdraws the old Allow too, so the cookie it left goes.
+  await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
+  await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
+  await expect(banner).toBeHidden();
+  expect(await page.context().cookies()).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent'))).toBeNull();
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('consent: an earlier no still counts', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  await answeredBefore(page, 'necessary');
+  await page.goto(origin + '/');
+  await expect(page.getByRole('button', { name: 'Cookie settings', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Cookies' })).toBeHidden();
+  await page.waitForLoadState('networkidle');
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
 
 test('consent: withdrawing works in a browser that refuses storage', async ({ page }) => {
   const { external, errors } = await watch(page);
@@ -135,7 +191,7 @@ test('consent: withdrawing works in a browser that refuses storage', async ({ pa
   await page.goto(origin + '/');
   const banner = page.getByRole('region', { name: 'Cookies' });
   await banner.getByRole('button', { name: 'Allow', exact: true }).click();
-  await expect.poll(() => external).toEqual([pixel]);
+  await expect.poll(() => external.toSorted()).toEqual(tags);
   await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
   external.length = 0;
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
@@ -154,13 +210,13 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent', 'allow');
+      localStorage.setItem('mr-software-consent-2', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
   });
   await page.goto(origin + '/');
-  await expect.poll(() => external).toEqual([pixel]);
+  await expect.poll(() => external.toSorted()).toEqual(tags);
   external.length = 0;
   const banner = page.getByRole('region', { name: 'Cookies' });
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
@@ -178,21 +234,22 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent', 'allow');
+      localStorage.setItem('mr-software-consent-2', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
   });
   await page.goto(origin + '/');
-  await expect.poll(() => external).toEqual([pixel]);
+  await expect.poll(() => external.toSorted()).toEqual(tags);
   await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
   external.length = 0;
   let reloaded = false;
   page.on('load', () => { reloaded = true; });
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
-  // The page stays, because a reload would read the old Allow and load the pixel again. Meta's own switch turns it off here.
+  // The page stays, because a reload would read the old Allow and load the pixel again. Meta's and Google's own switches turn them off here.
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke']]);
+  expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', adConsent('denied')]]);
   await page.waitForLoadState('networkidle');
   expect(reloaded).toBe(false);
   expect(await page.context().cookies()).toEqual([]);
@@ -201,6 +258,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Allow', exact: true }).click();
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke'], ['consent', 'grant']]);
+  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', adConsent('granted')]);
   expect(reloaded).toBe(false);
   expect(errors).toEqual([]);
 });
