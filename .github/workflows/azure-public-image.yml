@@ -105,7 +105,7 @@ jobs:
           fi
           jq -e --arg sha "$revision" '.status=="ok" and .mode=="azure-public-minimum" and .revision==$sha' "$RUNNER_TEMP/front-health.json"
           # The front pages load exactly two scripts: the consent banner and the read-only agent tools.
-          # The Meta Pixel is not on the page; the banner loads it only after the visitor allows it.
+          # The ad tags are not on the page; the banner loads them only after the visitor allows it.
           consent='<script type="module" src="/js/consent.js"></script>'
           agent_tools='<script type="module" src="/js/agent-tools.js"></script>'
           for page in / /da/; do
@@ -189,8 +189,8 @@ jobs:
           grep -q '<h1>Page not found</h1>' "$RUNNER_TEMP/front.html"
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
-          # The policy lets in the Meta Pixel's two hosts, and only for what the Pixel does there: the whole header line must match.
-          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com"
+          # The policy lets in the hosts of our ad tags, and only for what they do there: the whole header line must match.
+          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk"
           for page in / /da/ /privacy-policy/ /unknown/; do
             curl -sS -D "$RUNNER_TEMP/csp-headers.txt" -o /dev/null "$base$page"
             tr -d '\r' < "$RUNNER_TEMP/csp-headers.txt" > "$RUNNER_TEMP/csp-lines.txt"

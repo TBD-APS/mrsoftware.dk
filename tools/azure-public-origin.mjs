@@ -14,10 +14,16 @@ import { securityHeaders } from '../security-headers.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
 const origin = 'https://mrsoftware.dk';
-// The minimum site runs only its own scripts, plus the Meta Pixel once the visitor allows it in js/consent.js:
-// Meta's loader from connect.facebook.net and its reports to www.facebook.com. Nothing else may load or send.
+// The minimum site runs only its own scripts, plus our ad tags once the visitor allows them in js/consent.js.
+// The Meta Pixel: its loader from connect.facebook.net and its reports to www.facebook.com.
+// Google Tag Manager and Google Ads: the hosts Google lists for them, without the ones our tags do not use. Inline
+// scripts stay blocked, so a Custom HTML tag in the container does not run.
+// The LinkedIn Insight Tag: its loader from snap.licdn.com and its page view, an image from px.ads.linkedin.com that
+// LinkedIn redirects through px4.ads.linkedin.com and www.linkedin.com. No LinkedIn host is in connect-src, on
+// purpose: the tag reports clicks and time on the page that way, and the visitor allowed page views only.
+// Nothing else may load or send.
 export const minimumContentSecurityPolicy = securityHeaders['Content-Security-Policy'] +
-  "; script-src 'self' https://connect.facebook.net; img-src 'self' https://www.facebook.com; connect-src 'self' https://www.facebook.com";
+  "; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk";
 const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],

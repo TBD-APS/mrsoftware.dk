@@ -11,14 +11,14 @@ const copy = {
   en: {
     alt: 'Dansk', privacy: 'Privacy', security: 'Security &amp; data privacy', skip: 'Skip to content',
     missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
-    consent: 'Cookies', consentText: 'May we use the Meta Pixel? It sets cookies and tells Meta which pages you visit, so we can measure and show our ads on Facebook and Instagram.',
+    consent: 'Cookies', consentText: 'May we use ad tags from Meta, LinkedIn and Google? They set cookies and tell those companies which pages you visit, so we can measure our ads and show them to you there.',
     consentMore: 'Read more', allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings',
     pauseMotion: 'Pause motion',
   },
   da: {
     alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
     missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
-    consent: 'Cookies', consentText: 'Må vi bruge Meta Pixel? Den sætter cookies og fortæller Meta, hvilke sider du besøger, så vi kan måle og vise vores annoncer på Facebook og Instagram.',
+    consent: 'Cookies', consentText: 'Må vi bruge annoncetags fra Meta, LinkedIn og Google? De sætter cookies og fortæller de tre virksomheder, hvilke sider du besøger, så vi kan måle vores annoncer og vise dem til dig dér.',
     consentMore: 'Læs mere', allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger',
     pauseMotion: 'Sæt bevægelse på pause',
   },
@@ -29,25 +29,25 @@ const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
 const descriptions = {
   en: {
     home: 'Software for purchasing, stock, logistics and delivery. Start with one product from MR Software in Aarhus. You do not need the whole package.',
-    'privacy-policy': 'How MR Software handles personal data on mrsoftware.dk and in campaign emails: consent to the Meta Pixel, email enquiries and your rights.',
+    'privacy-policy': 'How MR Software handles personal data on mrsoftware.dk and in campaign emails: consent to ad tags, email enquiries and your rights.',
     'sikkerhed-og-dataprivatliv': 'How MR Software protects your data: access is closed by default, a person approves important actions, and each customer\'s data is kept apart.',
   },
   da: {
     home: 'Software til indkøb, lager, logistik og levering. Start med ét produkt fra MR Software i Aarhus. I behøver ikke købe hele pakken.',
-    'privacy-policy': 'Sådan behandler MR Software persondata på mrsoftware.dk og i kampagnemails: samtykke til Meta Pixel, henvendelser på e-mail og dine rettigheder.',
+    'privacy-policy': 'Sådan behandler MR Software persondata på mrsoftware.dk og i kampagnemails: samtykke til annoncetags, henvendelser på e-mail og dine rettigheder.',
     'sikkerhed-og-dataprivatliv': 'Sådan beskytter MR Software dine data: adgang er lukket som standard, en person godkender vigtige handlinger, og hver kundes data holdes adskilt.',
   },
 };
 const mail = `<a href="mailto:${contact}">${contact}</a>`;
 // The privacy source describes the former website: tags, forms, Cloudflare hosting and the closed foodtrader desk.
 // This site has none of them, so only the Saley section comes from the source. Every page loads js/consent.js, which
-// loads the Meta Pixel only after Allow, and the front page also loads js/agent-tools.js. Review this text when any
+// loads the ad tags (the Meta Pixel, and Google Tag Manager with LinkedIn and Google Ads) only after Allow, and the front page also loads js/agent-tools.js. Review this text when any
 // page loads another script or the consent script loads anything else.
 const privacyCopy = {
   en: {
-    lead: 'This policy covers the public pages on mrsoftware.dk and campaign emails sent by MR software I/S through Saley. The public-site section applies from 20 December 2026.',
+    lead: 'This policy covers the public pages on mrsoftware.dk and campaign emails sent by MR software I/S through Saley. The public-site section applies from 26 December 2026.',
     short: 'In short', points: [
-      'We use the Meta Pixel to measure our ads on Facebook and Instagram, but only if you allow it. Until you do, the public pages set no cookies and send nothing to Meta.',
+      'We use ad tags from Meta, LinkedIn and Google to measure and show our ads, but only if you allow it. Until you do, the public pages set no cookies and send nothing to Meta, LinkedIn or Google.',
       'We do not sell your information. The front page also loads one small script for AI assistants, and it sends nothing.',
       'If you email us, we use what you send to answer you.',
       'We send Saley campaign emails with your consent. You can unsubscribe using the link in each campaign email.',
@@ -55,21 +55,25 @@ const privacyCopy = {
     ],
     site: 'The public website', siteText: [
       `${company}, Denmark, VAT DK46743091, is the controller for the public pages. Write to ${mail}.`,
-      'Every page loads one small script that asks whether you allow the Meta Pixel and remembers your answer in your browser. The answer is not sent to us or to anyone else. The front page also loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. No page loads any other script unless you allow the Meta Pixel. AI agents can also read the same products and contact details from two machine addresses on the site, /mcp and /a2a. They answer from the page text and keep nothing that an agent sends. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
+      'Every page loads one small script that asks whether you allow our ad tags and remembers your answer in your browser. The answer is not sent to us or to anyone else. The front page also loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. No page loads any other script unless you allow the ad tags. AI agents can also read the same products and contact details from two machine addresses on the site, /mcp and /a2a. They answer from the page text and keep nothing that an agent sends. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
       'If you email us, we use the name, email address, company, product and message to answer you. The legal basis is Article 6(1)(b) of the General Data Protection Regulation when the message is part of answering your enquiry, and Article 6(1)(f) when we keep it long enough to follow up. We keep it while the enquiry is open and delete it when we no longer need it for that purpose. You can ask for deletion at the address above.',
     ],
-    cookies: 'Cookies and the Meta Pixel', cookiesText: [
+    cookies: 'Cookies and ad tags', cookiesText: [
       'If you choose Allow, every page loads the Meta Pixel from Meta Platforms Ireland Ltd. It tells Meta which page you visit, along with technical details about your browser and device, and it sets the cookie _fbp and, if you came from one of our ads, _fbc. Both are kept for up to 90 days. We use the pixel to measure our ads on Facebook and Instagram and to show them to people who have visited our pages. Meta can link the visit to what it already knows about you, for example if you are logged in to Facebook or Instagram, under its own privacy policy.',
       'MR software I/S and Meta are joint controllers for collecting the visit on our pages and passing it to Meta. Meta alone is responsible for what it does with the data afterwards. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation. Meta may transfer the data to the United States under the EU-U.S. Data Privacy Framework.',
-      'If you choose Only necessary, the Meta Pixel does not load and nothing is sent to Meta. You can change your answer at any time with Cookie settings at the bottom of every page. If you withdraw your consent, we remove the cookies the pixel set on this site and stop loading it.',
+      'If you choose Allow, every page also loads Google Tag Manager from Google Ireland Limited, which starts the two tags below. Google receives your IP address and technical details about your browser when it is loaded.',
+      'The first is the LinkedIn Insight Tag from LinkedIn Ireland Unlimited Company. It tells LinkedIn which page you visit and which page you came from, along with your IP address, the time and technical details about your browser and device. It can also keep an identifier, li_adsId, in your browser\'s storage or in a cookie kept for up to 180 days. If you came from one of our LinkedIn ads, it can also set the cookies li_fat_id, kept for up to 30 days, and li_giant, kept for up to 7 days. LinkedIn also sets its own cookies on linkedin.com. We have switched off the part of the tag that reports clicks and time on the page.',
+      'We use the tag to measure our ads on LinkedIn and to show them to people who have visited our pages. LinkedIn can link the visit to your LinkedIn profile. We only see figures for groups, not who you are. LinkedIn is responsible for its own use of the data under its own privacy policy, and it may transfer the data to countries outside the EU, including the United States, under the European Commission\'s standard contractual clauses. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation.',
+      'The second is Google Ads from Google Ireland Limited. It tells Google which page you visit, along with technical details about your browser and device, and it sets the cookie _gcl_au and, if you came from one of our ads, _gcl_aw. Both are kept for up to 90 days. It can also keep details of the ad click in your browser\'s storage, under the name _gcl_ls. We use it to measure our ads on Google and to show them to people who have visited our pages. Google and MR software I/S are each responsible for their own use of the data, and Google can link the visit to your Google account under its own privacy policy. Google may transfer the data to the United States. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation. We do not use Google Analytics on these pages.',
+      'If you choose Only necessary, none of the tags load and nothing is sent to Meta, LinkedIn or Google. You can change your answer at any time with Cookie settings at the bottom of every page. If you withdraw your consent, we remove the cookies and the stored details the tags set on this site and stop loading them.',
     ],
     rights: 'Your rights', rightsText: 'You can ask for access, rectification, erasure and restriction, and you can object. You can complain to the Danish Data Protection Agency, Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
     home: 'Home', title: 'Privacy policy',
   },
   da: {
-    lead: 'Denne politik gælder de offentlige sider på mrsoftware.dk og de kampagnemails, som MR software I/S sender via Saley. Afsnittet om de offentlige sider gælder fra 20. december 2026.',
+    lead: 'Denne politik gælder de offentlige sider på mrsoftware.dk og de kampagnemails, som MR software I/S sender via Saley. Afsnittet om de offentlige sider gælder fra 26. december 2026.',
     short: 'Kort fortalt', points: [
-      'Vi bruger Meta Pixel til at måle vores annoncer på Facebook og Instagram, men kun hvis du tillader det. Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta.',
+      'Vi bruger annoncetags fra Meta, LinkedIn og Google til at måle og vise vores annoncer, men kun hvis du tillader det. Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google.',
       'Vi sælger ikke dine oplysninger. Forsiden indlæser også et lille script til AI-assistenter, og det sender ingenting.',
       'Hvis du skriver til os, bruger vi det, du sender, til at svare dig.',
       'Vi sender kampagnemails via Saley med dit samtykke. Du kan afmelde dig via linket i hver kampagnemail.',
@@ -77,13 +81,17 @@ const privacyCopy = {
     ],
     site: 'Det offentlige website', siteText: [
       `${company}, Danmark, momsnr. DK46743091, er dataansvarlig for de offentlige sider. Skriv til ${mail}.`,
-      'Alle sider indlæser et lille script, der spørger, om du tillader Meta Pixel, og husker dit svar i din browser. Svaret sendes ikke til os eller andre. Forsiden indlæser også et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Ingen sider indlæser andre scripts, medmindre du tillader Meta Pixel. AI-agenter kan også læse de samme produkter og kontaktoplysninger fra to maskineadresser på websitet, /mcp og /a2a. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
+      'Alle sider indlæser et lille script, der spørger, om du tillader vores annoncetags, og husker dit svar i din browser. Svaret sendes ikke til os eller andre. Forsiden indlæser også et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Ingen sider indlæser andre scripts, medmindre du tillader annoncetags. AI-agenter kan også læse de samme produkter og kontaktoplysninger fra to maskineadresser på websitet, /mcp og /a2a. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
       'Hvis du sender os en e-mail, bruger vi navn, e-mailadresse, virksomhed, produkt og besked til at svare dig. Retsgrundlaget er databeskyttelsesforordningens artikel 6, stk. 1, litra b, når beskeden indgår i besvarelsen af din henvendelse, og artikel 6, stk. 1, litra f, når vi opbevarer den længe nok til at følge op. Vi opbevarer den, mens henvendelsen er åben, og sletter den, når vi ikke længere har brug for den til det formål. Du kan bede om sletning på adressen ovenfor.',
     ],
-    cookies: 'Cookies og Meta Pixel', cookiesText: [
+    cookies: 'Cookies og annoncetags', cookiesText: [
       'Hvis du vælger Tillad, indlæser alle sider Meta Pixel fra Meta Platforms Ireland Ltd. Den fortæller Meta, hvilken side du besøger, sammen med tekniske oplysninger om din browser og enhed, og den sætter cookien _fbp og, hvis du kom fra en af vores annoncer, _fbc. Begge gemmes i op til 90 dage. Vi bruger pixlen til at måle vores annoncer på Facebook og Instagram og til at vise dem til folk, der har besøgt vores sider. Meta kan koble besøget med det, Meta i forvejen ved om dig, for eksempel hvis du er logget ind på Facebook eller Instagram, efter Metas egen privatlivspolitik.',
       'MR software I/S og Meta er fælles dataansvarlige for at indsamle besøget på vores sider og videregive det til Meta. Meta er alene ansvarlig for, hvad Meta gør med oplysningerne bagefter. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a. Meta kan overføre oplysningerne til USA under EU-U.S. Data Privacy Framework.',
-      'Hvis du vælger Kun nødvendige, indlæses Meta Pixel ikke, og der sendes ingenting til Meta. Du kan ændre dit svar når som helst med Cookie-indstillinger nederst på alle sider. Hvis du trækker dit samtykke tilbage, fjerner vi de cookies, pixlen har sat på dette website, og stopper med at indlæse den.',
+      'Hvis du vælger Tillad, indlæser alle sider også Google Tag Manager fra Google Ireland Limited, som starter de to tags herunder. Google modtager din IP-adresse og tekniske oplysninger om din browser, når det indlæses.',
+      'Det første er LinkedIn Insight Tag fra LinkedIn Ireland Unlimited Company. Det fortæller LinkedIn, hvilken side du besøger, og hvilken side du kom fra, sammen med din IP-adresse, tidspunktet og tekniske oplysninger om din browser og enhed. Det kan også gemme et id, li_adsId, i din browsers lager eller i en cookie, der gemmes i op til 180 dage. Hvis du kom fra en af vores annoncer på LinkedIn, kan det også sætte cookierne li_fat_id, der gemmes i op til 30 dage, og li_giant, der gemmes i op til 7 dage. LinkedIn sætter også sine egne cookies på linkedin.com. Vi har slået den del af tagget fra, der rapporterer klik og tid på siden.',
+      'Vi bruger tagget til at måle vores annoncer på LinkedIn og til at vise dem til folk, der har besøgt vores sider. LinkedIn kan koble besøget med din LinkedIn-profil. Vi ser kun tal for grupper, ikke hvem du er. LinkedIn er selv ansvarlig for sin egen brug af oplysningerne efter LinkedIns egen privatlivspolitik og kan overføre dem til lande uden for EU, herunder USA, efter EU-Kommissionens standardkontraktbestemmelser. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a.',
+      'Det andet er Google Ads fra Google Ireland Limited. Det fortæller Google, hvilken side du besøger, sammen med tekniske oplysninger om din browser og enhed, og det sætter cookien _gcl_au og, hvis du kom fra en af vores annoncer, _gcl_aw. Begge gemmes i op til 90 dage. Det kan også gemme oplysninger om klikket på annoncen i din browsers lager under navnet _gcl_ls. Vi bruger det til at måle vores annoncer på Google og til at vise dem til folk, der har besøgt vores sider. Google og MR software I/S er hver især ansvarlige for deres egen brug af oplysningerne, og Google kan koble besøget med din Google-konto efter Googles egen privatlivspolitik. Google kan overføre oplysningerne til USA. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a. Vi bruger ikke Google Analytics på disse sider.',
+      'Hvis du vælger Kun nødvendige, indlæses ingen af dem, og der sendes ingenting til Meta, LinkedIn eller Google. Du kan ændre dit svar når som helst med Cookie-indstillinger nederst på alle sider. Hvis du trækker dit samtykke tilbage, fjerner vi de cookies og gemte oplysninger, de har sat på dette website, og stopper med at indlæse dem.',
     ],
     rights: 'Dine rettigheder', rightsText: 'Du kan bede om indsigt, berigtigelse, sletning og begrænsning, og du kan gøre indsigelse. Du kan klage til Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
     home: 'Forside', title: 'Privatlivspolitik',
