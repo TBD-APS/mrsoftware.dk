@@ -13,12 +13,14 @@ const copy = {
     missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
     consent: 'Cookies', consentText: 'May we use the Meta Pixel? It sets cookies and tells Meta which pages you visit, so we can measure and show our ads on Facebook and Instagram.',
     consentMore: 'Read more', allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings',
+    pauseMotion: 'Pause motion',
   },
   da: {
     alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
     missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
     consent: 'Cookies', consentText: 'Må vi bruge Meta Pixel? Den sætter cookies og fortæller Meta, hvilke sider du besøger, så vi kan måle og vise vores annoncer på Facebook og Instagram.',
     consentMore: 'Læs mere', allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger',
+    pauseMotion: 'Sæt bevægelse på pause',
   },
 };
 
@@ -375,6 +377,20 @@ function minimumPrivacy(locale, source) {
   </main>`;
 }
 
+// A moving band of the work the products cover. The checkbox pauses it without a script, and the
+// duplicate track is hidden from assistive technology because the same names are already on the page.
+function motionBand(locale) {
+  const steps = locale === 'da'
+    ? ['Indkøb', 'Lager', 'Logistik', 'Levering', ...productIds.map(id => productNames[id])]
+    : ['Purchasing', 'Stock', 'Logistics', 'Delivery', ...productIds.map(id => productNames[id])];
+  const row = steps.map(step => `<span>${step}</span>`).join('');
+  return `<div class="minimum-motion">
+    <input class="minimum-motion-toggle" id="minimum-motion" type="checkbox">
+    <label for="minimum-motion">${copy[locale].pauseMotion}</label>
+    <div class="minimum-flow" aria-hidden="true"><div class="minimum-flow-track">${row}${row}</div></div>
+  </div>`;
+}
+
 // heading is HTML; description and jsonLd are plain text and data.
 export function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false, previewAsset, description, jsonLd } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
@@ -412,6 +428,7 @@ ${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : 
     <a lang="${locale === 'da' ? 'en' : 'da'}"${navigationHref((locale === 'da' ? '/' : '/da/') + suffix, preview)}>${c.alt}</a>
     ${nav}
   </header>
+  ${motionBand(locale)}
   ${content}
   <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${locale === 'da' ? 'Produkter' : 'Products'}">${productIds.map(id => `<a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a>`).join('')}</nav><nav aria-label="${locale === 'da' ? 'Juridisk' : 'Legal'}"><a${navigationHref(local + 'sikkerhed-og-dataprivatliv/', preview)}>${c.security}</a><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
 ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>

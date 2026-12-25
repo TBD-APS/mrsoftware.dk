@@ -8,10 +8,10 @@
       },
       "products": {
         "title": "Products",
-        "tradey": "For trading teams. Keep supplier offers, documents and order drafts together. An order stays a draft.",
+        "tradey": "For trading teams. Keep supplier offers, documents and order drafts together.",
         "producey": "For factories. Record goods received, and see stock by product, location, batch and expiry date.",
-        "shippy": "For forwarders and their customers. Share purchase orders, documents and the status recorded on the order.",
-        "roady": "For stores and head office. See orders, planned stops and goods received. The version we show uses example data."
+        "shippy": "For forwarders and their customers. Share purchase orders, documents and delivery status.",
+        "roady": "For stores and head office. See orders, planned stops and goods received."
       },
       "proof": {
         "kicker": "Workslip · Customer story",
@@ -43,10 +43,10 @@
       },
       "products": {
         "title": "Produkter",
-        "tradey": "Til handelsteams. Saml leverandørtilbud, bilag og ordrekladder. En ordre forbliver en kladde.",
+        "tradey": "Til handelsteams. Saml leverandørtilbud, bilag og ordrekladder.",
         "producey": "Til fabrikker. Registrér varemodtagelse, og se lageret pr. vare, lokation, batch og udløb.",
-        "shippy": "Til speditører og deres kunder. Del indkøbsordrer, dokumenter og den status, der er registreret på ordren.",
-        "roady": "Til butikker og hovedkontor. Se ordrer, planlagte stop og varemodtagelse. Den viste version bruger eksempeldata."
+        "shippy": "Til speditører og deres kunder. Del indkøbsordrer, dokumenter og leveringsstatus.",
+        "roady": "Til butikker og hovedkontor. Se ordrer, planlagte stop og varemodtagelse."
       },
       "proof": {
         "kicker": "Workslip · Kundecase",

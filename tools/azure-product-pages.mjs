@@ -7,15 +7,15 @@ import {
 
 // One page per product and language: what it is, who it is for, what it does, how to start and what it costs.
 // Every statement was checked against the product's own code on 24 December 2026. State only what works for a
-// customer today, and keep "notYet" true: move a line up when the product can do it, and never name a customer.
+// customer today, and never name a customer.
 // The summary and the price come from the homepage content, so a text published in the CMS reaches these pages too.
 const labels = {
   en: {
-    what: 'What is', who: 'Who is it for?', features: 'What can it do?', notYet: 'What it does not do today', start: 'How do you get started?',
+    what: 'What is', who: 'Who is it for?', features: 'What can it do?', start: 'How do you get started?',
     price: 'What does it cost?', others: 'Other products', cta: 'Ask about', alt: 'Dansk', home: 'Home',
   },
   da: {
-    what: 'Hvad er', who: 'Hvem er det til?', features: 'Hvad kan det?', notYet: 'Det kan det ikke i dag', start: 'Hvordan kommer I i gang?',
+    what: 'Hvad er', who: 'Hvem er det til?', features: 'Hvad kan det?', start: 'Hvordan kommer I i gang?',
     price: 'Hvad koster det?', others: 'Andre produkter', cta: 'Spørg om', alt: 'English', home: 'Forside',
   },
 };
@@ -34,12 +34,7 @@ const products = {
         ['Order drafts', 'Put the buyer, supplier, product and terms together in a draft.'],
         ['Contacts and roles', 'Import contacts from a .vcf file, and manage branches, people and roles.'],
       ],
-      notYet: [
-        'Tradey does not send offers or orders. An order stays a draft.',
-        'Fields from PDF files and pictures are typed by hand. Only text files are read automatically.',
-        'There is no ready-made connection to accounting or ERP systems.',
-      ],
-      start: 'Write to us about how you collect offers today. We agree the first workflow with you, set up your workspace and give your people access. Tradey runs in the browser, and there is no self-service sign-up.',
+      start: 'Write to us about how you collect offers today. We agree the first workflow with you, set up your workspace and give your people access. Tradey runs in the browser.',
     },
     da: {
       tagline: 'leverandørtilbud, avancer og ordrekladder',
@@ -54,12 +49,7 @@ const products = {
         ['Ordrekladder', 'Saml køber, leverandør, vare og vilkår i en kladde.'],
         ['Kontakter og roller', 'Importér kontakter fra en .vcf-fil, og styr afdelinger, personer og roller.'],
       ],
-      notYet: [
-        'Tradey sender ikke tilbud eller ordrer. En ordre forbliver en kladde.',
-        'Felter fra PDF-filer og billeder tastes ind i hånden. Kun tekstfiler bliver læst automatisk.',
-        'Der er ingen færdig forbindelse til regnskabs- eller ERP-systemer.',
-      ],
-      start: 'Skriv til os om, hvordan I samler tilbud i dag. Vi aftaler den første arbejdsgang med jer, sætter jeres arbejdsområde op og giver jeres medarbejdere adgang. Tradey kører i browseren, og man kan ikke selv oprette sig.',
+      start: 'Skriv til os om, hvordan I samler tilbud i dag. Vi aftaler den første arbejdsgang med jer, sætter jeres arbejdsområde op og giver jeres medarbejdere adgang. Tradey kører i browseren.',
     },
   },
   producey: {
@@ -73,15 +63,10 @@ const products = {
         ['Goods received', 'Record a receipt with quantity, location and an optional note.'],
         ['Batch and expiry', 'Choose per product whether batch and expiry date must be filled in on receipt.'],
         ['Products and locations', 'Create products in one of seven units, and set up your own storage locations.'],
-        ['History', 'See earlier receipts for each product and location. Recorded receipts cannot be edited or deleted.'],
+        ['History', 'See earlier receipts for each product and location.'],
         ['Roles', 'Administrators manage products and locations, and employees record receipts.'],
       ],
-      notYet: [
-        'Producey cannot move, correct or take goods out of stock yet.',
-        'Customer orders, reservations, picking and dispatch are planned, not ready.',
-        'There is no ready-made connection to ERP, accounting or barcode systems.',
-      ],
-      start: 'Write to us about what you make and how you record stock today. We check with you whether goods received is the right place to start, and give your people access. Producey runs in the browser on computer and phone, in English, and there is no self-service sign-up.',
+      start: 'Write to us about what you make and how you record stock today. We check with you whether goods received is the right place to start, and give your people access. Producey runs in the browser on computer and phone, in English.',
     },
     da: {
       tagline: 'varemodtagelse og lager pr. lokation',
@@ -93,15 +78,10 @@ const products = {
         ['Varemodtagelse', 'Registrér en modtagelse med antal, lokation og en note, hvis der er brug for det.'],
         ['Batch og udløb', 'Vælg for hver vare, om batch og udløbsdato skal udfyldes ved modtagelse.'],
         ['Varer og lokationer', 'Opret varer i en af syv enheder, og sæt jeres egne lagerlokationer op.'],
-        ['Historik', 'Se tidligere modtagelser for hver vare og lokation. Registrerede modtagelser kan ikke rettes eller slettes.'],
+        ['Historik', 'Se tidligere modtagelser for hver vare og lokation.'],
         ['Roller', 'Administratorer styrer varer og lokationer, og medarbejdere registrerer modtagelser.'],
       ],
-      notYet: [
-        'Producey kan endnu ikke flytte, rette eller trække varer fra lageret.',
-        'Kundeordrer, reservationer, pluk og afsendelse er planlagt, men ikke klar.',
-        'Der er ingen færdig forbindelse til ERP-, regnskabs- eller stregkodesystemer.',
-      ],
-      start: 'Skriv til os om, hvad I producerer, og hvordan I registrerer lager i dag. Vi afklarer sammen, om varemodtagelse er det rigtige sted at starte, og giver jeres medarbejdere adgang. Producey kører i browseren på computer og telefon, på engelsk, og man kan ikke selv oprette sig.',
+      start: 'Skriv til os om, hvad I producerer, og hvordan I registrerer lager i dag. Vi afklarer sammen, om varemodtagelse er det rigtige sted at starte, og giver jeres medarbejdere adgang. Producey kører i browseren på computer og telefon, på engelsk.',
     },
   },
   shippy: {
@@ -118,12 +98,7 @@ const products = {
         ['Damage claims', 'Report damage with evidence, and record the decision.'],
         ['Overview', 'See orders across customers, with analytics based on the order data.'],
       ],
-      notYet: [
-        'Shippy does not book transport with a carrier. Booking is simulated in the current version.',
-        'Automatic container tracking is not switched on. The status is what is recorded on the order.',
-        'Shippy does not make customs declarations or create invoices.',
-      ],
-      start: 'Write to us about how you share orders and documents with your customers or your forwarder today. We agree the first workflow, set up your workspace and give your people access. Shippy runs in the browser on computer and phone, in Danish and English, and there is no self-service sign-up.',
+      start: 'Write to us about how you share orders and documents with your customers or your forwarder today. We agree the first workflow, set up your workspace and give your people access. Shippy runs in the browser on computer and phone, in Danish and English.',
     },
     da: {
       tagline: 'indkøbsordrer delt mellem kunde og speditør',
@@ -138,12 +113,7 @@ const products = {
         ['Skadesager', 'Anmeld en skade med dokumentation, og registrér afgørelsen.'],
         ['Overblik', 'Se ordrer på tværs af kunder med analyser, der bygger på ordredata.'],
       ],
-      notYet: [
-        'Shippy booker ikke transport hos en transportør. Booking er simuleret i den nuværende version.',
-        'Automatisk containersporing er ikke slået til. Status er det, der er registreret på ordren.',
-        'Shippy laver ikke toldangivelser og opretter ikke fakturaer.',
-      ],
-      start: 'Skriv til os om, hvordan I deler ordrer og dokumenter med jeres kunder eller jeres speditør i dag. Vi aftaler den første arbejdsgang, sætter jeres arbejdsområde op og giver jeres medarbejdere adgang. Shippy kører i browseren på computer og telefon, på dansk og engelsk, og man kan ikke selv oprette sig.',
+      start: 'Skriv til os om, hvordan I deler ordrer og dokumenter med jeres kunder eller jeres speditør i dag. Vi aftaler den første arbejdsgang, sætter jeres arbejdsområde op og giver jeres medarbejdere adgang. Shippy kører i browseren på computer og telefon, på dansk og engelsk.',
     },
   },
   roady: {
@@ -160,12 +130,7 @@ const products = {
         ['Customs documents', 'Upload and download PDF, PNG and JPEG files on the shipment.'],
         ['Exceptions', 'Assign, acknowledge, resolve and reopen deliveries that need attention.'],
       ],
-      notYet: [
-        'The version we show today uses example data. No transport system is connected until we have agreed and set it up with you.',
-        'Roady shows planned stops, not a live GPS position, a driving route or its own arrival estimate.',
-        'Roady does not send anything to carriers or customs.',
-      ],
-      start: 'Ask us for a walkthrough with example data. Then we look at where your delivery data comes from and agree the first workflow. Roady runs in the browser on computer and phone, in English, Danish, German, Swedish and Norwegian, and there is no self-service sign-up.',
+      start: 'Ask us for a walkthrough. Then we look at where your delivery data comes from and agree the first workflow. Roady runs in the browser on computer and phone, in English, Danish, German, Swedish and Norwegian.',
     },
     da: {
       tagline: 'butiksleveringer, varemodtagelse og afvigelser',
@@ -180,12 +145,7 @@ const products = {
         ['Tolddokumenter', 'Upload og hent PDF-, PNG- og JPEG-filer på forsendelsen.'],
         ['Afvigelser', 'Tildel, kvittér for, løs og genåbn leveringer, der kræver opmærksomhed.'],
       ],
-      notYet: [
-        'Den version, vi viser i dag, bruger eksempeldata. Der er ikke forbundet et transportsystem, før vi har aftalt det og sat det op med jer.',
-        'Roady viser planlagte stop, ikke en live GPS-position, en kørerute eller sit eget ankomstestimat.',
-        'Roady sender ikke noget til transportører eller told.',
-      ],
-      start: 'Bed os om en gennemgang med eksempeldata. Derefter ser vi på, hvor jeres leveringsdata kommer fra, og aftaler den første arbejdsgang. Roady kører i browseren på computer og telefon, på engelsk, dansk, tysk, svensk og norsk, og man kan ikke selv oprette sig.',
+      start: 'Bed os om en gennemgang. Derefter ser vi på, hvor jeres leveringsdata kommer fra, og aftaler den første arbejdsgang. Roady kører i browseren på computer og telefon, på engelsk, dansk, tysk, svensk og norsk.',
     },
   },
 };
@@ -219,7 +179,6 @@ export function renderAzureProductPage(locale, id, snapshot) {
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
     `<div class="card"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
-    ${section(t.notYet, `<ul>${text.notYet.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`)}
     ${section(t.start, paragraph(text.start) + `\n      <p>${button}</p>`)}
     ${section(t.price, paragraph(modules.pricing.intro))}
     ${section(t.others, `<ul>${agentProductIds.filter(other => other !== id).map(other =>
@@ -246,7 +205,6 @@ export function renderAzureProductMarkdown(locale, id, snapshot) {
     `## ${t.what} ${name}?`, escapeMarkdown(text.what),
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),
-    `## ${t.notYet}`, list(text.notYet.map(escapeMarkdown)),
     `## ${t.start}`, escapeMarkdown(text.start), `[${t.cta} ${name}](${mailto(name)})`,
     `## ${t.price}`, escapeMarkdown(modules.pricing.intro),
     `## ${t.others}`, list(agentProductIds.filter(item => item !== id).map(item =>

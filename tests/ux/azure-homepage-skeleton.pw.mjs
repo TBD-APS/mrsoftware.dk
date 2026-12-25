@@ -41,6 +41,9 @@ for (const [locale, path, labels] of [
       expect(new URL(page.url()).hash).toBe('#contact');
       await expect(page.locator('#contact h2')).toBeInViewport();
       await expect(page.locator('#hero img')).toBeVisible();
+      await expect(page.locator('.minimum-flow')).toBeVisible();
+      await page.getByLabel(locale === 'da' ? 'Sæt bevægelse på pause' : 'Pause motion').check();
+      await expect(page.locator('.minimum-motion-toggle')).toBeChecked();
       await expect(page.locator('#holdet')).toContainText('Rasmus');
       await expect(page.locator('#holdet')).toContainText('Mahad');
       await expect(page.locator('#holdet')).toContainText('William');
@@ -62,6 +65,13 @@ for (const [locale, path, labels] of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
+      await page.goto(origin + path + 'products/tradey/');
+      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Hvad kan det?' : 'What can it do?' })).toBeVisible();
+      await expect(page.locator('.minimum-flow')).toBeVisible();
+      expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
+        .toEqual(['/js/consent.js']);
+      expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
     } finally {
       if (server) await new Promise(resolve => {
         server.close(resolve);

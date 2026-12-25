@@ -594,8 +594,8 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
   const get = await minimumSite(t);
   const { locales } = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
   for (const [locale, prefix, headings] of [
-    ['en', '', ['Who is it for?', 'What can it do?', 'What it does not do today', 'How do you get started?', 'What does it cost?']],
-    ['da', '/da', ['Hvem er det til?', 'Hvad kan det?', 'Det kan det ikke i dag', 'Hvordan kommer I i gang?', 'Hvad koster det?']],
+    ['en', '', ['Who is it for?', 'What can it do?', 'How do you get started?', 'What does it cost?']],
+    ['da', '/da', ['Hvem er det til?', 'Hvad kan det?', 'Hvordan kommer I i gang?', 'Hvad koster det?']],
   ]) {
     const home = (await get(prefix + '/')).body;
     for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
@@ -616,6 +616,9 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
         assert.ok(html.body.includes('<h2>' + heading + '</h2>'), path + heading);
         assert.ok(markdown.body.includes('\n## ' + heading + '\n'), path + heading);
       }
+      assert.doesNotMatch(html.body, /What it does not do today|Det kan det ikke i dag/);
+      assert.doesNotMatch(markdown.body, /What it does not do today|Det kan det ikke i dag/);
+      assert.match(html.body, /class="minimum-flow"/);
       for (const text of [locales[locale].products[id], locales[locale].pricing.intro]) {
         assert.ok(html.body.includes(text), path); assert.ok(markdown.body.includes(text), path);
       }
