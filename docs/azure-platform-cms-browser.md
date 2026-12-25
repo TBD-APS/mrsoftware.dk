@@ -309,11 +309,10 @@ added. The same 95-second deadline covers session, lookup and translation.
 Response is private/no-store/noindex; it names the actual correlated Argos
 job and hashes. Raw proposal strings are untrusted text, not markup.
 
-This operation is read-only. It cannot save a candidate, alter the DA/EN
-draft, approve or publish. The private UI must keep candidates separately and
-show their limited coverage; a later durable review route must record raw
-text only via a trusted server-owned job bound to exact source and CAS, and
-accept corrections from the editor without allowing raw provenance to change.
-That path requires the separately versioned Boney review store and audited
-package pin; no production activation, permission change or public locale is
-part of this broker increment.
+This proposal operation remains read-only. The Room-only owner broker also supports three private durable review POST paths beneath `/api/cms/room/` when the trusted backend implements them:
+
+- `locale-review-read` requires existing `context` and candidate `locale`.
+- `locale-review-record` additionally requires exact saved DA/EN source `expectedVersion`, `revision`, nullable `expectedReviewVersion`, and opaque `key`. The server generates trusted raw text and provider provenance; the browser never supplies them.
+- `locale-review-edit` additionally requires exact `expectedReviewVersion`, `reviewRevision`, `key`, and `edited` object with both existing text field IDs. It cannot replace saved raw text or provenance.
+
+The broker binds all three to the existing owner grant and catalogue; it rejects a stale installation, DA/EN as candidates, malformed backend receipts, wrong-locale drafts, or additional browser fields. Audit actor/time stays backend-side. A backend without explicit `Cms:RoomLocaleReview=true` capability returns 404; the UI must preserve DA/EN editing. This source increment changes no production configuration, permissions, publication or public language routes.

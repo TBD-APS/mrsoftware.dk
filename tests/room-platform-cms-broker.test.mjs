@@ -21,7 +21,7 @@ function post(operation, body, headers = signed, requestOrigin = roomCmsOrigin) 
       'Content-Type': 'application/json', ...headers },
   });
 }
-function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, proposal, sites = () => {} } = {}) {
+function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, proposal, review, sites = () => {} } = {}) {
   const calls = [];
   let active = target;
   let revision = null;
@@ -39,6 +39,7 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, p
     // The CMS reads translate strictly: from, to and texts, and nothing that names a draft.
     if (operation === 'translate') return translate(input, request);
     if (operation === 'room-locale-proposal') return proposal(input, request);
+    if (operation.startsWith('room-locale-review-')) return review(operation, input, request);
     if (operation === 'room-modules-read') return Response.json({version:null,draft:null,publishedRevision:null,canRollback:false});
     if (operation === 'room-media-list') return Response.json({assetIds:[asset], assets:[{assetId:asset, type:'image/webp', path:'/srv/private'}]});
     if (operation === 'room-media-preview') return input.assetId === asset
@@ -372,4 +373,46 @@ test('owner proposal broker rejects unbound, leaked or malformed responses and p
   const reply=await handler(post('locale-proposal',candidateRequest('sv')),env);
   assert.equal(reply.status,409);
   assert.deepEqual(await reply.json(),{error:{code:'stale_revision'}});
+});
+
+
+test('private candidate review broker binds read, record and correction without accepting raw claims', async () => {
+  const reviewRevision = '33333333-3333-4333-8333-333333333339';
+  const policyVersion = 'a'.repeat(64), rawProposalSha256 = 'b'.repeat(64);
+  const fields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'].map(fieldId => ({fieldId, sourceSha256: 'c'.repeat(64), raw: 'Rå text', edited: 'Granskad text'}));
+  const content = { sourceVersion: fixtureRevision, sourceRevision: fixtureRevision, catalogueVersion: version, policyVersion,
+    locale:'sv', translator:'argos', providerJobId:fixtureRevision, providerRequestSha256:'d'.repeat(64),
+    providerResultSha256:'e'.repeat(64), rawProposalSha256, fields };
+  const raw = { version:fixtureRevision, draft:{id:reviewRevision, content, actor:'private-owner-id', at:'2026-12-25T10:00:00Z'},
+    stale:false, reviewOnly:true, reviewRequired:true };
+  const {handler,calls} = setup(roomAuthy,{review:(operation,input) => {
+    assert.deepEqual(input.target,target); assert.equal(input.document,'page-room-home');
+    assert.equal(input.catalogueVersion,version); assert.equal(input.locale,'sv');
+    if (operation === 'room-locale-review-read') return Response.json(raw);
+    if (operation === 'room-locale-review-record') assert.deepEqual(input,{target,document:'page-room-home',catalogueVersion:version,
+      locale:'sv',expectedVersion:fixtureRevision,revision:fixtureRevision,expectedReviewVersion:null,key:'record-0001'});
+    else assert.deepEqual(input,{target,document:'page-room-home',catalogueVersion:version,locale:'sv',
+      expectedReviewVersion:fixtureRevision,reviewRevision,key:'edit-0001',edited:{cms_2b3zvb6f:'Korrigerad',cms_a6d8pmjn:'Korrigerad'}});
+    return Response.json({version:fixtureRevision,revision:reviewRevision,sourceRevision:fixtureRevision});
+  }});
+  const common = {context,locale:'sv'};
+  const read = await handler(post('locale-review-read',common),env);
+  assert.equal(read.status,200); assert.equal(read.headers.get('Cache-Control'),'private, no-store');
+  assert.deepEqual(await read.json(),{...raw,draft:{id:reviewRevision,content}});
+  const record = {...common,expectedVersion:fixtureRevision,revision:fixtureRevision,expectedReviewVersion:null,key:'record-0001'};
+  assert.equal((await handler(post('locale-review-record',record),env)).status,200);
+  const edit = {...common,expectedReviewVersion:fixtureRevision,reviewRevision,key:'edit-0001',edited:{cms_2b3zvb6f:'Korrigerad',cms_a6d8pmjn:'Korrigerad'}};
+  assert.equal((await handler(post('locale-review-edit',edit),env)).status,200);
+  for (const [operation,body] of [['locale-review-record',{...record,providerJobId:fixtureRevision}],
+    ['locale-review-edit',{...edit,raw:'forged'}],['locale-review-edit',{...edit,edited:{cms_2b3zvb6f:'Missing other'}}],
+    ['locale-review-read',{...common,locale:'da'}]]) assert.equal((await handler(post(operation,body),env)).status,400);
+  assert.equal((await handler(post('locale-review-read',{...common,context:{...context,installationId:otherInstallation}}),env)).status,409);
+  assert.equal((await handler(post('locale-review-read',common,{}),env)).status,401);
+  assert.equal(calls.filter(call=>call.operation.startsWith('room-locale-review-')).length,3);
+  const denied=setup(roomAuthy,{permissions:['read'],review:()=>assert.fail('read-only actor reached private review endpoint')});
+  assert.equal((await denied.handler(post('locale-review-read',common),env)).status,403);
+  const malformed=setup(roomAuthy,{review:()=>Response.json({...raw,draft:{...raw.draft,content:{...content,locale:'de'}}})});
+  assert.equal((await malformed.handler(post('locale-review-read',common),env)).status,503);
+  const disabled=setup(roomAuthy,{review:()=>Response.json({error:{code:'unknown_operation'}},{status:404})});
+  assert.equal((await disabled.handler(post('locale-review-read',common),env)).status,404);
 });
