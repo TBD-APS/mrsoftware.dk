@@ -148,7 +148,7 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .room-content-trust li { min-width: 0; display: flex; gap: 12px; }
 .room-content-trust li > svg { flex: none; color: #285d46; }
 .room-content-trust li > div { min-width: 0; }
-.room-content-included ul, .room-content-gallery .room-module-pictures { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9rem, 22cqw)), 1fr)); }
+.room-content-included ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9rem, 22cqw)), 1fr)); }
 .room-content-included li { min-width: 0; display: grid; gap: 12px; align-content: start; }
 .room-module-pictures { display: grid; gap: 16px; }
 :is(.room-content-included, .room-module-pictures) img { width: 100%; aspect-ratio: 1; display: block; object-fit: contain; background: #e7f2eb; border-radius: 12px; }
@@ -178,3 +178,11 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 #room-locale-review select { min-height: 44px; width: min(100%, 24rem); padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
 [data-locale-review-fields] { margin-block: 16px; }
 [data-locale-review-preview] { margin-block: 16px; padding: 16px; background: #fff; border: 1px solid #d6d3d1; border-radius: 12px; }
+
+/* Match the shop's picture proportions and alternating image sections. */
+.room-content-gallery .room-module-pictures { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(9rem, 22cqw)), 1fr)); }
+.room-content-imageText .room-module-pictures img { aspect-ratio: 4 / 3; }
+@container (min-width: 760px) {
+  .room-content-imageText { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 32px; }
+  .room-content-imageText:nth-child(even of .room-content-imageText) .room-module-pictures { order: -1; }
+}

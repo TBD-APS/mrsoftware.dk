@@ -2,12 +2,10 @@ import { sectionStarter, sectionLimits } from './section-templates.js';
 import { isRoomImage, roomBlockLimit, validRoomBlock } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
-const types = Object.freeze({ announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
+const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
   comparison: 'Sammenligning', included: 'Det følger med', story: 'Tekstsektion', faq: 'Spørgsmål og svar',
   callout: 'Fremhævet boks', benefits: 'Produktfordele', steps: 'Trin for trin', cta: 'Kompakt knap' });
-// A layout made outside this editor can hold these two. Their text and pictures can be changed here, not added.
-const names = { ...types, imageText: 'Billede og tekst', gallery: 'Billedgalleri' };
-const needsPicture = kind => kind === 'hero' || kind === 'included';
+const needsPicture = kind => ['hero', 'included', 'imageText', 'gallery'].includes(kind);
 const languages = { da: 'Dansk', en: 'English' };
 const cta = { da: 'Se Mint-blenderen', en: 'See the Mint blender' };
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
@@ -35,7 +33,8 @@ const create = kind => {
   const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
   const list = lists[kind];
   if (list) block[list.key] = Array.from({length: list.min}, list.make);
-  if (kind === 'hero') block.images = [picture()];
+  if (kind === 'gallery') block.images = [picture(), picture()];
+  if (kind === 'hero' || kind === 'imageText') block.images = [picture()];
   if (kind === 'comparison') block.columns = {da: {ours: 'The Room', theirs: ''}, en: {ours: 'The Room', theirs: ''}};
   // What comes in the box belongs beside the product.
   if (kind === 'included') block.page = 'product';
@@ -221,6 +220,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     return section;
   }
 
+  const pictureCount = () => approved.filter(asset => asset.type !== 'video/mp4').length;
   function controls() {
     save.disabled = busy || !canEdit || !dirty();
     publish.hidden = !canPublish;
@@ -228,7 +228,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     rollback.hidden = !canPublish || !state?.publishedRevision || state.canRollback !== true;
     rollback.disabled = busy || rollback.hidden;
     for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
-      needsPicture(add.dataset.kind) && !approved.some(asset => asset.type !== 'video/mp4') ||
+      needsPicture(add.dataset.kind) && pictureCount() < (add.dataset.kind === 'gallery' ? 2 : 1) ||
       add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
     for (const element of list.querySelectorAll('input, textarea, select, button')) {
       element.disabled = busy || !canEdit || element.dataset.edge === 'true';
@@ -317,7 +317,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     for (const [index, block] of blocks.entries()) {
       const field = node('fieldset');
       field.dataset.moduleId = block.id;
-      const title = node('legend', (index + 1) + '. ' + names[block.kind]);
+      const title = node('legend', (index + 1) + '. ' + types[block.kind]);
       const move = (offset, control) => {
         const to = index + offset;
         if (to < 0 || to >= blocks.length) return;
@@ -382,9 +382,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         parent.append(label, group);
         if (current && !files.includes(current)) parent.append(node('p', 'Den valgte fil er ikke længere godkendt. Vælg en anden.'));
       }
-      function editPicture(parent, image) {
+      function editPicture(parent, image, control = 'alt') {
         pick(parent, 'Billede', id => !isVideo(id), image.assetId, value => { image.assetId = value; });
-        edit(parent, image.alt, locale, 'Beskriv billedet for blinde', 240, 'alt');
+        edit(parent, image.alt, locale, 'Beskriv billedet for blinde', 240, control);
       }
       function editAction() {
         choose(field, 'Knap', [['', 'Ingen knap'], ...Object.entries(targets).map(([key, target]) => [key, target.label])],
@@ -447,7 +447,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         edit(field, copy, 'heading', 'Overskrift', sectionLimits.heading);
         edit(field, copy, 'label', 'Knaptekst', sectionLimits.label);
         field.append(node('p', 'Knappen åbner produktsiden for Mint-blenderen.'));
-      } else if (types[block.kind] && (lists[block.kind] || block.images || block.kind === 'announcement')) {
+      } else if (lists[block.kind] || block.kind === 'hero' || block.kind === 'announcement') {
         edit(field, copy, 'heading', 'Overskrift', 100);
         edit(field, copy, 'body', 'Tekst (kan være tom)', 500);
         if (block.kind === 'announcement') {
@@ -491,7 +491,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       } else {
         edit(field, copy, 'heading', block.kind === 'faq' ? 'Spørgsmål' : 'Overskrift', 100);
         edit(field, copy, 'body', block.kind === 'faq' ? 'Svar' : 'Tekst', 500);
-        for (const image of block.images ?? []) editPicture(field, image);
+        if (block.kind === 'imageText') editPicture(field, block.images[0]);
+        if (block.kind === 'gallery') {
+          field.append(node('p', 'Vælg to til seks forskellige billeder. Rækkefølgen gælder begge sprog.'));
+          repeat('Billede', [block.images], {min: 2, max: Math.min(6, pictureCount()), make: picture},
+            (row, position) => editPicture(row, block.images[position], 'item-' + position));
+        }
       }
       list.append(field);
     }
@@ -506,6 +511,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     const input = { context, document: 'page-room-home', expectedVersion: state.version };
     if (kind === 'draft') {
       input.blocks = canonical(blocks);
+      const duplicate = input.blocks.findIndex(block => block.kind === 'gallery' &&
+        block.images.some((image, i) => image.assetId && block.images.findIndex(other => other.assetId === image.assetId) !== i));
+      if (duplicate !== -1) return report('Vælg forskellige billeder i modul ' + (duplicate + 1) + '.');
       const invalid = input.blocks.findIndex(block => !validRoomBlock(block));
       if (invalid !== -1) return report(pictures(input.blocks[invalid]).every(isRoomImage)
         ? 'Udfyld alle felter på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.'
@@ -558,10 +566,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     paint();
     void call('room-media-list', {context, document: 'page-room-home'}).then(({assets}) => {
       approved = assets;
-      mediaNote.textContent = approved.some(asset => asset.type !== 'video/mp4') ? '' : 'Stort banner og Det følger med kan tilføjes, når der er godkendte billeder.';
+      mediaNote.textContent = pictureCount() >= 2 ? '' : pictureCount() === 1
+        ? 'Billedgalleriet kræver to forskellige godkendte billeder.'
+        : 'Billedsektioner kan tilføjes, når der er godkendte billeder.';
       if (blocks.some(block => pictures(block).length)) fields();
       paint();
-    }).catch(() => { mediaNote.textContent = 'Billederne kunne ikke hentes. Genindlæs for at tilføje Stort banner og Det følger med.'; });
+    }).catch(() => { mediaNote.textContent = 'Billederne kunne ikke hentes. Genindlæs for at tilføje billedsektioner.'; });
   }).catch(issue => {
     if (issue.message === 'unknown_operation') return; // Server flag off.
     report('Indholdsmoduler kunne ikke hentes. Genindlæs for at prøve igen.');
