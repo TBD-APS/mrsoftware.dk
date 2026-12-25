@@ -159,23 +159,85 @@ function read(locale, id, snapshot) {
 }
 const mailto = name => 'mailto:' + contact + '?subject=' + encodeURIComponent(name);
 
+// Each product page has its own hero shape and its own stops, so the four pages do not look alike.
+const productJourney = {
+  tradey: {
+    hero: 'hero', heroKind: 'image',
+    stops: [
+      { shape: 'tall', kind: 'image', en: 'The offer', da: 'Tilbuddet' },
+      { shape: 'square', kind: 'image', en: 'The document', da: 'Bilaget' },
+      { shape: 'wide', kind: 'video', en: 'The order draft', da: 'Ordrekladden' },
+    ],
+    en: { media: 'Offers and papers on the table', bullets: ['Gather supplier offers', 'See the margin before you buy', 'Make an order draft'] },
+    da: { media: 'Tilbud og papirer på bordet', bullets: ['Saml leverandørtilbud', 'Se avancen før I køber', 'Lav en ordrekladde'] },
+  },
+  producey: {
+    hero: 'wide', heroKind: 'image',
+    stops: [
+      { shape: 'tall', kind: 'image', en: 'The shelf', da: 'Hylden' },
+      { shape: 'wide', kind: 'video', en: 'Goods received', da: 'Modtagelsen' },
+    ],
+    en: { media: 'The factory stockroom', bullets: ['Record goods that arrive', 'See where the goods are', 'Keep batch and expiry'] },
+    da: { media: 'Lageret på fabrikken', bullets: ['Registrér varer der kommer ind', 'Se hvor varen ligger', 'Hold styr på batch og udløb'] },
+  },
+  shippy: {
+    hero: 'photo', heroKind: 'image',
+    stops: [
+      { shape: 'square', kind: 'image', en: 'The order', da: 'Ordren' },
+      { shape: 'wide', kind: 'video', en: 'The delivery', da: 'Leveringen' },
+    ],
+    en: { media: 'Customer and forwarder on the same order', bullets: ['Share the order with the forwarder', 'Keep documents on the order', 'See what has been delivered'] },
+    da: { media: 'Kunde og speditør om samme ordre', bullets: ['Del ordren med speditøren', 'Saml dokumenter på ordren', 'Se hvad der er leveret'] },
+  },
+  roady: {
+    hero: 'hero', heroKind: 'video',
+    stops: [
+      { shape: 'wide', kind: 'image', en: 'The stops', da: 'Stoppene' },
+      { shape: 'tall', kind: 'image', en: 'Goods received', da: 'Varemodtagelsen' },
+    ],
+    en: { media: 'Delivery at the store', bullets: ['See planned stops', 'Count the goods when they arrive', 'Follow up on what is missing'] },
+    da: { media: 'Levering ved butikken', bullets: ['Se planlagte stop', 'Tæl varerne når de kommer', 'Følg op på det der mangler'] },
+  },
+};
+
+const mediaWord = (locale, kind) => kind === 'video' ? 'Video' : locale === 'da' ? 'Billede' : 'Picture';
+function productPlaceholder(locale, label, kind, shape) {
+  const word = mediaWord(locale, kind);
+  return `<figure class="minimum-placeholder minimum-placeholder-${shape}" data-placeholder="${kind}">
+        <div class="minimum-placeholder-frame" role="img" aria-label="${escapeText(word + ': ' + label)}">
+          <span>${word}</span>
+          <span>${escapeText(label)}</span>
+        </div>
+      </figure>`;
+}
+const productBullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
+
 export function renderAzureProductPage(locale, id, snapshot) {
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
+  const journey = productJourney[id];
+  const story = journey[locale];
   const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
   const button = `<a class="button button-primary" data-kind="nav" href="${mailto(name)}">${t.cta} ${name}</a>`;
-  // js/consent.js reads the product's name here, to tell the Meta Pixel which product was viewed.
-  const main = `<main id="main" data-product="${name}">
-    <div class="page-hero on-dark minimum-product">
-      <div class="page-width">
+  const stops = journey.stops.map(stop => `<section class="minimum-journey minimum-journey-${stop.shape}">
+      ${productPlaceholder(locale, stop[locale], stop.kind, stop.shape)}
+      <h2>${escapeText(stop[locale])}</h2>
+    </section>`).join('\n    ');
+  // js/consent.js reads the product name for consented product-view events.
+  const main = `<main id="main" class="minimum-product minimum-product-${id}" data-product="${name}">
+    <section class="minimum-hero">
+      <div class="minimum-hero-copy">
       <p class="breadcrumbs"><a href="${home(locale)}">${t.home}</a> · ${name}</p>
       <h1>${name}: ${escapeText(text.tagline)}</h1>
       <p class="lead">${escapeText(modules.products[id])}</p>
+      ${productBullets(story.bullets)}
       <p>${button}</p>
       </div>
-    </div>
-    <div class="page-body page-width">
+      ${productPlaceholder(locale, story.media, journey.heroKind, journey.hero)}
+    </section>
+    <div class="page-body">
+    ${stops}
     ${section(`${t.what} ${name}?`, paragraph(text.what))}
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
@@ -201,8 +263,13 @@ export function renderAzureProductMarkdown(locale, id, snapshot) {
   const { t, text, modules, name } = read(locale, id, snapshot);
   const other = locale === 'da' ? 'en' : 'da';
   const list = items => items.map(item => '- ' + item).join('\n');
+  const journey = productJourney[id];
+  const story = journey[locale];
   return [
     `# ${name}: ${escapeMarkdown(text.tagline)}`, escapeMarkdown(modules.products[id]),
+    story.bullets.map(item => '- ' + escapeMarkdown(item)).join('\n'),
+    `${mediaWord(locale, journey.heroKind)}: ${escapeMarkdown(story.media)}`,
+    ...journey.stops.flatMap(stop => [`## ${escapeMarkdown(stop[locale])}`, `${mediaWord(locale, stop.kind)}: ${escapeMarkdown(stop[locale])}`]),
     `## ${t.what} ${name}?`, escapeMarkdown(text.what),
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),

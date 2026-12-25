@@ -189,14 +189,71 @@ const teamCopy = {
     ],
   },
 };
-const heroAlt = {
-  en: 'A warehouse colleague straps a carton on the unloading ramp',
-  da: 'En lagermedarbejder spænder en kasse fast på læsserampen',
+// Placeholders stand in for every picture and film until a real one is approved.
+// The labels name the subject, so the layout can be reviewed before the media arrives.
+const journeyCopy = {
+  en: {
+    image: 'Picture', video: 'Video', portrait: 'Portrait',
+    heroBullets: ['Gather offers and documents in one place', 'See what is in stock', 'Follow the goods all the way'],
+    heroMedia: 'The work in the warehouse',
+    productTitles: { tradey: 'Offers and buying', producey: 'Stock in the factory', shippy: 'Freight with the customer', roady: 'Delivery to the store' },
+    productBullets: {
+      tradey: ['Gather supplier offers', 'See the margin before you buy'],
+      producey: ['Record goods that arrive', 'See where the goods are'],
+      shippy: ['Share the order with the forwarder', 'See what has been delivered'],
+      roady: ['See planned stops', 'Count the goods when they arrive'],
+    },
+    productMedia: { tradey: 'Offers on the table', producey: 'Goods on the shelf', shippy: 'Order and documents', roady: 'Stop at the store' },
+    underwayTitle: 'See the goods on the way',
+    underwayBullets: ['The order leaves', 'The status follows', 'The receipt is recorded'],
+    underwayMedia: 'The goods on the way',
+    arrivedTitle: 'The goods have arrived',
+    arrivedBullets: ['Count what arrived', 'Write down what is missing', 'Keep the photo with the job'],
+    arrivedMedia: 'Handover at the door',
+    proofMedia: 'The job on the screen',
+    startTitle: 'How you get started',
+    startBullets: ['Tell us what you want under control', 'We start with one product', 'Price on request'],
+    startMedia: 'The first meeting',
+    videoNote: 'Play and pause come with the film. Until then the still place stays.',
+  },
+  da: {
+    image: 'Billede', video: 'Video', portrait: 'Portræt',
+    heroBullets: ['Saml tilbud og bilag ét sted', 'Se hvad der er på lager', 'Følg varen hele vejen'],
+    heroMedia: 'Arbejdet på lageret',
+    productTitles: { tradey: 'Tilbud og indkøb', producey: 'Lager på fabrikken', shippy: 'Fragt med kunden', roady: 'Levering til butikken' },
+    productBullets: {
+      tradey: ['Saml leverandørtilbud', 'Se avancen før I køber'],
+      producey: ['Registrér varer der kommer ind', 'Se hvor varen ligger'],
+      shippy: ['Del ordren med speditøren', 'Se hvad der er leveret'],
+      roady: ['Se planlagte stop', 'Tæl varerne når de kommer'],
+    },
+    productMedia: { tradey: 'Tilbud på bordet', producey: 'Varer på hylden', shippy: 'Ordre og dokumenter', roady: 'Stop ved butikken' },
+    underwayTitle: 'Se varen undervejs',
+    underwayBullets: ['Ordren går afsted', 'Status følger med', 'Modtagelsen bliver registreret'],
+    underwayMedia: 'Varen undervejs',
+    arrivedTitle: 'Varen er fremme',
+    arrivedBullets: ['Tæl det der er kommet', 'Skriv hvis noget mangler', 'Gem billedet på sagen'],
+    arrivedMedia: 'Modtagelse ved døren',
+    proofMedia: 'Sagen på skærmen',
+    startTitle: 'Sådan kommer I i gang',
+    startBullets: ['Fortæl hvad I vil have styr på', 'Vi starter med ét produkt', 'Pris efter aftale'],
+    startMedia: 'Første møde',
+    videoNote: 'Afspil og pause kommer med filmen. Indtil da bliver den stille plads stående.',
+  },
 };
-const proofAlt = {
-  en: 'A fictional Workslip case record, with the steps registered on the job',
-  da: 'En fiktiv Workslip-sag med de trin, der blev registreret på opgaven',
-};
+
+function placeholder(locale, label, kind, shape) {
+  const copy = journeyCopy[locale];
+  const word = kind === 'video' ? copy.video : kind === 'portrait' ? copy.portrait : copy.image;
+  return `<figure class="minimum-placeholder minimum-placeholder-${shape}" data-placeholder="${kind}">
+        <div class="minimum-placeholder-frame" role="img" aria-label="${escapeText(word + ': ' + label)}">
+          <span>${word}</span>
+          <span>${escapeText(label)}</span>
+        </div>
+      </figure>`;
+}
+
+const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
 function renderHome(locale, modules, preview = false, asset = path => path) {
   const local = locale === 'da' ? '/da/' : '/';
@@ -220,35 +277,58 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
     <a${navigationHref(local + '#holdet', preview)}>${team.title}</a>
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
-  const cards = productIds.map(id => `<li id="${id}"><h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
-      ${editable('p', 'products', id)}</li>`).join('\n');
+  const story = journeyCopy[locale];
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card minimum-product-card-${id}">
+      ${placeholder(locale, story.productMedia[id], 'image', id)}
+      <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
+      <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
+      ${editable('p', 'products', id)}
+      ${bullets(story.productBullets[id])}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
-  const people = team.people.map(([name, role, photo]) => `<li>${photo
-    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
-    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
+  const people = team.people.map(([name, role]) => `<li>${placeholder(locale, name, 'portrait', 'portrait')}<strong>${name}</strong><span>${role}</span></li>`).join('');
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
         ${editable('h1', 'hero', 'title', ' id="home-hero-title"')}
         ${editable('p', 'hero', 'intro')}
+        ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
           <a class="button button-primary" data-kind="nav"${navigationHref('#contact', preview)}>${field('contact', 'cta')}</a>
           <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
-      <picture>
-        <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
-        <img src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
-      </picture>
+      ${placeholder(locale, story.heroMedia, 'image', 'hero')}
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
+    <section id="undervejs" class="minimum-journey minimum-journey-wide" aria-labelledby="home-undervejs-title">
+      ${placeholder(locale, story.underwayMedia, 'video', 'wide')}
+      <div>
+        <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
+        ${bullets(story.underwayBullets)}
+        <p class="minimum-video-note">${escapeText(story.videoNote)}</p>
+      </div>
+    </section>
+    <section id="fremme" class="minimum-journey minimum-journey-tall" aria-labelledby="home-fremme-title">
+      <div>
+        <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
+        ${bullets(story.arrivedBullets)}
+      </div>
+      ${placeholder(locale, story.arrivedMedia, 'image', 'tall')}
+    </section>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      ${placeholder(locale, story.proofMedia, 'image', 'screen')}
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
+    </section>
+    <section id="start" class="minimum-journey minimum-journey-start" aria-labelledby="home-start-title">
+      <div>
+        <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
+        ${bullets(story.startBullets)}
+      </div>
+      ${placeholder(locale, story.startMedia, 'image', 'wide')}
     </section>
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
       ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]))}`, ['mini-demo'])}
@@ -262,16 +342,31 @@ function renderHomeMarkdown(locale, modules) {
   const local = origin + (locale === 'da' ? '/da/' : '/');
   const text = (module, key) => escapeMarkdown(modules[module][key]);
   const link = (module, href) => `[${text(module, 'cta')}](${href})`;
+  const story = journeyCopy[locale];
+  const list = items => items.map(item => '- ' + escapeMarkdown(item)).join('\n');
   return [
     `# ${text('hero', 'title')}`,
     text('hero', 'intro'),
+    list(story.heroBullets),
+    `${story.image}: ${escapeMarkdown(story.heroMedia)}`,
     `## ${text('products', 'title')}`,
-    productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${text('products', id)}`).join('\n'),
+    productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${escapeMarkdown(story.productTitles[id])}. ${text('products', id)} ${story.productBullets[id].map(escapeMarkdown).join(' ')}`).join('\n'),
+    `## ${escapeMarkdown(story.underwayTitle)}`,
+    list(story.underwayBullets),
+    `${story.video}: ${escapeMarkdown(story.underwayMedia)}`,
+    escapeMarkdown(story.videoNote),
+    `## ${escapeMarkdown(story.arrivedTitle)}`,
+    list(story.arrivedBullets),
+    `${story.image}: ${escapeMarkdown(story.arrivedMedia)}`,
     `## ${text('proof', 'title')}`,
     text('proof', 'kicker'),
+    `${story.image}: ${escapeMarkdown(story.proofMedia)}`,
     ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
     `## ${teamCopy[locale].title}`,
     teamCopy[locale].people.map(([name, role]) => `- ${name}: ${role}`).join('\n'),
+    `## ${escapeMarkdown(story.startTitle)}`,
+    list(story.startBullets),
+    `${story.image}: ${escapeMarkdown(story.startMedia)}`,
     `## ${text('demo', 'title')}`,
     text('demo', 'intro'),
     link('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale])),
