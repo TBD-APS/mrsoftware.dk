@@ -21,7 +21,7 @@ const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A
 const homepageAsset = /^homepage-preview\/(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/ramp(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
 const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' });
 const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
   'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
