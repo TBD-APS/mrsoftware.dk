@@ -316,3 +316,20 @@ This proposal operation remains read-only. The Room-only owner broker also suppo
 - `locale-review-edit` additionally requires exact `expectedReviewVersion`, `reviewRevision`, `key`, and `edited` object with both existing text field IDs. It cannot replace saved raw text or provenance.
 
 The broker binds all three to the existing owner grant and catalogue; it rejects a stale installation, DA/EN as candidates, malformed backend receipts, wrong-locale drafts, or additional browser fields. Audit actor/time stays backend-side. A backend without explicit `Cms:RoomLocaleReview=true` capability returns 404; the UI must preserve DA/EN editing. This source increment changes no production configuration, permissions, publication or public language routes.
+
+The native `cms/room-browser` bundle is the editor shipped in the Room Azure
+browser image. Its **Private sprogkladder** panel opens only for an editing
+owner; a saved complete DA/EN source is required before requesting a candidate.
+Open the panel to reopen a stored candidate; select one of the five planned
+languages. If the private review capability is disabled, the panel uses the
+read-only proposal and clearly says corrections are not saved. When the
+capability is available, a proposal records trusted raw evidence privately and
+the two edited fields reopen after a reload; saved raw text remains escaped and
+unchanged when a correction is saved. Raw evidence can contain literal markup-like
+characters; it is displayed as escaped text and invalid corrections cannot be
+saved. The same mutation key is reused after an unconfirmed response, including
+when the panel was closed and reopened while the request was in flight. Changed
+source invalidates the displayed review and
+requires a new proposal. Existing bilingual preview, text publish/rollback,
+media and content module controls stay unchanged. There is no candidate
+publication action. This does not switch on the capability or any public locale.

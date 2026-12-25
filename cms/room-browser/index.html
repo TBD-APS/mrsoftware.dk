@@ -50,6 +50,22 @@
           <button id="cms-rollback" class="quiet" type="button" hidden>Fortryd udgivelsen</button>
         </div>
       </form>
+      <details id="room-locale-review" hidden>
+        <summary>Private sprogkladder</summary>
+        <p>Gennemgå kun det gemte danske og engelske tekstpar. Nye sprog udgives ikke her.</p>
+        <label>Nyt sprog <select data-locale-review-language>
+          <option value="sv">Svenska</option><option value="nb">Norsk bokmål</option><option value="de">Deutsch</option>
+          <option value="fi">Suomi</option><option value="nl">Nederlands</option>
+        </select></label>
+        <p role="status" data-locale-review-status></p>
+        <div class="actions">
+          <button type="button" data-locale-review-propose disabled>Foreslå oversættelse</button>
+          <button type="button" class="quiet" data-locale-review-reload hidden>Åbn igen</button>
+        </div>
+        <div data-locale-review-fields></div>
+        <section aria-label="Privat preview af de to tekster" data-locale-review-preview hidden><h3></h3><p></p></section>
+        <button type="button" data-locale-review-save hidden>Gem privat rettelse</button>
+      </details>
       <section id="room-modules" aria-labelledby="room-modules-title" hidden>
         <h2 id="room-modules-title">Indholdsmoduler</h2>
         <p>Sæt op til 16 moduler ind på forsiden og produktsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>

@@ -172,3 +172,9 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 
 /* A layout can be long, so the preview follows the module being edited. */
 @media (min-width: 960px) { .module-preview-wrap { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
+
+#room-locale-review { margin: 24px 0; padding-block: 12px; border-block: 1px solid #d6d3d1; overflow-wrap: anywhere; }
+#room-locale-review summary { font-weight: 650; cursor: pointer; min-height: 44px; align-content: center; }
+#room-locale-review select { min-height: 44px; width: min(100%, 24rem); padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
+[data-locale-review-fields] { margin-block: 16px; }
+[data-locale-review-preview] { margin-block: 16px; padding: 16px; background: #fff; border: 1px solid #d6d3d1; border-radius: 12px; }
