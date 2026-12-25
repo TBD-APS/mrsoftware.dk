@@ -35,16 +35,17 @@ const close=async server=>{server.closeAllConnections();await new Promise(resolv
 
 test('native Room editor keeps modules and publication while private candidate review survives retry, correction and reload',async({page})=>{
   const raw=['Svensk rubrik','Svensk inledning'];let edits=[...raw],saved=null,lost=false,stale=false;const recordKeys=[];const calls=[];
+  let started, releaseFirst;const firstStarted=new Promise(resolve=>{started=resolve;});const firstReply=new Promise(resolve=>{releaseFirst=resolve;});
   const provenance={sourceVersion:revision,sourceRevision:revision,catalogueVersion,policyVersion:'a'.repeat(64),locale:'sv',translator:'argos',
     providerJobId:revision,providerRequestSha256:'b'.repeat(64),providerResultSha256:'c'.repeat(64),rawProposalSha256:'d'.repeat(64)};
-  const server=await editor(page,(op,route,body)=>{
+  const server=await editor(page,async(op,route,body)=>{
     calls.push(op);expect(body.context).toEqual(context);expect(body.locale).toBe('sv');
     if(op==='locale-review-read')return route.fulfill({json:{version:saved,draft:saved?{id:saved,content:{...provenance,fields:ids.map((fieldId,i)=>({fieldId,sourceSha256:'e'.repeat(64),raw:raw[i],edited:edits[i]}))}}:null,stale,reviewOnly:true,reviewRequired:true}});
     if(op==='locale-review-record'){
       expect(body).toMatchObject({expectedVersion:revision,revision,expectedReviewVersion:null});
       expect(Object.keys(body).sort()).toEqual(['context','expectedReviewVersion','expectedVersion','key','locale','revision']);
       recordKeys.push(body.key);saved=first;
-      if(!lost){lost=true;return route.abort();}
+      if(!lost){lost=true;started();await firstReply;return route.abort();}
       return route.fulfill({json:{version:first,revision:first,sourceRevision:revision}});
     }
     expect(op).toBe('locale-review-edit');expect(body).toMatchObject({expectedReviewVersion:first,reviewRevision:first,edited:{[ids[0]]:'Korrigerad rubrik',[ids[1]]:raw[1]}});
@@ -58,7 +59,11 @@ test('native Room editor keeps modules and publication while private candidate r
     await panel.locator('summary').click();
     await expect(panel.getByLabel('Nyt sprog').locator('option')).toHaveCount(5);
     const propose=panel.getByRole('button',{name:'Foreslå og gem privat'});
-    await expect(propose).toBeEnabled();await propose.click();await expect(propose).toBeEnabled();await propose.click();
+    await expect(propose).toBeEnabled();await propose.click();await firstStarted;
+    // Closing and reopening the card must not replace an in-flight write or its retry key.
+    await panel.locator('summary').click();await panel.locator('summary').click();
+    await expect(panel.getByRole('button',{name:'Arbejder…'})).toBeDisabled();
+    releaseFirst();await expect(propose).toBeEnabled();await propose.click();
     await expect(panel.getByText('Maskinforslaget er gemt privat.',{exact:false})).toBeVisible();
     expect(recordKeys).toHaveLength(2);expect(new Set(recordKeys).size).toBe(1);
     await panel.getByLabel('Overskrift · Privat rettelse').fill('Korrigerad rubrik');
@@ -78,7 +83,7 @@ test('native Room editor keeps modules and publication while private candidate r
     await expect(panel.getByRole('button',{name:'Gem privat rettelse'})).toBeDisabled();
     expect(calls.every(op=>['locale-review-read','locale-review-record','locale-review-edit'].includes(op))).toBe(true);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  }finally{await close(server);}
+  }finally{releaseFirst();await close(server);}
 });
 
 test('native Room editor falls back to escaped read-only proposal when durable review is disabled',async({page})=>{
@@ -103,5 +108,29 @@ test('native Room editor falls back to escaped read-only proposal when durable r
     await expect(panel.getByText('Oprindeligt maskinforslag: <img src=x onerror=alert(1)>',{exact:true})).toBeVisible();
     await expect(panel.getByRole('button',{name:'Gem privat rettelse'})).toHaveCount(0);
     expect(operations).toEqual(['locale-review-read','locale-proposal']);
+  }finally{await close(server);}
+});
+
+
+test('native Room editor reopens escaped raw evidence without allowing invalid corrections to save',async({page})=>{
+  const raw='<img src=x onerror=alert(1)>';const calls=[];
+  const provenance={sourceVersion:revision,sourceRevision:revision,catalogueVersion,policyVersion:'a'.repeat(64),locale:'sv',translator:'argos',
+    providerJobId:revision,providerRequestSha256:'b'.repeat(64),providerResultSha256:'c'.repeat(64),rawProposalSha256:'d'.repeat(64)};
+  const server=await editor(page,(op,route,body)=>{
+    calls.push(op);expect(op).toBe('locale-review-read');expect(body.locale).toBe('sv');
+    return route.fulfill({json:{version:first,draft:{id:first,content:{...provenance,fields:ids.map((fieldId,i)=>({fieldId,sourceSha256:'e'.repeat(64),raw:i===0?raw:'Svensk inledning',edited:i===0?'Korrigerad rubrik':'Svensk inledning'}))}},stale:false,reviewOnly:true,reviewRequired:true}});
+  });
+  try{
+    const panel=page.locator('#room-locale-review');await panel.locator('summary').click();
+    await expect(panel.getByText('Oprindeligt maskinforslag: '+raw,{exact:true})).toBeVisible();
+    await expect(panel.locator('img')).toHaveCount(0);
+    const correction=panel.getByLabel('Overskrift · Privat rettelse');
+    await expect(correction).toHaveValue('Korrigerad rubrik');
+    const save=panel.getByRole('button',{name:'Gem privat rettelse'});
+    await expect(save).toBeEnabled();await correction.fill(raw);
+    await expect(save).toBeDisabled();
+    await expect(panel.getByRole('region',{name:'Privat preview af de to tekster'}).getByRole('heading')).toHaveText(raw);
+    await expect(panel.locator('img')).toHaveCount(0);
+    expect(calls).toEqual(['locale-review-read']);
   }finally{await close(server);}
 });

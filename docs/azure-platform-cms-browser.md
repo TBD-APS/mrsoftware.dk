@@ -325,8 +325,11 @@ languages. If the private review capability is disabled, the panel uses the
 read-only proposal and clearly says corrections are not saved. When the
 capability is available, a proposal records trusted raw evidence privately and
 the two edited fields reopen after a reload; saved raw text remains escaped and
-unchanged when a correction is saved. The same mutation key is reused after an
-unconfirmed response. Changed source invalidates the displayed review and
+unchanged when a correction is saved. Raw evidence can contain literal markup-like
+characters; it is displayed as escaped text and invalid corrections cannot be
+saved. The same mutation key is reused after an unconfirmed response, including
+when the panel was closed and reopened while the request was in flight. Changed
+source invalidates the displayed review and
 requires a new proposal. Existing bilingual preview, text publish/rollback,
 media and content module controls stay unchanged. There is no candidate
 publication action. This does not switch on the capability or any public locale.

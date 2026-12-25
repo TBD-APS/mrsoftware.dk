@@ -249,7 +249,8 @@ function readCandidate(value, source, locale, durable) {
     const raw = durable ? field?.raw : field?.proposal;
     const edited = durable ? field?.edited : raw;
     if (matching.length !== 1 || !candidateSha(field.sourceSha256) || typeof raw !== 'string' || !raw.trim() || raw.length > 1200 ||
-        (durable && (!candidatePlain(raw) || !candidatePlain(edited))) ||
+        // Raw provider evidence is displayed as text, never submitted as edited copy.
+        (durable && (typeof edited !== 'string' || !edited.trim() || edited.length > 1200)) ||
         (!durable && (field.sourceDa !== source.values[id].da || field.sourceEn !== source.values[id].en))) throw new Error('platform_unavailable');
     return [id,{raw,edited}];
   }));
@@ -310,11 +311,14 @@ function mountLocaleReview(root, { source, allowed, request }) {
   function sync(force=false) {
     root.hidden=!allowed();
     const current=source();
-    const signature=root.open&&current?JSON.stringify([current.context,current.version,current.revision,language.value]):null;
-    if(!force&&active===signature)return;
-    active=signature; const ticket=++generation;
+    const signature=current?JSON.stringify([current.context,current.version,current.revision,language.value]):null;
+    // Toggling visibility must not invalidate an in-flight reply or a pending retry.
+    // A genuinely changed source or selected language still invalidates the old review.
+    if(active===signature&&(!force||busy||pending))return;
+    if(!root.open&&active===null)return;
+    active=root.open?signature:null; const ticket=++generation;
     busy=false;state=null;pending=null;mode='loading';fields.replaceChildren();preview.hidden=true;
-    if(!signature){status.textContent='Gem dansk og engelsk først.';controls();return;}
+    if(!active){status.textContent='Gem dansk og engelsk først.';controls();return;}
     busy=true;status.textContent='Åbner sprogkladde…';controls();void load(current,ticket);
   }
   async function change(edit=false) {
@@ -347,7 +351,7 @@ function mountLocaleReview(root, { source, allowed, request }) {
     } catch(error) {if(ticket===generation)status.textContent=messages[error.message]||'Gemningen kunne ikke bekræftes. Prøv igen eller åbn kladden igen.';}
     finally {if(ticket===generation){busy=false;render(current);}}
   }
-  root.addEventListener('toggle',()=>sync(true));language.addEventListener('change',()=>sync());reload.addEventListener('click',()=>sync(true));
+  root.addEventListener('toggle',()=>{if(root.open)sync(true);});language.addEventListener('change',()=>sync());reload.addEventListener('click',()=>sync(true));
   propose.addEventListener('click',()=>void change());save.addEventListener('click',()=>void change(true));
   return {sync};
 }
