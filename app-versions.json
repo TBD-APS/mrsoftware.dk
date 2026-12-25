@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-24T06:07:33Z",
+  "checkedAt": "2026-12-25T06:55:25Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.9.1",
-      "publishedAt": "2026-12-20T12:09:58Z"
+      "version": "1.9.2",
+      "publishedAt": "2026-12-24T23:01:03Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -280,6 +280,22 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.9.2",
+        "publishedAt": "2026-12-24T23:01:03Z",
+        "notes": {
+          "da": [
+            "Redaktører kan nu oprette tosprogede indholdssektioner i CMS’et.",
+            "Redaktører kan tilpasse rullende bannere, karruseller med flere medietyper og medieelementer i bevægelse.",
+            "Du kan nu bekræfte ændringer via WebMCP direkte i browseren."
+          ],
+          "en": [
+            "Editors can now create bilingual content sections in the CMS.",
+            "Editors can customize scrolling banners, mixed-media carousels and moving media elements.",
+            "You can now confirm changes made through WebMCP directly in the browser."
+          ]
+        }
+      },
       {
         "version": "1.9.1",
         "publishedAt": "2026-12-20T12:09:58Z",
