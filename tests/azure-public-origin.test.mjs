@@ -150,6 +150,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
       ['<script type="application/ld+json">', '<script type="module" src="/js/consent.js">', '<script type="module" src="/js/agent-tools.js">']);
     assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
+    assert.match(html, /id="hero"[\s\S]+minimum-placeholder-hero/);
+    assert.match(html, /data-placeholder="video"/);
+    assert.doesNotMatch(html, /<img[^>]+(?:ramp|rasmus|mahad|sagsdetaljer)/);
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
     assert.equal(page.headers.get('vary'), 'Accept');
@@ -609,7 +612,7 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
     for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
       const path = `${prefix}/products/${id}/`;
       // The card links to the page and keeps its old anchor.
-      assert.match(home, new RegExp(`<li id="${id}"><h3><a href="${path}">`));
+      assert.match(home, new RegExp(`<li id="${id}"[^>]*>[\\s\\S]*?<h3><a href="${path}">`));
       const html = await get(path);
       assert.equal(html.headers.vary, 'Accept');
       assert.ok(html.headers.link.startsWith(`<${path}index.md>; rel="alternate"; type="text/markdown"`));
