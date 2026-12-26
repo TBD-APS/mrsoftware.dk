@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
 import { completeAzureHomepageContent, renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
-import { localeFromPath, localeHome, localeUrl, publicLocales, stripLocalePrefix } from '../tools/azure-locales.mjs';
+import { localeFromPath, localeHome, localeNames, localeUrl, publicLocales, stripLocalePrefix } from '../tools/azure-locales.mjs';
 import { copy } from '../tools/azure-site-copy.mjs';
 import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
@@ -148,6 +148,10 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
     assert.match(html, /<details class="minimum-languages">/);
+    assert.equal([...html.matchAll(/<svg class="minimum-flag"/g)].length, publicLocales.length + 1);
+    for (const name of Object.values(localeNames)) {
+      assert.match(html, new RegExp('minimum-flag"[^>]*>[\\s\\S]*?</svg>' + name));
+    }
     assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
     // The only scripts are the consent banner and the front page's read-only agent tools. The JSON-LD block is data.
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]),

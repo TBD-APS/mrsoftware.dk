@@ -3,9 +3,10 @@
 .minimum-bar a { display: inline-flex; align-items: center; min-height: 44px; }
 .minimum-bar > a[lang], .minimum-languages { margin-inline-start: auto; }
 .minimum-languages { position: relative; }
-.minimum-languages summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; font-family: var(--sans); font-weight: 600; }
+.minimum-languages summary { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; cursor: pointer; font-family: var(--sans); font-weight: 600; }
 .minimum-languages ul { position: absolute; z-index: 2; inset-inline-end: 0; min-width: 12rem; margin: 0; padding: var(--s1); list-style: none; background: var(--paper); border: 1px solid var(--hairline-light); }
-.minimum-languages a { display: flex; align-items: center; min-height: 44px; }
+.minimum-languages a { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .35rem; }
+.minimum-flag { width: 1.2rem; height: .85rem; flex: 0 0 auto; border: 1px solid var(--hairline-light); }
 .minimum-languages a[aria-current="true"] { font-weight: 700; }
 .minimum-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(16rem, .95fr); gap: var(--s3); align-items: center; padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2rem, 5vw, 3.5rem); }
 .minimum-eyebrow { color: var(--accent); font-family: var(--mono); font-weight: 700; letter-spacing: .08em; }

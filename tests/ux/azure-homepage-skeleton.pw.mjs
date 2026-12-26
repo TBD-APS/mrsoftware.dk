@@ -103,8 +103,11 @@ test('Azure language switch lists every public language and opens that language 
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
     await page.goto(origin + '/');
+    await expect(page.locator('.minimum-languages summary .minimum-flag')).toHaveCount(1);
     await page.locator('.minimum-languages summary').click();
     await expect(page.locator('.minimum-languages a')).toHaveText(['English', 'Dansk', 'Svenska', 'Norsk bokmål', 'Deutsch', 'Suomi', 'Nederlands']);
+    await expect(page.locator('.minimum-languages a .minimum-flag')).toHaveCount(7);
+    await expect(page.locator('.minimum-languages a .minimum-flag').first()).toBeVisible();
     await page.locator('.minimum-languages a[lang="fi"]').click();
     await expect(page).toHaveURL(origin + '/fi/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'fi');

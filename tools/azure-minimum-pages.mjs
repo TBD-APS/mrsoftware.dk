@@ -106,16 +106,27 @@ function navigationHref(href, preview) {
   return preview ? '' : ` href="${href}"`;
 }
 
+// Decorative flags sit beside the language name. They are inline SVG, so the page still loads no extra image or script.
+const localeFlags = {
+  en: '<svg class="minimum-flag" viewBox="0 0 60 30" aria-hidden="true" focusable="false"><rect width="60" height="30" fill="#012169"/><path d="M0 0 60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0 60 30M60 0 0 30" stroke="#C8102E" stroke-width="2"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></svg>',
+  da: '<svg class="minimum-flag" viewBox="0 0 37 28" aria-hidden="true" focusable="false"><rect width="37" height="28" fill="#C8102E"/><rect x="12" width="4" height="28" fill="#fff"/><rect y="12" width="37" height="4" fill="#fff"/></svg>',
+  sv: '<svg class="minimum-flag" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><rect width="16" height="10" fill="#006AA7"/><rect x="5" width="2" height="10" fill="#FECC00"/><rect y="4" width="16" height="2" fill="#FECC00"/></svg>',
+  nb: '<svg class="minimum-flag" viewBox="0 0 22 16" aria-hidden="true" focusable="false"><rect width="22" height="16" fill="#BA0C2F"/><rect x="6" width="4" height="16" fill="#fff"/><rect y="6" width="22" height="4" fill="#fff"/><rect x="7" width="2" height="16" fill="#00205B"/><rect y="7" width="22" height="2" fill="#00205B"/></svg>',
+  de: '<svg class="minimum-flag" viewBox="0 0 5 3" aria-hidden="true" focusable="false"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#D00"/><rect y="2" width="5" height="1" fill="#FFCE00"/></svg>',
+  fi: '<svg class="minimum-flag" viewBox="0 0 18 11" aria-hidden="true" focusable="false"><rect width="18" height="11" fill="#fff"/><rect x="5" width="3" height="11" fill="#003580"/><rect y="4" width="18" height="3" fill="#003580"/></svg>',
+  nl: '<svg class="minimum-flag" viewBox="0 0 9 6" aria-hidden="true" focusable="false"><rect width="9" height="2" fill="#AE1C28"/><rect y="2" width="9" height="2" fill="#fff"/><rect y="4" width="9" height="2" fill="#21468B"/></svg>',
+};
+
 function languageSwitch(locale, suffix, preview, missing = false) {
   const current = localeNames[locale];
   const items = publicLocales.map(code => {
     const href = localeUrl(code, suffix);
     const currentAttr = !missing && code === locale ? ' aria-current="true"' : '';
     const alternate = missing ? '' : ` hreflang="${code}"`;
-    return `<li><a lang="${code}"${alternate}${navigationHref(href, preview)}${currentAttr}>${localeNames[code]}</a></li>`;
+    return `<li><a lang="${code}"${alternate}${navigationHref(href, preview)}${currentAttr}>${localeFlags[code]}${localeNames[code]}</a></li>`;
   }).join('');
   return `<details class="minimum-languages">
-      <summary>${copy[locale].language}: ${current}</summary>
+      <summary>${localeFlags[locale]}${copy[locale].language}: ${current}</summary>
       <ul>${items}</ul>
     </details>`;
 }
