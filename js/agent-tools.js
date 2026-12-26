@@ -21,6 +21,8 @@ function products() {
 
 // Each of the two sections has a button to the contact form, and the email address next to it.
 const mail = section => document.querySelector(section + ' [data-email] a')?.getAttribute('href') ?? '';
+// The WhatsApp button is only on the page when the company offers WhatsApp.
+const whatsapp = () => document.querySelector('[data-contact="whatsapp"]')?.getAttribute('href');
 const empty = { type: 'object', properties: {}, additionalProperties: false };
 const ids = products().map(product => product.id);
 
@@ -57,6 +59,7 @@ if (ids.length) {
       run: () => ({
         language: document.documentElement.lang,
         email: mail('#contact').replace(/^mailto:/, '').split('?')[0],
+        ...(whatsapp() ? { whatsapp: whatsapp() } : {}),
         contact: text('[data-home-field="contact.intro"]'),
         demo: text('[data-home-field="demo.intro"]'),
         demoLink: mail('#demo'),

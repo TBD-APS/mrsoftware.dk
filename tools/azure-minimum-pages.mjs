@@ -4,6 +4,9 @@ import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 
 export const contact = 'wp@mrsoftware.dk'; // The public MR Software address in both current contact pages.
+// The company's Danish WhatsApp number, written as 45 and eight digits. While it is empty, WhatsApp is not offered:
+// no button, no agent answer and no privacy text. When you set it, also move the date in both privacy leads below.
+export const whatsappNumber = '';
 export const origin = 'https://mrsoftware.dk';
 export const publicHomeFile = 'tools/azure-homepage-content.json';
 const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
@@ -13,16 +16,23 @@ const copy = {
     missing: 'Page not found', missingText: 'The link is old, or the address is mistyped.', home: 'Go to the front page',
     consent: 'Cookies', consentText: 'May we use ad tags from Meta, LinkedIn and Google? They set cookies and tell those companies which pages you visit, and Meta also when you contact us, so we can measure our ads and show them to you there.',
     consentMore: 'Read more', allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings',
-    pauseMotion: 'Pause motion', orEmail: 'or write to',
+    pauseMotion: 'Pause motion', orEmail: 'or write to', whatsapp: 'Write on WhatsApp',
   },
   da: {
     alt: 'English', privacy: 'Privatliv', security: 'Sikkerhed og dataprivatliv', skip: 'Hop til indhold',
     missing: 'Siden findes ikke', missingText: 'Linket er gammelt, eller adressen er skrevet forkert.', home: 'Gå til forsiden',
     consent: 'Cookies', consentText: 'Må vi bruge annoncetags fra Meta, LinkedIn og Google? De sætter cookies og fortæller de tre virksomheder, hvilke sider du besøger, og Meta også, når du kontakter os, så vi kan måle vores annoncer og vise dem til dig dér.',
     consentMore: 'Læs mere', allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger',
-    pauseMotion: 'Sæt bevægelse på pause', orEmail: 'eller skriv til',
+    pauseMotion: 'Sæt bevægelse på pause', orEmail: 'eller skriv til', whatsapp: 'Skriv på WhatsApp',
   },
 };
+
+// A wrong number stops the build instead of sending a visitor to a stranger.
+function whatsappLink(number) {
+  if (!number) return '';
+  if (!/^45\d{8}$/.test(number)) throw new Error('Write the WhatsApp number as 45 and eight digits');
+  return 'https://wa.me/' + number;
+}
 
 const company = 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
 // One description per page and language, for search results and link previews. Keep each under about 160 characters.
@@ -62,13 +72,16 @@ const privacyCopy = {
       'When you press Send, your browser sends what you wrote straight to Saley, our own sales system at saley.mrsoftware.dk. We save it there as an enquiry, so that we can answer you and follow up. Microsoft Azure hosts Saley in Sweden. When you start on the form, the page tells Saley to get ready. That request carries nothing you wrote. The page keeps nothing in your browser.',
       'To stop one network from sending a flood of messages, Saley counts the messages from the network you use. It keeps only a code made from the first part of your IP address, and replaces the count when a message arrives in a later hour.',
     ],
+    // Shown only while whatsappNumber is set.
+    whatsappPoint: 'If you write to us on WhatsApp, we use your number, profile name and messages to answer you.',
+    whatsappText: 'If you write to us on WhatsApp, we receive your phone number, your WhatsApp profile name and your messages in the WhatsApp Business app, and we use them to answer you. The legal basis is the same as for email. We keep the conversation while the enquiry is open and delete it from our app when we no longer need it for that purpose. WhatsApp Ireland Limited, which is part of Meta, provides the service. It handles your information under its own privacy policy and may transfer it to countries outside the EU, including the United States. The WhatsApp button on our front page is only a link, and WhatsApp receives nothing from our page until you click it. You can always email us instead.',
     cookies: 'Cookies and ad tags', cookiesText: [
       'If you choose Allow, every page loads the Meta Pixel from Meta Platforms Ireland Ltd. It tells Meta which page you visit, which product the page is about, when you click to email us, and when you send the contact form and which product you chose in it, along with technical details about your browser and device. It does not send your email or anything else you write to us. It sets the cookie _fbp and, if you came from one of our ads, _fbc. Both are kept for up to 90 days. It also keeps a note in your browser\'s storage of the site you came from and when, under the names lastExternalReferrer and lastExternalReferrerTime. We use the pixel to measure our ads on Facebook and Instagram and to show them to people who have visited our pages. Meta can link the visit to what it already knows about you, for example if you are logged in to Facebook or Instagram, under its own privacy policy.',
       'MR software I/S and Meta are joint controllers for collecting the visit, the click and the fact that you sent the form, and passing them to Meta. Meta alone is responsible for what it does with the data afterwards. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation. Meta may transfer the data to the United States under the EU-U.S. Data Privacy Framework.',
       'If you choose Allow, every page also loads Google Tag Manager from Google Ireland Limited, which starts the two tags below. Google receives your IP address and technical details about your browser when it is loaded.',
       'The first is the LinkedIn Insight Tag from LinkedIn Ireland Unlimited Company. It tells LinkedIn which page you visit and which page you came from, along with your IP address, the time and technical details about your browser and device. It can also keep an identifier, li_adsId, in your browser\'s storage or in a cookie kept for up to 180 days. If you came from one of our LinkedIn ads, it can also set the cookies li_fat_id, kept for up to 30 days, and li_giant, kept for up to 7 days. LinkedIn also sets its own cookies on linkedin.com. We have switched off the part of the tag that reports clicks and time on the page.',
       'We use the tag to measure our ads on LinkedIn and to show them to people who have visited our pages. LinkedIn can link the visit to your LinkedIn profile. We only see figures for groups, not who you are. LinkedIn is responsible for its own use of the data under its own privacy policy, and it may transfer the data to countries outside the EU, including the United States, under the European Commission\'s standard contractual clauses. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation.',
-      'The second is Google Ads from Google Ireland Limited. It tells Google which page you visit, along with technical details about your browser and device, and it sets the cookie _gcl_au and, if you came from one of our ads, _gcl_aw. Both are kept for up to 90 days. It can also keep details of the ad click in your browser\'s storage, under the name _gcl_ls. We use it to measure our ads on Google and to show them to people who have visited our pages. Google and MR software I/S are each responsible for their own use of the data, and Google can link the visit to your Google account under its own privacy policy. Google may transfer the data to the United States. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation. We do not use Google Analytics on these pages.',
+      'The second is Google Ads from Google Ireland Limited. It tells Google which page you visit, along with technical details about your browser and device, and it sets the cookie _gcl_au and, if you came from one of our ads, _gcl_aw. Both are kept for up to 90 days. It can also keep details of the ad click in your browser\'s storage, under the name _gcl_ls. We use it to measure our ads on Google and to show them to people who have visited our pages. Google and MR software I/S are each responsible for their own use of the data, and Google can link the visit to your Google account under its own privacy policy. Google may transfer the data to the United States under the EU-U.S. Data Privacy Framework. The legal basis is your consent under Article 6(1)(a) of the General Data Protection Regulation. We do not use Google Analytics on these pages.',
       'If you choose Only necessary, none of the tags load and nothing is sent to Meta, LinkedIn or Google. You can change your answer at any time with Cookie settings at the bottom of every page. If you withdraw your consent, we remove the cookies and the stored details the tags set on this site and stop loading them.',
     ],
     rights: 'Your rights', rightsText: 'You can ask for access, rectification, erasure and restriction, and you can object. You can complain to the Danish Data Protection Agency, Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -92,13 +105,15 @@ const privacyCopy = {
       'Når du trykker Send, sender din browser det, du har skrevet, direkte til Saley, vores eget salgssystem på saley.mrsoftware.dk. Vi gemmer det dér som en henvendelse, så vi kan svare dig og følge op. Microsoft Azure hoster Saley i Sverige. Når du går i gang med formularen, giver siden Saley besked om at gøre sig klar. Den besked indeholder intet af det, du har skrevet. Siden gemmer ingenting i din browser.',
       'For at ét netværk ikke kan sende en strøm af beskeder, tæller Saley beskederne fra det netværk, du bruger. Saley gemmer kun en kode dannet af den første del af din IP-adresse og erstatter tællingen, når der kommer en besked i en senere time.',
     ],
+    whatsappPoint: 'Hvis du skriver til os på WhatsApp, bruger vi dit nummer, dit profilnavn og dine beskeder til at svare dig.',
+    whatsappText: 'Hvis du skriver til os på WhatsApp, modtager vi dit telefonnummer, dit profilnavn på WhatsApp og dine beskeder i appen WhatsApp Business, og vi bruger dem til at svare dig. Retsgrundlaget er det samme som for e-mail. Vi opbevarer samtalen, mens henvendelsen er åben, og sletter den fra vores app, når vi ikke længere har brug for den til det formål. WhatsApp Ireland Limited, som er en del af Meta, leverer tjenesten. WhatsApp behandler dine oplysninger efter sin egen privatlivspolitik og kan overføre dem til lande uden for EU, herunder USA. WhatsApp-knappen på vores forside er kun et link, og WhatsApp modtager ingenting fra vores side, før du klikker på den. Du kan altid skrive en e-mail i stedet.',
     cookies: 'Cookies og annoncetags', cookiesText: [
       'Hvis du vælger Tillad, indlæser alle sider Meta Pixel fra Meta Platforms Ireland Ltd. Den fortæller Meta, hvilken side du besøger, hvilket produkt siden handler om, når du klikker for at skrive en e-mail til os, og når du sender kontaktformularen, og hvilket produkt du valgte i den, sammen med tekniske oplysninger om din browser og enhed. Den sender ikke din e-mail eller andet, du skriver til os. Den sætter cookien _fbp og, hvis du kom fra en af vores annoncer, _fbc. Begge gemmes i op til 90 dage. Den gemmer også en note i din browsers lager om, hvilket website du kom fra og hvornår, under navnene lastExternalReferrer og lastExternalReferrerTime. Vi bruger pixlen til at måle vores annoncer på Facebook og Instagram og til at vise dem til folk, der har besøgt vores sider. Meta kan koble besøget med det, Meta i forvejen ved om dig, for eksempel hvis du er logget ind på Facebook eller Instagram, efter Metas egen privatlivspolitik.',
       'MR software I/S og Meta er fælles dataansvarlige for at indsamle besøget, klikket og det, at du sendte formularen, og videregive det til Meta. Meta er alene ansvarlig for, hvad Meta gør med oplysningerne bagefter. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a. Meta kan overføre oplysningerne til USA under EU-U.S. Data Privacy Framework.',
       'Hvis du vælger Tillad, indlæser alle sider også Google Tag Manager fra Google Ireland Limited, som starter de to tags herunder. Google modtager din IP-adresse og tekniske oplysninger om din browser, når det indlæses.',
       'Det første er LinkedIn Insight Tag fra LinkedIn Ireland Unlimited Company. Det fortæller LinkedIn, hvilken side du besøger, og hvilken side du kom fra, sammen med din IP-adresse, tidspunktet og tekniske oplysninger om din browser og enhed. Det kan også gemme et id, li_adsId, i din browsers lager eller i en cookie, der gemmes i op til 180 dage. Hvis du kom fra en af vores annoncer på LinkedIn, kan det også sætte cookierne li_fat_id, der gemmes i op til 30 dage, og li_giant, der gemmes i op til 7 dage. LinkedIn sætter også sine egne cookies på linkedin.com. Vi har slået den del af tagget fra, der rapporterer klik og tid på siden.',
       'Vi bruger tagget til at måle vores annoncer på LinkedIn og til at vise dem til folk, der har besøgt vores sider. LinkedIn kan koble besøget med din LinkedIn-profil. Vi ser kun tal for grupper, ikke hvem du er. LinkedIn er selv ansvarlig for sin egen brug af oplysningerne efter LinkedIns egen privatlivspolitik og kan overføre dem til lande uden for EU, herunder USA, efter EU-Kommissionens standardkontraktbestemmelser. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a.',
-      'Det andet er Google Ads fra Google Ireland Limited. Det fortæller Google, hvilken side du besøger, sammen med tekniske oplysninger om din browser og enhed, og det sætter cookien _gcl_au og, hvis du kom fra en af vores annoncer, _gcl_aw. Begge gemmes i op til 90 dage. Det kan også gemme oplysninger om klikket på annoncen i din browsers lager under navnet _gcl_ls. Vi bruger det til at måle vores annoncer på Google og til at vise dem til folk, der har besøgt vores sider. Google og MR software I/S er hver især ansvarlige for deres egen brug af oplysningerne, og Google kan koble besøget med din Google-konto efter Googles egen privatlivspolitik. Google kan overføre oplysningerne til USA. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a. Vi bruger ikke Google Analytics på disse sider.',
+      'Det andet er Google Ads fra Google Ireland Limited. Det fortæller Google, hvilken side du besøger, sammen med tekniske oplysninger om din browser og enhed, og det sætter cookien _gcl_au og, hvis du kom fra en af vores annoncer, _gcl_aw. Begge gemmes i op til 90 dage. Det kan også gemme oplysninger om klikket på annoncen i din browsers lager under navnet _gcl_ls. Vi bruger det til at måle vores annoncer på Google og til at vise dem til folk, der har besøgt vores sider. Google og MR software I/S er hver især ansvarlige for deres egen brug af oplysningerne, og Google kan koble besøget med din Google-konto efter Googles egen privatlivspolitik. Google kan overføre oplysningerne til USA under EU-U.S. Data Privacy Framework. Retsgrundlaget er dit samtykke efter databeskyttelsesforordningens artikel 6, stk. 1, litra a. Vi bruger ikke Google Analytics på disse sider.',
       'Hvis du vælger Kun nødvendige, indlæses ingen af dem, og der sendes ingenting til Meta, LinkedIn eller Google. Du kan ændre dit svar når som helst med Cookie-indstillinger nederst på alle sider. Hvis du trækker dit samtykke tilbage, fjerner vi de cookies og gemte oplysninger, de har sat på dette website, og stopper med at indlæse dem.',
     ],
     rights: 'Dine rettigheder', rightsText: 'Du kan bede om indsigt, berigtigelse, sletning og begrænsning, og du kan gøre indsigelse. Du kan klage til Datatilsynet, Carl Jacobsens Vej 35, 2500 Valby, <a href="mailto:dt@datatilsynet.dk">dt@datatilsynet.dk</a>.',
@@ -263,7 +278,7 @@ function placeholder(locale, label, kind, shape) {
 
 const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
-function renderHome(locale, modules, preview = false, asset = path => path) {
+function renderHome(locale, modules, { preview = false, asset = path => path, whatsapp = '' } = {}) {
   const local = locale === 'da' ? '/da/' : '/';
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
@@ -277,6 +292,11 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
   const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
   // The form comes first; the address stays for people, and for the agent tools, that prefer email.
   const email = subject => `<p data-email>${copy[locale].orEmail} <a${navigationHref('mailto:' + contact + (subject ? '?subject=' + encodeURIComponent(subject) : ''), preview)}>${contact}</a></p>`;
+  const form = action('contact', local + 'contact/');
+  const contactActions = whatsapp ? `<p class="minimum-hero-actions">
+        ${form}
+        <a class="button" data-kind="nav" data-variant="outline" data-contact="whatsapp" rel="noreferrer"${navigationHref(whatsapp, preview)}>${copy[locale].whatsapp}</a>
+      </p>` : form;
   const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${locale === 'da' ? 'Hovednavigation' : 'Main navigation'}">
     <details class="minimum-products-menu">
@@ -304,7 +324,7 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
         ${editable('p', 'hero', 'intro')}
         ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
-          <a class="button button-primary" data-kind="nav"${navigationHref(local + 'contact/', preview)}>${field('contact', 'cta')}</a>
+          <a class="button button-primary" data-kind="nav"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
           <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
@@ -344,13 +364,13 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
       ${action('demo', local + 'contact/?product=roady')}
       ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
-    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${action('contact', local + 'contact/')}
+    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${contactActions}
       ${email()}`, ['kontakt'])}
   </main>` };
 }
 
 // The front page as Markdown for agents that ask for it: the same text, sections and links as the page.
-function renderHomeMarkdown(locale, modules) {
+function renderHomeMarkdown(locale, modules, whatsapp) {
   const local = origin + (locale === 'da' ? '/da/' : '/');
   const text = (module, key) => escapeMarkdown(modules[module][key]);
   const link = (module, href) => `[${text(module, 'cta')}](${href})`;
@@ -387,6 +407,7 @@ function renderHomeMarkdown(locale, modules) {
     `## ${text('contact', 'title')}`,
     text('contact', 'intro'),
     `${link('contact', local + 'contact/')} ${copy[locale].orEmail} [${contact}](mailto:${contact})`,
+    ...(whatsapp ? [`[${copy[locale].whatsapp}](${whatsapp})`] : []),
     '---',
     `[${copy[locale].alt}](${origin}${locale === 'da' ? '/' : '/da/'}) · [${privacyCopy[locale].title}](${local}privacy-policy/)`,
   ].join('\n\n') + '\n';
@@ -394,15 +415,16 @@ function renderHomeMarkdown(locale, modules) {
 
 // What the agent tools read, per page language: the same names, summaries, links and contact text as the page,
 // and as js/agent-tools.js reads them from it. The text is plain, never HTML or Markdown.
-export const agentCatalogue = snapshot => catalogueOf(validateAzureHomepageContent(snapshot));
-function catalogueOf(home) {
+export const agentCatalogue = (snapshot, { whatsapp = whatsappNumber } = {}) =>
+  catalogueOf(validateAzureHomepageContent(snapshot), whatsappLink(whatsapp));
+function catalogueOf(home, whatsapp) {
   return Object.fromEntries(Object.keys(copy).map(locale => {
     const modules = home[locale];
     const local = origin + (locale === 'da' ? '/da/' : '/');
     return [locale, {
       products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + 'products/' + id + '/' })),
       contact: {
-        email: contact, contact: modules.contact.intro, demo: modules.demo.intro,
+        email: contact, ...(whatsapp ? { whatsapp } : {}), contact: modules.contact.intro, demo: modules.demo.intro,
         demoLink: 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]), pricing: modules.pricing.intro,
       },
     }];
@@ -418,7 +440,7 @@ const agentSkill = {
   name: 'mr-software',
   description: 'Find MR Software\'s products (Tradey, Producey, Shippy and Roady) on mrsoftware.dk and contact the company. Use when a person asks about MR Software, one of its products, a demo or how to reach it.',
 };
-function renderAgentSkill() {
+function renderAgentSkill(whatsapp) {
   return `---
 name: ${agentSkill.name}
 description: ${agentSkill.description}
@@ -444,7 +466,7 @@ ${productIds.map(id => `- ${productNames[id]}: ${origin}/products/${id}/ (Danish
 
 ## Contact
 
-Write to ${contact}. For a Roady demo, use the subject "${demoSubject.en}". A person can also use the form at ${origin}/contact/ or ${origin}/da/contact/.
+Write to ${contact}${whatsapp ? ', or on WhatsApp: ' + whatsapp : ''}. For a Roady demo, use the subject "${demoSubject.en}". A person can also use the form at ${origin}/contact/ or ${origin}/da/contact/.
 
 ## Content signals
 
@@ -452,7 +474,7 @@ ${origin}/robots.txt says \`${publicContentSignal}\`. You may use public pages t
 `;
 }
 
-function minimumPrivacy(locale, source) {
+function minimumPrivacy(locale, source, whatsapp) {
   const t = privacyCopy[locale];
   const saley = source.match(/<section id="saley-email">[\s\S]*?<\/section>/)?.[0];
   if (!saley || /foodtrader|WhatsApp|Cloudflare|Google|Reddit/i.test(saley)) throw new Error('Review the Saley section of the privacy policy: ' + locale);
@@ -469,12 +491,12 @@ function minimumPrivacy(locale, source) {
     <div class="note">
       <p><strong>${t.short}</strong></p>
       <ul>
-        ${t.points.map(text => `<li>${text}</li>`).join('\n        ')}
+        ${[...t.points, ...(whatsapp ? [t.whatsappPoint] : [])].map(text => `<li>${text}</li>`).join('\n        ')}
       </ul>
     </div>
     <section>
       <h2>${t.site}</h2>
-      ${t.siteText.map(text => `<p>${text}</p>`).join('\n      ')}
+      ${[...t.siteText, ...(whatsapp ? [t.whatsappText] : [])].map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
     <section id="form">
@@ -560,36 +582,37 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 `;
 }
 
-function homepage(locale, content, previewAsset) {
-  const rendered = renderHome(locale, content, Boolean(previewAsset), previewAsset ?? (path => path));
+function homepage(locale, content, whatsapp, previewAsset) {
+  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
     nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
   });
 }
 
-export function renderAzureHomepage(locale, snapshot) {
+export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
   const home = validateAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return homepage(locale, home[locale]);
+  return homepage(locale, home[locale], whatsappLink(whatsapp));
 }
 
 // Preview is generated without browser actions, never stripped from rendered public HTML.
-export function renderAzureHomepagePreview(locale, snapshot, assetUrl) {
+export function renderAzureHomepagePreview(locale, snapshot, assetUrl, { whatsapp = whatsappNumber } = {}) {
   const home = validateAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale) || typeof assetUrl !== 'function') throw new Error('Unsupported homepage preview');
-  return homepage(locale, home[locale], assetUrl);
+  return homepage(locale, home[locale], whatsappLink(whatsapp), assetUrl);
 }
 
-export function renderAzureHomepageMarkdown(locale, snapshot) {
+export function renderAzureHomepageMarkdown(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
   const home = validateAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return renderHomeMarkdown(locale, home[locale]);
+  return renderHomeMarkdown(locale, home[locale], whatsappLink(whatsapp));
 }
 
-export async function renderAzureMinimumPages(root, snapshot) {
+export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number = whatsappNumber } = {}) {
+  const whatsapp = whatsappLink(number);
   const home = validateAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
-  const skill = renderAgentSkill();
+  const skill = renderAgentSkill(whatsapp);
   pages.set('.well-known/agent-skills/' + agentSkill.name + '/SKILL.md', skill);
   pages.set('.well-known/agent-skills/index.json', JSON.stringify({
     $schema: agentSkillsSchema,
@@ -599,11 +622,11 @@ export async function renderAzureMinimumPages(root, snapshot) {
     }],
   }, null, 2) + '\n');
   // Files under a dot path are only served by the routes in tools/azure-public-origin.mjs.
-  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home)) + '\n');
+  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home, whatsapp)) + '\n');
   for (const [locale, c] of Object.entries(copy)) {
     const prefix = locale === 'da' ? 'da/' : '';
-    pages.set(prefix + 'index.html', homepage(locale, home[locale]));
-    pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale]));
+    pages.set(prefix + 'index.html', homepage(locale, home[locale], whatsapp));
+    pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale], whatsapp));
     // An unknown address can come from either language, so the page also says it in the other one.
     const [otherLocale, other, otherHome] = locale === 'da' ? ['en', copy.en, '/'] : ['da', copy.da, '/da/'];
     pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">
@@ -617,7 +640,7 @@ export async function renderAzureMinimumPages(root, snapshot) {
       const source = await readFile(join(root, file), 'utf8');
       const original = source.match(/<main id="main">[\s\S]*?<\/main>/)?.[0];
       if (!original || /<\/?(?:script|iframe|form)\b/i.test(original)) throw new Error('Unsupported legal content: ' + file);
-      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, original) : original
+      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, original, whatsapp) : original
         // The data deletion page is gone; the privacy policy says how to ask for deletion.
         .replace(/Read more about\s+<a href="\/data-deletion\/">data deletion<\/a>/, 'Read more in <a href="/privacy-policy/">the privacy policy</a>')
         .replace(/Læs mere om\s+<a href="\/da\/data-deletion\/">sletning af data<\/a>/, 'Læs mere i <a href="/da/privacy-policy/">privatlivspolitikken</a>')

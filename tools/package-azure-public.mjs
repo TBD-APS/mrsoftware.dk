@@ -67,7 +67,7 @@ const minimumAssets = [
   'js/contact.js',
 ];
 
-export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot } = {}) {
+export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot, whatsapp } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public bundle profile.');
   if (homepageSnapshot !== undefined && profile !== 'minimum') throw new Error('Homepage content requires the minimum profile.');
   const root = resolve(source);
@@ -94,7 +94,7 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot),
+      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot, { whatsapp }),
         ...await renderAzureProductPages(root, homepageSnapshot), ...renderAzureContactPages(), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
         ...agentCatalogFiles]) {
         const to = join(target, relative);

@@ -44,7 +44,7 @@ export const a2aCatalogEntry = {
 };
 
 const danish = /[æøå]|\b(?:hvad|hvem|hvordan|hvor|hvilke|hvornår|kontakt|kontakte|pris|priser|produkter|jeres|jer|ikke|skal|gerne|tak)\b/i;
-const contactTopic = /\b(?:contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|cost\w*|koste\w*|quote|tilbud|e-?mail|mail|book\w*|reach|call|ring\w*)\b/i;
+const contactTopic = /\b(?:whatsapp|contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|cost\w*|koste\w*|quote|tilbud|e-?mail|mail|book\w*|reach|call|ring\w*)\b/i;
 const words = {
   en: { products: 'MR Software makes four products:', contact: 'Contact', email: 'Email', demo: 'Book a Roady demo', subject: 'with the subject', pricing: 'Pricing' },
   da: { products: 'MR Software laver fire produkter:', contact: 'Kontakt', email: 'E-mail', demo: 'Book en Roady-demo', subject: 'med emnet', pricing: 'Priser' },
@@ -58,6 +58,7 @@ function answer(text, page, locale) {
     return {
       skill: 'contact', data: { language: locale, ...page.contact },
       text: [page.contact.contact, `${w.email}: ${page.contact.email}`,
+        ...(page.contact.whatsapp ? [`WhatsApp: ${page.contact.whatsapp}`] : []),
         `${w.demo}: ${page.contact.demo} ${page.contact.email}, ${w.subject} "${subject}".`, `${w.pricing}: ${page.contact.pricing}`].join('\n'),
     };
   }

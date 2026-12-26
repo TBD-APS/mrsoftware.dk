@@ -358,7 +358,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-privacy-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const bundle = join(temp, 'bundle');
-  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum', whatsapp: '' });
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -369,12 +369,12 @@ test('the minimum privacy policy describes the minimum site, not the former one'
       /No page loads any other script unless you allow the ad tags/,
       /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /which product the page is about, when you click to email us, and when you send the contact form and which product you chose in it/, /does not send your email or anything else you write to us/, /The contact page also loads one small script, which sends the form/, /straight to Saley, our own sales system at saley\.mrsoftware\.dk/, /a code made from the first part of your IP address/, /sets the cookie _fbp/, /lastExternalReferrer and lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
       /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
-      /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
+      /Google may transfer the data to the United States under the EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
     ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
       /Ingen sider indlæser andre scripts, medmindre du tillader annoncetags/,
       /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /hvilket produkt siden handler om, når du klikker for at skrive en e-mail til os, og når du sender kontaktformularen, og hvilket produkt du valgte i den/, /sender ikke din e-mail eller andet, du skriver til os/, /Kontaktsiden indlæser også et lille script, som sender formularen/, /direkte til Saley, vores eget salgssystem på saley\.mrsoftware\.dk/, /en kode dannet af den første del af din IP-adresse/, /sætter cookien _fbp/, /lastExternalReferrer og lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
       /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
-      /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
+      /Google kan overføre oplysningerne til USA under EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
     for (const pattern of expected) assert.match(html, pattern, path);
