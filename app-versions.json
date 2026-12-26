@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-25T06:55:25Z",
+  "checkedAt": "2026-12-26T06:09:29Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.9.2",
-      "publishedAt": "2026-12-24T23:01:03Z"
+      "version": "1.9.4",
+      "publishedAt": "2026-12-25T13:08:02Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -280,6 +280,32 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.9.4",
+        "publishedAt": "2026-12-25T13:08:02Z",
+        "notes": {
+          "da": [
+            "Hvert produkt har nu ét søgefelt og én filterlinje.",
+            "Du kan se antallet af søgeresultater."
+          ],
+          "en": [
+            "Each product now has a single search field and filter bar.",
+            "You can see the number of search results."
+          ]
+        }
+      },
+      {
+        "version": "1.9.3",
+        "publishedAt": "2026-12-25T10:08:26Z",
+        "notes": {
+          "da": [
+            "Redaktører kan nu gennemgå sprogversioner privat i CMS’et."
+          ],
+          "en": [
+            "Editors can now review language versions privately in the CMS."
+          ]
+        }
+      },
       {
         "version": "1.9.2",
         "publishedAt": "2026-12-24T23:01:03Z",
