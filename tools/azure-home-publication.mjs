@@ -1,6 +1,7 @@
 import { createPublishedReader } from '@mr-software/content/published';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
-import { agentCatalogue, renderAzureHomepage, renderAzureHomepageMarkdown, validateAzureHomepageContent } from './azure-minimum-pages.mjs';
+import { agentCatalogue, completeAzureHomepageContent, renderAzureHomepage, renderAzureHomepageMarkdown } from './azure-minimum-pages.mjs';
+import { publicHomePaths, publicLocales } from './azure-locales.mjs';
 
 export const publicHomeProjectionPath = '/api/website/published-home';
 export const homeRevisionHeader = 'x-mr-home-revision';
@@ -55,8 +56,8 @@ export function projectPlatformPublicHome(value, catalogueVersion) {
       (modules[module] ??= {})[key] = field.text;
     }
   }
-  validateAzureHomepageContent(snapshot);
-  return {revision: value.revision, catalogueVersion, snapshot};
+  const completed = {version: 1, locales: completeAzureHomepageContent(snapshot)};
+  return {revision: value.revision, catalogueVersion, snapshot: completed};
 }
 
 // Within one instance, revalidate no more than once per TTL. A successful withdrawal
@@ -130,10 +131,10 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
     validate(body) {
       if (!exact(body, ['revision', 'catalogueVersion', 'snapshot']) || body.catalogueVersion !== catalogueVersion ||
           !homeRevision(body.revision)) throw new Error('Invalid public projection');
-      validateAzureHomepageContent(body.snapshot);
-      const pages = Object.fromEntries(both.map(locale => [locale, renderAzureHomepage(locale, body.snapshot)]));
-      const markdown = Object.fromEntries(both.map(locale => [locale, renderAzureHomepageMarkdown(locale, body.snapshot)]));
-      return {revision: body.revision, snapshot: body.snapshot, pages, markdown, catalogue: agentCatalogue(body.snapshot)};
+      const snapshot = {version: 1, locales: completeAzureHomepageContent(body.snapshot)};
+      const pages = Object.fromEntries(publicLocales.map(locale => [locale, renderAzureHomepage(locale, snapshot)]));
+      const markdown = Object.fromEntries(publicLocales.map(locale => [locale, renderAzureHomepageMarkdown(locale, snapshot)]));
+      return {revision: body.revision, snapshot, pages, markdown, catalogue: agentCatalogue(snapshot)};
     },
   });
   return async locale => {
@@ -152,7 +153,7 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
 export async function publishedHomeVisible(revision, fetcher = (...args) => globalThis.fetch(...args)) {
   if (!homeRevision(revision)) return false;
   try {
-    const responses = await Promise.all(['https://mrsoftware.dk/', 'https://mrsoftware.dk/da/'].map(url => fetcher(url, {
+    const responses = await Promise.all(publicHomePaths.map(url => fetcher(url, {
       method: 'HEAD', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(2500),
     })));
     return responses.every(response => response.ok && response.headers.get(homeRevisionHeader) === revision);
