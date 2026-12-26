@@ -96,7 +96,7 @@ export function renderAzureContactPage(locale) {
       <label><span>${t.message} ${t.optional}</span><textarea name="message" rows="4" maxlength="3900"></textarea></label>
       <p class="book-demo-honeypot" aria-hidden="true"><label>${t.website}<input name="website" tabindex="-1" autocomplete="off"></label></p>
       <p id="enquiry-status" class="book-demo-result" role="status" tabindex="-1" hidden></p>
-      <p class="minimum-enquiry-send"><button class="button button-primary" data-kind="action" type="submit" disabled>${t.send}</button>
+      <p class="minimum-enquiry-send"><button class="button button-primary" data-kind="action" data-mr-delight="press" type="submit" disabled>${t.send}</button>
         <span data-email>${copy[locale].orEmail} ${mail}</span></p>
       <p>${t.privacy} <a href="${home}privacy-policy/#form">${t.policy}</a></p>
     </form>

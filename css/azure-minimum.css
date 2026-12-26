@@ -28,7 +28,7 @@ body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(.minimum-motion, 
   margin-inline: 0;
 }
 #hero.minimum-hero-stage {
-  --minimum-hero-chrome: 10.5rem;
+  --minimum-hero-chrome: 7.3rem;
   position: relative;
   display: grid;
   align-items: end;
@@ -129,7 +129,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 @media (scripting: none) { .minimum-enquiry .book-demo-form { display: none; } }
 
 /* The consent banner sits at the bottom of the screen until the visitor answers, without covering the footer at the end. */
-.minimum-motion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); border-bottom: 1px solid var(--hairline-light); }
+.minimum-motion { display: flex; align-items: center; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); border-bottom: 1px solid var(--hairline-light); }
 .minimum-motion-toggle { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
 .minimum-motion label { display: inline-flex; align-items: center; min-height: 44px; flex: 0 0 auto; font-family: var(--sans); font-size: .875rem; font-weight: 600; cursor: pointer; }
 .minimum-motion-toggle:focus-visible { outline: 2px solid var(--mr-kind-nav); outline-offset: 3px; }
@@ -149,18 +149,6 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   .minimum-motion-toggle:checked ~ .minimum-flow .minimum-flow-track,
   body:has(.minimum-motion-toggle:checked) #hero.minimum-hero-stage img,
   body:has(.minimum-motion-toggle:checked) .minimum-proof-image { animation-play-state: paused; }
-  @supports (animation-timeline: view()) {
-    .minimum-product-card, .minimum-proof > div, .minimum-team li, .page-body > section, .page-body .card {
-      animation: minimum-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 45%;
-    }
-    body:has(.minimum-motion-toggle:checked) .minimum-product-card,
-    body:has(.minimum-motion-toggle:checked) .minimum-proof > div,
-    body:has(.minimum-motion-toggle:checked) .minimum-team li,
-    body:has(.minimum-motion-toggle:checked) .page-body > section,
-    body:has(.minimum-motion-toggle:checked) .page-body .card { animation: none; }
-  }
 }
 @keyframes minimum-rise { from { transform: translateY(14px); } to { transform: none; } }
 @keyframes minimum-hero-arrive { from { transform: translateY(14px); } to { transform: none; } }
@@ -182,7 +170,6 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 .minimum-bullets li { margin: 0; padding: .15rem 0 .15rem 1rem; position: relative; }
 .minimum-bullets li::before { content: ""; position: absolute; left: 0; top: .7em; width: .4rem; height: .4rem; background: var(--accent); }
 .minimum-card-title { margin: 0; font-weight: 700; }
-.minimum-journeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s3); }
 .minimum-journey { border-top: 1px solid var(--hairline-light); padding-block: var(--s4); }
 .minimum-journey-image { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-block-end: var(--s2); }
 /* A product page has no picture yet, so its text uses the whole width. */
@@ -193,10 +180,10 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   .minimum-products > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 39rem) {
-  .minimum-products > ul, .minimum-journeys { grid-template-columns: 1fr; }
+  .minimum-products > ul { grid-template-columns: 1fr; }
   .minimum-journey-image { aspect-ratio: 4 / 3; }
   #hero.minimum-hero-stage {
-    --minimum-hero-chrome: 11.55rem;
+    --minimum-hero-chrome: 8.35rem;
     padding: var(--s2) 12px;
   }
   #hero.minimum-hero-stage img { width: 100%; }
@@ -218,3 +205,80 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   #hero.minimum-hero-stage img { animation-name: minimum-hero-arrive-mobile; }
 }
 @keyframes minimum-hero-arrive-mobile { from { transform: translateY(8px); } to { transform: none; } }
+
+/* Motion on every page. js/motion.js loads css/delight.css after the page, and that sheet moves the marked parts.
+   These two values make its landing long enough to see. */
+body.minimum-site { --mr-delight-distance: 2.5rem; --mr-duration-enter: .7s; }
+/* Pause motion stops all of it at once, and shows what is still waiting. */
+body:has(.minimum-motion-toggle:checked) [data-mr-reveal] { animation: none; opacity: 1; translate: none; }
+
+/* Follow the parcel: four pictures of the same carton, from packed to handed over.
+   Without scroll timelines, with reduced motion or on pause, they stand beside or under each other. */
+.minimum-follow-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin: var(--s2) 0 0; padding: 0; list-style: none; }
+.minimum-follow-line { margin: 0; font-size: 1.125rem; font-weight: 600; }
+.minimum-follow > .minimum-follow-scene { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); align-items: center; }
+.minimum-follow > .minimum-follow-scene .minimum-journey-image { margin: 0; }
+@media (max-width: 39rem) {
+  .minimum-follow-steps, .minimum-follow > .minimum-follow-scene { grid-template-columns: minmax(0, 1fr); }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (min-height: 30rem) {
+  @supports (animation-timeline: view()) and (overflow: clip) {
+    /* The story uses the whole width, so the next picture can drive in from the edge of the screen. */
+    body.minimum-site:has(> main > #hero.minimum-hero-stage):not(:has(.minimum-motion-toggle:checked)) > main > .minimum-journeys:not(#hero) { width: 100%; margin: 0; padding: 0; }
+    body:not(:has(.minimum-motion-toggle:checked)) .minimum-follow {
+      --text-start: max(var(--gutter), calc((100vw - 76rem) / 2 + var(--gutter)));
+      --text-width: min(24rem, 30vw);
+      --text-middle: 46svh;
+      --picture-start: calc(var(--text-start) + var(--text-width) + var(--s4));
+      --picture-top: 0px;
+      overflow: clip;
+      view-timeline: --follow block;
+
+      /* Every box is as tall as the whole story and starts in the same place. What is inside them is sticky, so it
+         stays on the screen while the page scrolls past. Each part starts where it sticks and reaches the bottom of
+         the screen, so all of them arrive and leave together. */
+      &, .minimum-journey, .minimum-follow-steps, .minimum-follow-scene, .minimum-follow-end { display: grid; grid-template: 100% / 100%; block-size: 340svh; gap: 0; }
+      .minimum-journey, .minimum-follow-steps, .minimum-follow-scene, .minimum-follow-end { grid-area: 1 / 1; margin: 0; padding: 0; border: 0; }
+      &::before, .minimum-follow-picture, h2, .minimum-follow-line, .minimum-bullets { position: sticky; grid-area: 1 / 1; place-self: start; box-sizing: border-box; }
+
+      .minimum-follow-picture { inset-block-start: var(--picture-top); inline-size: calc(100% - var(--picture-start)); block-size: calc(100svh - var(--picture-top)); margin: var(--picture-top) 0 0 var(--picture-start); overflow: clip; }
+      .minimum-journey-image { display: block; block-size: 100%; aspect-ratio: auto; margin: 0; }
+
+      /* The heading ends where the words under it begin, however many lines a language needs. */
+      h2, .minimum-follow-line, .minimum-bullets, &::before { inline-size: var(--text-width); margin: var(--text-middle) 0 0 var(--text-start); }
+      h2 { inset-block-start: 0; font-size: clamp(2rem, 3.4vw, 3.25rem); line-height: 1.05; display: grid; align-content: end; block-size: var(--text-middle); margin-block: 0 calc(100svh - var(--text-middle)); padding-block-end: var(--s2); }
+      .minimum-follow-line, .minimum-bullets { inset-block-start: var(--text-middle); block-size: calc(100svh - var(--text-middle)); padding-block-start: var(--s2); }
+      .minimum-follow-line { font-size: clamp(1.25rem, 2vw, 1.75rem); line-height: 1.25; }
+
+      /* The red line shows how far the parcel has come. */
+      &::before { content: ""; inset-block-start: var(--text-middle); block-size: 2px; margin-block-end: calc(100svh - var(--text-middle) - 2px); background: var(--accent); transform-origin: 0 50%; animation: minimum-follow-way linear both; animation-timeline: --follow; animation-range: contain 0% contain 84%; }
+
+      /* --in is where a scene starts to arrive, and --out where the next one does. */
+      .minimum-follow-scene { --in: 0%; --out: 14%; }
+      .minimum-follow-scene:nth-child(2) { --in: 14%; --out: 40%; }
+      .minimum-follow-scene:nth-child(3) { --in: 40%; --out: 66%; }
+      #fremme { --in: 66%; scroll-margin-block-start: -205svh; }
+      h2 { --out: 66%; }
+
+      /* A new picture drives in over the last one. Its photo moves less than its edge, and the last photo gives way. */
+      .minimum-follow-scene:not(:first-child) .minimum-follow-picture, #fremme .minimum-follow-picture { animation: minimum-follow-arrive linear both; animation-timeline: --follow; animation-range: contain var(--in) contain calc(var(--in) + 18%); }
+      .minimum-journey-image { animation: minimum-follow-depth linear both, minimum-follow-give-way linear both; animation-timeline: --follow; animation-range: contain var(--in) contain calc(var(--in) + 18%), contain var(--out) contain calc(var(--out) + 18%); }
+      .minimum-follow-scene:first-child .minimum-journey-image { animation-name: none, minimum-follow-give-way; }
+      #fremme .minimum-journey-image { animation-name: minimum-follow-depth, none; }
+
+      /* The words change while the picture is on its way, never two at once. */
+      .minimum-follow-scene:not(:first-child) .minimum-follow-line { animation: minimum-follow-say linear both, minimum-follow-hush linear forwards; animation-timeline: --follow; animation-range: contain calc(var(--in) + 7%) contain calc(var(--in) + 14%), contain var(--out) contain calc(var(--out) + 6%); }
+      #undervejs > h2, .minimum-follow-scene:first-child .minimum-follow-line { animation: minimum-follow-hush linear both; animation-timeline: --follow; animation-range: contain var(--out) contain calc(var(--out) + 6%); }
+      .minimum-follow-end > * { animation: minimum-follow-say linear both; animation-timeline: --follow; animation-range: contain calc(var(--in) + 7%) contain calc(var(--in) + 14%); }
+    }
+    @media (max-width: 48rem) {
+      body:not(:has(.minimum-motion-toggle:checked)) .minimum-follow { --text-start: var(--gutter); --text-width: calc(100vw - 2 * var(--gutter)); --text-middle: 20svh; --picture-start: 0px; --picture-top: 41svh; }
+    }
+  }
+}
+@keyframes minimum-follow-way { from { transform: scaleX(0); } }
+@keyframes minimum-follow-arrive { from { transform: translateX(100%); } }
+@keyframes minimum-follow-depth { from { transform: translateX(-60%); } }
+@keyframes minimum-follow-give-way { to { translate: -12% 0; } }
+@keyframes minimum-follow-say { from { opacity: 0; transform: translateY(1.5rem); } }
+@keyframes minimum-follow-hush { to { opacity: 0; } }
