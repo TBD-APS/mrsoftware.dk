@@ -46,7 +46,7 @@ The default Docker profile is now `minimum`. It exposes English, Danish, Swedish
 
 The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
 Workslip case, with no demo), `demo`, `pricing` and `contact`. The hero opens with
-a short title, three bullets and a full-width picture placeholder. Product cards,
+a short title, three bullets and a full-viewport picture with the copy overlaid at the bottom. Product cards,
 the journey stops, the Workslip screen and the team portraits use placeholders
 until a real picture or film is approved. Those labels and bullets stay in the
 template, so the Platform CMS catalogue remains the same 21 text fields. The team
