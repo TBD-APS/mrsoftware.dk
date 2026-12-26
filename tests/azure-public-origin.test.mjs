@@ -611,8 +611,7 @@ test('every button to contact us leads to one form, which can only send to Saley
   assert.deepEqual([...script.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), [saley + '/api/enquiries']);
   // The form keeps nothing in the browser, and the pixel never gets more than the product's name.
   assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|fbq|dataLayer/);
-  const connect = minimumContentSecurityPolicy.match(/connect-src ([^;]+)/)[1].split(' ');
-  assert.ok(connect.includes(saley));
+  assert.deepEqual(minimumContentSecurityPolicy.match(/connect-src ([^;]+)/)[1].split(' ').slice(0, 2), ["'self'", saley]);
   for (const path of ['/', '/da/']) {
     const page = await get(path + 'contact/');
     assert.equal(page.status, 200);
