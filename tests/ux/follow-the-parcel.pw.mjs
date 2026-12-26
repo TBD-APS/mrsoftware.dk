@@ -123,3 +123,15 @@ test('a visitor who asks for reduced motion gets the whole page as it stands', a
   expect(await page.locator('main *').evaluateAll(items => items.filter(item => +getComputedStyle(item).opacity < 1).length)).toBe(0);
   expect(await page.evaluate(() => document.querySelector('.minimum-follow').getAnimations({ subtree: true }).length)).toBe(0);
 });
+
+test('the page is whole when the motion package cannot be fetched', async ({ page }) => {
+  await page.route('**/js/delight/motion.js', route => route.abort());
+  const refused = page.waitForEvent('requestfailed', request => request.url().endsWith('/js/delight/motion.js'));
+  await page.goto(origin + '/da/');
+  await refused;
+  await expect(page.locator('[data-mr-reveal]')).toHaveCount(0);
+  const faint = items => items.filter(item => !item.closest('.minimum-follow') && +getComputedStyle(item).opacity < 1).length;
+  expect(await page.locator('main *').evaluateAll(faint)).toBe(0);
+  // The parcel story is CSS only, so it still runs to its last stop.
+  expect((await at(page, 1)).picture).toBe('received');
+});
