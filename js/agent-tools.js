@@ -20,6 +20,8 @@ function products() {
 }
 
 const email = () => document.querySelector('[data-home-field="contact.cta"]')?.getAttribute('href')?.replace(/^mailto:/, '').split('?')[0] ?? '';
+// The WhatsApp button is only on the page when the company offers WhatsApp.
+const whatsapp = () => document.querySelector('[data-contact="whatsapp"]')?.getAttribute('href');
 const empty = { type: 'object', properties: {}, additionalProperties: false };
 const ids = products().map(product => product.id);
 
@@ -56,6 +58,7 @@ if (ids.length) {
       run: () => ({
         language: document.documentElement.lang,
         email: email(),
+        ...(whatsapp() ? { whatsapp: whatsapp() } : {}),
         contact: text('[data-home-field="contact.intro"]'),
         demo: text('[data-home-field="demo.intro"]'),
         demoLink: document.querySelector('[data-home-field="demo.cta"]')?.getAttribute('href') ?? '',

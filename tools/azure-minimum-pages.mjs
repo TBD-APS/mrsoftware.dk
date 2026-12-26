@@ -6,13 +6,24 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, teamCopy,
+  copy, demoSubject, descriptions, motionSteps, privacyCopy, teamCopy,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
 
 export const contact = 'wp@mrsoftware.dk'; // The public MR Software address on every contact page.
+// The company's Danish WhatsApp number, written as 45 and eight digits. While it is empty, WhatsApp is not offered:
+// no button, no agent answer and no privacy text. When you set it, also move the date in both privacy leads below.
+export const whatsappNumber = '';
 export const origin = 'https://mrsoftware.dk';
+
+// A wrong number stops the build instead of sending a visitor to a stranger.
+function whatsappLink(number) {
+  if (!number) return '';
+  if (!/^45\d{8}$/.test(number)) throw new Error('Write the WhatsApp number as 45 and eight digits');
+  return 'https://wa.me/' + number;
+}
+
 export const publicHomeFile = 'tools/azure-homepage-content.json';
 const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
 
@@ -131,7 +142,194 @@ function languageSwitch(locale, suffix, preview, missing = false) {
     </details>`;
 }
 
-function renderHome(locale, modules, preview = false, asset = path => path) {
+
+// Placeholders stand in for every picture and film until a real one is approved.
+// The labels name the subject, so the layout can be reviewed before the media arrives.
+const journeyCopy = {
+  en: {
+    image: 'Picture', video: 'Video', portrait: 'Portrait',
+    heroBullets: ['Gather offers and documents in one place', 'See what is in stock', 'Follow the goods all the way'],
+    heroMedia: 'The work in the warehouse',
+    productTitles: { tradey: 'Offers and buying', producey: 'Stock in the factory', shippy: 'Freight with the customer', roady: 'Delivery to the store' },
+    productBullets: {
+      tradey: ['Gather supplier offers', 'See the margin before you buy'],
+      producey: ['Record goods that arrive', 'See where the goods are'],
+      shippy: ['Share the order with the forwarder', 'See what has been delivered'],
+      roady: ['See planned stops', 'Count the goods when they arrive'],
+    },
+    productMedia: { tradey: 'Offers on the table', producey: 'Goods on the shelf', shippy: 'Order and documents', roady: 'Stop at the store' },
+    underwayTitle: 'See the goods on the way',
+    underwayBullets: ['The order leaves', 'The status follows', 'The receipt is recorded'],
+    underwayMedia: 'The goods on the way',
+    arrivedTitle: 'The goods have arrived',
+    arrivedBullets: ['Count what arrived', 'Write down what is missing', 'Keep the photo with the job'],
+    arrivedMedia: 'Handover at the door',
+    proofMedia: 'The job on the screen',
+    startTitle: 'How you get started',
+    startBullets: ['Tell us what you want under control', 'We start with one product', 'Price on request'],
+    startMedia: 'The first meeting',
+    videoNote: 'Play and pause come with the film. Until then the still place stays.',
+  },
+  da: {
+    image: 'Billede', video: 'Video', portrait: 'Portræt',
+    heroBullets: ['Saml tilbud og bilag ét sted', 'Se hvad der er på lager', 'Følg varen hele vejen'],
+    heroMedia: 'Arbejdet på lageret',
+    productTitles: { tradey: 'Tilbud og indkøb', producey: 'Lager på fabrikken', shippy: 'Fragt med kunden', roady: 'Levering til butikken' },
+    productBullets: {
+      tradey: ['Saml leverandørtilbud', 'Se avancen før I køber'],
+      producey: ['Registrér varer der kommer ind', 'Se hvor varen ligger'],
+      shippy: ['Del ordren med speditøren', 'Se hvad der er leveret'],
+      roady: ['Se planlagte stop', 'Tæl varerne når de kommer'],
+    },
+    productMedia: { tradey: 'Tilbud på bordet', producey: 'Varer på hylden', shippy: 'Ordre og dokumenter', roady: 'Stop ved butikken' },
+    underwayTitle: 'Se varen undervejs',
+    underwayBullets: ['Ordren går afsted', 'Status følger med', 'Modtagelsen bliver registreret'],
+    underwayMedia: 'Varen undervejs',
+    arrivedTitle: 'Varen er fremme',
+    arrivedBullets: ['Tæl det der er kommet', 'Skriv hvis noget mangler', 'Gem billedet på sagen'],
+    arrivedMedia: 'Modtagelse ved døren',
+    proofMedia: 'Sagen på skærmen',
+    startTitle: 'Sådan kommer I i gang',
+    startBullets: ['Fortæl hvad I vil have styr på', 'Vi starter med ét produkt', 'Pris efter aftale'],
+    startMedia: 'Første møde',
+    videoNote: 'Afspil og pause kommer med filmen. Indtil da bliver den stille plads stående.',
+  },
+  sv: {
+    image: 'Bild', video: 'Video', portrait: 'Porträtt',
+    heroBullets: ['Samla offerter och underlag på ett ställe', 'Se vad som finns i lager', 'Följ varan hela vägen'],
+    heroMedia: 'Arbetet på lagret',
+    productTitles: { tradey: 'Offerter och inköp', producey: 'Lager i fabriken', shippy: 'Frakt med kunden', roady: 'Leverans till butiken' },
+    productBullets: {
+      tradey: ['Samla leverantörsofferter', 'Se marginalen innan ni köper'],
+      producey: ['Registrera varor som kommer in', 'Se var varan ligger'],
+      shippy: ['Dela ordern med speditören', 'Se vad som har levererats'],
+      roady: ['Se planerade stopp', 'Räkna varorna när de kommer'],
+    },
+    productMedia: { tradey: 'Offerter på bordet', producey: 'Varor på hyllan', shippy: 'Order och dokument', roady: 'Stopp vid butiken' },
+    underwayTitle: 'Se varan på väg',
+    underwayBullets: ['Ordern går iväg', 'Status följer med', 'Mottagningen registreras'],
+    underwayMedia: 'Varan på väg',
+    arrivedTitle: 'Varan har kommit fram',
+    arrivedBullets: ['Räkna det som kommit', 'Skriv om något saknas', 'Spara bilden på ärendet'],
+    arrivedMedia: 'Överlämning vid dörren',
+    proofMedia: 'Ärendet på skärmen',
+    startTitle: 'Så kommer ni igång',
+    startBullets: ['Berätta vad ni vill ha koll på', 'Vi börjar med en produkt', 'Pris efter överenskommelse'],
+    startMedia: 'Första mötet',
+    videoNote: 'Uppspelning och paus kommer med filmen. Tills dess står den stilla platsen kvar.',
+  },
+  nb: {
+    image: 'Bilde', video: 'Video', portrait: 'Portrett',
+    heroBullets: ['Samle tilbud og bilag på ett sted', 'Se hva som er på lager', 'Følg varen hele veien'],
+    heroMedia: 'Arbeidet på lageret',
+    productTitles: { tradey: 'Tilbud og innkjøp', producey: 'Lager på fabrikken', shippy: 'Frakt med kunden', roady: 'Levering til butikken' },
+    productBullets: {
+      tradey: ['Samle leverandørtilbud', 'Se marginen før dere kjøper'],
+      producey: ['Registrer varer som kommer inn', 'Se hvor varen ligger'],
+      shippy: ['Del ordren med speditøren', 'Se hva som er levert'],
+      roady: ['Se planlagte stopp', 'Tell varene når de kommer'],
+    },
+    productMedia: { tradey: 'Tilbud på bordet', producey: 'Varer på hyllen', shippy: 'Ordre og dokumenter', roady: 'Stopp ved butikken' },
+    underwayTitle: 'Se varen underveis',
+    underwayBullets: ['Ordren går av gårde', 'Status følger med', 'Mottaket blir registrert'],
+    underwayMedia: 'Varen underveis',
+    arrivedTitle: 'Varen er fremme',
+    arrivedBullets: ['Tell det som er kommet', 'Skriv hvis noe mangler', 'Lagre bildet på saken'],
+    arrivedMedia: 'Mottak ved døren',
+    proofMedia: 'Saken på skjermen',
+    startTitle: 'Slik kommer dere i gang',
+    startBullets: ['Fortell hva dere vil ha styr på', 'Vi starter med ett produkt', 'Pris etter avtale'],
+    startMedia: 'Første møte',
+    videoNote: 'Avspilling og pause kommer med filmen. Inntil da blir den stille plassen stående.',
+  },
+  de: {
+    image: 'Bild', video: 'Video', portrait: 'Porträt',
+    heroBullets: ['Angebote und Belege an einem Ort sammeln', 'Sehen, was auf Lager ist', 'Die Ware den ganzen Weg verfolgen'],
+    heroMedia: 'Die Arbeit im Lager',
+    productTitles: { tradey: 'Angebote und Einkauf', producey: 'Lager in der Fabrik', shippy: 'Fracht mit dem Kunden', roady: 'Lieferung an den Laden' },
+    productBullets: {
+      tradey: ['Lieferantenangebote sammeln', 'Die Marge vor dem Kauf sehen'],
+      producey: ['Eingehende Waren erfassen', 'Sehen, wo die Ware liegt'],
+      shippy: ['Die Bestellung mit dem Spediteur teilen', 'Sehen, was geliefert wurde'],
+      roady: ['Geplante Stopps sehen', 'Die Ware zählen, wenn sie ankommt'],
+    },
+    productMedia: { tradey: 'Angebote auf dem Tisch', producey: 'Ware im Regal', shippy: 'Bestellung und Dokumente', roady: 'Stopp am Laden' },
+    underwayTitle: 'Die Ware unterwegs sehen',
+    underwayBullets: ['Die Bestellung geht raus', 'Der Status folgt', 'Der Empfang wird erfasst'],
+    underwayMedia: 'Die Ware unterwegs',
+    arrivedTitle: 'Die Ware ist angekommen',
+    arrivedBullets: ['Zählen, was angekommen ist', 'Aufschreiben, was fehlt', 'Das Foto beim Vorgang behalten'],
+    arrivedMedia: 'Übergabe an der Tür',
+    proofMedia: 'Der Vorgang auf dem Bildschirm',
+    startTitle: 'So starten Sie',
+    startBullets: ['Sagen Sie uns, was Sie im Griff haben wollen', 'Wir beginnen mit einem Produkt', 'Preis auf Anfrage'],
+    startMedia: 'Das erste Treffen',
+    videoNote: 'Abspielen und Pause kommen mit dem Film. Bis dahin bleibt der stille Platz stehen.',
+  },
+  fi: {
+    image: 'Kuva', video: 'Video', portrait: 'Muotokuva',
+    heroBullets: ['Kokoa tarjoukset ja asiakirjat yhteen paikkaan', 'Näe, mitä on varastossa', 'Seuraa tavaraa koko matkan'],
+    heroMedia: 'Työ varastossa',
+    productTitles: { tradey: 'Tarjoukset ja ostot', producey: 'Varasto tehtaalla', shippy: 'Rahti asiakkaan kanssa', roady: 'Toimitus myymälään' },
+    productBullets: {
+      tradey: ['Kokoa toimittajien tarjoukset', 'Näe kate ennen ostoa'],
+      producey: ['Kirjaa saapuvat tavarat', 'Näe, missä tavara on'],
+      shippy: ['Jaa tilaus huolitsijan kanssa', 'Näe, mitä on toimitettu'],
+      roady: ['Näe suunnitellut pysähdykset', 'Laske tavarat, kun ne saapuvat'],
+    },
+    productMedia: { tradey: 'Tarjoukset pöydällä', producey: 'Tavarat hyllyssä', shippy: 'Tilaus ja asiakirjat', roady: 'Pysähdys myymälässä' },
+    underwayTitle: 'Näe tavara matkalla',
+    underwayBullets: ['Tilaus lähtee', 'Tila seuraa mukana', 'Vastaanotto kirjataan'],
+    underwayMedia: 'Tavara matkalla',
+    arrivedTitle: 'Tavara on perillä',
+    arrivedBullets: ['Laske saapunut', 'Kirjaa, jos jotain puuttuu', 'Säilytä kuva tehtävän yhteydessä'],
+    arrivedMedia: 'Luovutus ovella',
+    proofMedia: 'Tehtävä näytöllä',
+    startTitle: 'Näin pääsette alkuun',
+    startBullets: ['Kerro, mitä haluatte hallita', 'Aloitamme yhdellä tuotteella', 'Hinta pyynnöstä'],
+    startMedia: 'Ensimmäinen tapaaminen',
+    videoNote: 'Toisto ja tauko tulevat filmin mukana. Siihen asti hiljainen paikka jää paikalleen.',
+  },
+  nl: {
+    image: 'Afbeelding', video: 'Video', portrait: 'Portret',
+    heroBullets: ['Verzamel offertes en documenten op één plek', 'Zie wat er op voorraad is', 'Volg de goederen de hele weg'],
+    heroMedia: 'Het werk in het magazijn',
+    productTitles: { tradey: 'Offertes en inkoop', producey: 'Voorraad in de fabriek', shippy: 'Vracht met de klant', roady: 'Levering aan de winkel' },
+    productBullets: {
+      tradey: ['Verzamel leveranciersoffertes', 'Zie de marge voordat je koopt'],
+      producey: ['Leg goederen vast die binnenkomen', 'Zie waar de goederen liggen'],
+      shippy: ['Deel de order met de expediteur', 'Zie wat er is geleverd'],
+      roady: ['Zie geplande stops', 'Tel de goederen wanneer ze aankomen'],
+    },
+    productMedia: { tradey: 'Offertes op tafel', producey: 'Goederen in het rek', shippy: 'Order en documenten', roady: 'Stop bij de winkel' },
+    underwayTitle: 'Zie de goederen onderweg',
+    underwayBullets: ['De order vertrekt', 'De status volgt', 'De ontvangst wordt vastgelegd'],
+    underwayMedia: 'De goederen onderweg',
+    arrivedTitle: 'De goederen zijn aangekomen',
+    arrivedBullets: ['Tel wat er is aangekomen', 'Schrijf op wat ontbreekt', 'Bewaar de foto bij de klus'],
+    arrivedMedia: 'Overdracht bij de deur',
+    proofMedia: 'De klus op het scherm',
+    startTitle: 'Zo begin je',
+    startBullets: ['Vertel wat je onder controle wilt hebben', 'We beginnen met één product', 'Prijs op aanvraag'],
+    startMedia: 'De eerste ontmoeting',
+    videoNote: 'Afspelen en pauzeren komen met de film. Tot die tijd blijft de stille plek staan.',
+  },
+};
+
+function placeholder(locale, label, kind, shape) {
+  const copy = journeyCopy[locale];
+  const word = kind === 'video' ? copy.video : kind === 'portrait' ? copy.portrait : copy.image;
+  return `<figure class="minimum-placeholder minimum-placeholder-${shape}" data-placeholder="${kind}">
+        <div class="minimum-placeholder-frame" role="img" aria-label="${escapeText(word + ': ' + label)}">
+          <span>${word}</span>
+          <span>${escapeText(label)}</span>
+        </div>
+      </figure>`;
+}
+
+const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
+
+function renderHome(locale, modules, { preview = false, asset = path => path, whatsapp = '' } = {}) {
   const local = localeHome(locale);
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
@@ -143,6 +341,11 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
       ${body}
     </section>`;
   const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
+  const email = action('contact', 'mailto:' + contact);
+  const contactActions = whatsapp ? `<p class="minimum-hero-actions">
+        ${email}
+        <a class="button" data-kind="nav" data-variant="outline" data-contact="whatsapp" rel="noreferrer"${navigationHref(whatsapp, preview)}>${copy[locale].whatsapp}</a>
+      </p>` : email;
   const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${copy[locale].nav}">
     <details class="minimum-products-menu">
@@ -153,63 +356,96 @@ function renderHome(locale, modules, preview = false, asset = path => path) {
     <a${navigationHref(local + '#holdet', preview)}>${team.title}</a>
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
-  const cards = productIds.map(id => `<li id="${id}"><h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
-      ${editable('p', 'products', id)}</li>`).join('\n');
+  const story = journeyCopy[locale];
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card minimum-product-card-${id}">
+      ${placeholder(locale, story.productMedia[id], 'image', id)}
+      <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
+      <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
+      ${editable('p', 'products', id)}
+      ${bullets(story.productBullets[id])}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
-  const people = team.people.map(([name, role, photo]) => `<li>${photo
-    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
-    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
+  const people = team.people.map(([name, role]) => `<li>${placeholder(locale, name, 'portrait', 'portrait')}<strong>${name}</strong><span>${role}</span></li>`).join('');
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
         ${editable('h1', 'hero', 'title', ' id="home-hero-title"')}
         ${editable('p', 'hero', 'intro')}
+        ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
           <a class="button button-primary" data-kind="nav"${navigationHref('#contact', preview)}>${field('contact', 'cta')}</a>
           <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
-      <picture>
-        <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
-        <img src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
-      </picture>
+      ${placeholder(locale, story.heroMedia, 'image', 'hero')}
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
+    <section id="undervejs" class="minimum-journey minimum-journey-wide" aria-labelledby="home-undervejs-title">
+      ${placeholder(locale, story.underwayMedia, 'video', 'wide')}
+      <div>
+        <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
+        ${bullets(story.underwayBullets)}
+        <p class="minimum-video-note">${escapeText(story.videoNote)}</p>
+      </div>
+    </section>
+    <section id="fremme" class="minimum-journey minimum-journey-tall" aria-labelledby="home-fremme-title">
+      <div>
+        <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
+        ${bullets(story.arrivedBullets)}
+      </div>
+      ${placeholder(locale, story.arrivedMedia, 'image', 'tall')}
+    </section>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      ${placeholder(locale, story.proofMedia, 'image', 'screen')}
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
+    <section id="start" class="minimum-journey minimum-journey-start" aria-labelledby="home-start-title">
+      <div>
+        <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
+        ${bullets(story.startBullets)}
+      </div>
+      ${placeholder(locale, story.startMedia, 'image', 'wide')}
+    </section>
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
       ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]))}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
-    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${action('contact', 'mailto:' + contact)}`, ['kontakt'])}
+    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${contactActions}`, ['kontakt'])}
   </main>` };
 }
 
-function languageMarkdownLinks(locale, suffix) {
-  return publicLocales.filter(code => code !== locale)
-    .map(code => `[${localeNames[code]}](${origin}${localeUrl(code, suffix)})`).join(' · ');
-}
-
 // The front page as Markdown for agents that ask for it: the same text, sections and links as the page.
-function renderHomeMarkdown(locale, modules) {
+function renderHomeMarkdown(locale, modules, whatsapp) {
   const local = origin + localeHome(locale);
   const text = (module, key) => escapeMarkdown(modules[module][key]);
   const link = (module, href) => `[${text(module, 'cta')}](${href})`;
+  const story = journeyCopy[locale];
+  const list = items => items.map(item => '- ' + escapeMarkdown(item)).join('\n');
   return [
     `# ${text('hero', 'title')}`,
     text('hero', 'intro'),
+    list(story.heroBullets),
+    `${story.image}: ${escapeMarkdown(story.heroMedia)}`,
     `## ${text('products', 'title')}`,
-    productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${text('products', id)}`).join('\n'),
+    productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${escapeMarkdown(story.productTitles[id])}. ${text('products', id)} ${story.productBullets[id].map(escapeMarkdown).join(' ')}`).join('\n'),
+    `## ${escapeMarkdown(story.underwayTitle)}`,
+    list(story.underwayBullets),
+    `${story.video}: ${escapeMarkdown(story.underwayMedia)}`,
+    escapeMarkdown(story.videoNote),
+    `## ${escapeMarkdown(story.arrivedTitle)}`,
+    list(story.arrivedBullets),
+    `${story.image}: ${escapeMarkdown(story.arrivedMedia)}`,
     `## ${text('proof', 'title')}`,
     text('proof', 'kicker'),
+    `${story.image}: ${escapeMarkdown(story.proofMedia)}`,
     ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
     `## ${teamCopy[locale].title}`,
     teamCopy[locale].people.map(([name, role]) => `- ${name}: ${role}`).join('\n'),
+    `## ${escapeMarkdown(story.startTitle)}`,
+    list(story.startBullets),
+    `${story.image}: ${escapeMarkdown(story.startMedia)}`,
     `## ${text('demo', 'title')}`,
     text('demo', 'intro'),
     link('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale])),
@@ -218,6 +454,7 @@ function renderHomeMarkdown(locale, modules) {
     `## ${text('contact', 'title')}`,
     text('contact', 'intro'),
     link('contact', 'mailto:' + contact),
+    ...(whatsapp ? [`[${copy[locale].whatsapp}](${whatsapp})`] : []),
     '---',
     `${languageMarkdownLinks(locale, '')} · [${privacyCopy[locale].title}](${local}privacy-policy/)`,
   ].join('\n\n') + '\n';
@@ -225,15 +462,16 @@ function renderHomeMarkdown(locale, modules) {
 
 // What the agent tools read, per page language: the same names, summaries, links and contact text as the page,
 // and as js/agent-tools.js reads them from it. The text is plain, never HTML or Markdown.
-export const agentCatalogue = snapshot => catalogueOf(completeAzureHomepageContent(snapshot));
-function catalogueOf(home) {
+export const agentCatalogue = (snapshot, { whatsapp = whatsappNumber } = {}) =>
+  catalogueOf(completeAzureHomepageContent(snapshot), whatsappLink(whatsapp));
+function catalogueOf(home, whatsapp) {
   return Object.fromEntries(publicLocales.map(locale => {
     const modules = home[locale];
     const local = origin + localeHome(locale);
     return [locale, {
       products: productIds.map(id => ({ id, name: productNames[id], summary: modules.products[id], url: local + 'products/' + id + '/' })),
       contact: {
-        email: contact, contact: modules.contact.intro, demo: modules.demo.intro,
+        email: contact, ...(whatsapp ? { whatsapp } : {}), contact: modules.contact.intro, demo: modules.demo.intro,
         demoLink: 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]), pricing: modules.pricing.intro,
       },
     }];
@@ -249,7 +487,16 @@ const agentSkill = {
   name: 'mr-software',
   description: 'Find MR Software\'s products (Tradey, Producey, Shippy and Roady) on mrsoftware.dk and contact the company. Use when a person asks about MR Software, one of its products, a demo or how to reach it.',
 };
-function renderAgentSkill() {
+function companyLine() {
+  return 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
+}
+
+function languageMarkdownLinks(locale, suffix) {
+  return publicLocales.filter(code => code !== locale)
+    .map(code => `[${localeNames[code]}](${origin}${localeUrl(code, suffix)})`).join(' · ');
+}
+
+function renderAgentSkill(whatsapp) {
   const homes = publicLocales.map(locale => `${origin}${localeHome(locale)} (${localeNames[locale]})`).join(', ');
   const markdown = publicLocales.map(locale => `${origin}${localeHome(locale)}index.md`).join(', ');
   return `---
@@ -277,7 +524,7 @@ ${productIds.map(id => `- ${productNames[id]}: ${publicLocales.map(locale => `${
 
 ## Contact
 
-Write to ${contact}. For a Roady demo, use the subject "${demoSubject.en}".
+Write to ${contact}${whatsapp ? ', or on WhatsApp: ' + whatsapp : ''}. For a Roady demo, use the subject "${demoSubject.en}".
 
 ## Content signals
 
@@ -285,11 +532,7 @@ ${origin}/robots.txt says \`${publicContentSignal}\`. You may use public pages t
 `;
 }
 
-function companyLine() {
-  return 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
-}
-
-function minimumPrivacy(locale) {
+function minimumPrivacy(locale, whatsapp) {
   const t = privacyCopy[locale];
   const saley = t.saley;
   if (!saley || /foodtrader|WhatsApp|Cloudflare|Google|Reddit/i.test(saley)) throw new Error('Review the Saley section of the privacy policy: ' + locale);
@@ -306,12 +549,12 @@ function minimumPrivacy(locale) {
     <div class="note">
       <p><strong>${t.short}</strong></p>
       <ul>
-        ${t.points.map(text => `<li>${text}</li>`).join('\n        ')}
+        ${[...t.points, ...(whatsapp ? [t.whatsappPoint] : [])].map(text => `<li>${text}</li>`).join('\n        ')}
       </ul>
     </div>
     <section>
       <h2>${t.site}</h2>
-      ${t.siteText.map(text => `<p>${text}</p>`).join('\n      ')}
+      ${[...t.siteText, ...(whatsapp ? [t.whatsappText] : [])].map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
     <section id="cookies">
@@ -394,36 +637,37 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 `;
 }
 
-function homepage(locale, content, previewAsset) {
-  const rendered = renderHome(locale, content, Boolean(previewAsset), previewAsset ?? (path => path));
+function homepage(locale, content, whatsapp, previewAsset) {
+  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
     nav: rendered.nav, agentTools: true, previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
   });
 }
 
-export function renderAzureHomepage(locale, snapshot) {
+export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return homepage(locale, home[locale]);
+  return homepage(locale, home[locale], whatsappLink(whatsapp));
 }
 
 // Preview is generated without browser actions, never stripped from rendered public HTML.
-export function renderAzureHomepagePreview(locale, snapshot, assetUrl) {
+export function renderAzureHomepagePreview(locale, snapshot, assetUrl, { whatsapp = whatsappNumber } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale) || typeof assetUrl !== 'function') throw new Error('Unsupported homepage preview');
-  return homepage(locale, home[locale], assetUrl);
+  return homepage(locale, home[locale], whatsappLink(whatsapp), assetUrl);
 }
 
-export function renderAzureHomepageMarkdown(locale, snapshot) {
+export function renderAzureHomepageMarkdown(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return renderHomeMarkdown(locale, home[locale]);
+  return renderHomeMarkdown(locale, home[locale], whatsappLink(whatsapp));
 }
 
-export async function renderAzureMinimumPages(root, snapshot) {
+export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number = whatsappNumber } = {}) {
+  const whatsapp = whatsappLink(number);
   const home = completeAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
-  const skill = renderAgentSkill();
+  const skill = renderAgentSkill(whatsapp);
   pages.set('.well-known/agent-skills/' + agentSkill.name + '/SKILL.md', skill);
   pages.set('.well-known/agent-skills/index.json', JSON.stringify({
     $schema: agentSkillsSchema,
@@ -433,12 +677,12 @@ export async function renderAzureMinimumPages(root, snapshot) {
     }],
   }, null, 2) + '\n');
   // Files under a dot path are only served by the routes in tools/azure-public-origin.mjs.
-  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home)) + '\n');
+  pages.set('.agent/catalogue.json', JSON.stringify(catalogueOf(home, whatsapp)) + '\n');
   for (const locale of publicLocales) {
     const c = copy[locale];
     const prefix = localeFolder(locale);
-    pages.set(prefix + 'index.html', homepage(locale, home[locale]));
-    pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale]));
+    pages.set(prefix + 'index.html', homepage(locale, home[locale], whatsapp));
+    pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale], whatsapp));
     const others = publicLocales.filter(code => code !== locale).map(code =>
       `<p class="minimum-other" lang="${code}">${copy[code].missing}. <a href="${localeHome(code)}">${copy[code].home}</a></p>`).join('\n      ');
     pages.set(prefix + '404.html', page(locale, '', c.missing, `<main id="main">
@@ -449,7 +693,7 @@ export async function renderAzureMinimumPages(root, snapshot) {
   </main>`, { missing: true }));
     for (const [i, slug] of legal.entries()) {
       const file = prefix + slug + '/index.html';
-      const main = slug === 'privacy-policy' ? minimumPrivacy(locale) : securityMain(locale, privacyCopy[locale].home);
+      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, whatsapp) : securityMain(locale, privacyCopy[locale].home);
       if (!main || /<\/?(?:script|iframe|form)\b/i.test(main)) throw new Error('Unsupported legal content: ' + file);
       const heading = [c.privacy, c.security][i];
       pages.set(file, page(locale, slug, heading, main, {

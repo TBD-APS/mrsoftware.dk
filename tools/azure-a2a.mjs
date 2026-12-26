@@ -45,7 +45,7 @@ export const a2aCatalogEntry = {
 };
 
 const danish = /[æøå]|\b(?:hvad|hvem|hvordan|hvor|hvilke|hvornår|kontakt|kontakte|pris|priser|produkter|jeres|jer|ikke|skal|gerne|tak)\b/i;
-const contactTopic = /\b(?:contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|preis\w*|prijs\w*|hinta\w*|cost\w*|koste\w*|quote|tilbud|offert\w*|tarjous|yhteys\w*|e-?mail|mail|book\w*|boka\w*|varaa\w*|reach|call|ring\w*)\b/i;
+const contactTopic = /\b(?:whatsapp|contact|kontakt\w*|demo\w*|price\w*|pricing|pris\w*|preis\w*|prijs\w*|hinta\w*|cost\w*|koste\w*|quote|tilbud|offert\w*|tarjous|yhteys\w*|e-?mail|mail|book\w*|boka\w*|varaa\w*|reach|call|ring\w*)\b/i;
 const words = {
   en: { products: 'MR Software makes four products:', contact: 'Contact', email: 'Email', demo: 'Book a Roady demo', subject: 'with the subject', pricing: 'Pricing' },
   da: { products: 'MR Software laver fire produkter:', contact: 'Kontakt', email: 'E-mail', demo: 'Book en Roady-demo', subject: 'med emnet', pricing: 'Priser' },
@@ -55,16 +55,21 @@ const words = {
   fi: { products: 'MR Software tekee neljä tuotetta:', contact: 'Yhteystiedot', email: 'Sähköposti', demo: 'Varaa Roady-demo', subject: 'aiheella', pricing: 'Hinnoittelu' },
   nl: { products: 'MR Software maakt vier producten:', contact: 'Contact', email: 'E-mail', demo: 'Boek een Roady-demo', subject: 'met het onderwerp', pricing: 'Prijzen' },
 };
-const finnish = /\b(?:mitä|miten|mikä|tuotteet|yhteystiedot|hinta|hinnat)\b/i;
-const dutch = /\b(?:welke|hoe|producten|prijs|prijzen|offerte)\b/i;
-const german = /ß|\b(?:welche|wie|produkte|preis|preise|angebot)\b/i;
-const swedish = /[äö]|\b(?:vilka|hur|vad|och)\b/i;
+// JavaScript \b treats ä and ö as non-letters, so these checks use Unicode letter edges.
+const word = (...items) => new RegExp('(?:^|[^\\p{L}])(?:' + items.join('|') + ')(?:$|[^\\p{L}])', 'iu');
+const finnish = word('mitä', 'miten', 'mikä', 'tuotteet', 'tuotteita', 'yhteystiedot', 'hinta', 'hinnat', 'tekee');
+const dutch = word('welke', 'hoe', 'producten', 'prijs', 'prijzen', 'offerte');
+const german = /ß/i;
+const germanWords = word('welche', 'wie', 'produkte', 'preis', 'preise', 'angebot', 'können', 'und', 'ich', 'sie');
+const swedish = word('vilka', 'hur', 'vad', 'och', 'göra', 'gör');
+const norwegian = word('hva', 'dere', 'bokmål', 'norsk');
 function detectLocale(asked, text) {
   if (isPublicLocale(asked)) return asked;
   if (finnish.test(text)) return 'fi';
   if (dutch.test(text)) return 'nl';
-  if (german.test(text)) return 'de';
-  if (swedish.test(text) && !/[æø]/i.test(text)) return 'sv';
+  if (german.test(text) || germanWords.test(text)) return 'de';
+  if (swedish.test(text)) return 'sv';
+  if (norwegian.test(text)) return 'nb';
   return danish.test(text) ? 'da' : 'en';
 }
 
@@ -76,6 +81,7 @@ function answer(text, page, locale) {
     return {
       skill: 'contact', data: { language: locale, ...page.contact },
       text: [page.contact.contact, `${w.email}: ${page.contact.email}`,
+        ...(page.contact.whatsapp ? [`WhatsApp: ${page.contact.whatsapp}`] : []),
         `${w.demo}: ${page.contact.demo} ${page.contact.email}, ${w.subject} "${subject}".`, `${w.pricing}: ${page.contact.pricing}`].join('\n'),
     };
   }

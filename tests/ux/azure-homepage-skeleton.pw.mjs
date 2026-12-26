@@ -8,10 +8,10 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 for (const [locale, path, labels] of [
-  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products', nav: 'Main navigation', pause: 'Pause motion', features: 'What can it do?' }],
-  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter', nav: 'Hovednavigation', pause: 'Sæt bevægelse på pause', features: 'Hvad kan det?' }],
-  ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?' }],
-  ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?' }],
+  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products', nav: 'Main navigation', pause: 'Pause motion', features: 'What can it do?', hero: 'Get orders, stock and delivery under control' }],
+  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter', nav: 'Hovednavigation', pause: 'Sæt bevægelse på pause', features: 'Hvad kan det?', hero: 'Få styr på ordrer, lager og levering' }],
+  ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?', hero: 'Programvara för order, lager och leverans' }],
+  ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?', hero: 'Software für Aufträge, Lager und Lieferung' }],
 ]) {
   test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page, isMobile }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
@@ -42,7 +42,12 @@ for (const [locale, path, labels] of [
       await nav.getByRole('link', { name: labels.contact, exact: true }).click();
       expect(new URL(page.url()).hash).toBe('#contact');
       await expect(page.locator('#contact h2')).toBeInViewport();
-      await expect(page.locator('#hero img')).toBeVisible();
+      await expect(page.locator('#hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.getByRole('heading', { name: labels.hero })).toBeVisible();
+      await expect(page.locator('#hero .minimum-bullets li')).toHaveCount(3);
+      await expect(page.locator('#undervejs [data-placeholder="video"]')).toBeVisible();
+      await expect(page.locator('#fremme')).toBeVisible();
+      await expect(page.locator('#start')).toBeVisible();
       await expect(page.locator('.minimum-flow')).toBeVisible();
       if (!isMobile) {
         const card = page.locator('.minimum-products li').first();
@@ -73,7 +78,12 @@ for (const [locale, path, labels] of [
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
       await page.goto(origin + path + 'products/tradey/');
+      await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: labels.features })).toBeVisible();
+      await expect(page.locator('.minimum-product .minimum-hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.locator('main.minimum-product')).toHaveAttribute('data-product', 'Tradey');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await expect(page.locator('.minimum-product [data-placeholder="video"]')).toBeVisible();
       await expect(page.locator('.minimum-flow')).toBeVisible();
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
         .toEqual(['/js/consent.js']);
@@ -141,7 +151,7 @@ test('Azure homepage keeps cards and team photos still when the visitor asks for
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(origin + '/da/');
     const card = page.locator('.minimum-products li').first();
-    const photo = page.locator('.minimum-team img').first();
+    const photo = page.locator('.minimum-team .minimum-placeholder-frame').first();
     await card.hover();
     await photo.hover();
     expect(await card.evaluate(element => getComputedStyle(element).translate)).toBe('none');

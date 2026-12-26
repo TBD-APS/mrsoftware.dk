@@ -178,9 +178,9 @@ jobs:
           for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
-          for page in /products/tradey/ /da/products/roady/ /sv/products/tradey/ /de/privacy-policy/ /fi/sikkerhed-og-dataprivatliv/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
+          for page in /products/tradey/ /da/products/roady/ /sv/products/tradey/ /nb/products/tradey/ /de/privacy-policy/ /fi/sikkerhed-og-dataprivatliv/ /nl/privacy-policy/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
-            ! grep -Eq 'foodtrader|href="/(da/)?(terms-of-service|data-deletion)/|href="/(da/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
+            ! grep -Eq 'foodtrader|href="/((da|sv|nb|de|fi|nl)/)?(terms-of-service|data-deletion)/|href="/((da|sv|nb|de|fi|nl)/)?sikkerhed-og-dataprivatliv/saadan-validerer-vi-os-selv/' "$RUNNER_TEMP/front.html" || exit 1
             # Count tags, not lines, so two copies on one line still fail.
             test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
             sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"

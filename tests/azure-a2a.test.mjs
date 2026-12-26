@@ -63,6 +63,14 @@ test('the A2A agent answers a message with the products or the contact details, 
   })).body.result.message;
   assert.equal(swedish.parts[1].data.language, 'sv');
   assert.deepEqual(swedish.parts[1].data.products, page.sv.products);
+  for (const [text, language] of [
+    ['Mitä tuotteita MR Software tekee?', 'fi'],
+    ['Können Sie mir helfen?', 'de'],
+    ['Hva lager MR Software?', 'nb'],
+    ['Vilka produkter gör MR Software?', 'sv'],
+  ]) {
+    assert.equal((await send(text)).body.result.message.parts[1].data.language, language, text);
+  }
   // A data part is read as no text; the answer is the product list.
   assert.equal((await send('', { parts: [{ data: { q: 1 }, mediaType: 'application/json' }] })).body.result.message.metadata.skill, 'products');
 });

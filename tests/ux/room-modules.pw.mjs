@@ -283,6 +283,8 @@ test('Room CMS explains why picture sections wait when nothing is approved', asy
     const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
     await expect(cms.getByText('når der er godkendte billeder')).toBeVisible();
     await expect(cms.getByRole('button', { name: 'Tilføj stort banner' })).toBeDisabled();
+    await expect(cms.getByRole('button', { name: 'Tilføj billede og tekst' })).toBeDisabled();
+    await expect(cms.getByRole('button', { name: 'Tilføj billedgalleri' })).toBeDisabled();
     await expect(cms.getByRole('button', { name: 'Tilføj det følger med' })).toBeDisabled();
     await expect(cms.getByRole('button', { name: 'Tilføj tryghedsrække' })).toBeEnabled();
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
@@ -309,6 +311,8 @@ test('Room CMS says when a file cannot be fetched and shows it after the next tr
     await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
     const cms = page.getByRole('region', { name: 'Indholdsmoduler' });
     const hero = cms.locator('[data-module-preview] .room-content-hero');
+    await expect(cms.getByRole('button', { name: 'Tilføj billede og tekst' })).toBeEnabled();
+    await expect(cms.getByRole('button', { name: 'Tilføj billedgalleri' })).toBeDisabled();
     const heading = cms.locator('[data-module-list]').getByLabel('Overskrift · Dansk', { exact: true });
     await cms.getByRole('button', { name: 'Tilføj stort banner' }).click();
     await cms.getByRole('button', { name: 'Video 1', exact: true }).click();
@@ -418,5 +422,67 @@ test('Room CMS preserves a module draft when session renewal is refused', async 
     await expect(cms.getByLabel('Overskrift · Dansk', { exact: true })).toHaveValue('Teksten bliver bevaret');
     expect(draftCalls).toBe(2);
     expect(refreshCalls).toBe(1);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('owner creates image sections, reorders the gallery by keyboard and reopens both translations', async ({page}) => {
+  const ids = ['a','b','c'].map(x => 'ast_' + x.repeat(64));
+  let draft = null;
+  const server = await serve();
+  try {
+    await page.route('**/api/cms/room/*', route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      const input = route.request().postDataJSON();
+      if (op === 'open') return route.fulfill({json:{context:{catalogueVersion}, canEdit:true, canPublish:true,
+        record:{catalogueVersion, fields:[fixtureField]}}});
+      if (op === 'room-media-list') return route.fulfill({json:{assets:ids.map(assetId => ({assetId,type:'image/svg+xml'}))}});
+      if (op === 'room-media-preview') return route.fulfill({contentType:'image/svg+xml',
+        body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="25" cy="25" r="20"/></svg>'});
+      if (op === 'room-modules-draft') {
+        expect(validRoomBlocks(input.blocks)).toBe(true);
+        draft = {revision:randomUUID(), blocks:input.blocks};
+      } else expect(op).toBe('room-modules-read');
+      return route.fulfill({json:{draft,version:draft ? randomUUID() : null, publishedRevision:null,canRollback:false}});
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region',{name:'Indholdsmoduler'});
+    const click = name => cms.getByRole('button',{name,exact:true}).click();
+    await click('Tilføj billede og tekst');
+    await click('Tilføj billedgalleri');
+    const sections = cms.locator('[data-module-list] > fieldset');
+    const gallery = sections.nth(1);
+    const choose = (row, n) => row.getByRole('button',{name:'Billede ' + n,exact:true}).click();
+    const rows = gallery.locator('fieldset');
+    await choose(sections.first(),1);
+    await choose(rows.first(),1);
+    await choose(rows.last(),1);
+    await click('Gem modulkladde');
+    await expect(cms.getByRole('status')).toContainText('Vælg forskellige billeder');
+    expect(draft).toBeNull();
+    await choose(rows.last(),2);
+    await click('Tilføj billede');
+    await expect(rows).toHaveCount(3);
+    await click('Fjern billede 3');
+    for (const language of ['da','en']) {
+      await cms.getByLabel('Sprog').selectOption(language);
+      for (const section of await sections.all()) {
+        await section.getByLabel(/^Overskrift ·/).fill(language + ' Titel');
+        await section.getByLabel(/^Tekst ·/).fill(language + ' Brødtekst');
+      }
+      for (const [i, field] of (await cms.getByLabel(/^Beskriv billedet/).all()).entries())
+        await field.fill(language + ' motiv ' + i);
+    }
+    await gallery.getByRole('button',{name:'Flyt billede 2 op'}).press('Enter');
+    await expect(rows.first().getByLabel(/^Beskriv billedet/)).toBeFocused();
+    await click('Gem modulkladde');
+    await expect(cms.getByRole('status')).toContainText('Butikken er uændret');
+    expect(draft.blocks.map(block => block.kind)).toEqual(['imageText','gallery']);
+    expect(draft.blocks[1].images[0]).toEqual({assetId:ids[1],alt:{da:'da motiv 2',en:'en motiv 2'}});
+    await page.reload();
+    const preview = cms.locator('[data-module-preview]');
+    await expect(preview.locator('.room-content-gallery img').first()).toHaveAttribute('alt','da motiv 2');
+    await expect(preview.locator('.room-content-imageText img')).toHaveAttribute('alt','da motiv 0');
+    await expect(cms.getByRole('button',{name:'Gem modulkladde'})).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

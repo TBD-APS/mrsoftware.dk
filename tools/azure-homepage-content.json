@@ -3,8 +3,8 @@
   "locales": {
     "en": {
       "hero": {
-        "title": "Software for orders, inventory and delivery",
-        "intro": "The same manual steps repeat in purchasing, stock, logistics and delivery. Start with one product. You do not need the whole package."
+        "title": "Get orders, stock and delivery under control",
+        "intro": "Start with the work you want under control."
       },
       "products": {
         "title": "Products",
@@ -15,7 +15,7 @@
       },
       "proof": {
         "kicker": "Workslip · Customer story",
-        "title": "From paper job records to searchable documentation",
+        "title": "A job you can find again",
         "beforeLabel": "Before",
         "before": "The plumbing business kept job records on paper and typed the same information again at the office.",
         "afterLabel": "After",
@@ -38,8 +38,8 @@
     },
     "da": {
       "hero": {
-        "title": "Software til ordre, lager og levering",
-        "intro": "De samme manuelle trin går igen i indkøb, lager, logistik og levering. Start med ét produkt. I behøver ikke købe hele pakken."
+        "title": "Få styr på ordrer, lager og levering",
+        "intro": "Start med det arbejde, I vil have styr på."
       },
       "products": {
         "title": "Produkter",
@@ -50,7 +50,7 @@
       },
       "proof": {
         "kicker": "Workslip · Kundecase",
-        "title": "Fra papirsager til søgbar KLS-dokumentation",
+        "title": "En sag I kan finde igen",
         "beforeLabel": "Før",
         "before": "VVS-virksomheden havde sagerne på papir og tastede oplysningerne igen på kontoret.",
         "afterLabel": "Efter",

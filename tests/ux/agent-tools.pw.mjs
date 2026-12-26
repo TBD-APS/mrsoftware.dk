@@ -30,7 +30,7 @@ function removeModelContext() {
 let server, origin, temp;
 test.beforeAll(async () => {
   temp = await mkdtemp(join(tmpdir(), 'public-agent-tools-'));
-  await packageAzurePublic(join(temp, 'bundle'), undefined, { profile: 'minimum' });
+  await packageAzurePublic(join(temp, 'bundle'), undefined, { profile: 'minimum', whatsapp: '4512345678' });
   server = createAzurePublicOrigin(join(temp, 'bundle'), { profile: 'minimum' });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -73,6 +73,7 @@ for (const [locale, path, demoSubject] of [['en', '/', 'Roady%20demo'], ['da', '
     expect(contact).toEqual({
       language: locale,
       email: (await page.locator('[data-home-field="contact.cta"]').getAttribute('href')).replace(/^mailto:/, '').split('?')[0],
+      whatsapp: await page.locator('#contact [data-contact="whatsapp"]').getAttribute('href'),
       contact: (await page.locator('[data-home-field="contact.intro"]').textContent()).trim(),
       demo: (await page.locator('[data-home-field="demo.intro"]').textContent()).trim(),
       demoLink: await page.locator('[data-home-field="demo.cta"]').getAttribute('href'),

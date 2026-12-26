@@ -18,32 +18,35 @@ The generated bundle admits only enumerated public assets. Health, static EN/DA 
 
 ## Minimal public recovery profile
 
-The default Docker profile is now `minimum`. It exposes Danish and English landing pages, email contact, the privacy policy, the security page and a health endpoint. Pricing/contact paths redirect to the local sections. Each product has its own page at `/products/<id>/` in both languages. `www.mrsoftware.dk` redirects permanently (308) to the same path and query on `mrsoftware.dk`. Other pages of the former website (demos, stories, cases, roadmap, status and the like) redirect permanently to the product they were about, otherwise to the product list. An unknown address shows a page in both languages with a link to the front page; pictures and API calls keep the short `Not found`. The privacy policy is written for this site in `tools/azure-minimum-pages.mjs` (`privacyCopy`), because the source page describes the former website with its tags, forms, Cloudflare hosting and closed foodtrader desk. Only the Saley section comes from the source page. Review the text whenever this site starts to load a script, set a cookie or take a form. The terms and data deletion pages were only about foodtrader, so their addresses redirect to the privacy policy. Retired demo, dashboard, API and Backoffice paths do not serve an app. The larger historical candidate remains buildable with `--build-arg MR_PUBLIC_PROFILE=candidate` and is not the first production release.
+The default Docker profile is now `minimum`. It exposes English, Danish, Swedish, Norwegian Bokmål, German, Finnish and Dutch landing pages, email contact, the privacy policy, the security page and a health endpoint. English stays at `/`; every other language uses a prefix (`/da/`, `/sv/`, `/nb/`, `/de/`, `/fi/`, `/nl/`). Pricing/contact paths redirect to the local sections. Each product has its own page at `/products/<id>/` in every public language. `www.mrsoftware.dk` redirects permanently (308) to the same path and query on `mrsoftware.dk`. Other pages of the former website (demos, stories, cases, roadmap, status and the like) redirect permanently to the product they were about, otherwise to the product list. An unknown address shows a page in the language of the path, with a link to that language's front page; pictures and API calls keep the short `Not found`. The language switch lists every public language with its name and a flag beside the name. The privacy policy is written for this site in `tools/azure-minimum-pages.mjs` (`privacyCopy`), because the source page describes the former website with its tags, forms, Cloudflare hosting and closed foodtrader desk. Only the Saley section comes from the source page. Review the text whenever this site starts to load a script, set a cookie or take a form. The terms and data deletion pages were only about foodtrader, so their addresses redirect to the privacy policy. Retired demo, dashboard, API and Backoffice paths do not serve an app. The larger historical candidate remains buildable with `--build-arg MR_PUBLIC_PROFILE=candidate` and is not the first production release.
 
 - The CI workflow `azure-public-image.yml` builds an amd64 image, runs it without Azure credentials and retains the exact verified main artifact. It does not publish to a registry or change traffic.
 - Deploy the checked digest to a dedicated public Container App in the existing public `motorlive-cae-ks33kz` environment; do not put public ingress in the private CMS environment. Use the existing shared registry with a repository-scoped runtime reader, no administrator password. Use public HTTPS ingress on 8080, a health probe on `/health`, and no storage, secrets or Authy client for this public app.
-- Compare `/health` revision with the image receipt and smoke both languages on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
+- Compare `/health` revision with the image receipt and smoke every public language on the Azure hostname before configuring the apex/www certificate and DNS. Keep `MR_PUBLIC_INDEXING=false` until the canonical apex serves the exact reviewed revision over HTTPS. Only requests for `mrsoftware.dk` can then be indexed; the ACA hostname remains noindex.
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
 - Application Insights stays off unless `APPLICATIONINSIGHTS_CONNECTION_STRING` is set on the Container App. The sender uses `cloud_RoleName` from `APPLICATIONINSIGHTS_CLOUD_ROLE_NAME`, otherwise the Container App name, otherwise `ca-mrsoftware-public-prod`. It records page requests, 4xx/5xx, warnings, errors and exceptions, and drops health probes, favicon, robots/sitemap and successful static assets. Query strings, cookies, headers and client addresses are not sent.
 
 ### Homepage modules and editorial handoff
 
 The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
-Workslip case, with no demo), `demo`, `pricing` and `contact`. The hero pairs the
-module text with the warehouse photograph already used on the shipment story.
-Product rows, the Workslip screen and the team names stay in the template, so the
-Platform CMS catalogue remains the same 21 text fields. The team block is not a
-CMS module: Rasmus, Mahad and William are named with the roles already agreed,
-and no founder video is shown because none has been recorded. It keeps
-`#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as bookmark
-targets. The Roady call to action requests a walkthrough by email for now.
+Workslip case, with no demo), `demo`, `pricing` and `contact`. The hero opens with
+a short title, three bullets and a full-width picture placeholder. Product cards,
+the journey stops, the Workslip screen and the team portraits use placeholders
+until a real picture or film is approved. Those labels and bullets stay in the
+template, so the Platform CMS catalogue remains the same 21 text fields. The team
+block is not a CMS module: Rasmus, Mahad and William are named with the roles
+already agreed, and no founder video is shown because none has been recorded. It
+keeps `#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as
+bookmark targets. The Roady call to action requests a walkthrough by email for now.
 It must not promise a live demo until the direct Roady destination is verified.
 
-The checked-in bilingual copy in `tools/azure-homepage-content.json` is the
+The checked-in seven-language copy in `tools/azure-homepage-content.json` is the
 offline content source. `renderAzureMinimumPages(root, snapshot)` can also
 consume the same versioned shape directly; it fails the build on missing locales,
-unknown fields or invalid text. `data-home-module` and `data-home-field` identify
-stable template slots such as `proof.after` in either language; navigation
+unknown fields or invalid text. A published CMS snapshot that still has only
+Danish and English keeps serving those two languages from the snapshot and fills
+the other languages from the bundled seed. `data-home-module` and `data-home-field` identify
+stable template slots such as `proof.after` in each language; navigation
 labels reuse section titles rather than creating duplicate content fields.
 Markup, destinations, product IDs and section order stay in the template.
 

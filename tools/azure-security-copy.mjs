@@ -96,7 +96,7 @@ const pages = {
     ],
     assistants: 'AI-assistenter arbeider innenfor en grense',
     assistantsText: 'Assistentene våre gjør rutinearbeid innenfor den tilgangen de har fått. De må spørre før noe viktig skjer, og de kan aldri endre sin egen tilgang, lese hemmeligheter eller redigere loggen.',
-    note: 'Ingen system kan love å stoppe alle angrep. Vi arbeider for å begrense hvor langt en feil kan nå, og for at den kan finnes og rettes etterpå.',
+    note: 'Intet system kan love å stoppe alle angrep. Vi arbeider for å begrense hvor langt en feil kan nå, og for at den kan finnes og rettes etterpå.',
     privacyLead: 'Vi behandler bare de dataene vi trenger for å drive systemet. Ikke mer.',
     privacyCards: [
       ['Hva vi lagrer', 'Arbeidsflythendelser, hvem som har tilgang, godkjenninger, loggoppføringer og enkle ytelsesdata om assistentene.'],

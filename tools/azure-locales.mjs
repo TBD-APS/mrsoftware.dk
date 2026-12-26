@@ -16,7 +16,7 @@ export const isPublicLocale = locale => publicLocales.includes(locale);
 export const localePrefix = locale => locale === defaultLocale ? '' : '/' + locale;
 export const localeHome = locale => locale === defaultLocale ? '/' : '/' + locale + '/';
 export const localeFolder = locale => locale === defaultLocale ? '' : locale + '/';
-export const localeUrl = (locale, suffix = '') => localeHome(locale) + suffix;
+export const localeUrl = (locale, suffix = '') => localeHome(locale) + String(suffix).replace(/^\/+/, '');
 
 const prefixPattern = prefixedLocales.join('|');
 export const localePrefixPattern = new RegExp(`^/(${prefixPattern})(?=/|$)`);
