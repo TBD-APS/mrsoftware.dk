@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
@@ -434,14 +434,20 @@ test('Room origin returns only the checked published headline and lead to the sh
   assert.equal(head.headers['access-control-allow-origin'], shop);
 });
 
-test('the homepage preview serves team photos as JPEG', async t => {
+test('the homepage preview serves the team and journey photos', async t => {
   const bundle = await mkdtemp(join(tmpdir(), 'cms-origin-jpeg-'));
   t.after(() => rm(bundle, { recursive: true, force: true }));
-  const photo = 'homepage-preview/assets/images/home/rasmus.jpg';
-  await mkdir(join(bundle, 'homepage-preview/assets/images/home'), { recursive: true });
+  const photos = [
+    ['homepage-preview/assets/images/home/rasmus.jpg', 'image/jpeg'],
+    ...['ramp', 'transit', 'received'].flatMap(name => ['', '-mobile'].map(size =>
+      [`homepage-preview/assets/images/stories/shipment/${name}${size}.webp`, 'image/webp'])),
+  ];
   await writeFile(join(bundle, 'index.html'), '<h1>Privat CMS</h1>');
-  await writeFile(join(bundle, 'assets.json'), JSON.stringify([photo]));
-  await writeFile(join(bundle, photo), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  await writeFile(join(bundle, 'assets.json'), JSON.stringify(photos.map(([photo]) => photo)));
+  for (const [photo] of photos) {
+    await mkdir(dirname(join(bundle, photo)), { recursive: true });
+    await writeFile(join(bundle, photo), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  }
   const server = await createAzurePlatformCmsOrigin(bundle, azureSettings, {
     authy: fakeAuthy,
     fetcher: () => assert.fail('The photo request must not reach the CMS backend.'),
@@ -450,14 +456,16 @@ test('the homepage preview serves team photos as JPEG', async t => {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
-  const image = await new Promise((resolve, reject) => {
-    request({ host: '127.0.0.1', port: server.address().port,
-      path: page + 'assets/' + photo, headers: { Host: new URL(origin).host } }, response => {
-      response.resume();
-      response.on('end', () => resolve(response));
-    }).on('error', reject).end();
-  });
-  assert.equal(image.statusCode, 200);
-  assert.equal(image.headers['content-type'], 'image/jpeg');
-  assert.equal(image.headers['x-content-type-options'], 'nosniff');
+  for (const [photo, type] of photos) {
+    const image = await new Promise((resolve, reject) => {
+      request({ host: '127.0.0.1', port: server.address().port,
+        path: page + 'assets/' + photo, headers: { Host: new URL(origin).host } }, response => {
+        response.resume();
+        response.on('end', () => resolve(response));
+      }).on('error', reject).end();
+    });
+    assert.equal(image.statusCode, 200, photo);
+    assert.equal(image.headers['content-type'], type, photo);
+    assert.equal(image.headers['x-content-type-options'], 'nosniff');
+  }
 });

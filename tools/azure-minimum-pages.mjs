@@ -6,7 +6,7 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, teamCopy,
+  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, receivedAlt, teamCopy, transitAlt,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
@@ -305,6 +305,11 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const people = team.people.map(([name, role, photo]) => `<li>${photo
     ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
     : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
+  // A phone gets the narrower file. The pictures are below the first screen, so they load when the visitor gets near.
+  const journeyPicture = (name, alt) => `<picture>
+          <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
+          <img class="minimum-journey-image" src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
+        </picture>`;
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
@@ -324,10 +329,12 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     <div class="minimum-journeys">
       <section id="undervejs" class="minimum-journey" aria-labelledby="home-undervejs-title">
+        ${journeyPicture('transit', transitAlt[locale])}
         <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
         ${bullets(story.underwayBullets)}
       </section>
       <section id="fremme" class="minimum-journey" aria-labelledby="home-fremme-title">
+        ${journeyPicture('received', receivedAlt[locale])}
         <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
         ${bullets(story.arrivedBullets)}
       </section>

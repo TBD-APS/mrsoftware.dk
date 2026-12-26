@@ -57,6 +57,8 @@ const minimumAssets = [
   'assets/fonts', 'assets/images/brand/mr-mark.svg', 'assets/images/brand/favicon.svg',
   'assets/images/home/rasmus.jpg', 'assets/images/home/mahad.jpg',
   'assets/images/stories/shipment/ramp.webp', 'assets/images/stories/shipment/ramp-mobile.webp',
+  'assets/images/stories/shipment/transit.webp', 'assets/images/stories/shipment/transit-mobile.webp',
+  'assets/images/stories/shipment/received.webp', 'assets/images/stories/shipment/received-mobile.webp',
   'assets/images/stories/workslip/sagsdetaljer.webp',
   'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
   // The front page's read-only agent tools and the served copy of @mr-software/webmcp they import.
