@@ -46,16 +46,31 @@ The default Docker profile is now `minimum`. It exposes English, Danish, Swedish
 
 The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
 Workslip case, with no demo), `demo`, `pricing` and `contact`. The hero opens with
-a short title, three bullets and a full-viewport picture with the copy overlaid at the bottom. Product cards,
-the journey stops, the Workslip screen and the team portraits use placeholders
-until a real picture or film is approved. Those labels and bullets stay in the
-template, so the Platform CMS catalogue remains the same 21 text fields. The team
+a short title, three bullets and the warehouse photograph already used on the
+shipment story. The photograph fills the first screen, and the text stands on a solid
+panel at the bottom, so it stays readable on any picture. The titles and bullets around
+the pictures stay in the template, so the Platform CMS catalogue remains the same 21
+text fields. The team
 block is not a CMS module: Rasmus, Mahad and William are named with the roles
 already agreed, and no founder video is shown because none has been recorded. It
 keeps `#solutions`, `#produkter`, `#results`, `#mini-demo` and `#kontakt` as
 bookmark targets. The Roady call to action opens the contact form with Roady
 chosen, and shows the email address next to it.
 It must not promise a live demo until the direct Roady destination is verified.
+
+A place for a picture or a film is shown only when a real, approved one exists.
+Visitors never see an empty frame or a note about media to come. These are still
+wanted, and each one is added to the template together with its file:
+
+| Page | Picture or film |
+|---|---|
+| Front page, product cards | Offers on the table, goods on the shelf, order and documents, a stop at the store |
+| Front page, journey | A film of goods on the way, handover at the door, the first meeting |
+| Front page, team | A portrait of William |
+| Tradey | Offers and papers on the table, the offer, the document, a film of the order draft |
+| Producey | The factory stockroom, the shelf, a film of goods received |
+| Shippy | Customer and forwarder on the same order, the order, a film of the delivery |
+| Roady | A film of a delivery at the store, the stops, goods received |
 
 The checked-in seven-language copy in `tools/azure-homepage-content.json` is the
 offline content source. `renderAzureMinimumPages(root, snapshot)` can also

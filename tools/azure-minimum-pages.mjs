@@ -6,7 +6,7 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, motionSteps, privacyCopy, teamCopy,
+  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, teamCopy,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
@@ -146,13 +146,11 @@ function languageSwitch(locale, suffix, preview, missing = false) {
 }
 
 
-// Placeholders stand in for every picture and film until a real one is approved.
-// The labels name the subject, so the layout can be reviewed before the media arrives.
+// The short titles and bullets around the pictures. A stop shows a picture or a film only when a real one is
+// approved, never an empty frame; docs/azure-public-origin.md lists the pictures that are still wanted.
 const journeyCopy = {
   en: {
-    image: 'Picture', video: 'Video', portrait: 'Portrait',
     heroBullets: ['Gather offers and documents in one place', 'See what is in stock', 'Follow the goods all the way'],
-    heroMedia: 'The work in the warehouse',
     productTitles: { tradey: 'Offers and buying', producey: 'Stock in the factory', shippy: 'Freight with the customer', roady: 'Delivery to the store' },
     productBullets: {
       tradey: ['Gather supplier offers', 'See the margin before you buy'],
@@ -160,23 +158,15 @@ const journeyCopy = {
       shippy: ['Share the order with the forwarder', 'See what has been delivered'],
       roady: ['See planned stops', 'Count the goods when they arrive'],
     },
-    productMedia: { tradey: 'Offers on the table', producey: 'Goods on the shelf', shippy: 'Order and documents', roady: 'Stop at the store' },
     underwayTitle: 'See the goods on the way',
     underwayBullets: ['The order leaves', 'The status follows', 'The receipt is recorded'],
-    underwayMedia: 'The goods on the way',
     arrivedTitle: 'The goods have arrived',
     arrivedBullets: ['Count what arrived', 'Write down what is missing', 'Keep the photo with the job'],
-    arrivedMedia: 'Handover at the door',
-    proofMedia: 'The job on the screen',
     startTitle: 'How you get started',
     startBullets: ['Tell us what you want under control', 'We start with one product', 'Price on request'],
-    startMedia: 'The first meeting',
-    videoNote: 'Play and pause come with the film. Until then the still place stays.',
   },
   da: {
-    image: 'Billede', video: 'Video', portrait: 'Portræt',
     heroBullets: ['Saml tilbud og bilag ét sted', 'Se hvad der er på lager', 'Følg varen hele vejen'],
-    heroMedia: 'Arbejdet på lageret',
     productTitles: { tradey: 'Tilbud og indkøb', producey: 'Lager på fabrikken', shippy: 'Fragt med kunden', roady: 'Levering til butikken' },
     productBullets: {
       tradey: ['Saml leverandørtilbud', 'Se avancen før I køber'],
@@ -184,23 +174,15 @@ const journeyCopy = {
       shippy: ['Del ordren med speditøren', 'Se hvad der er leveret'],
       roady: ['Se planlagte stop', 'Tæl varerne når de kommer'],
     },
-    productMedia: { tradey: 'Tilbud på bordet', producey: 'Varer på hylden', shippy: 'Ordre og dokumenter', roady: 'Stop ved butikken' },
     underwayTitle: 'Se varen undervejs',
     underwayBullets: ['Ordren går afsted', 'Status følger med', 'Modtagelsen bliver registreret'],
-    underwayMedia: 'Varen undervejs',
     arrivedTitle: 'Varen er fremme',
     arrivedBullets: ['Tæl det der er kommet', 'Skriv hvis noget mangler', 'Gem billedet på sagen'],
-    arrivedMedia: 'Modtagelse ved døren',
-    proofMedia: 'Sagen på skærmen',
     startTitle: 'Sådan kommer I i gang',
     startBullets: ['Fortæl hvad I vil have styr på', 'Vi starter med ét produkt', 'Pris efter aftale'],
-    startMedia: 'Første møde',
-    videoNote: 'Afspil og pause kommer med filmen. Indtil da bliver den stille plads stående.',
   },
   sv: {
-    image: 'Bild', video: 'Video', portrait: 'Porträtt',
     heroBullets: ['Samla offerter och underlag på ett ställe', 'Se vad som finns i lager', 'Följ varan hela vägen'],
-    heroMedia: 'Arbetet på lagret',
     productTitles: { tradey: 'Offerter och inköp', producey: 'Lager i fabriken', shippy: 'Frakt med kunden', roady: 'Leverans till butiken' },
     productBullets: {
       tradey: ['Samla leverantörsofferter', 'Se marginalen innan ni köper'],
@@ -208,23 +190,15 @@ const journeyCopy = {
       shippy: ['Dela ordern med speditören', 'Se vad som har levererats'],
       roady: ['Se planerade stopp', 'Räkna varorna när de kommer'],
     },
-    productMedia: { tradey: 'Offerter på bordet', producey: 'Varor på hyllan', shippy: 'Order och dokument', roady: 'Stopp vid butiken' },
     underwayTitle: 'Se varan på väg',
     underwayBullets: ['Ordern går iväg', 'Status följer med', 'Mottagningen registreras'],
-    underwayMedia: 'Varan på väg',
     arrivedTitle: 'Varan har kommit fram',
     arrivedBullets: ['Räkna det som kommit', 'Skriv om något saknas', 'Spara bilden på ärendet'],
-    arrivedMedia: 'Överlämning vid dörren',
-    proofMedia: 'Ärendet på skärmen',
     startTitle: 'Så kommer ni igång',
     startBullets: ['Berätta vad ni vill ha koll på', 'Vi börjar med en produkt', 'Pris efter överenskommelse'],
-    startMedia: 'Första mötet',
-    videoNote: 'Uppspelning och paus kommer med filmen. Tills dess står den stilla platsen kvar.',
   },
   nb: {
-    image: 'Bilde', video: 'Video', portrait: 'Portrett',
     heroBullets: ['Samle tilbud og bilag på ett sted', 'Se hva som er på lager', 'Følg varen hele veien'],
-    heroMedia: 'Arbeidet på lageret',
     productTitles: { tradey: 'Tilbud og innkjøp', producey: 'Lager på fabrikken', shippy: 'Frakt med kunden', roady: 'Levering til butikken' },
     productBullets: {
       tradey: ['Samle leverandørtilbud', 'Se marginen før dere kjøper'],
@@ -232,23 +206,15 @@ const journeyCopy = {
       shippy: ['Del ordren med speditøren', 'Se hva som er levert'],
       roady: ['Se planlagte stopp', 'Tell varene når de kommer'],
     },
-    productMedia: { tradey: 'Tilbud på bordet', producey: 'Varer på hyllen', shippy: 'Ordre og dokumenter', roady: 'Stopp ved butikken' },
     underwayTitle: 'Se varen underveis',
     underwayBullets: ['Ordren går av gårde', 'Status følger med', 'Mottaket blir registrert'],
-    underwayMedia: 'Varen underveis',
     arrivedTitle: 'Varen er fremme',
     arrivedBullets: ['Tell det som er kommet', 'Skriv hvis noe mangler', 'Lagre bildet på saken'],
-    arrivedMedia: 'Mottak ved døren',
-    proofMedia: 'Saken på skjermen',
     startTitle: 'Slik kommer dere i gang',
     startBullets: ['Fortell hva dere vil ha styr på', 'Vi starter med ett produkt', 'Pris etter avtale'],
-    startMedia: 'Første møte',
-    videoNote: 'Avspilling og pause kommer med filmen. Inntil da blir den stille plassen stående.',
   },
   de: {
-    image: 'Bild', video: 'Video', portrait: 'Porträt',
     heroBullets: ['Angebote und Belege an einem Ort sammeln', 'Sehen, was auf Lager ist', 'Die Ware den ganzen Weg verfolgen'],
-    heroMedia: 'Die Arbeit im Lager',
     productTitles: { tradey: 'Angebote und Einkauf', producey: 'Lager in der Fabrik', shippy: 'Fracht mit dem Kunden', roady: 'Lieferung an den Laden' },
     productBullets: {
       tradey: ['Lieferantenangebote sammeln', 'Die Marge vor dem Kauf sehen'],
@@ -256,23 +222,15 @@ const journeyCopy = {
       shippy: ['Die Bestellung mit dem Spediteur teilen', 'Sehen, was geliefert wurde'],
       roady: ['Geplante Stopps sehen', 'Die Ware zählen, wenn sie ankommt'],
     },
-    productMedia: { tradey: 'Angebote auf dem Tisch', producey: 'Ware im Regal', shippy: 'Bestellung und Dokumente', roady: 'Stopp am Laden' },
     underwayTitle: 'Die Ware unterwegs sehen',
     underwayBullets: ['Die Bestellung geht raus', 'Der Status folgt', 'Der Empfang wird erfasst'],
-    underwayMedia: 'Die Ware unterwegs',
     arrivedTitle: 'Die Ware ist angekommen',
     arrivedBullets: ['Zählen, was angekommen ist', 'Aufschreiben, was fehlt', 'Das Foto beim Vorgang behalten'],
-    arrivedMedia: 'Übergabe an der Tür',
-    proofMedia: 'Der Vorgang auf dem Bildschirm',
     startTitle: 'So starten Sie',
     startBullets: ['Sagen Sie uns, was Sie im Griff haben wollen', 'Wir beginnen mit einem Produkt', 'Preis auf Anfrage'],
-    startMedia: 'Das erste Treffen',
-    videoNote: 'Abspielen und Pause kommen mit dem Film. Bis dahin bleibt der stille Platz stehen.',
   },
   fi: {
-    image: 'Kuva', video: 'Video', portrait: 'Muotokuva',
     heroBullets: ['Kokoa tarjoukset ja asiakirjat yhteen paikkaan', 'Näe, mitä on varastossa', 'Seuraa tavaraa koko matkan'],
-    heroMedia: 'Työ varastossa',
     productTitles: { tradey: 'Tarjoukset ja ostot', producey: 'Varasto tehtaalla', shippy: 'Rahti asiakkaan kanssa', roady: 'Toimitus myymälään' },
     productBullets: {
       tradey: ['Kokoa toimittajien tarjoukset', 'Näe kate ennen ostoa'],
@@ -280,23 +238,15 @@ const journeyCopy = {
       shippy: ['Jaa tilaus huolitsijan kanssa', 'Näe, mitä on toimitettu'],
       roady: ['Näe suunnitellut pysähdykset', 'Laske tavarat, kun ne saapuvat'],
     },
-    productMedia: { tradey: 'Tarjoukset pöydällä', producey: 'Tavarat hyllyssä', shippy: 'Tilaus ja asiakirjat', roady: 'Pysähdys myymälässä' },
     underwayTitle: 'Näe tavara matkalla',
     underwayBullets: ['Tilaus lähtee', 'Tila seuraa mukana', 'Vastaanotto kirjataan'],
-    underwayMedia: 'Tavara matkalla',
     arrivedTitle: 'Tavara on perillä',
     arrivedBullets: ['Laske saapunut', 'Kirjaa, jos jotain puuttuu', 'Säilytä kuva tehtävän yhteydessä'],
-    arrivedMedia: 'Luovutus ovella',
-    proofMedia: 'Tehtävä näytöllä',
     startTitle: 'Näin pääsette alkuun',
     startBullets: ['Kerro, mitä haluatte hallita', 'Aloitamme yhdellä tuotteella', 'Hinta pyynnöstä'],
-    startMedia: 'Ensimmäinen tapaaminen',
-    videoNote: 'Toisto ja tauko tulevat filmin mukana. Siihen asti hiljainen paikka jää paikalleen.',
   },
   nl: {
-    image: 'Afbeelding', video: 'Video', portrait: 'Portret',
     heroBullets: ['Verzamel offertes en documenten op één plek', 'Zie wat er op voorraad is', 'Volg de goederen de hele weg'],
-    heroMedia: 'Het werk in het magazijn',
     productTitles: { tradey: 'Offertes en inkoop', producey: 'Voorraad in de fabriek', shippy: 'Vracht met de klant', roady: 'Levering aan de winkel' },
     productBullets: {
       tradey: ['Verzamel leveranciersoffertes', 'Zie de marge voordat je koopt'],
@@ -304,31 +254,14 @@ const journeyCopy = {
       shippy: ['Deel de order met de expediteur', 'Zie wat er is geleverd'],
       roady: ['Zie geplande stops', 'Tel de goederen wanneer ze aankomen'],
     },
-    productMedia: { tradey: 'Offertes op tafel', producey: 'Goederen in het rek', shippy: 'Order en documenten', roady: 'Stop bij de winkel' },
     underwayTitle: 'Zie de goederen onderweg',
     underwayBullets: ['De order vertrekt', 'De status volgt', 'De ontvangst wordt vastgelegd'],
-    underwayMedia: 'De goederen onderweg',
     arrivedTitle: 'De goederen zijn aangekomen',
     arrivedBullets: ['Tel wat er is aangekomen', 'Schrijf op wat ontbreekt', 'Bewaar de foto bij de klus'],
-    arrivedMedia: 'Overdracht bij de deur',
-    proofMedia: 'De klus op het scherm',
     startTitle: 'Zo begin je',
     startBullets: ['Vertel wat je onder controle wilt hebben', 'We beginnen met één product', 'Prijs op aanvraag'],
-    startMedia: 'De eerste ontmoeting',
-    videoNote: 'Afspelen en pauzeren komen met de film. Tot die tijd blijft de stille plek staan.',
   },
 };
-
-function placeholder(locale, label, kind, shape) {
-  const copy = journeyCopy[locale];
-  const word = kind === 'video' ? copy.video : kind === 'portrait' ? copy.portrait : copy.image;
-  return `<figure class="minimum-placeholder minimum-placeholder-${shape}" data-placeholder="${kind}">
-        <div class="minimum-placeholder-frame" role="img" aria-label="${escapeText(word + ': ' + label)}">
-          <span>${word}</span>
-          <span>${escapeText(label)}</span>
-        </div>
-      </figure>`;
-}
 
 const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
@@ -362,15 +295,16 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
-  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card minimum-product-card-${id}">
-      ${placeholder(locale, story.productMedia[id], 'image', id)}
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card">
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
       ${editable('p', 'products', id)}
       ${bullets(story.productBullets[id])}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
-  const people = team.people.map(([name, role]) => `<li>${placeholder(locale, name, 'portrait', 'portrait')}<strong>${name}</strong><span>${role}</span></li>`).join('');
+  const people = team.people.map(([name, role, photo]) => `<li>${photo
+    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
+    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
@@ -382,37 +316,32 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
           <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
-      ${placeholder(locale, story.heroMedia, 'image', 'hero')}
+      <picture>
+        <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
+        <img src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
+      </picture>
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
-    <section id="undervejs" class="minimum-journey minimum-journey-wide" aria-labelledby="home-undervejs-title">
-      ${placeholder(locale, story.underwayMedia, 'video', 'wide')}
-      <div>
+    <div class="minimum-journeys">
+      <section id="undervejs" class="minimum-journey" aria-labelledby="home-undervejs-title">
         <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
         ${bullets(story.underwayBullets)}
-        <p class="minimum-video-note">${escapeText(story.videoNote)}</p>
-      </div>
-    </section>
-    <section id="fremme" class="minimum-journey minimum-journey-tall" aria-labelledby="home-fremme-title">
-      <div>
+      </section>
+      <section id="fremme" class="minimum-journey" aria-labelledby="home-fremme-title">
         <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
         ${bullets(story.arrivedBullets)}
-      </div>
-      ${placeholder(locale, story.arrivedMedia, 'image', 'tall')}
-    </section>
+      </section>
+    </div>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      ${placeholder(locale, story.proofMedia, 'image', 'screen')}
+      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
-    <section id="start" class="minimum-journey minimum-journey-start" aria-labelledby="home-start-title">
-      <div>
-        <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
-        ${bullets(story.startBullets)}
-      </div>
-      ${placeholder(locale, story.startMedia, 'image', 'wide')}
+    <section id="start" class="minimum-journey" aria-labelledby="home-start-title">
+      <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
+      ${bullets(story.startBullets)}
     </section>
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
       ${action('demo', local + 'contact/?product=roady')}
@@ -434,25 +363,19 @@ function renderHomeMarkdown(locale, modules, whatsapp) {
     `# ${text('hero', 'title')}`,
     text('hero', 'intro'),
     list(story.heroBullets),
-    `${story.image}: ${escapeMarkdown(story.heroMedia)}`,
     `## ${text('products', 'title')}`,
     productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${escapeMarkdown(story.productTitles[id])}. ${text('products', id)} ${story.productBullets[id].map(escapeMarkdown).join(' ')}`).join('\n'),
     `## ${escapeMarkdown(story.underwayTitle)}`,
     list(story.underwayBullets),
-    `${story.video}: ${escapeMarkdown(story.underwayMedia)}`,
-    escapeMarkdown(story.videoNote),
     `## ${escapeMarkdown(story.arrivedTitle)}`,
     list(story.arrivedBullets),
-    `${story.image}: ${escapeMarkdown(story.arrivedMedia)}`,
     `## ${text('proof', 'title')}`,
     text('proof', 'kicker'),
-    `${story.image}: ${escapeMarkdown(story.proofMedia)}`,
     ...['before', 'after'].flatMap(key => [`### ${text('proof', key + 'Label')}`, text('proof', key)]),
     `## ${teamCopy[locale].title}`,
     teamCopy[locale].people.map(([name, role]) => `- ${name}: ${role}`).join('\n'),
     `## ${escapeMarkdown(story.startTitle)}`,
     list(story.startBullets),
-    `${story.image}: ${escapeMarkdown(story.startMedia)}`,
     `## ${text('demo', 'title')}`,
     text('demo', 'intro'),
     `${link('demo', local + 'contact/?product=roady')} ${copy[locale].orEmail} [${contact}](mailto:${contact}?subject=${encodeURIComponent(demoSubject[locale])})`,

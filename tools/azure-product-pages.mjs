@@ -489,85 +489,49 @@ function read(locale, id, snapshot) {
 }
 const enquiry = (locale, id) => home(locale) + 'contact/?product=' + id;
 
-// Each product page has its own hero shape and its own stops, so the four pages do not look alike.
-const productJourney = {
+// Three short bullets under each product's title. A picture or a film joins them when a real one is approved.
+const productBullets = {
   tradey: {
-    hero: 'hero', heroKind: 'image',
-    stops: [
-      { shape: 'tall', kind: 'image', en: 'The offer', da: 'Tilbuddet', sv: 'Offerten', nb: 'Tilbudet', de: 'Das Angebot', fi: 'Tarjous', nl: 'De offerte' },
-      { shape: 'square', kind: 'image', en: 'The document', da: 'Bilaget', sv: 'Underlaget', nb: 'Bilaget', de: 'Der Beleg', fi: 'Asiakirja', nl: 'Het document' },
-      { shape: 'wide', kind: 'video', en: 'The order draft', da: 'Ordrekladden', sv: 'Orderutkastet', nb: 'Ordreutkastet', de: 'Der Auftragsentwurf', fi: 'Tilausluonnos', nl: 'Het orderconcept' },
-    ],
-    en: { media: 'Offers and papers on the table', bullets: ['Gather supplier offers', 'See the margin before you buy', 'Make an order draft'] },
-    da: { media: 'Tilbud og papirer på bordet', bullets: ['Saml leverandørtilbud', 'Se avancen før I køber', 'Lav en ordrekladde'] },
-    sv: { media: 'Offerter och papper på bordet', bullets: ['Samla leverantörsofferter', 'Se marginalen innan ni köper', 'Gör ett orderutkast'] },
-    nb: { media: 'Tilbud og papirer på bordet', bullets: ['Samle leverandørtilbud', 'Se marginen før dere kjøper', 'Lag et ordreutkast'] },
-    de: { media: 'Angebote und Papiere auf dem Tisch', bullets: ['Lieferantenangebote sammeln', 'Die Marge vor dem Kauf sehen', 'Einen Auftragsentwurf machen'] },
-    fi: { media: 'Tarjoukset ja paperit pöydällä', bullets: ['Kokoa toimittajien tarjoukset', 'Näe kate ennen ostoa', 'Tee tilausluonnos'] },
-    nl: { media: 'Offertes en papieren op tafel', bullets: ['Verzamel leveranciersoffertes', 'Zie de marge voordat je koopt', 'Maak een orderconcept'] },
+    en: ['Gather supplier offers', 'See the margin before you buy', 'Make an order draft'],
+    da: ['Saml leverandørtilbud', 'Se avancen før I køber', 'Lav en ordrekladde'],
+    sv: ['Samla leverantörsofferter', 'Se marginalen innan ni köper', 'Gör ett orderutkast'],
+    nb: ['Samle leverandørtilbud', 'Se marginen før dere kjøper', 'Lag et ordreutkast'],
+    de: ['Lieferantenangebote sammeln', 'Die Marge vor dem Kauf sehen', 'Einen Auftragsentwurf machen'],
+    fi: ['Kokoa toimittajien tarjoukset', 'Näe kate ennen ostoa', 'Tee tilausluonnos'],
+    nl: ['Verzamel leveranciersoffertes', 'Zie de marge voordat je koopt', 'Maak een orderconcept'],
   },
   producey: {
-    hero: 'wide', heroKind: 'image',
-    stops: [
-      { shape: 'tall', kind: 'image', en: 'The shelf', da: 'Hylden', sv: 'Hyllan', nb: 'Hyllen', de: 'Das Regal', fi: 'Hylly', nl: 'Het rek' },
-      { shape: 'wide', kind: 'video', en: 'Goods received', da: 'Modtagelsen', sv: 'Mottagningen', nb: 'Mottaket', de: 'Der Wareneingang', fi: 'Vastaanotto', nl: 'De ontvangst' },
-    ],
-    en: { media: 'The factory stockroom', bullets: ['Record goods that arrive', 'See where the goods are', 'Keep batch and expiry'] },
-    da: { media: 'Lageret på fabrikken', bullets: ['Registrér varer der kommer ind', 'Se hvor varen ligger', 'Hold styr på batch og udløb'] },
-    sv: { media: 'Lagret i fabriken', bullets: ['Registrera varor som kommer in', 'Se var varan ligger', 'Håll koll på batch och utgångsdatum'] },
-    nb: { media: 'Lageret på fabrikken', bullets: ['Registrer varer som kommer inn', 'Se hvor varen ligger', 'Hold styr på batch og utløp'] },
-    de: { media: 'Das Lager in der Fabrik', bullets: ['Eingehende Waren erfassen', 'Sehen, wo die Ware liegt', 'Charge und Ablaufdatum behalten'] },
-    fi: { media: 'Tehtaan varasto', bullets: ['Kirjaa saapuvat tavarat', 'Näe, missä tavara on', 'Pidä erä ja viimeinen käyttöpäivä'] },
-    nl: { media: 'Het magazijn in de fabriek', bullets: ['Leg goederen vast die binnenkomen', 'Zie waar de goederen liggen', 'Houd batch en houdbaarheid bij'] },
+    en: ['Record goods that arrive', 'See where the goods are', 'Keep batch and expiry'],
+    da: ['Registrér varer der kommer ind', 'Se hvor varen ligger', 'Hold styr på batch og udløb'],
+    sv: ['Registrera varor som kommer in', 'Se var varan ligger', 'Håll koll på batch och utgångsdatum'],
+    nb: ['Registrer varer som kommer inn', 'Se hvor varen ligger', 'Hold styr på batch og utløp'],
+    de: ['Eingehende Waren erfassen', 'Sehen, wo die Ware liegt', 'Charge und Ablaufdatum behalten'],
+    fi: ['Kirjaa saapuvat tavarat', 'Näe, missä tavara on', 'Pidä erä ja viimeinen käyttöpäivä'],
+    nl: ['Leg goederen vast die binnenkomen', 'Zie waar de goederen liggen', 'Houd batch en houdbaarheid bij'],
   },
   shippy: {
-    hero: 'photo', heroKind: 'image',
-    stops: [
-      { shape: 'square', kind: 'image', en: 'The order', da: 'Ordren', sv: 'Ordern', nb: 'Ordren', de: 'Die Bestellung', fi: 'Tilaus', nl: 'De order' },
-      { shape: 'wide', kind: 'video', en: 'The delivery', da: 'Leveringen', sv: 'Leveransen', nb: 'Leveringen', de: 'Die Lieferung', fi: 'Toimitus', nl: 'De levering' },
-    ],
-    en: { media: 'Customer and forwarder on the same order', bullets: ['Share the order with the forwarder', 'Keep documents on the order', 'See what has been delivered'] },
-    da: { media: 'Kunde og speditør om samme ordre', bullets: ['Del ordren med speditøren', 'Saml dokumenter på ordren', 'Se hvad der er leveret'] },
-    sv: { media: 'Kund och speditör om samma order', bullets: ['Dela ordern med speditören', 'Samla dokument på ordern', 'Se vad som har levererats'] },
-    nb: { media: 'Kunde og speditør om samme ordre', bullets: ['Del ordren med speditøren', 'Samle dokumenter på ordren', 'Se hva som er levert'] },
-    de: { media: 'Kunde und Spediteur an derselben Bestellung', bullets: ['Die Bestellung mit dem Spediteur teilen', 'Dokumente bei der Bestellung sammeln', 'Sehen, was geliefert wurde'] },
-    fi: { media: 'Asiakas ja huolitsija saman tilauksen äärellä', bullets: ['Jaa tilaus huolitsijan kanssa', 'Kokoa asiakirjat tilaukseen', 'Näe, mitä on toimitettu'] },
-    nl: { media: 'Klant en expediteur bij dezelfde order', bullets: ['Deel de order met de expediteur', 'Verzamel documenten bij de order', 'Zie wat er is geleverd'] },
+    en: ['Share the order with the forwarder', 'Keep documents on the order', 'See what has been delivered'],
+    da: ['Del ordren med speditøren', 'Saml dokumenter på ordren', 'Se hvad der er leveret'],
+    sv: ['Dela ordern med speditören', 'Samla dokument på ordern', 'Se vad som har levererats'],
+    nb: ['Del ordren med speditøren', 'Samle dokumenter på ordren', 'Se hva som er levert'],
+    de: ['Die Bestellung mit dem Spediteur teilen', 'Dokumente bei der Bestellung sammeln', 'Sehen, was geliefert wurde'],
+    fi: ['Jaa tilaus huolitsijan kanssa', 'Kokoa asiakirjat tilaukseen', 'Näe, mitä on toimitettu'],
+    nl: ['Deel de order met de expediteur', 'Verzamel documenten bij de order', 'Zie wat er is geleverd'],
   },
   roady: {
-    hero: 'hero', heroKind: 'video',
-    stops: [
-      { shape: 'wide', kind: 'image', en: 'The stops', da: 'Stoppene', sv: 'Stoppen', nb: 'Stoppene', de: 'Die Stopps', fi: 'Pysähdykset', nl: 'De stops' },
-      { shape: 'tall', kind: 'image', en: 'Goods received', da: 'Varemodtagelsen', sv: 'Varumottagningen', nb: 'Varemottaket', de: 'Der Wareneingang', fi: 'Tavaran vastaanotto', nl: 'De goederenontvangst' },
-    ],
-    en: { media: 'Delivery at the store', bullets: ['See planned stops', 'Count the goods when they arrive', 'Follow up on what is missing'] },
-    da: { media: 'Levering ved butikken', bullets: ['Se planlagte stop', 'Tæl varerne når de kommer', 'Følg op på det der mangler'] },
-    sv: { media: 'Leverans vid butiken', bullets: ['Se planerade stopp', 'Räkna varorna när de kommer', 'Följ upp det som saknas'] },
-    nb: { media: 'Levering ved butikken', bullets: ['Se planlagte stopp', 'Tell varene når de kommer', 'Følg opp det som mangler'] },
-    de: { media: 'Lieferung am Laden', bullets: ['Geplante Stopps sehen', 'Die Ware zählen, wenn sie ankommt', 'Nachverfolgen, was fehlt'] },
-    fi: { media: 'Toimitus myymälässä', bullets: ['Näe suunnitellut pysähdykset', 'Laske tavarat, kun ne saapuvat', 'Seuraa, mitä puuttuu'] },
-    nl: { media: 'Levering bij de winkel', bullets: ['Zie geplande stops', 'Tel de goederen wanneer ze aankomen', 'Volg op wat ontbreekt'] },
+    en: ['See planned stops', 'Count the goods when they arrive', 'Follow up on what is missing'],
+    da: ['Se planlagte stop', 'Tæl varerne når de kommer', 'Følg op på det der mangler'],
+    sv: ['Se planerade stopp', 'Räkna varorna när de kommer', 'Följ upp det som saknas'],
+    nb: ['Se planlagte stopp', 'Tell varene når de kommer', 'Følg opp det som mangler'],
+    de: ['Geplante Stopps sehen', 'Die Ware zählen, wenn sie ankommt', 'Nachverfolgen, was fehlt'],
+    fi: ['Näe suunnitellut pysähdykset', 'Laske tavarat, kun ne saapuvat', 'Seuraa, mitä puuttuu'],
+    nl: ['Zie geplande stops', 'Tel de goederen wanneer ze aankomen', 'Volg op wat ontbreekt'],
   },
 };
-
-const pictureWord = { en: 'Picture', da: 'Billede', sv: 'Bild', nb: 'Bilde', de: 'Bild', fi: 'Kuva', nl: 'Afbeelding' };
-const mediaWord = (locale, kind) => kind === 'video' ? 'Video' : pictureWord[locale];
-function productPlaceholder(locale, label, kind, shape) {
-  const word = mediaWord(locale, kind);
-  return `<figure class="minimum-placeholder minimum-placeholder-${shape}" data-placeholder="${kind}">
-        <div class="minimum-placeholder-frame" role="img" aria-label="${escapeText(word + ': ' + label)}">
-          <span>${word}</span>
-          <span>${escapeText(label)}</span>
-        </div>
-      </figure>`;
-}
-const productBullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
 export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber } = {}) {
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
-  const journey = productJourney[id];
-  const story = journey[locale];
   const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
   const form = `<a class="button button-primary" data-kind="nav" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
@@ -575,24 +539,18 @@ export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number 
   const whatsapp = whatsappLink(number, t.message(name));
   const contactActions = whatsapp
     ? `<p class="minimum-hero-actions">${form} ${whatsappButton(locale, whatsapp)}</p>` : `<p>${form}</p>`;
-  const stops = journey.stops.map(stop => `<section class="minimum-journey minimum-journey-${stop.shape}">
-      ${productPlaceholder(locale, stop[locale], stop.kind, stop.shape)}
-      <h2>${escapeText(stop[locale])}</h2>
-    </section>`).join('\n    ');
   // js/consent.js reads the product name for consented product-view events.
-  const main = `<main id="main" class="minimum-product minimum-product-${id}" data-product="${name}">
+  const main = `<main id="main" class="minimum-product" data-product="${name}">
     <section class="minimum-hero">
       <div class="minimum-hero-copy">
       <p class="breadcrumbs"><a href="${home(locale)}">${t.home}</a> · ${name}</p>
       <h1>${name}: ${escapeText(text.tagline)}</h1>
       <p class="lead">${escapeText(modules.products[id])}</p>
-      ${productBullets(story.bullets)}
+      <ul class="minimum-bullets">${productBullets[id][locale].map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>
       ${contactActions}
       </div>
-      ${productPlaceholder(locale, story.media, journey.heroKind, journey.hero)}
     </section>
     <div class="page-body">
-    ${stops}
     ${section(`${t.what} ${name}?`, paragraph(text.what))}
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
@@ -620,13 +578,9 @@ export function renderAzureProductMarkdown(locale, id, snapshot, { whatsapp: num
   const list = items => items.map(item => '- ' + item).join('\n');
   const others = publicLocales.filter(item => item !== locale).map(item =>
     `[${localeNames[item]}](${origin}${address(item, id)})`).join(' · ');
-  const journey = productJourney[id];
-  const story = journey[locale];
   return [
     `# ${name}: ${escapeMarkdown(text.tagline)}`, escapeMarkdown(modules.products[id]),
-    story.bullets.map(item => '- ' + escapeMarkdown(item)).join('\n'),
-    `${mediaWord(locale, journey.heroKind)}: ${escapeMarkdown(story.media)}`,
-    ...journey.stops.flatMap(stop => [`## ${escapeMarkdown(stop[locale])}`, `${mediaWord(locale, stop.kind)}: ${escapeMarkdown(stop[locale])}`]),
+    list(productBullets[id][locale].map(escapeMarkdown)),
     `## ${t.what} ${name}?`, escapeMarkdown(text.what),
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),

@@ -111,6 +111,9 @@ test('public files with an uppercase extension are packaged and served with thei
   assert.equal(response.headers.get('content-type'), 'text/html; charset=utf-8');
 });
 
+// What an empty picture or film place looked like in HTML and in Markdown, in each public language.
+const unfinishedMedia = /placeholder|^(?:Picture|Billede|Bilde?|Kuva|Afbeelding|Video|Muotokuva|Portr\S+): |come with the film|kommer med filmen|kommen mit dem Film|filmin mukana|komen met de film/im;
+
 test('minimum public website has only supported routes, without auth, CMS or the old commercial host', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-minimum-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
@@ -158,9 +161,11 @@ test('minimum public website has only supported routes, without auth, CMS or the
       ['<script type="application/ld+json">', '<script type="module" src="/js/consent.js">', '<script type="module" src="/js/agent-tools.js">']);
     assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
-    assert.match(html, /id="hero"[\s\S]+minimum-placeholder-hero/);
-    assert.match(html, /data-placeholder="video"/);
-    assert.doesNotMatch(html, /<img[^>]+(?:ramp|rasmus|mahad|sagsdetaljer)/);
+    // Visitors see real pictures only: no empty frame, and no note to ourselves about a film to come.
+    for (const picture of ['ramp.webp', 'sagsdetaljer.webp', 'rasmus.jpg', 'mahad.jpg']) {
+      assert.ok(html.includes('/' + picture + '" width='), path + picture);
+    }
+    assert.doesNotMatch(html, unfinishedMedia);
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
     assert.equal(page.headers.get('vary'), 'Accept');
@@ -179,6 +184,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
       assert.match(markdown, /^# \S/);
       assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:(?:da|sv|nb|de|fi|nl)\/)?products\/tradey\/\)[\s\S]+\[Roady\]/);
       assert.match(markdown, /\]\(mailto:wp@mrsoftware\.dk\)/);
+      assert.doesNotMatch(markdown, unfinishedMedia);
       assert.doesNotMatch(markdown, /<[a-z/]/i);
     }
     const head = await get(path, { method: 'HEAD', headers: { Accept: 'text/markdown' } });
@@ -705,6 +711,9 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
       assert.doesNotMatch(html.body, /What it does not do today|Det kan det ikke i dag/);
       assert.doesNotMatch(markdown.body, /What it does not do today|Det kan det ikke i dag/);
       assert.match(html.body, /class="minimum-flow"/);
+      // The bullets lead straight to the explanation, with no empty picture stop in between.
+      assert.ok(html.body.match(/<h2>([^<]+)/)[1].toLowerCase().endsWith(` ${id}?`), path);
+      for (const body of [html.body, markdown.body]) assert.doesNotMatch(body, unfinishedMedia);
       for (const text of [locales[locale].products[id], locales[locale].pricing.intro]) {
         assert.ok(html.body.includes(text), path); assert.ok(markdown.body.includes(text), path);
       }
