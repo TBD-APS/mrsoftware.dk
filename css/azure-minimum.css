@@ -15,12 +15,17 @@ body.minimum-site:has(> main > #hero.minimum-hero-stage) {
   width: 100%;
   padding-inline: 0;
 }
-body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(header, .minimum-motion, footer, .minimum-consent),
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(header, footer),
 body.minimum-site:has(> main > #hero.minimum-hero-stage) > main > :not(#hero) {
   box-sizing: border-box;
   width: min(100%, 76rem);
   margin-inline: auto;
   padding-inline: var(--gutter);
+}
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(.minimum-motion, .minimum-consent) {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: 0;
 }
 #hero.minimum-hero-stage {
   --minimum-hero-chrome: 10.5rem;
@@ -137,6 +142,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   .minimum-placeholder-screen .minimum-placeholder-frame { animation: minimum-proof-drift 12s ease-in-out infinite alternate; }
   .minimum-motion-toggle:checked ~ .minimum-flow .minimum-flow-track,
   body:has(.minimum-motion-toggle:checked) .minimum-hero .minimum-placeholder-frame,
+  body:has(.minimum-motion-toggle:checked) #hero.minimum-hero-stage .minimum-placeholder-frame,
   body:has(.minimum-motion-toggle:checked) .minimum-placeholder-screen .minimum-placeholder-frame { animation-play-state: paused; }
   @supports (animation-timeline: view()) {
     .minimum-products li, .minimum-proof > div, .minimum-team li, .page-body > section, .page-body .card {
@@ -199,7 +205,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   .minimum-products ul, .minimum-journey-wide, .minimum-journey-tall, .minimum-journey-start { grid-template-columns: 1fr; }
   .minimum-placeholder-hero .minimum-placeholder-frame { min-height: 12rem; aspect-ratio: 4 / 3; }
   #hero.minimum-hero-stage {
-    --minimum-hero-chrome: 12.5rem;
+    --minimum-hero-chrome: 11.55rem;
     padding: 4.5rem 12px var(--s2);
   }
   #hero.minimum-hero-stage .minimum-placeholder-frame {

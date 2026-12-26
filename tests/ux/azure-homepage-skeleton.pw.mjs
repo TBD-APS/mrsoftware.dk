@@ -35,9 +35,16 @@ for (const [locale, path, labels] of [
       const heroBox = await page.locator('#hero.minimum-hero-stage').boundingBox();
       const copyBox = await page.locator('#hero .minimum-hero-copy').boundingBox();
       const artBox = await page.locator('#hero .minimum-placeholder-frame').boundingBox();
-      expect(heroBox.height).toBeGreaterThan(page.viewportSize().height * 0.55);
+      const motionBox = await page.locator('.minimum-motion').boundingBox();
+      const consentBox = await page.locator('.minimum-consent').boundingBox();
+      expect(heroBox.height).toBeGreaterThanOrEqual(page.viewportSize().height - heroBox.y - 2);
+      expect(heroBox.y + heroBox.height).toBeGreaterThanOrEqual(page.viewportSize().height - 2);
       expect(Math.abs(artBox.x)).toBeLessThan(2);
       expect(artBox.width).toBeGreaterThan(page.viewportSize().width - 20);
+      expect(Math.abs(motionBox.x)).toBeLessThan(2);
+      expect(motionBox.width).toBeGreaterThan(page.viewportSize().width - 20);
+      expect(Math.abs(consentBox.x)).toBeLessThan(2);
+      expect(consentBox.width).toBeGreaterThan(page.viewportSize().width - 20);
       expect(copyBox.x).toBeGreaterThanOrEqual(artBox.x);
       expect(copyBox.y).toBeGreaterThan(artBox.y);
       expect(copyBox.y + copyBox.height).toBeLessThanOrEqual(heroBox.y + heroBox.height + 1);
@@ -66,6 +73,7 @@ for (const [locale, path, labels] of [
       }
       await page.getByLabel(labels.pause).check();
       await expect(page.locator('.minimum-motion-toggle')).toBeChecked();
+      await expect(page.locator('#hero .minimum-placeholder-frame')).toHaveCSS('animation-play-state', 'paused');
       await expect(page.locator('#holdet')).toContainText('Rasmus');
       await expect(page.locator('#holdet')).toContainText('Mahad');
       await expect(page.locator('#holdet')).toContainText('William');
@@ -167,6 +175,7 @@ test('Azure homepage keeps cards and team photos still when the visitor asks for
     await photo.hover();
     expect(await card.evaluate(element => getComputedStyle(element).translate)).toBe('none');
     expect(await photo.evaluate(element => getComputedStyle(element).transform)).toBe('none');
+    expect(await page.locator('#hero .minimum-placeholder-frame').evaluate(element => getComputedStyle(element).animationName)).toBe('none');
     await expect(page.locator('.minimum-motion-toggle')).toBeHidden();
   } finally {
     if (server) await new Promise(resolve => {
