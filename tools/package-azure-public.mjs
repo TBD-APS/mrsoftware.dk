@@ -70,6 +70,7 @@ const minimumAssets = [
 export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot, whatsapp } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public bundle profile.');
   if (homepageSnapshot !== undefined && profile !== 'minimum') throw new Error('Homepage content requires the minimum profile.');
+  if (whatsapp !== undefined && profile !== 'minimum') throw new Error('A WhatsApp number requires the minimum profile.');
   const root = resolve(source);
   const target = resolve(output);
   if (target === root || target.startsWith(root + sep)) throw new Error('Package outside the source checkout.');
@@ -95,7 +96,7 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
       for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot, { whatsapp }),
-        ...await renderAzureProductPages(root, homepageSnapshot), ...renderAzureContactPages(), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
+        ...await renderAzureProductPages(root, homepageSnapshot, { whatsapp }), ...renderAzureContactPages(), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
         ...agentCatalogFiles]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
