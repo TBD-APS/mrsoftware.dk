@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { mediaFormat, mediaPages, mediaPlace, mediaSlots } from '../cms/site-media-slots.mjs';
+import { publicLocales } from '../tools/azure-locales.mjs';
+import { agentProductIds, renderAzureHomepage, renderAzureHomepagePreview } from '../tools/azure-minimum-pages.mjs';
+import { renderAzureProductPage } from '../tools/azure-product-pages.mjs';
+
+const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
+const snapshot = JSON.parse(await read('tools/azure-homepage-content.json'));
+const places = html => [...html.matchAll(/data-media-slot="([^"]+)"/g)].map(match => match[1]);
+const asset = path => '/private' + path;
+const preview = (page, locale = 'da') => (page === 'home'
+  ? renderAzureHomepagePreview(locale, snapshot, asset) : renderAzureProductPage(locale, page, snapshot, { previewAsset: asset }));
+
+test('every place has one permanent id and tells what to show, why and in which format', () => {
+  assert.equal(new Set(mediaSlots.map(slot => slot.id)).size, mediaSlots.length);
+  assert.deepEqual(Object.keys(mediaPages), ['home', ...agentProductIds]);
+  for (const slot of mediaSlots) {
+    assert.match(slot.id, new RegExp('^' + slot.page + '-[a-z]+$'));
+    assert.ok(slot.title && slot.show && slot.why, slot.id);
+    assert.match(mediaFormat(slot), slot.kind === 'video' ? /^Film · 16:9 · højst \d+ sekunder · uden lyd$/ : /^Billede · \d+:\d+$/);
+  }
+  assert.throws(() => mediaPlace('home-unknown', true), /Unknown media place/);
+});
+
+test('the private preview shows each place once, in the order of the list', () => {
+  for (const page of Object.keys(mediaPages)) {
+    for (const locale of ['da', 'en']) {
+      assert.deepEqual(places(preview(page, locale)), mediaSlots.filter(slot => slot.page === page).map(slot => slot.id), page + ' ' + locale);
+    }
+  }
+});
+
+test('a visitor never sees an empty place or a mark from the CMS', () => {
+  for (const locale of publicLocales) {
+    for (const html of [renderAzureHomepage(locale, snapshot), ...agentProductIds.map(id => renderAzureProductPage(locale, id, snapshot))]) {
+      assert.doesNotMatch(html, /data-media|media-place|(?:Billede|Film) mangler/);
+    }
+  }
+});
+
+test('a product preview has no working link, form or script', () => {
+  for (const id of agentProductIds) assert.doesNotMatch(preview(id), /<script|<form|<a\b[^>]*\shref=/);
+});
+
+test('every image that renders these pages carries the list', async () => {
+  for (const file of ['Dockerfile.azure-public', 'Dockerfile.azure-platform-cms', 'Dockerfile.azure-platform-cms-room']) {
+    assert.match(await read(file), /^COPY .*cms\/site-media-slots\.mjs.* cms\/$/m, file);
+  }
+  assert.match(await read('Dockerfile.azure-public.dockerignore'), /^!cms\/site-media-slots\.mjs$/m);
+});

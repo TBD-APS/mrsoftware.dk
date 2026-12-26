@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
+import { agentProductIds, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
+import { renderAzureProductPage } from './azure-product-pages.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
@@ -57,7 +58,9 @@ export async function packageAzurePlatformCms(source, output) {
     const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const template = locale => renderAzureHomepagePreview(locale, snapshot, rewrite);
     packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
-      ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
+      ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '))
+      .replace('data-media-preview="unpackaged"', () => 'data-media-preview="bundled" ' + agentProductIds.map(id =>
+        'data-page-' + id + '="' + encode(renderAzureProductPage('da', id, snapshot, { previewAsset: rewrite })) + '"').join(' '));
     while (queue.length) {
       const file = queue.shift(), name = previewName + file;
       if (found.has(name)) continue;

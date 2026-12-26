@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
+import { mediaMark, mediaPlace, mediaPlaceStyle } from '../cms/site-media-slots.mjs';
 import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
@@ -116,7 +117,7 @@ export function completeAzureHomepageContent(snapshot) {
   throw new Error('Unsupported homepage content at locales');
 }
 
-function navigationHref(href, preview) {
+export function navigationHref(href, preview) {
   return preview ? '' : ` href="${href}"`;
 }
 
@@ -146,8 +147,8 @@ function languageSwitch(locale, suffix, preview, missing = false) {
 }
 
 
-// The short titles and bullets around the pictures. A stop shows a picture or a film only when a real one is
-// approved, never an empty frame; docs/azure-public-origin.md lists the pictures that are still wanted.
+// The short titles and bullets around the pictures. A visitor sees a picture or a film only when a real one is
+// approved, never an empty frame. cms/site-media-slots.mjs lists every place, and the CMS preview shows the empty ones.
 const journeyCopy = {
   en: {
     heroBullets: ['Gather offers and documents in one place', 'See what is in stock', 'Follow the goods all the way'],
@@ -295,7 +296,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
-  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card">
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card">${mediaPlace('home-' + id, preview)}
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
       ${editable('p', 'products', id)}
@@ -303,12 +304,12 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
   const people = team.people.map(([name, role, photo]) => `<li>${photo
-    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
-    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
+    ? `<img${mediaMark('home-' + name.toLowerCase(), preview)} src="${asset(photo)}" width="768" height="1024" alt="${name}">`
+    : mediaPlace('home-' + name.toLowerCase(), preview)}<strong>${name}</strong><span>${role}</span></li>`).join('');
   // A phone gets the narrower file. The pictures are below the first screen, so they load when the visitor gets near.
-  const journeyPicture = (name, alt) => `<picture>
+  const journeyPicture = (place, name, alt) => `<picture>
           <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
-          <img class="minimum-journey-image" src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
+          <img class="minimum-journey-image"${mediaMark(place, preview)} src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
         </picture>`;
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
@@ -323,34 +324,34 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       </div>
       <picture>
         <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
-        <img src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
+        <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
       </picture>
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     <div class="minimum-journeys">
       <section id="undervejs" class="minimum-journey" aria-labelledby="home-undervejs-title">
-        ${journeyPicture('transit', transitAlt[locale])}
+        ${journeyPicture('home-underway', 'transit', transitAlt[locale])}
         <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
         ${bullets(story.underwayBullets)}
       </section>
       <section id="fremme" class="minimum-journey" aria-labelledby="home-fremme-title">
-        ${journeyPicture('received', receivedAlt[locale])}
+        ${journeyPicture('home-arrived', 'received', receivedAlt[locale])}
         <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
         ${bullets(story.arrivedBullets)}
       </section>
     </div>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      <img class="minimum-proof-image"${mediaMark('home-proof', preview)} src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
-    <section id="start" class="minimum-journey" aria-labelledby="home-start-title">
+    <section id="start" class="minimum-journey" aria-labelledby="home-start-title">${mediaPlace('home-start', preview)}
       <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
       ${bullets(story.startBullets)}
     </section>
-    ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
+    ${section('demo', 'minimum-contact', `${mediaPlace('home-demo', preview)}${editable('p', 'demo', 'intro')}
       ${action('demo', local + 'contact/?product=roady')}
       ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
@@ -559,7 +560,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="${asset('/css/site.css')}">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
   <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">
-${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
+${preview ? `  <style>${mediaPlaceStyle}</style>\n` : `  <script type="module" src="/js/consent.js"></script>
 ${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
