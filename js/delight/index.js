@@ -1,5 +1,7 @@
 // Small, accessible motion and nudges. No data, no network, no layout measurement at import time.
 // A product opts an element in with data-mr-delight="spotlight press confirm step reveal stagger count"; `off` opts out.
+import { installMotion } from './motion.js';
+export { installMotion } from './motion.js';
 const MODE_ATTRIBUTE = 'data-mr-delight';
 const PRESSED_ATTRIBUTE = 'data-mr-pressed';
 const CONFIRMED_ATTRIBUTE = 'data-mr-confirmed';
@@ -365,5 +367,6 @@ export function installDelight({ root = globalThis.document, selector = `[${MODE
   }
 
 
-  return () => { for (const cleanup of cleanups.reverse()) cleanup(); };
+  const stopMotion = installMotion({ root, motion });
+  return () => { stopMotion(); for (const cleanup of cleanups.reverse()) cleanup(); };
 }
