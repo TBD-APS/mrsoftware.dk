@@ -184,6 +184,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 .minimum-card-title { margin: 0; font-weight: 700; }
 .minimum-journeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s3); }
 .minimum-journey { border-top: 1px solid var(--hairline-light); padding-block: var(--s4); }
+.minimum-journey-image { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-block-end: var(--s2); }
 /* A product page has no picture yet, so its text uses the whole width. */
 .minimum-product .minimum-hero { padding-block: var(--s3) var(--s2); }
 .minimum-product .minimum-hero h1 { max-width: 24ch; }
@@ -193,6 +194,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 }
 @media (max-width: 39rem) {
   .minimum-products > ul, .minimum-journeys { grid-template-columns: 1fr; }
+  .minimum-journey-image { aspect-ratio: 4 / 3; }
   #hero.minimum-hero-stage {
     --minimum-hero-chrome: 11.55rem;
     padding: var(--s2) 12px;

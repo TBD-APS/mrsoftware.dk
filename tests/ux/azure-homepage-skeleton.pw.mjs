@@ -69,12 +69,22 @@ for (const [locale, path, labels] of [
       await expect(page.locator('#start')).toBeVisible();
       // Every picture in the page's content is a real one that loads.
       const pictures = page.locator('main img');
-      await expect(pictures).toHaveCount(4);
+      await expect(pictures).toHaveCount(6);
       for (const picture of await pictures.all()) {
         // Two pictures drift slowly, so do not wait for them to stand still.
         await picture.evaluate(image => image.scrollIntoView());
         await expect.poll(() => picture.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
       }
+      // The two journey pictures have the same shape. They stand side by side, or under each other on a phone.
+      const [transit, received] = await page.locator('.minimum-journey-image').evaluateAll(images => images.map(image => {
+        const { x, y, width, height } = image.getBoundingClientRect();
+        return { x, y, width, height, file: image.currentSrc.split('/').pop() };
+      }));
+      expect([transit.file, received.file]).toEqual(isMobile ? ['transit-mobile.webp', 'received-mobile.webp'] : ['transit.webp', 'received.webp']);
+      expect(Math.abs(transit.width - received.width)).toBeLessThan(1);
+      expect(Math.abs(transit.height - received.height)).toBeLessThan(1);
+      if (isMobile) expect(received.y).toBeGreaterThan(transit.y + transit.height);
+      else expect(Math.abs(transit.y - received.y)).toBeLessThan(1);
       // The bullets in a product card stand under each other, so their text never overlaps.
       const size = page.viewportSize();
       for (const width of isMobile ? [size.width] : [768, 1024, size.width]) {

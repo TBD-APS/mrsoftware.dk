@@ -65,7 +65,7 @@ wanted, and each one is added to the template together with its file:
 | Page | Picture or film |
 |---|---|
 | Front page, product cards | Offers on the table, goods on the shelf, order and documents, a stop at the store |
-| Front page, journey | A film of goods on the way, handover at the door, the first meeting |
+| Front page, journey | A film of goods on the way, the first meeting |
 | Front page, team | A portrait of William |
 | Tradey | Offers and papers on the table, the offer, the document, a film of the order draft |
 | Producey | The factory stockroom, the shelf, a film of goods received |

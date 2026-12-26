@@ -113,6 +113,24 @@ export const heroAlt = {
   fi: 'Varastotyöntekijä kiinnittää laatikon purkulaiturilla',
   nl: 'Een magazijncollega zet een doos vast op de loshelling',
 };
+export const transitAlt = {
+  en: 'A container is lifted onto a lorry at a freight terminal',
+  da: 'En container bliver løftet på en lastbil på en fragtterminal',
+  sv: 'En container lyfts på en lastbil på en fraktterminal',
+  nb: 'En container løftes på en lastebil på en fraktterminal',
+  de: 'Ein Container wird an einem Frachtterminal auf einen Lkw gehoben',
+  fi: 'Konttia nostetaan kuorma-autoon rahtiterminaalissa',
+  nl: 'Een container wordt op een vrachtterminal op een vrachtwagen getild',
+};
+export const receivedAlt = {
+  en: 'A sealed carton is handed to the person receiving it',
+  da: 'En lukket papkasse bliver overdraget til modtageren',
+  sv: 'En förseglad kartong lämnas över till mottagaren',
+  nb: 'En lukket pappeske blir overlevert til mottakeren',
+  de: 'Ein verschlossener Karton wird dem Empfänger übergeben',
+  fi: 'Suljettu pahvilaatikko luovutetaan vastaanottajalle',
+  nl: 'Een gesloten doos wordt aan de ontvanger overhandigd',
+};
 export const proofAlt = {
   en: 'A fictional Workslip case record, with the steps registered on the job',
   da: 'En fiktiv Workslip-sag med de trin, der blev registreret på opgaven',

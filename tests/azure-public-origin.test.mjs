@@ -162,7 +162,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     // Visitors see real pictures only: no empty frame, and no note to ourselves about a film to come.
-    for (const picture of ['ramp.webp', 'sagsdetaljer.webp', 'rasmus.jpg', 'mahad.jpg']) {
+    for (const picture of ['ramp.webp', 'transit.webp', 'received.webp', 'sagsdetaljer.webp', 'rasmus.jpg', 'mahad.jpg']) {
       assert.ok(html.includes('/' + picture + '" width='), path + picture);
     }
     assert.doesNotMatch(html, unfinishedMedia);
