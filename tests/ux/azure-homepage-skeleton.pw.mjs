@@ -42,12 +42,30 @@ for (const [locale, path, labels] of [
       await nav.getByRole('link', { name: labels.contact, exact: true }).click();
       expect(new URL(page.url()).hash).toBe('#contact');
       await expect(page.locator('#contact h2')).toBeInViewport();
-      await expect(page.locator('#hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.locator('#hero img')).toBeVisible();
       await expect(page.getByRole('heading', { name: labels.hero })).toBeVisible();
       await expect(page.locator('#hero .minimum-bullets li')).toHaveCount(3);
-      await expect(page.locator('#undervejs [data-placeholder="video"]')).toBeVisible();
+      await expect(page.locator('#undervejs')).toBeVisible();
       await expect(page.locator('#fremme')).toBeVisible();
       await expect(page.locator('#start')).toBeVisible();
+      // Every picture on the page is a real one that loads.
+      const pictures = page.locator('main img');
+      await expect(pictures).toHaveCount(4);
+      for (const picture of await pictures.all()) {
+        // Two pictures drift slowly, so do not wait for them to stand still.
+        await picture.evaluate(image => image.scrollIntoView());
+        await expect.poll(() => picture.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+      }
+      // The bullets in a product card stand under each other, so their text never overlaps.
+      const size = page.viewportSize();
+      for (const width of isMobile ? [size.width] : [768, 1024, size.width]) {
+        await page.setViewportSize({ width, height: size.height });
+        const crossed = await page.locator('.minimum-product-card').evaluateAll(cards => cards.filter(card => {
+          const [first, second] = [...card.querySelectorAll('.minimum-bullets li')].map(item => item.getBoundingClientRect());
+          return second.top < first.bottom || card.scrollWidth > card.clientWidth;
+        }).map(card => card.id));
+        expect(crossed, `cards with crossed text at ${width} pixels`).toEqual([]);
+      }
       await expect(page.locator('.minimum-flow')).toBeVisible();
       if (!isMobile) {
         const card = page.locator('.minimum-products li').first();
@@ -80,10 +98,10 @@ for (const [locale, path, labels] of [
       await page.goto(origin + path + 'products/tradey/');
       await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: labels.features })).toBeVisible();
-      await expect(page.locator('.minimum-product .minimum-hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.locator('.minimum-product .minimum-hero .minimum-bullets li')).toHaveCount(3);
       await expect(page.locator('main.minimum-product')).toHaveAttribute('data-product', 'Tradey');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await expect(page.locator('.minimum-product [data-placeholder="video"]')).toBeVisible();
+      await expect(page.locator('.minimum-product h2').first()).toHaveText(/ Tradey\?$/);
       await expect(page.locator('.minimum-flow')).toBeVisible();
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
         .toEqual(['/js/consent.js']);
@@ -151,7 +169,7 @@ test('Azure homepage keeps cards and team photos still when the visitor asks for
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(origin + '/da/');
     const card = page.locator('.minimum-products li').first();
-    const photo = page.locator('.minimum-team .minimum-placeholder-frame').first();
+    const photo = page.locator('.minimum-team img').first();
     await card.hover();
     await photo.hover();
     expect(await card.evaluate(element => getComputedStyle(element).translate)).toBe('none');
