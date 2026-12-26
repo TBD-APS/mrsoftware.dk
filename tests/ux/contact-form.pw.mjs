@@ -122,7 +122,7 @@ test('contact form: a failed send keeps the text, ends the wait, and a retry is 
   const { sent } = await open(page, '/contact/', ['down', 500, 429, 400, 201]);
   await answer(page, 'Allow');
   await fill(page, { ...visitor, message: 'Keep this text.' });
-  for (const text of [/could not confirm/, /could not confirm/, /Too many messages/, /was not sent/]) {
+  for (const text of [/could not confirm/, /could not confirm/, /Too many messages/, /was not sent\. Check what you wrote/]) {
     await send(page).click();
     await expect(status(page)).toHaveText(text);
     await expect(status(page)).toBeFocused();
@@ -141,22 +141,26 @@ test('contact form: a failed send keeps the text, ends the wait, and a retry is 
   expect(ids[4]).not.toBe(ids[0]);
 });
 
-test('contact form: a sleeping Saley shows that it is still sending, and a second press sends nothing more', async ({ page }) => {
+test('contact form: a sleeping Saley shows that it is still sending, and nothing done meanwhile changes the enquiry', async ({ page }) => {
   let wake;
   await page.clock.install();
-  const { sent } = await open(page, '/da/contact/', [new Promise(resolve => { wake = resolve; })]);
-  await answer(page, 'Kun nødvendige');
+  const { sent } = await open(page, '/da/contact/?product=roady', [new Promise(resolve => { wake = resolve; })]);
+  await answer(page, 'Tillad');
   await fill(page);
   await send(page).click();
   await expect(status(page)).toHaveText('Sender…');
   await expect(send(page)).toBeDisabled();
   await expect(page.locator('#enquiry')).toHaveAttribute('aria-busy', 'true');
-  await field(page, 'email').press('Enter');
+  // The button is off, so submit the form itself: only the script's own check stops a second enquiry.
+  await page.locator('#enquiry').evaluate(form => form.requestSubmit());
+  await field(page, 'product').selectOption('shippy');
   await page.clock.fastForward(5000);
   await expect(status(page)).toHaveText('Sender stadig. Det kan tage op til et minut.');
   wake();
   await expect(page.locator('#enquiry-done')).toBeVisible();
   expect(sent).toHaveLength(1);
+  // Meta hears about the product that was sent, not the one chosen afterwards.
+  expect((await pixel(page)).filter(([, event]) => event === 'Lead')).toEqual([['track', 'Lead', { content_name: 'Roady' }]]);
 });
 
 test('contact form: missing or wrong details go to the field and send nothing', async ({ page }) => {

@@ -8,14 +8,14 @@ const text = {
     missing: 'Fill in your name, company and email.', email: 'Check the email address.', sending: 'Sending…',
     slow: 'Still sending. It can take up to a minute.',
     limited: 'Too many messages came from your network. Try again in an hour, or write to us by email.',
-    refused: 'The message was not sent. Check the email address and send again, or write to us by email.',
+    refused: 'The message was not sent. Check what you wrote and send again, or write to us by email.',
     failed: 'We could not confirm that the message arrived. Send it again, or write to us by email. We only get it once.',
   },
   da: {
     missing: 'Udfyld navn, virksomhed og e-mail.', email: 'Tjek e-mailadressen.', sending: 'Sender…',
     slow: 'Sender stadig. Det kan tage op til et minut.',
     limited: 'Der er kommet for mange beskeder fra dit netværk. Prøv igen om en time, eller skriv til os på e-mail.',
-    refused: 'Beskeden blev ikke sendt. Tjek e-mailadressen, og send igen, eller skriv til os på e-mail.',
+    refused: 'Beskeden blev ikke sendt. Tjek det, du har skrevet, og send igen, eller skriv til os på e-mail.',
     failed: 'Vi kunne ikke bekræfte, at beskeden kom frem. Send den igen, eller skriv til os på e-mail. Vi får den kun én gang.',
   },
 }[document.documentElement.lang];
@@ -76,7 +76,8 @@ async function send(details) {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (form.getAttribute('aria-busy') === 'true' || !complete()) return;
-  const details = enquiry();
+  // Kept from the press on Send, because the visitor can choose another product while it is sending.
+  const details = enquiry(), about = product.value ? product.selectedOptions[0].text : '';
   form.setAttribute('aria-busy', 'true');
   button.disabled = true;
   say(text.sending);
@@ -99,7 +100,7 @@ form.addEventListener('submit', async event => {
   done.querySelector('[data-enquiry="email"]').textContent = details.email;
   done.querySelector('[data-enquiry="reference"]').textContent = result.reference;
   // js/consent.js tells the Meta Pixel which product it was about, if the visitor allowed it. No details go along.
-  document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: product.value ? product.selectedOptions[0].text : '' }));
+  document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: about }));
   form.reset();
   form.hidden = true;
   done.hidden = false;
