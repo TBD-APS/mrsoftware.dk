@@ -1,5 +1,5 @@
 // "Billeder og film": every place for a picture or a film, what it must show, and where it sits on the page.
-// The packaged preview says which places are filled, so the list and the page cannot disagree.
+// The build reads from the same preview pages which places are filled, so the list and the page cannot disagree.
 import { mediaFormat, mediaPages, mediaSlots } from '../../../cms/site-media-slots.mjs';
 
 const byId = id => document.getElementById(id);
@@ -16,11 +16,7 @@ const element = (tag, text, className) => {
 };
 
 function start() {
-  const filled = new Set();
-  for (const page of Object.keys(mediaPages)) {
-    const doc = new DOMParser().parseFromString(pageHtml(page), 'text/html');
-    for (const place of doc.querySelectorAll('[data-media-slot]:not([data-media-empty])')) filled.add(place.dataset.mediaSlot);
-  }
+  const filled = new Set(panel.dataset.filled.split(' '));
   const count = slots => `${slots.filter(slot => filled.has(slot.id)).length} af ${slots.length}`;
   byId('cms-media-count').textContent = count(mediaSlots) + ' på plads';
   let shownPage, selected;

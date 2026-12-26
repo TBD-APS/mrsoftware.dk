@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { agentProductIds, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
 import { renderAzureProductPage } from './azure-product-pages.mjs';
+import { filledPlaces } from '../cms/site-media-slots.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
@@ -57,10 +58,12 @@ export async function packageAzurePlatformCms(source, output) {
     };
     const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const template = locale => renderAzureHomepagePreview(locale, snapshot, rewrite);
+    const products = agentProductIds.map(id => [id, renderAzureProductPage('da', id, snapshot, { previewAsset: rewrite })]);
+    const filled = [template('da'), ...products.map(([, body]) => body)].flatMap(filledPlaces);
     packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
       ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '))
-      .replace('data-media-preview="unpackaged"', () => 'data-media-preview="bundled" ' + agentProductIds.map(id =>
-        'data-page-' + id + '="' + encode(renderAzureProductPage('da', id, snapshot, { previewAsset: rewrite })) + '"').join(' '));
+      .replace('data-media-preview="unpackaged"', () => 'data-media-preview="bundled" data-filled="' + filled.join(' ') + '" ' +
+        products.map(([id, body]) => 'data-page-' + id + '="' + encode(body) + '"').join(' '));
     while (queue.length) {
       const file = queue.shift(), name = previewName + file;
       if (found.has(name)) continue;

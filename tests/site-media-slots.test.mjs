@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { mediaFormat, mediaPages, mediaPlace, mediaSlots } from '../cms/site-media-slots.mjs';
+import { filledPlaces, mediaFormat, mediaPages, mediaPlace, mediaSlots } from '../cms/site-media-slots.mjs';
 import { publicLocales } from '../tools/azure-locales.mjs';
 import { agentProductIds, renderAzureHomepage, renderAzureHomepagePreview } from '../tools/azure-minimum-pages.mjs';
 import { renderAzureProductPage } from '../tools/azure-product-pages.mjs';
@@ -32,6 +32,14 @@ test('the private preview shows each place once, in the order of the list', () =
   }
 });
 
+test('a place counts as filled only when its picture is there', () => {
+  const html = preview('home');
+  const empty = [...html.matchAll(/data-media-slot="([^"]+)" data-media-empty/g)].map(match => match[1]);
+  assert.ok(empty.length > 0 && filledPlaces(html).length > 0);
+  assert.deepEqual([...filledPlaces(html), ...empty].sort(), places(html).sort());
+  assert.ok(filledPlaces(html).includes('home-hero'));
+});
+
 test('a visitor never sees an empty place or a mark from the CMS', () => {
   for (const locale of publicLocales) {
     for (const html of [renderAzureHomepage(locale, snapshot), ...agentProductIds.map(id => renderAzureProductPage(locale, id, snapshot))]) {
@@ -41,7 +49,7 @@ test('a visitor never sees an empty place or a mark from the CMS', () => {
 });
 
 test('a product preview has no working link, form or script', () => {
-  for (const id of agentProductIds) assert.doesNotMatch(preview(id), /<script|<form|<a\b[^>]*\shref=/);
+  for (const id of agentProductIds) assert.doesNotMatch(preview(id), /<script|<form|<a\b[^>]*\shref=/i);
 });
 
 test('every image that renders these pages carries the list', async () => {

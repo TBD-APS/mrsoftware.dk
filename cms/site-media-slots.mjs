@@ -80,6 +80,10 @@ export function mediaPlace(id, preview) {
     slot.kind === 'video' ? 'Film' : 'Billede'} mangler</strong><span>${slot.show}</span><small>${mediaFormat(slot)}</small></div>` : '';
 }
 
+// The places on a rendered preview page that have their picture or film.
+export const filledPlaces = html =>
+  [...html.matchAll(/ data-media-slot="([a-z-]+)"(?! data-media-empty)/g)].map(match => match[1]);
+
 // The strap that ties the pictures together also marks the places that wait for one.
 export const mediaPlaceStyle = `.media-place{box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:.35rem;width:100%;min-width:0;max-width:60rem;margin-block-end:1rem;padding:1rem 2.5rem 1rem 1rem;border:1px solid #000;background:#fff;color:#000;font-size:.875rem;line-height:1.35}
 .media-place::after{content:"";position:absolute;inset-block:0;inset-inline-end:1rem;width:.6rem;background:#8a1c2c}
