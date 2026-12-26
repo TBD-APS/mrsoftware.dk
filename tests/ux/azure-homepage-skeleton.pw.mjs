@@ -29,6 +29,19 @@ for (const [locale, path, labels] of [
       });
       const response = await page.goto(origin + path);
       expect(response.status()).toBe(200);
+      await expect(page.locator('#hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.getByRole('heading', { name: labels.hero })).toBeVisible();
+      await expect(page.locator('#hero .minimum-bullets li')).toHaveCount(3);
+      const heroBox = await page.locator('#hero.minimum-hero-stage').boundingBox();
+      const copyBox = await page.locator('#hero .minimum-hero-copy').boundingBox();
+      const artBox = await page.locator('#hero .minimum-placeholder-frame').boundingBox();
+      expect(heroBox.height).toBeGreaterThan(page.viewportSize().height * 0.55);
+      expect(Math.abs(artBox.x)).toBeLessThan(2);
+      expect(artBox.width).toBeGreaterThan(page.viewportSize().width - 20);
+      expect(copyBox.x).toBeGreaterThanOrEqual(artBox.x);
+      expect(copyBox.y).toBeGreaterThan(artBox.y);
+      expect(copyBox.y + copyBox.height).toBeLessThanOrEqual(heroBox.y + heroBox.height + 1);
+      expect(copyBox.x + copyBox.width).toBeLessThanOrEqual(artBox.x + artBox.width + 1);
       const nav = page.getByRole('navigation', { name: labels.nav });
       await expect(nav.getByRole('link')).toHaveText([labels.team, labels.contact]);
       await nav.locator('summary').click();
@@ -42,9 +55,6 @@ for (const [locale, path, labels] of [
       await nav.getByRole('link', { name: labels.contact, exact: true }).click();
       expect(new URL(page.url()).hash).toBe('#contact');
       await expect(page.locator('#contact h2')).toBeInViewport();
-      await expect(page.locator('#hero .minimum-placeholder-frame')).toBeVisible();
-      await expect(page.getByRole('heading', { name: labels.hero })).toBeVisible();
-      await expect(page.locator('#hero .minimum-bullets li')).toHaveCount(3);
       await expect(page.locator('#undervejs [data-placeholder="video"]')).toBeVisible();
       await expect(page.locator('#fremme')).toBeVisible();
       await expect(page.locator('#start')).toBeVisible();
@@ -81,6 +91,7 @@ for (const [locale, path, labels] of [
       await expect(page.getByRole('heading', { name: locale === 'da' ? 'Det kan det ikke i dag' : 'What it does not do today' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: labels.features })).toBeVisible();
       await expect(page.locator('.minimum-product .minimum-hero .minimum-placeholder-frame')).toBeVisible();
+      await expect(page.locator('.minimum-product .minimum-hero-stage')).toHaveCount(0);
       await expect(page.locator('main.minimum-product')).toHaveAttribute('data-product', 'Tradey');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator('.minimum-product [data-placeholder="video"]')).toBeVisible();

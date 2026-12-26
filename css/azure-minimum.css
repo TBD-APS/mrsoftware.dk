@@ -9,6 +9,56 @@
 .minimum-flag { width: 1.2rem; height: .85rem; flex: 0 0 auto; border: 1px solid var(--hairline-light); }
 .minimum-languages a[aria-current="true"] { font-weight: 700; }
 .minimum-hero { display: grid; gap: var(--s3); padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2rem, 5vw, 3.5rem); }
+/* Homepage hero: a full remaining viewport, picture underneath, copy overlaid at the bottom. Product and missing pages keep the stacked hero. */
+body.minimum-site:has(> main > #hero.minimum-hero-stage) {
+  max-width: none;
+  width: 100%;
+  padding-inline: 0;
+}
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(header, .minimum-motion, footer, .minimum-consent),
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > main > :not(#hero) {
+  box-sizing: border-box;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+#hero.minimum-hero-stage {
+  --minimum-hero-chrome: 10.5rem;
+  position: relative;
+  display: grid;
+  align-items: end;
+  gap: 0;
+  width: 100%;
+  min-block-size: calc(100svh - var(--minimum-hero-chrome));
+  padding: 5.5rem max(var(--gutter), calc((100% - 76rem) / 2 + var(--gutter))) var(--s4);
+  overflow: clip;
+}
+#hero.minimum-hero-stage .minimum-placeholder {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+#hero.minimum-hero-stage .minimum-placeholder-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  padding: var(--s4) max(var(--gutter), calc((100% - 76rem) / 2 + var(--gutter)));
+}
+#hero.minimum-hero-stage .minimum-hero-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 36rem;
+}
+#hero.minimum-hero-stage h1 { max-width: 16ch; }
+#hero.minimum-hero-stage .minimum-hero-actions { margin-block-end: 0; }
+body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
+  padding-block-end: calc(var(--s4) + 7.5rem);
+}
 .minimum-eyebrow { color: var(--accent); font-family: var(--mono); font-weight: 700; letter-spacing: .08em; }
 .minimum-hero h1 { font-family: "Space Grotesk", var(--sans); font-size: clamp(2.2rem, 5.4vw, 4.4rem); font-weight: 600; line-height: 1.02; letter-spacing: -.045em; max-width: 14ch; margin-block: 0 var(--s2); }
 .minimum-hero p { max-width: 42ch; }
@@ -74,6 +124,7 @@
 .minimum-flow-track span { font-family: var(--mono); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
 .minimum-hero picture { overflow: hidden; }
 .minimum-hero img { transform-origin: center; }
+#hero.minimum-hero-stage picture { overflow: clip; height: 100%; }
 @media (prefers-reduced-motion: no-preference) {
   .minimum-products li, .page-body .card { transition: translate .35s ease, border-color .35s ease; }
   .minimum-team .minimum-placeholder-frame { transition: transform .35s ease; }
@@ -81,6 +132,7 @@
   .minimum-team li:hover .minimum-placeholder-frame { transform: scale(1.03); }
   .minimum-hero-copy { animation: minimum-rise .7s ease both; }
   .minimum-hero .minimum-placeholder-frame { animation: minimum-hero-drift 16s ease-in-out infinite alternate; }
+  #hero.minimum-hero-stage .minimum-placeholder-frame { animation: minimum-hero-arrive .85s var(--ease) both; }
   .minimum-flow-track { animation: minimum-flow 28s linear infinite; }
   .minimum-placeholder-screen .minimum-placeholder-frame { animation: minimum-proof-drift 12s ease-in-out infinite alternate; }
   .minimum-motion-toggle:checked ~ .minimum-flow .minimum-flow-track,
@@ -101,6 +153,7 @@
 }
 @keyframes minimum-rise { from { transform: translateY(14px); } to { transform: none; } }
 @keyframes minimum-hero-drift { from { transform: scale(1.04); } to { transform: scale(1.12) translate3d(-1.5%, -1%, 0); } }
+@keyframes minimum-hero-arrive { from { transform: translateY(14px); } to { transform: none; } }
 @keyframes minimum-proof-drift { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 @keyframes minimum-flow { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -145,4 +198,30 @@
 @media (max-width: 39rem) {
   .minimum-products ul, .minimum-journey-wide, .minimum-journey-tall, .minimum-journey-start { grid-template-columns: 1fr; }
   .minimum-placeholder-hero .minimum-placeholder-frame { min-height: 12rem; aspect-ratio: 4 / 3; }
+  #hero.minimum-hero-stage {
+    --minimum-hero-chrome: 12.5rem;
+    padding: 4.5rem 12px var(--s2);
+  }
+  #hero.minimum-hero-stage .minimum-placeholder-frame {
+    aspect-ratio: auto;
+    min-height: 100%;
+    padding: var(--s3) 12px;
+  }
+  #hero.minimum-hero-stage .minimum-hero-copy { max-width: none; }
+  #hero.minimum-hero-stage h1 { font-size: clamp(1.7rem, 7.6vw, 2.25rem); max-width: none; margin-block-end: var(--s1); }
+  #hero.minimum-hero-stage p { line-height: 1.35; }
+  #hero.minimum-hero-stage .minimum-bullets { margin-block-start: var(--s1); }
+  #hero.minimum-hero-stage .minimum-bullets li { padding-block: .05rem; }
+  #hero.minimum-hero-stage .minimum-hero-actions { flex-wrap: nowrap; gap: 8px; margin-block-start: var(--s2); }
+  #hero.minimum-hero-stage .minimum-hero-actions .button { padding-inline: 12px; }
+  body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
+    padding-block-end: calc(var(--s2) + 13.5rem);
+  }
 }
+@media (max-width: 39rem) and (max-height: 640px) {
+  #hero.minimum-hero-stage h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); }
+}
+@media (max-width: 39rem) and (prefers-reduced-motion: no-preference) {
+  #hero.minimum-hero-stage .minimum-placeholder-frame { animation-name: minimum-hero-arrive-mobile; }
+}
+@keyframes minimum-hero-arrive-mobile { from { transform: translateY(8px); } to { transform: none; } }

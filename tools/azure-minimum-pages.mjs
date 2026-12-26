@@ -367,7 +367,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
   const people = team.people.map(([name, role]) => `<li>${placeholder(locale, name, 'portrait', 'portrait')}<strong>${name}</strong><span>${role}</span></li>`).join('');
   return { nav, main: `<main id="main">
-    <section id="hero" class="minimum-hero" data-home-module="hero" aria-labelledby="home-hero-title">
+    <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
         ${editable('h1', 'hero', 'title', ' id="home-hero-title"')}
         ${editable('p', 'hero', 'intro')}
