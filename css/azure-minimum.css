@@ -107,6 +107,8 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 /* Product pages: long words in the heading fit a phone, and the button keeps clear of the text above it. */
 .minimum-product h1 { font-size: clamp(2rem, 7vw, 4rem); overflow-wrap: break-word; }
 .minimum-product .button { margin-block-start: var(--s2); }
+/* A button is not a text link, so it loses the underline that links in the page text have. */
+.page-body .minimum-hero-actions .button { text-decoration: none; }
 
 /* The email address next to a button to the contact form, and in the form. */
 .minimum-site [data-email] a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }

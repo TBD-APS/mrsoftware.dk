@@ -13,16 +13,19 @@ import bundledHome from './azure-homepage-content.json' with { type: 'json' };
 
 export const contact = 'wp@mrsoftware.dk'; // The public MR Software address on every contact page.
 // The company's Danish WhatsApp number, written as 45 and eight digits. While it is empty, WhatsApp is not offered:
-// no button, no agent answer and no privacy text. When you set it, also move the date in both privacy leads below.
+// no button, no agent answer and no privacy text. When you set it, also move the date in every privacy lead in azure-site-copy.mjs.
 export const whatsappNumber = '';
 export const origin = 'https://mrsoftware.dk';
 
 // A wrong number stops the build instead of sending a visitor to a stranger.
-function whatsappLink(number) {
+// WhatsApp puts the text in the visitor's message field, where they can change it before they send it.
+export function whatsappLink(number, text = '') {
   if (!number) return '';
   if (!/^45\d{8}$/.test(number)) throw new Error('Write the WhatsApp number as 45 and eight digits');
-  return 'https://wa.me/' + number;
+  return 'https://wa.me/' + number + (text && '?text=' + encodeURIComponent(text));
 }
+export const whatsappButton = (locale, link, preview = false) =>
+  `<a class="button" data-kind="nav" data-variant="outline" data-contact="whatsapp" rel="noreferrer"${navigationHref(link, preview)}>${copy[locale].whatsapp}</a>`;
 
 export const publicHomeFile = 'tools/azure-homepage-content.json';
 const legal = ['privacy-policy', 'sikkerhed-og-dataprivatliv'];
@@ -279,7 +282,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const form = action('contact', local + 'contact/');
   const contactActions = whatsapp ? `<p class="minimum-hero-actions">
         ${form}
-        <a class="button" data-kind="nav" data-variant="outline" data-contact="whatsapp" rel="noreferrer"${navigationHref(whatsapp, preview)}>${copy[locale].whatsapp}</a>
+        ${whatsappButton(locale, whatsapp, preview)}
       </p>` : form;
   const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${copy[locale].nav}">

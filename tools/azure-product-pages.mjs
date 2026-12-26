@@ -2,8 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   agentProductIds, breadcrumbs, escapeMarkdown, escapeText, organizationId, origin, page, productNames, publicHomeFile,
-  completeAzureHomepageContent,
+  completeAzureHomepageContent, whatsappButton, whatsappLink, whatsappNumber,
 } from './azure-minimum-pages.mjs';
+import { copy } from './azure-site-copy.mjs';
 
 import { localeHome, localeNames, publicLocales } from './azure-locales.mjs';
 
@@ -15,30 +16,37 @@ const labels = {
   en: {
     what: 'What is', who: 'Who is it for?', features: 'What can it do?', start: 'How do you get started?',
     price: 'What does it cost?', others: 'Other products', cta: 'Ask about', home: 'Home',
+    message: name => `Hi, I have a question about ${name}.`,
   },
   da: {
     what: 'Hvad er', who: 'Hvem er det til?', features: 'Hvad kan det?', start: 'Hvordan kommer I i gang?',
     price: 'Hvad koster det?', others: 'Andre produkter', cta: 'Spørg om', home: 'Forside',
+    message: name => `Hej, jeg har et spørgsmål om ${name}.`,
   },
   sv: {
     what: 'Vad är', who: 'Vem är det till för?', features: 'Vad kan det göra?', start: 'Hur kommer ni igång?',
     price: 'Vad kostar det?', others: 'Andra produkter', cta: 'Fråga om', home: 'Startsida',
+    message: name => `Hej, jag har en fråga om ${name}.`,
   },
   nb: {
     what: 'Hva er', who: 'Hvem er det for?', features: 'Hva kan det gjøre?', start: 'Hvordan kommer dere i gang?',
     price: 'Hva koster det?', others: 'Andre produkter', cta: 'Spør om', home: 'Forside',
+    message: name => `Hei, jeg har et spørsmål om ${name}.`,
   },
   de: {
     what: 'Was ist', who: 'Für wen ist es?', features: 'Was kann es?', start: 'Wie starten Sie?',
     price: 'Was kostet es?', others: 'Andere Produkte', cta: 'Fragen zu', home: 'Startseite',
+    message: name => `Guten Tag, ich habe eine Frage zu ${name}.`,
   },
   fi: {
     what: 'Mikä on', who: 'Kenelle se on?', features: 'Mitä se osaa?', start: 'Miten pääsette alkuun?',
     price: 'Mitä se maksaa?', others: 'Muut tuotteet', cta: 'Kysy tuotteesta', home: 'Etusivu',
+    message: name => `Hei, minulla on kysymys tuotteesta ${name}.`,
   },
   nl: {
     what: 'Wat is', who: 'Voor wie is het?', features: 'Wat kan het?', start: 'Hoe begin je?',
     price: 'Wat kost het?', others: 'Andere producten', cta: 'Vraag naar', home: 'Home',
+    message: name => `Hallo, ik heb een vraag over ${name}.`,
   },
 };
 const products = {
@@ -521,12 +529,16 @@ const productBullets = {
   },
 };
 
-export function renderAzureProductPage(locale, id, snapshot) {
+export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber } = {}) {
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
   const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
-  const button = `<a class="button button-primary" data-kind="nav" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
+  const form = `<a class="button button-primary" data-kind="nav" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
+  // Both buttons name the product, so we know what the question is about: the form chooses it, WhatsApp suggests a text.
+  const whatsapp = whatsappLink(number, t.message(name));
+  const contactActions = whatsapp
+    ? `<p class="minimum-hero-actions">${form} ${whatsappButton(locale, whatsapp)}</p>` : `<p>${form}</p>`;
   // js/consent.js reads the product name for consented product-view events.
   const main = `<main id="main" class="minimum-product" data-product="${name}">
     <section class="minimum-hero">
@@ -535,7 +547,7 @@ export function renderAzureProductPage(locale, id, snapshot) {
       <h1>${name}: ${escapeText(text.tagline)}</h1>
       <p class="lead">${escapeText(modules.products[id])}</p>
       <ul class="minimum-bullets">${productBullets[id][locale].map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>
-      <p>${button}</p>
+      ${contactActions}
       </div>
     </section>
     <div class="page-body">
@@ -543,7 +555,7 @@ export function renderAzureProductPage(locale, id, snapshot) {
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
     `<div class="card"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
-    ${section(t.start, paragraph(text.start) + `\n      <p>${button}</p>`)}
+    ${section(t.start, paragraph(text.start) + `\n      ${contactActions}`)}
     ${section(t.price, paragraph(modules.pricing.intro))}
     ${section(t.others, `<ul>${agentProductIds.filter(other => other !== id).map(other =>
     `<li><a href="${address(locale, other)}">${productNames[other]}</a>: ${escapeText(modules.products[other])}</li>`).join('')}</ul>`)}
@@ -560,8 +572,9 @@ export function renderAzureProductPage(locale, id, snapshot) {
 }
 
 // The same page as Markdown, like the front page's copy.
-export function renderAzureProductMarkdown(locale, id, snapshot) {
+export function renderAzureProductMarkdown(locale, id, snapshot, { whatsapp: number = whatsappNumber } = {}) {
   const { t, text, modules, name } = read(locale, id, snapshot);
+  const whatsapp = whatsappLink(number, t.message(name));
   const list = items => items.map(item => '- ' + item).join('\n');
   const others = publicLocales.filter(item => item !== locale).map(item =>
     `[${localeNames[item]}](${origin}${address(item, id)})`).join(' · ');
@@ -572,6 +585,7 @@ export function renderAzureProductMarkdown(locale, id, snapshot) {
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),
     `## ${t.start}`, escapeMarkdown(text.start), `[${t.cta} ${name}](${origin}${enquiry(locale, id)})`,
+    ...(whatsapp ? [`[${copy[locale].whatsapp}](${whatsapp})`] : []),
     `## ${t.price}`, escapeMarkdown(modules.pricing.intro),
     `## ${t.others}`, list(agentProductIds.filter(item => item !== id).map(item =>
       `[${productNames[item]}](${origin}${address(locale, item)}): ${escapeMarkdown(modules.products[item])}`)),
@@ -579,10 +593,10 @@ export function renderAzureProductMarkdown(locale, id, snapshot) {
   ].join('\n\n') + '\n';
 }
 
-export async function renderAzureProductPages(root, snapshot) {
+export async function renderAzureProductPages(root, snapshot, options) {
   const content = snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot;
   return new Map(publicLocales.flatMap(locale => agentProductIds.flatMap(id => {
     const folder = address(locale, id).slice(1);
-    return [[folder + 'index.html', renderAzureProductPage(locale, id, content)], [folder + 'index.md', renderAzureProductMarkdown(locale, id, content)]];
+    return [[folder + 'index.html', renderAzureProductPage(locale, id, content, options)], [folder + 'index.md', renderAzureProductMarkdown(locale, id, content, options)]];
   })));
 }
