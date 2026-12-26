@@ -112,7 +112,7 @@ test('public files with an uppercase extension are packaged and served with thei
 });
 
 // What an empty picture or film place looked like in HTML and in Markdown, in each public language.
-const unfinishedMedia = /placeholder|^(?:Picture|Billede|Bilde?|Kuva|Afbeelding|Video|Muotokuva|Portr\S+): |come with the film|kommer med filmen|kommen mit dem Film|filmin mukana|komen met de film/m;
+const unfinishedMedia = /placeholder|^(?:Picture|Billede|Bilde?|Kuva|Afbeelding|Video|Muotokuva|Portr\S+): |come with the film|kommer med filmen|kommen mit dem Film|filmin mukana|komen met de film/im;
 
 test('minimum public website has only supported routes, without auth, CMS or the old commercial host', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'public-azure-minimum-'));
@@ -122,8 +122,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo']) {
     await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
   }
-  // The only scripts are the consent banner, the front page's agent tools and the package they import.
-  assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'webmcp', 'webmcp/index.js']);
+  // The only scripts are the consent banner, the contact form, the front page's agent tools and the package they import.
+  assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'contact.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -206,14 +206,14 @@ test('minimum public website has only supported routes, without auth, CMS or the
       if (slug === security) assert.match(html, /id="security"/);
       for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="(\/[^"]*)"/g)) {
         const response = await get(href);
-        assert.ok(response.status === 200 || (response.status === 307 && response.headers.get('location') === path + '#contact'), href);
+        assert.equal(response.status, 200, href);
       }
     }
   }
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
   assert.equal((await get('/sv/pricing/shippy/')).headers.get('location'), '/sv/#pricing');
-  assert.equal((await get('/de/contact/')).headers.get('location'), '/de/#contact');
-  assert.equal((await get('/contact/', { method: 'HEAD' })).headers.get('location'), '/#contact');
+  assert.equal((await get('/de/contact/')).status, 200);
+  assert.equal((await get('/contact/', { method: 'HEAD' })).status, 200);
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
   // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code and our Tag Manager container.
   const consent = await get('/js/consent.js');
@@ -243,11 +243,12 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.deepEqual(consentLines.slice(autoConfigLine + 1, autoConfigLine + 3), ["window.fbq('init', pixelId);", "window.fbq('track', 'PageView');"]);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
   // The question and the privacy policy name everything the pixel reports. Another event needs new text and a new key.
-  assert.deepEqual([...consentSource.matchAll(/fbq\('track(?:Custom)?', '(\w+)'/g)].map(match => match[1]), ['PageView', 'ViewContent', 'Contact']);
-  // Every response of the minimum site allows exactly the ad tags' hosts, and only for what they do there.
+  assert.deepEqual([...consentSource.matchAll(/fbq\('track(?:Custom)?', '(\w+)'/g)].map(match => match[1]), ['PageView', 'ViewContent', 'Contact', 'Lead']);
+  // Every response of the minimum site allows exactly the ad tags' hosts, and only for what they do there, and Saley
+  // for the contact form.
   // No LinkedIn host is in connect-src: the tag would report clicks that way.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
-    "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk");
+    "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk");
   for (const path of ['/js/agent-tools.js', '/js/webmcp/index.js']) {
     const script = await get(path);
     assert.equal(script.status, 200, path);
@@ -391,12 +392,12 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   for (const [path, expected] of [
     ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta, LinkedIn or Google/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
       /No page loads any other script unless you allow the ad tags/,
-      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /which product the page is about and when you click a button to email us/, /does not send your email or what you write in it/, /sets the cookie _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
+      /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies">\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /which product the page is about, when you click to email us, and when you send the contact form and which product you chose in it/, /does not send your email or anything else you write to us/, /The contact page also loads one small script, which sends the form/, /straight to Saley, our own sales system at saley\.mrsoftware\.dk/, /a code made from the first part of your IP address/, /sets the cookie _fbp/, /lastExternalReferrer and lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
       /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
       /Google may transfer the data to the United States under the EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
     ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
       /Ingen sider indlæser andre scripts, medmindre du tillader annoncetags/,
-      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /hvilket produkt siden handler om, og når du klikker på en knap for at skrive til os/, /sender ikke din e-mail eller det, du skriver i den/, /sætter cookien _fbp/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
+      /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies">\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /hvilket produkt siden handler om, når du klikker for at skrive en e-mail til os, og når du sender kontaktformularen, og hvilket produkt du valgte i den/, /sender ikke din e-mail eller andet, du skriver til os/, /Kontaktsiden indlæser også et lille script, som sender formularen/, /direkte til Saley, vores eget salgssystem på saley\.mrsoftware\.dk/, /en kode dannet af den første del af din IP-adresse/, /sætter cookien _fbp/, /lastExternalReferrer og lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
       /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
       /Google kan overføre oplysningerne til USA under EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
@@ -602,7 +603,7 @@ test('the www name leads permanently to the same path and query on the canonical
 test('every page in the sitemap describes itself in the server HTML', async t => {
   const get = await minimumSite(t);
   const paths = [...(await get('/sitemap.xml')).body.matchAll(/<loc>https:\/\/mrsoftware\.dk([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.equal(paths.length, 49);
+  assert.equal(paths.length, 56);
   const titles = new Set(), summaries = new Set();
   const unescape = text => text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
   for (const path of paths) {
@@ -639,9 +640,41 @@ test('every page in the sitemap describes itself in the server HTML', async t =>
     } else assert.equal(data['@graph'].at(-1).itemListElement[1].item, url, path);
     if (product) for (const feature of data['@graph'][0].featureList) assert.ok(unescape(body).includes('<h3>' + feature + '</h3>'), path + ' ' + feature);
   }
-  assert.deepEqual([titles.size, summaries.size], [49, 49]);
+  assert.deepEqual([titles.size, summaries.size], [56, 56]);
   // A page that is not there describes nothing.
   assert.doesNotMatch((await get('/unknown/', { headers: { Accept: 'text/html' } })).body, /ld\+json|og:|name="description"/);
+});
+
+test('every button to contact us leads to one form, which can only send to Saley', async t => {
+  const get = await minimumSite(t);
+  const saley = 'https://saley.mrsoftware.dk';
+  const script = (await get('/js/contact.js')).body;
+  assert.deepEqual([...script.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), [saley + '/api/enquiries']);
+  // The form keeps nothing in the browser, and the pixel never gets more than the product's name.
+  assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|fbq|dataLayer/);
+  assert.deepEqual(minimumContentSecurityPolicy.match(/connect-src ([^;]+)/)[1].split(' ').slice(0, 2), ["'self'", saley]);
+  for (const path of publicLocales.map(locale => localeUrl(locale))) {
+    const page = await get(path + 'contact/');
+    assert.equal(page.status, 200);
+    assert.equal(page.headers['content-security-policy'], minimumContentSecurityPolicy);
+    assert.deepEqual([...page.body.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(match => match[1]), ['/js/consent.js', '/js/contact.js']);
+    assert.equal(page.body.match(/<form\b/g).length, 1);
+    // Without its script the form cannot be sent, so nothing a visitor typed can end up in an address.
+    assert.match(page.body, /<form id="enquiry"[^>]* method="post"/);
+    assert.match(page.body, /<button[^>]* type="submit" disabled>/);
+    assert.deepEqual([...page.body.matchAll(/<option value="([^"]*)">/g)].map(match => match[1]), ['', 'tradey', 'producey', 'shippy', 'roady']);
+    assert.ok(page.body.includes(`href="${path}privacy-policy/#form"`));
+    assert.match((await get(path + 'privacy-policy/')).body, /<section id="form">[\s\S]+saley\.mrsoftware\.dk/);
+    assert.deepEqual([(await get(path + 'contact')).status, (await get(path + 'contact')).headers.location], [308, path + 'contact/']);
+    const home = (await get(path)).body;
+    assert.deepEqual([...home.matchAll(/href="([^"]*contact\/[^"]*)"/g)].map(match => match[1]),
+      [path + 'contact/', path + 'contact/?product=roady', path + 'contact/']);
+    for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
+      const product = await get(path + 'products/' + id + '/');
+      assert.equal(product.body.split(`href="${path}contact/?product=${id}"`).length, 3, id);
+      assert.ok((await get(path + 'products/' + id + '/index.md')).body.includes(`(https://mrsoftware.dk${path}contact/?product=${id})`), id);
+    }
+  }
 });
 
 test('product pages answer in HTML and Markdown, in both languages, with the homepage\'s summary and price', async t => {

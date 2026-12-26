@@ -8,13 +8,57 @@
 .minimum-languages a { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-inline: .35rem; }
 .minimum-flag { width: 1.2rem; height: .85rem; flex: 0 0 auto; border: 1px solid var(--hairline-light); }
 .minimum-languages a[aria-current="true"] { font-weight: 700; }
-.minimum-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(16rem, .95fr); gap: var(--s3); align-items: center; padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2rem, 5vw, 3.5rem); }
+.minimum-hero { display: grid; gap: var(--s3); padding-block: clamp(2rem, 6vw, 4.5rem) clamp(2rem, 5vw, 3.5rem); }
+/* Homepage hero: a full remaining viewport, picture underneath, copy overlaid at the bottom. Product and missing pages keep the stacked hero. */
+body.minimum-site:has(> main > #hero.minimum-hero-stage) {
+  max-width: none;
+  width: 100%;
+  padding-inline: 0;
+}
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(header, footer),
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > main > :not(#hero) {
+  box-sizing: border-box;
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(.minimum-motion, .minimum-consent) {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: 0;
+}
+#hero.minimum-hero-stage {
+  --minimum-hero-chrome: 10.5rem;
+  position: relative;
+  display: grid;
+  align-items: end;
+  gap: 0;
+  width: 100%;
+  min-block-size: calc(100svh - var(--minimum-hero-chrome));
+  padding: var(--s3) max(var(--gutter), calc((100% - 76rem) / 2 + var(--gutter))) var(--s4);
+  overflow: clip;
+}
+#hero.minimum-hero-stage picture { position: absolute; inset: 0; z-index: 0; overflow: clip; background: var(--paper-raised); }
+/* The picture is wider than the screen, so the work in it stands to the right of the text. */
+#hero.minimum-hero-stage img { display: block; width: 122%; max-width: none; height: 100%; object-fit: cover; }
+#hero.minimum-hero-stage .minimum-hero-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 32rem;
+  /* A solid panel keeps the words readable on any picture. */
+  padding: var(--s3);
+  background: var(--paper);
+}
+#hero.minimum-hero-stage h1 { font-size: clamp(2.2rem, 4.2vw, 3.4rem); max-width: 18ch; }
+#hero.minimum-hero-stage .minimum-hero-actions { margin-block-end: 0; }
+body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
+  padding-block-end: calc(var(--s4) + 7.5rem);
+}
 .minimum-eyebrow { color: var(--accent); font-family: var(--mono); font-weight: 700; letter-spacing: .08em; }
 .minimum-hero h1 { font-family: "Space Grotesk", var(--sans); font-size: clamp(2.2rem, 5.4vw, 4.4rem); font-weight: 600; line-height: 1.02; letter-spacing: -.045em; max-width: 14ch; margin-block: 0 var(--s2); }
 .minimum-hero p { max-width: 42ch; }
 .minimum-hero-actions { display: flex; flex-wrap: wrap; gap: var(--s1); margin-block-start: var(--s2); }
-.minimum-hero picture, .minimum-hero img { display: block; width: 100%; height: auto; }
-.minimum-hero img { aspect-ratio: 16 / 10; object-fit: cover; }
 .minimum-hero .minimum-other { margin-block-start: var(--s3); }
 .minimum-other a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
 .minimum-products, .minimum-contact, .minimum-team { border-top: 1px solid var(--hairline-light); padding-block: var(--s4); }
@@ -55,7 +99,6 @@
 @media (max-width: 39rem) {
   .minimum-bar-home { gap: 0 var(--s2); }
   .minimum-nav { flex-basis: 100%; }
-  .minimum-hero { grid-template-columns: 1fr; }
   .minimum-product-card { gap: .25rem; }
   .minimum-products-menu[open] { flex: 1 0 100%; }
   .minimum-products-menu ul { position: static; border: 0; padding: 0; }
@@ -64,6 +107,24 @@
 /* Product pages: long words in the heading fit a phone, and the button keeps clear of the text above it. */
 .minimum-product h1 { font-size: clamp(2rem, 7vw, 4rem); overflow-wrap: break-word; }
 .minimum-product .button { margin-block-start: var(--s2); }
+
+/* The email address next to a button to the contact form, and in the form. */
+.minimum-site [data-email] a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The contact page: a short top, so the form starts on a phone's first screen, and one column that is easy to fill in. */
+.minimum-enquiry-top.page-hero { padding-block: var(--s3); }
+.minimum-enquiry-top .lead { margin-block-start: var(--s1); }
+.minimum-enquiry.page-body { padding-block-start: var(--s3); }
+.minimum-enquiry .book-demo-form, .minimum-enquiry > section { max-width: 34rem; }
+.minimum-enquiry .book-demo-form { gap: var(--s2); }
+.minimum-enquiry p { margin: 0; }
+.minimum-enquiry [aria-invalid="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.minimum-enquiry-send { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.minimum-enquiry-send .button { min-width: 9rem; min-height: 44px; justify-content: center; }
+.minimum-enquiry #enquiry-done { display: grid; gap: var(--s2); justify-items: start; margin: 0; overflow-wrap: anywhere; }
+.minimum-enquiry #enquiry-done h2 { border: 0; margin: 0; padding: 0; }
+.minimum-enquiry [hidden], .minimum-enquiry #enquiry-done[hidden] { display: none; }
+@media (scripting: none) { .minimum-enquiry .book-demo-form { display: none; } }
 
 /* The consent banner sits at the bottom of the screen until the visitor answers, without covering the footer at the end. */
 .minimum-motion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); border-bottom: 1px solid var(--hairline-light); }
@@ -74,19 +135,17 @@
 .minimum-flow { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 .minimum-flow-track { display: flex; width: max-content; gap: var(--s3); padding-block: .7rem; }
 .minimum-flow-track span { font-family: var(--mono); font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-.minimum-hero picture { overflow: hidden; }
-.minimum-hero img { transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
   .minimum-product-card, .page-body .card { transition: translate .35s ease, border-color .35s ease; }
   .minimum-team img { transition: transform .35s ease; }
   .page-body .card:hover, .minimum-product-card:hover { translate: 0 -2px; }
   .minimum-team li:hover img { transform: scale(1.03); }
   .minimum-hero-copy { animation: minimum-rise .7s ease both; }
-  .minimum-hero img { animation: minimum-hero-drift 16s ease-in-out infinite alternate; }
+  #hero.minimum-hero-stage img { animation: minimum-hero-arrive .85s var(--ease) both; }
   .minimum-flow-track { animation: minimum-flow 28s linear infinite; }
   .minimum-proof-image { animation: minimum-proof-drift 12s ease-in-out infinite alternate; }
   .minimum-motion-toggle:checked ~ .minimum-flow .minimum-flow-track,
-  body:has(.minimum-motion-toggle:checked) .minimum-hero img,
+  body:has(.minimum-motion-toggle:checked) #hero.minimum-hero-stage img,
   body:has(.minimum-motion-toggle:checked) .minimum-proof-image { animation-play-state: paused; }
   @supports (animation-timeline: view()) {
     .minimum-product-card, .minimum-proof > div, .minimum-team li, .page-body > section, .page-body .card {
@@ -102,7 +161,7 @@
   }
 }
 @keyframes minimum-rise { from { transform: translateY(14px); } to { transform: none; } }
-@keyframes minimum-hero-drift { from { transform: scale(1.04); } to { transform: scale(1.12) translate3d(-1.5%, -1%, 0); } }
+@keyframes minimum-hero-arrive { from { transform: translateY(14px); } to { transform: none; } }
 @keyframes minimum-proof-drift { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 @keyframes minimum-flow { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
@@ -124,7 +183,7 @@
 .minimum-journeys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s3); }
 .minimum-journey { border-top: 1px solid var(--hairline-light); padding-block: var(--s4); }
 /* A product page has no picture yet, so its text uses the whole width. */
-.minimum-product .minimum-hero { grid-template-columns: minmax(0, 1fr); padding-block: var(--s3) var(--s2); }
+.minimum-product .minimum-hero { padding-block: var(--s3) var(--s2); }
 .minimum-product .minimum-hero h1 { max-width: 24ch; }
 .minimum-product .page-body { padding-block: 0 var(--s4); }
 @media (max-width: 64rem) {
@@ -132,4 +191,26 @@
 }
 @media (max-width: 39rem) {
   .minimum-products > ul, .minimum-journeys { grid-template-columns: 1fr; }
+  #hero.minimum-hero-stage {
+    --minimum-hero-chrome: 11.55rem;
+    padding: var(--s2) 12px;
+  }
+  #hero.minimum-hero-stage img { width: 100%; }
+  #hero.minimum-hero-stage .minimum-hero-copy { max-width: none; padding: var(--s2) 12px; }
+  #hero.minimum-hero-stage h1 { font-size: clamp(1.7rem, 7.6vw, 2.25rem); max-width: none; margin-block-end: var(--s1); }
+  #hero.minimum-hero-stage p { line-height: 1.35; }
+  #hero.minimum-hero-stage .minimum-bullets { margin-block-start: var(--s1); }
+  #hero.minimum-hero-stage .minimum-bullets li { padding-block: .05rem; }
+  #hero.minimum-hero-stage .minimum-hero-actions { flex-wrap: nowrap; gap: 8px; margin-block-start: var(--s2); }
+  #hero.minimum-hero-stage .minimum-hero-actions .button { padding-inline: 12px; }
+  body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
+    padding-block-end: calc(var(--s2) + 13.5rem);
+  }
 }
+@media (max-width: 39rem) and (max-height: 640px) {
+  #hero.minimum-hero-stage h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); }
+}
+@media (max-width: 39rem) and (prefers-reduced-motion: no-preference) {
+  #hero.minimum-hero-stage img { animation-name: minimum-hero-arrive-mobile; }
+}
+@keyframes minimum-hero-arrive-mobile { from { transform: translateY(8px); } to { transform: none; } }

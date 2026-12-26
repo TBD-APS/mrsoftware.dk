@@ -31,6 +31,7 @@ const agentCatalogFiles = [
   ['.well-known/ai-catalog.json', JSON.stringify(aiCatalog, null, 2) + '\n'],
   ['.agent/api-catalog.json', JSON.stringify(apiCatalog, null, 2) + '\n'],
 ];
+import { renderAzureContactPages } from './azure-contact-page.mjs';
 import { renderAzureMinimumPages } from './azure-minimum-pages.mjs';
 import { renderAzureProductPages } from './azure-product-pages.mjs';
 
@@ -62,6 +63,8 @@ const minimumAssets = [
   'js/agent-tools.js', 'js/webmcp/index.js',
   // Every page's consent banner, which loads our ad tags only after the visitor allows it.
   'js/consent.js',
+  // The contact page's form.
+  'js/contact.js',
 ];
 
 export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot, whatsapp } = {}) {
@@ -92,7 +95,7 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
       for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot, { whatsapp }),
-        ...await renderAzureProductPages(root, homepageSnapshot), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
+        ...await renderAzureProductPages(root, homepageSnapshot), ...renderAzureContactPages(), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
         ...agentCatalogFiles]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });

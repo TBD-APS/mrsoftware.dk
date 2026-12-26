@@ -28,9 +28,9 @@ for (const [locale, path, name] of [['en', '/', 'Write on WhatsApp'], ['da', '/d
       outside.push({ url: route.request().url(), referer: route.request().headers().referer });
       return route.fulfill({ contentType: 'text/html', body: 'WhatsApp' });
     });
-    await page.addInitScript(() => localStorage.setItem('mr-software-consent-2', 'necessary'));
+    await page.addInitScript(() => localStorage.setItem('mr-software-consent-4', 'necessary'));
     await page.goto(origin + path);
-    // The hero's contact button leads to both ways of writing.
+    // With a number, the hero's contact button leads to the form, WhatsApp and the email address, not straight to the form.
     await page.locator('#hero a[href="#contact"]').click();
     const button = page.locator('#contact').getByRole('link', { name });
     await expect(button).toBeInViewport();

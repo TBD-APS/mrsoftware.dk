@@ -119,7 +119,7 @@ for (const [locale, path, labels] of [
       { name: '_gcl_aw', value: 'e', url: origin },
       { name: 'kept', value: '1', url: origin },
     ]);
-    await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls']) localStorage.setItem(name, 'c'); });
+    await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime']) localStorage.setItem(name, 'c'); });
     external.length = 0;
     const settings = page.getByRole('button', { name: labels.settings, exact: true });
     await settings.click();
@@ -133,7 +133,7 @@ for (const [locale, path, labels] of [
     expect(await queue(page)).toBeNull();
     expect(await dataLayer(page)).toBeNull();
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
-    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-3']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-4']);
     expect(external).toEqual([]);
 
     // Opening the settings and allowing again returns focus to the footer.
@@ -145,8 +145,9 @@ for (const [locale, path, labels] of [
   });
 }
 
-// Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views only.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2'];
+// Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
+// only, and the third not about the contact form.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3'];
 async function answeredBefore(page, name, value) {
   await page.addInitScript(([key, answer]) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -196,19 +197,14 @@ async function keepMailClosed(page) {
 }
 
 for (const [locale, home, allow] of [['en', '/', 'Allow'], ['da', '/da/', 'Tillad']]) {
-  test(`consent: after Allow the ${locale} product pages report the product and a click to email us`, async ({ page }) => {
+  test(`consent: after Allow the ${locale} product pages report the product`, async ({ page }) => {
     const { external, errors } = await watch(page);
-    await keepMailClosed(page);
     await page.goto(origin + home + 'products/shippy/');
-    const button = page.locator('main a.button[href^="mailto:"]').first();
-    // Before an answer, neither the page nor the click reports anything.
-    await button.click();
+    // Before an answer, the page reports nothing.
     expect(await queue(page)).toBeNull();
     expect(external).toEqual([]);
     await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
     expect(await queue(page)).toEqual([...pageView, ['track', 'ViewContent', { content_name: 'Shippy' }]]);
-    await button.click();
-    expect((await events(page)).slice(1)).toEqual([['track', 'Contact', { content_name: 'Shippy' }]]);
     for (const [id, name] of [['tradey', 'Tradey'], ['producey', 'Producey'], ['roady', 'Roady']]) {
       await page.goto(origin + home + 'products/' + id + '/');
       await expect.poll(() => queue(page)).toEqual([...pageView, ['track', 'ViewContent', { content_name: name }]]);
@@ -221,10 +217,13 @@ for (const [locale, home, allow] of [['en', '/', 'Allow'], ['da', '/da/', 'Tilla
     const { errors } = await watch(page);
     await keepMailClosed(page);
     await page.goto(origin + home);
+    const mail = page.locator('main [data-email] a');
+    await expect(mail).toHaveCount(2);
+    // Before an answer, the click reports nothing.
+    await mail.first().click();
+    expect(await queue(page)).toBeNull();
     await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
-    const buttons = page.locator('main a.button[href^="mailto:"]');
-    await expect(buttons).toHaveCount(2);
-    for (const button of await buttons.all()) await button.click();
+    for (const address of await mail.all()) await address.click();
     // Links and buttons that stay on the site report nothing.
     await page.locator('main a.button[href="#products"], main a.button[href$="#products"]').first().click();
     expect(await events(page)).toEqual([['track', 'Contact'], ['track', 'Contact']]);
@@ -244,24 +243,23 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   // Storage only reads, so the page stays with the pixel switched off instead of starting again.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-3', 'allow');
+      localStorage.setItem('mr-software-consent-4', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
   });
-  await page.goto(origin + '/products/shippy/');
+  await page.goto(origin + '/');
   const banner = page.getByRole('region', { name: 'Cookies' });
   const settings = page.getByRole('button', { name: 'Cookie settings', exact: true });
-  const button = page.locator('main a.button[href^="mailto:"]').first();
-  const viewed = ['track', 'ViewContent', { content_name: 'Shippy' }];
+  const button = page.locator('main [data-email] a').first();
   await settings.click();
   await banner.getByRole('button', { name: 'Only necessary', exact: true }).click();
   await button.click();
-  expect(await events(page)).toEqual([viewed, ['consent', 'revoke']]);
+  expect(await events(page)).toEqual([['consent', 'revoke']]);
   await settings.click();
   await banner.getByRole('button', { name: 'Allow', exact: true }).click();
   await button.click();
-  expect(await events(page)).toEqual([viewed, ['consent', 'revoke'], ['consent', 'grant'], ['track', 'Contact', { content_name: 'Shippy' }]]);
+  expect(await events(page)).toEqual([['consent', 'revoke'], ['consent', 'grant'], ['track', 'Contact']]);
   expect(errors).toEqual([]);
 });
 
@@ -292,7 +290,7 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-3', 'allow');
+      localStorage.setItem('mr-software-consent-4', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
@@ -316,7 +314,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-3', 'allow');
+      localStorage.setItem('mr-software-consent-4', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
