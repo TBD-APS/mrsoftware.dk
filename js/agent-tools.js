@@ -4,7 +4,7 @@
 import { registerTools, WebMcpToolError } from './webmcp/index.js';
 
 const text = selector => document.querySelector(selector)?.textContent.trim() ?? '';
-// Links point at the canonical page (https://mrsoftware.dk/ or /da/), not at the address the page was opened on.
+// Links point at the canonical page for this language, not at the address the page was opened on.
 const page = () => document.querySelector('link[rel="canonical"]')?.href ?? location.href.split(/[?#]/)[0];
 // A card's name links to the product's own page; that is the address an agent should give.
 const address = item => new URL(item.querySelector('h3 a')?.getAttribute('href') ?? '#' + item.id, page()).href;

@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
-import { renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
+import { completeAzureHomepageContent, renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
+import { localeFromPath, localeHome, localeNames, localeUrl, publicLocales, stripLocalePrefix } from '../tools/azure-locales.mjs';
+import { copy } from '../tools/azure-site-copy.mjs';
 import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
 import { packageAzurePublic, publicFiles, publicTrees } from '../tools/package-azure-public.mjs';
 
@@ -137,13 +139,19 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.deepEqual(await (await get('/health')).json(), {
     status: 'ok', site: 'mrsoftware', mode: 'azure-public-minimum', revision,
   });
-  for (const [path, lang] of [['/', 'en'], ['/da/', 'da']]) {
+  for (const lang of publicLocales) {
+    const path = localeHome(lang);
     const page = await get(path);
     assert.equal(page.status, 200);
     assert.match(page.headers.get('x-robots-tag'), /noindex/);
     const html = await page.text();
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, /mailto:wp@mrsoftware\.dk/);
+    assert.match(html, /<details class="minimum-languages">/);
+    assert.equal([...html.matchAll(/<svg class="minimum-flag"/g)].length, publicLocales.length + 1);
+    for (const name of Object.values(localeNames)) {
+      assert.match(html, new RegExp('minimum-flag"[^>]*>[\\s\\S]*?</svg>' + name));
+    }
     assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
     // The only scripts are the consent banner and the front page's read-only agent tools. The JSON-LD block is data.
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]),
@@ -169,7 +177,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
       const markdown = await agent.text();
       assert.equal(markdown, await (await get(path + 'index.md')).text(), accept);
       assert.match(markdown, /^# \S/);
-      assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:da\/)?products\/tradey\/\)[\s\S]+\[Roady\]/);
+      assert.match(markdown, /\[Tradey\]\(https:\/\/mrsoftware\.dk\/(?:(?:da|sv|nb|de|fi|nl)\/)?products\/tradey\/\)[\s\S]+\[Roady\]/);
       assert.match(markdown, /\]\(mailto:wp@mrsoftware\.dk\)/);
       assert.doesNotMatch(markdown, /<[a-z/]/i);
     }
@@ -197,6 +205,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
     }
   }
   assert.equal((await get('/da/pricing/shippy/')).headers.get('location'), '/da/#pricing');
+  assert.equal((await get('/sv/pricing/shippy/')).headers.get('location'), '/sv/#pricing');
+  assert.equal((await get('/de/contact/')).status, 200);
   assert.equal((await get('/contact/', { method: 'HEAD' })).status, 200);
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
   // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code and our Tag Manager container.
@@ -264,7 +274,13 @@ test('minimum public website has only supported routes, without auth, CMS or the
   const text = bytes.toString('utf8');
   assert.equal(text.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/)?.slice(1).join('|'), entry.name + '|' + entry.description);
   assert.ok(entry.description.length <= 1024);
-  for (const id of ['tradey', 'producey', 'shippy', 'roady']) assert.match(text, new RegExp('https://mrsoftware\\.dk/products/' + id + '/'));
+  for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
+    assert.match(text, new RegExp('https://mrsoftware\\.dk/products/' + id + '/'));
+    assert.match(text, new RegExp('https://mrsoftware\\.dk/sv/products/' + id + '/'));
+  }
+  for (const home of ['https://mrsoftware.dk/', 'https://mrsoftware.dk/da/', 'https://mrsoftware.dk/sv/', 'https://mrsoftware.dk/nl/']) {
+    assert.match(text, new RegExp(home.replaceAll('.', '\\.')));
+  }
   assert.match(text, /wp@mrsoftware\.dk/);
   const searchEndpoint = text.match(/^- Search .*? at (\S+)\.$/m)?.[1];
   assert.equal(searchEndpoint, 'https://804a3659-d243-4c08-9233-bdf8c82c2091.search.ai.cloudflare.com/mcp');
@@ -333,7 +349,10 @@ test('homepage modules accept only bilingual text snapshots and do not render ma
   // A bare address stays as written, as on the HTML page; no Markdown link syntax is added around it.
   snapshot.locales.da.pricing.intro = 'Se www.example.com';
   assert.match(renderAzureHomepageMarkdown('da', snapshot), /\nSe www\.example\.com\n/);
-  assert.throws(() => renderAzureHomepageMarkdown('de', snapshot), /language/);
+  assert.throws(() => renderAzureHomepageMarkdown('fr', snapshot), /language/);
+  const legacy = { version: 1, locales: { da: snapshot.locales.da, en: snapshot.locales.en } };
+  assert.equal(completeAzureHomepageContent(legacy).sv.hero.title, snapshot.locales.sv.hero.title);
+  assert.match(renderAzureHomepage('sv', legacy), /<html lang="sv"/);
   await assert.rejects(renderAzureMinimumPages(root, null), /root/);
   assert.throws(() => validateAzureHomepageContent({...snapshot, version: 2}), /version/);
   assert.throws(() => validateAzureHomepageContent({...snapshot, locales: {da: snapshot.locales.da}}), /locales/);
@@ -384,24 +403,36 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     assert.equal(html.match(/<h1>/g)?.length, 1, path);
   }
   // The policy promises this for every public page.
-  for (const path of ['/', '/da/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/', '/unknown/']) {
+  for (const path of [...publicLocales.flatMap(locale => {
+    const home = localeHome(locale);
+    return [home, home + 'privacy-policy/', home + 'sikkerhed-og-dataprivatliv/'];
+  }), '/unknown/']) {
     const response = await fetch(base + path, { headers: { accept: 'text/html' } });
     assert.equal(response.headers.get('set-cookie'), null, path);
     // Every page loads the consent banner's script, and only the front pages also load the agent tools.
     // Nothing from Meta, LinkedIn or Google is on the page itself: the banner loads the tags only after Allow.
     const page = await response.text();
     assert.equal(page.split('<script type="module" src="/js/consent.js"></script>').length, 2, path);
-    assert.match(page, /<section class="minimum-consent" id="consent" aria-label="Cookies" hidden>/, path);
+    const locale = path === '/unknown/' ? 'en' : localeFromPath(path);
+    const labels = copy[locale];
+    assert.match(page, new RegExp('<section class="minimum-consent" id="consent" aria-label="' + labels.consent + '" hidden>'), path);
     // The banner and the footer speak the page's language.
-    const danish = path.startsWith('/da/');
-    assert.ok(page.includes(danish ? '<a href="/da/privacy-policy/#cookies">Læs mere</a>' : '<a href="/privacy-policy/#cookies">Read more</a>'), path);
-    assert.ok(page.includes(`<button type="button" data-mr-button="plain" data-consent="open" hidden>${danish ? 'Cookie-indstillinger' : 'Cookie settings'}</button>`), path);
-    assert.ok(page.includes(danish ? 'data-consent="allow">Tillad</button>' : 'data-consent="allow">Allow</button>'), path);
-    assert.ok(page.includes(danish ? 'data-consent="necessary">Kun nødvendige</button>' : 'data-consent="necessary">Only necessary</button>'), path);
+    const home = localeHome(locale);
+    assert.ok(page.includes(`<a href="${home}privacy-policy/#cookies">${labels.consentMore}</a>`), path);
+    assert.ok(page.includes(`<button type="button" data-mr-button="plain" data-consent="open" hidden>${labels.settings}</button>`), path);
+    assert.ok(page.includes(`data-consent="allow">${labels.allow}</button>`), path);
+    assert.ok(page.includes(`data-consent="necessary">${labels.necessary}</button>`), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '')
       .replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
-      .replace(['/', '/da/'].includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
+      .replace(publicLocales.map(localeHome).includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
     assert.doesNotMatch(html, /<script|<noscript|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\/|facebook\.(?:net|com)|fbq/i, path);
+  }
+  for (const locale of ['sv', 'nb', 'de', 'fi', 'nl']) {
+    const html = await (await fetch(base + localeHome(locale) + 'privacy-policy/')).text();
+    assert.match(html, /\/mcp/);
+    assert.match(html, /\/a2a/);
+    assert.match(html, /wp@mrsoftware\.dk/);
+    assert.doesNotMatch(html, /foodtrader|WhatsApp|Cloudflare|GTM-/i);
   }
 });
 
@@ -467,11 +498,12 @@ test('an unknown address on the minimum site shows a page with a way back', asyn
   t.after(() => new Promise(resolve => server.close(resolve)));
   const base = 'http://127.0.0.1:' + server.address().port;
   const open = (path, opts = {}) => fetch(base + path, { redirect: 'manual', headers: { Accept: 'text/html,*/*;q=0.8' }, ...opts });
-  for (const [path, lang, heading, home, other] of [
-    ['/unknown/', 'en', 'Page not found', '/', '/da/'],
-    ['/da/ukendt/', 'da', 'Siden findes ikke', '/da/', '/'],
-    ['/dashboard/', 'en', 'Page not found', '/', '/da/'],
-    ['/404.html', 'en', 'Page not found', '/', '/da/'],
+  for (const [path, lang, heading, home] of [
+    ['/unknown/', 'en', 'Page not found', '/'],
+    ['/da/ukendt/', 'da', 'Siden findes ikke', '/da/'],
+    ['/sv/ukendt/', 'sv', 'Sidan finns inte', '/sv/'],
+    ['/dashboard/', 'en', 'Page not found', '/'],
+    ['/404.html', 'en', 'Page not found', '/'],
   ]) {
     const response = await open(path);
     assert.equal(response.status, 404, path);
@@ -481,7 +513,8 @@ test('an unknown address on the minimum site shows a page with a way back', asyn
     assert.match(html, new RegExp('<html lang="' + lang + '"'));
     assert.match(html, new RegExp('<h1>' + heading + '</h1>'));
     const main = html.match(/<main id="main">[\s\S]+<\/main>/)[0];
-    assert.deepEqual([...main.matchAll(/ href="([^"]+)"/g)].map(match => match[1]), [home, other], path);
+    assert.deepEqual([...main.matchAll(/ href="([^"]+)"/g)].map(match => match[1]),
+      [home, ...publicLocales.filter(code => code !== lang).map(localeHome)], path);
     // The missing page asks for consent like every other page, and loads no other script.
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]), ['<script type="module" src="/js/consent.js">'], path);
     assert.doesNotMatch(html, /rel="canonical"|hreflang|aria-current/);
@@ -564,7 +597,7 @@ test('the www name leads permanently to the same path and query on the canonical
 test('every page in the sitemap describes itself in the server HTML', async t => {
   const get = await minimumSite(t);
   const paths = [...(await get('/sitemap.xml')).body.matchAll(/<loc>https:\/\/mrsoftware\.dk([^<]+)<\/loc>/g)].map(match => match[1]);
-  assert.equal(paths.length, 16);
+  assert.equal(paths.length, 56);
   const titles = new Set(), summaries = new Set();
   const unescape = text => text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
   for (const path of paths) {
@@ -575,10 +608,12 @@ test('every page in the sitemap describes itself in the server HTML', async t =>
     const title = one(/<title>([^<]+)<\/title>/g), description = one(/<meta name="description" content="([^"]+)">/g);
     assert.ok(unescape(description).length >= 70 && unescape(description).length <= 160, path + ' ' + description.length);
     titles.add(title); summaries.add(description);
-    const url = 'https://mrsoftware.dk' + path, plain = path.replace(/^\/da\//, '/');
+    const url = 'https://mrsoftware.dk' + path, plain = stripLocalePrefix(path);
+    const suffix = plain === '/' ? '' : plain.slice(1);
     assert.equal(one(/<link rel="canonical" href="([^"]+)">/g), url);
-    assert.deepEqual(Object.fromEntries([...body.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)].map(match => match.slice(1))),
-      { en: 'https://mrsoftware.dk' + plain, da: 'https://mrsoftware.dk/da' + plain, 'x-default': 'https://mrsoftware.dk' + plain }, path);
+    assert.deepEqual(Object.fromEntries([...body.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/g)].map(match => match.slice(1))),
+      { ...Object.fromEntries(publicLocales.map(locale => [locale, 'https://mrsoftware.dk' + localeUrl(locale, suffix)])),
+        'x-default': 'https://mrsoftware.dk' + localeUrl('en', suffix) }, path);
     assert.equal(one(/<meta property="og:title" content="([^"]+)">/g), title);
     assert.equal(one(/<meta property="og:description" content="([^"]+)">/g), description);
     assert.equal(one(/<meta property="og:url" content="([^"]+)">/g), url);
@@ -599,7 +634,7 @@ test('every page in the sitemap describes itself in the server HTML', async t =>
     } else assert.equal(data['@graph'].at(-1).itemListElement[1].item, url, path);
     if (product) for (const feature of data['@graph'][0].featureList) assert.ok(unescape(body).includes('<h3>' + feature + '</h3>'), path + ' ' + feature);
   }
-  assert.deepEqual([titles.size, summaries.size], [16, 16]);
+  assert.deepEqual([titles.size, summaries.size], [56, 56]);
   // A page that is not there describes nothing.
   assert.doesNotMatch((await get('/unknown/', { headers: { Accept: 'text/html' } })).body, /ld\+json|og:|name="description"/);
 });
@@ -612,7 +647,7 @@ test('every button to contact us leads to one form, which can only send to Saley
   // The form keeps nothing in the browser, and the pixel never gets more than the product's name.
   assert.doesNotMatch(script, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|fbq|dataLayer/);
   assert.deepEqual(minimumContentSecurityPolicy.match(/connect-src ([^;]+)/)[1].split(' ').slice(0, 2), ["'self'", saley]);
-  for (const path of ['/', '/da/']) {
+  for (const path of publicLocales.map(locale => localeUrl(locale))) {
     const page = await get(path + 'contact/');
     assert.equal(page.status, 200);
     assert.equal(page.headers['content-security-policy'], minimumContentSecurityPolicy);
@@ -642,6 +677,11 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
   for (const [locale, prefix, headings] of [
     ['en', '', ['Who is it for?', 'What can it do?', 'How do you get started?', 'What does it cost?']],
     ['da', '/da', ['Hvem er det til?', 'Hvad kan det?', 'Hvordan kommer I i gang?', 'Hvad koster det?']],
+    ['sv', '/sv', ['Vem är det till för?', 'Vad kan det göra?', 'Hur kommer ni igång?', 'Vad kostar det?']],
+    ['nb', '/nb', ['Hvem er det for?', 'Hva kan det gjøre?', 'Hvordan kommer dere i gang?', 'Hva koster det?']],
+    ['de', '/de', ['Für wen ist es?', 'Was kann es?', 'Wie starten Sie?', 'Was kostet es?']],
+    ['fi', '/fi', ['Kenelle se on?', 'Mitä se osaa?', 'Miten pääsette alkuun?', 'Mitä se maksaa?']],
+    ['nl', '/nl', ['Voor wie is het?', 'Wat kan het?', 'Hoe begin je?', 'Wat kost het?']],
   ]) {
     const home = (await get(prefix + '/')).body;
     for (const id of ['tradey', 'producey', 'shippy', 'roady']) {

@@ -79,7 +79,8 @@ test('the MCP server answers a client that starts with initialize, with the cont
   assert.equal(page.en.products[0].summary, snapshot.locales.en.products.tradey);
   assert.equal(page.en.contact.pricing, snapshot.locales.en.pricing.intro);
 
-  for (const [name, args] of [['get_product', { id: 'workslip' }], ['get_product', {}], ['list_products', { language: 'de' }], ['get_contact', { email: 'x' }], ['list_products', []]]) {
+  assert.equal((await tool('list_products', { language: 'sv' })).structuredContent.language, 'sv');
+  for (const [name, args] of [['get_product', { id: 'workslip' }], ['get_product', {}], ['list_products', { language: 'fr' }], ['get_contact', { email: 'x' }], ['list_products', []]]) {
     const result = await tool(name, args);
     assert.equal(result.isError, true, JSON.stringify(args));
     assert.equal(result.structuredContent, undefined);

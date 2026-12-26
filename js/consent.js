@@ -1,7 +1,7 @@
 // Every public page asks once whether the visitor allows our ad tags, and loads them only after Allow: the Meta Pixel,
 // and Google Tag Manager with the LinkedIn Insight Tag and Google Ads. The answer stays in this browser's local
 // storage and is sent nowhere. Until Allow, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy
-// in tools/azure-minimum-pages.mjs says so: change it with this file.
+// in tools/azure-site-copy.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
 const key = 'mr-software-consent-4';

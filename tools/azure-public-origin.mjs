@@ -5,6 +5,9 @@ import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
 import { agentProductIds, publicContentSignal } from './azure-minimum-pages.mjs';
 import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-product-pages.mjs';
+import {
+  localeFromPath, localeHome, localePrefix as prefixOf, prefixedLocales, publicLocales, stripLocalePrefix,
+} from './azure-locales.mjs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
@@ -28,8 +31,8 @@ const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
 ]);
-// The front page and the product pages, in both languages: /, /da/, /products/tradey/, and /…/index.md for Markdown.
-const contentPage = new RegExp(`^(/da)?/(?:products/(${agentProductIds.join('|')})/)?(index\\.md)?$`);
+// The front page and the product pages, in every public language: /, /da/, /sv/, /products/tradey/, and /…/index.md for Markdown.
+const contentPage = new RegExp(`^(?:/(?:${prefixedLocales.join('|')}))?/(?:products/(${agentProductIds.join('|')})/)?(index\\.md)?$`);
 // The www name only leads to the canonical name, with the same path and query. 308 keeps the method, also for /mcp and /a2a.
 const wwwHost = /^www\.mrsoftware\.dk(?::[0-9]{1,5})?$/i;
 // Former website addresses lead to the product they were about, otherwise to the product list.
@@ -97,9 +100,11 @@ export function prefersMarkdown(accept = '') {
 const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
   + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"';
 
-const minimumSitemap = ['/', '/da/', ...agentProductIds.flatMap(id => [`/products/${id}/`, `/da/products/${id}/`]),
-  '/contact/', '/da/contact/', '/privacy-policy/', '/da/privacy-policy/', '/sikkerhed-og-dataprivatliv/', '/da/sikkerhed-og-dataprivatliv/']
-  .map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
+const minimumSitemap = publicLocales.flatMap(locale => {
+  const home = localeHome(locale);
+  return [home, ...agentProductIds.map(id => home + 'products/' + id + '/'),
+    home + 'contact/', home + 'privacy-policy/', home + 'sikkerhed-og-dataprivatliv/'];
+}).map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
 export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, env = process.env } = {}) {
@@ -156,8 +161,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       if (!req.url?.startsWith('/') || req.url.startsWith('//') || req.url.includes('\\')) throw new URIError();
       const url = new URL(req.url, origin);
       const decoded = decodeURIComponent(url.pathname).toLowerCase();
-      const publicPath = decoded.replace(/^\/da(?=\/)/, '');
-      const localePrefix = decoded.startsWith('/da/') ? '/da' : '';
+      const locale = localeFromPath(decoded);
+      const publicPath = stripLocalePrefix(decoded);
+      const localePrefix = prefixOf(locale);
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const agentFile = minimum ? agentFiles.get(url.pathname) : undefined;
       const endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
@@ -191,8 +197,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         : 'User-agent: *\nDisallow: /\n',
       { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       else if (content) {
-        const [, danish, product, markdownCopy] = content;
-        const locale = danish ? 'da' : 'en';
+        const [, product, markdownCopy] = content;
         const path = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1);
         const markdown = Boolean(markdownCopy) || prefersMarkdown(req.headers.accept);
         let published;
@@ -217,7 +222,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
       else if (minimum && /^\/pricing(?:\/(?:shippy|tradey|workslip))?\/?$/.test(publicPath)) {
-        result = new Response(null, { status: 307, headers: { Location: (decoded.startsWith('/da/') ? '/da/' : '/') + '#pricing' } });
+        result = new Response(null, { status: 307, headers: { Location: localeHome(locale) + '#pricing' } });
       } else if (former) {
         const target = new URL(localePrefix + former, origin);
         result = new Response(null, { status: 301, headers: { Location: target.pathname + url.search + target.hash } });

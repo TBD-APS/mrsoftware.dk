@@ -100,6 +100,34 @@ for (const [locale, home, labels] of [
   });
 }
 
+// The other languages: the form explains a missing field, says when it could not send, and ends in a receipt.
+for (const [locale, name, texts] of [
+  ['sv', 'Endast nödvändiga', ['Fyll i namn, företag och e-post.', 'Vi kunde inte bekräfta', 'Tack. Vi har fått ditt meddelande.']],
+  ['nb', 'Bare nødvendige', ['Fyll inn navn, bedrift og e-post.', 'Vi kunne ikke bekrefte', 'Takk. Vi har fått meldingen din.']],
+  ['de', 'Nur notwendige', ['Geben Sie Name, Unternehmen und E-Mail-Adresse ein.', 'Wir konnten nicht bestätigen', 'Danke. Wir haben Ihre Nachricht erhalten.']],
+  ['fi', 'Vain välttämättömät', ['Täytä nimi, yritys ja sähköposti.', 'Emme voineet vahvistaa', 'Kiitos. Olemme saaneet viestisi.']],
+  ['nl', 'Alleen noodzakelijke', ['Vul je naam, bedrijf en e-mailadres in.', 'We konden niet bevestigen', 'Bedankt. We hebben je bericht ontvangen.']],
+]) {
+  test(`contact form: the ${locale} page speaks its own language from the product page to the receipt`, async ({ page }) => {
+    const { sent, problems } = await open(page, `/${locale}/products/tradey/`, ['down', 201]);
+    await page.locator('#consent').getByRole('button', { name, exact: true }).click();
+    await page.locator('main a.button').first().click();
+    await expect(page).toHaveURL(`${origin}/${locale}/contact/?product=tradey`);
+    await expect(field(page, 'product')).toHaveValue('tradey');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await send(page).click();
+    await expect(status(page)).toHaveText(texts[0]);
+    await fill(page);
+    await send(page).click();
+    await expect(status(page)).toContainText(texts[1]);
+    await send(page).click();
+    await expect(page.locator('#enquiry-done').getByRole('heading', { name: texts[2] })).toBeVisible();
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual({ requestId: sent[0].requestId, ...visitor, product: 'tradey', packageId: null, message: '', website: '' });
+    expect(problems).toEqual([]);
+  });
+}
+
 test('contact form: without an Allow nothing is reported, and Saley gets its own product names', async ({ page }) => {
   const { sent } = await open(page, '/contact/?product=shippy');
   await answer(page, 'Only necessary');

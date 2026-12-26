@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
-import { validateAzureHomepageContent } from './azure-minimum-pages.mjs';
+import { completeAzureHomepageContent, validateAzureHomepageContent } from './azure-minimum-pages.mjs';
 
 const locales = ['da', 'en'];
 const hash = /^[a-f0-9]{64}$/;
@@ -54,8 +54,7 @@ export function projectPublishedAzureHome(record, preview, expectedCatalogue, ex
       (modules[module] ??= {})[key] = value.text;
     }
   }
-  validateAzureHomepageContent(result);
-  return result;
+  return {version: 1, locales: completeAzureHomepageContent(result)};
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

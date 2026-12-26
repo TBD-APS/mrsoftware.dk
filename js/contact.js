@@ -18,6 +18,41 @@ const text = {
     refused: 'Beskeden blev ikke sendt. Tjek det, du har skrevet, og send igen, eller skriv til os på e-mail.',
     failed: 'Vi kunne ikke bekræfte, at beskeden kom frem. Send den igen, eller skriv til os på e-mail. Vi får den kun én gang.',
   },
+  sv: {
+    missing: 'Fyll i namn, företag och e-post.', email: 'Kontrollera e-postadressen.', sending: 'Skickar…',
+    slow: 'Skickar fortfarande. Det kan ta upp till en minut.',
+    limited: 'Det har kommit för många meddelanden från ditt nätverk. Försök igen om en timme, eller mejla oss.',
+    refused: 'Meddelandet skickades inte. Kontrollera det du har skrivit och skicka igen, eller mejla oss.',
+    failed: 'Vi kunde inte bekräfta att meddelandet kom fram. Skicka det igen, eller mejla oss. Vi får det bara en gång.',
+  },
+  nb: {
+    missing: 'Fyll inn navn, bedrift og e-post.', email: 'Sjekk e-postadressen.', sending: 'Sender…',
+    slow: 'Sender fortsatt. Det kan ta opptil ett minutt.',
+    limited: 'Det har kommet for mange meldinger fra nettverket ditt. Prøv igjen om en time, eller send oss en e-post.',
+    refused: 'Meldingen ble ikke sendt. Sjekk det du har skrevet, og send igjen, eller send oss en e-post.',
+    failed: 'Vi kunne ikke bekrefte at meldingen kom frem. Send den igjen, eller send oss en e-post. Vi får den bare én gang.',
+  },
+  de: {
+    missing: 'Geben Sie Name, Unternehmen und E-Mail-Adresse ein.', email: 'Prüfen Sie die E-Mail-Adresse.', sending: 'Wird gesendet…',
+    slow: 'Wird noch gesendet. Das kann bis zu einer Minute dauern.',
+    limited: 'Aus Ihrem Netzwerk kamen zu viele Nachrichten. Versuchen Sie es in einer Stunde erneut, oder schreiben Sie uns eine E-Mail.',
+    refused: 'Die Nachricht wurde nicht gesendet. Prüfen Sie Ihre Angaben und senden Sie sie erneut, oder schreiben Sie uns eine E-Mail.',
+    failed: 'Wir konnten nicht bestätigen, dass die Nachricht angekommen ist. Senden Sie sie erneut, oder schreiben Sie uns eine E-Mail. Wir erhalten sie nur einmal.',
+  },
+  fi: {
+    missing: 'Täytä nimi, yritys ja sähköposti.', email: 'Tarkista sähköpostiosoite.', sending: 'Lähetetään…',
+    slow: 'Lähetetään yhä. Se voi kestää jopa minuutin.',
+    limited: 'Verkostasi on tullut liian monta viestiä. Yritä uudelleen tunnin kuluttua tai lähetä meille sähköpostia.',
+    refused: 'Viestiä ei lähetetty. Tarkista kirjoittamasi ja lähetä uudelleen tai lähetä meille sähköpostia.',
+    failed: 'Emme voineet vahvistaa, että viesti tuli perille. Lähetä se uudelleen tai lähetä meille sähköpostia. Saamme sen vain kerran.',
+  },
+  nl: {
+    missing: 'Vul je naam, bedrijf en e-mailadres in.', email: 'Controleer het e-mailadres.', sending: 'Bezig met versturen…',
+    slow: 'Nog bezig met versturen. Het kan een minuut duren.',
+    limited: 'Er kwamen te veel berichten van jouw netwerk. Probeer het over een uur opnieuw, of mail ons.',
+    refused: 'Het bericht is niet verstuurd. Controleer wat je hebt geschreven en verstuur het opnieuw, of mail ons.',
+    failed: 'We konden niet bevestigen dat het bericht is aangekomen. Verstuur het opnieuw, of mail ons. We krijgen het maar één keer.',
+  },
 }[document.documentElement.lang];
 
 // Saley's own names for our products. It has no name for the others yet, so they go first in the message.

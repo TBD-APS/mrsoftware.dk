@@ -21,7 +21,7 @@ WORKDIR /app
 COPY --from=room-bundle /cms-browser/ /srv/cms-browser/
 COPY --from=room-bundle /src/node_modules/jose/ node_modules/jose/
 COPY --from=room-bundle /src/node_modules/@mr-software/content/ node_modules/@mr-software/content/
-COPY tools/azure-platform-cms-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/
+COPY tools/azure-platform-cms-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/azure-locales.mjs tools/azure-site-copy.mjs tools/azure-security-copy.mjs tools/azure-homepage-content.json tools/
 COPY tools/boney-telemetry.mjs tools/
 COPY cms/platform-cms.mjs cms/platform-cms-suggestion.mjs cms/azure-homepage-fields.mjs cms/
 # The origin checks The Room's modules with the same rules as its editor.

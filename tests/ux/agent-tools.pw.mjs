@@ -50,7 +50,7 @@ async function open(page, path, install) {
   return problems;
 }
 
-for (const [locale, path, demoSubject] of [['en', '/', 'Roady%20demo'], ['da', '/da/', 'Roady-demo']]) {
+for (const [locale, path, demoSubject] of [['en', '/', 'Roady%20demo'], ['da', '/da/', 'Roady-demo'], ['sv', '/sv/', 'Roady-demo']]) {
   test(`agent tools: an agent in the browser reads the ${locale} front page`, async ({ page }) => {
     const problems = await open(page, path, installModelContext);
     await expect.poll(() => page.evaluate(() => window.__agent.names())).toEqual(['list_products', 'get_product', 'get_contact']);

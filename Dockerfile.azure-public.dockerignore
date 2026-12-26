@@ -65,6 +65,9 @@
 !tools/azure-product-pages.mjs
 !tools/azure-home-publication.mjs
 !tools/azure-homepage-content.json
+!tools/azure-locales.mjs
+!tools/azure-site-copy.mjs
+!tools/azure-security-copy.mjs
 !tools/azure-public-origin.mjs
 !tools/azure-mcp.mjs
 !tools/azure-a2a.mjs

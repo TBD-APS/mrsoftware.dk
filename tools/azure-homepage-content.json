@@ -70,6 +70,181 @@
         "intro": "Fortæl os, hvilken del af arbejdet I vil have styr på. Vi starter med det produkt, der passer.",
         "cta": "Kontakt MR Software"
       }
+    },
+    "sv": {
+      "hero": {
+        "title": "Programvara för order, lager och leverans",
+        "intro": "Samma manuella steg återkommer i inköp, lager, logistik och leverans. Börja med en produkt. Ni behöver inte hela paketet."
+      },
+      "products": {
+        "title": "Produkter",
+        "tradey": "För handelsteam. Samla leverantörsofferter, dokument och orderutkast.",
+        "producey": "För fabriker. Registrera mottagna varor och se lagret per produkt, plats, batch och utgångsdatum.",
+        "shippy": "För speditörer och deras kunder. Dela inköpsorder, dokument och leveransstatus.",
+        "roady": "För butiker och huvudkontor. Se order, planerade stopp och mottagna varor."
+      },
+      "proof": {
+        "kicker": "Workslip · Kundcase",
+        "title": "Från pappersärenden till sökbar dokumentation",
+        "beforeLabel": "Före",
+        "before": "VVS-företaget hade ärendena på papper och skrev in samma uppgifter igen på kontoret.",
+        "afterLabel": "Efter",
+        "after": "Montören registrerar arbetet, timmarna och kontrollerna på uppdraget. Kontoret kan söka efter ärendet och dess kvalitetsdokumentation."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Se hur Roady följer en leverans genom stopp och överlämningar. Be oss om en genomgång.",
+        "cta": "Be om en Roady-demo"
+      },
+      "pricing": {
+        "title": "Priser",
+        "intro": "Pris efter överenskommelse. Ni kan börja med en produkt. Berätta vilken arbetsgång ni vill förbättra."
+      },
+      "contact": {
+        "title": "Kontakt",
+        "intro": "Berätta vilken del av arbetet ni vill ha kontroll över. Vi börjar med den produkt som passar.",
+        "cta": "Kontakta MR Software"
+      }
+    },
+    "nb": {
+      "hero": {
+        "title": "Programvare for ordre, lager og levering",
+        "intro": "De samme manuelle trinnene går igjen i innkjøp, lager, logistikk og levering. Start med ett produkt. Dere trenger ikke hele pakken."
+      },
+      "products": {
+        "title": "Produkter",
+        "tradey": "For handelsteam. Samle leverandørtilbud, dokumenter og ordreutkast.",
+        "producey": "For fabrikker. Registrer varemottak, og se lageret per vare, lokasjon, batch og utløpsdato.",
+        "shippy": "For speditører og kundene deres. Del innkjøpsordrer, dokumenter og leveringsstatus.",
+        "roady": "For butikker og hovedkontor. Se ordrer, planlagte stopp og varemottak."
+      },
+      "proof": {
+        "kicker": "Workslip · Kundecase",
+        "title": "Fra papirsaker til søkbar dokumentasjon",
+        "beforeLabel": "Før",
+        "before": "Rørleggerbedriften hadde sakene på papir og tastet de samme opplysningene inn igjen på kontoret.",
+        "afterLabel": "Etter",
+        "after": "Montøren registrerer arbeidet, timene og kontrollene på oppdraget. Kontoret kan søke etter saken og kvalitetsdokumentasjonen."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Se hvordan Roady følger en levering gjennom stopp og overleveringer. Be oss om en gjennomgang.",
+        "cta": "Be om en Roady-demo"
+      },
+      "pricing": {
+        "title": "Priser",
+        "intro": "Pris etter avtale. Dere kan starte med ett produkt. Fortell oss hvilken arbeidsflyt dere vil forbedre."
+      },
+      "contact": {
+        "title": "Kontakt",
+        "intro": "Fortell oss hvilken del av arbeidet dere vil ha kontroll på. Vi starter med produktet som passer.",
+        "cta": "Kontakt MR Software"
+      }
+    },
+    "de": {
+      "hero": {
+        "title": "Software für Aufträge, Lager und Lieferung",
+        "intro": "Dieselben manuellen Schritte wiederholen sich in Einkauf, Lager, Logistik und Lieferung. Starten Sie mit einem Produkt. Sie brauchen nicht das ganze Paket."
+      },
+      "products": {
+        "title": "Produkte",
+        "tradey": "Für Handelsteams. Lieferantenangebote, Belege und Auftragsentwürfe an einem Ort halten.",
+        "producey": "Für Fabriken. Wareneingang erfassen und den Bestand nach Produkt, Ort, Charge und Ablaufdatum sehen.",
+        "shippy": "Für Spediteure und ihre Kunden. Bestellungen, Dokumente und Lieferstatus teilen.",
+        "roady": "Für Filialen und die Zentrale. Aufträge, geplante Stopps und Wareneingang sehen."
+      },
+      "proof": {
+        "kicker": "Workslip · Kundenbericht",
+        "title": "Von Papierakten zu durchsuchbarer Dokumentation",
+        "beforeLabel": "Vorher",
+        "before": "Der Sanitärbetrieb führte die Vorgänge auf Papier und tippte dieselben Angaben im Büro erneut ein.",
+        "afterLabel": "Nachher",
+        "after": "Die Monteure erfassen Arbeit, Stunden und Prüfungen am Auftrag. Das Büro kann den Vorgang und seine Qualitätsdokumentation suchen."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Sehen Sie, wie Roady eine Lieferung über Stopps und Übergaben verfolgt. Bitten Sie uns um eine Vorführung.",
+        "cta": "Roady-Demo anfragen"
+      },
+      "pricing": {
+        "title": "Preise",
+        "intro": "Preis auf Anfrage. Sie können mit einem Produkt starten. Sagen Sie uns, welchen Ablauf Sie verbessern möchten."
+      },
+      "contact": {
+        "title": "Kontakt",
+        "intro": "Sagen Sie uns, welchen Teil der Arbeit Sie im Griff haben möchten. Wir beginnen mit dem Produkt, das passt.",
+        "cta": "MR Software kontaktieren"
+      }
+    },
+    "fi": {
+      "hero": {
+        "title": "Ohjelmisto tilauksille, varastolle ja toimitukselle",
+        "intro": "Samat manuaaliset vaiheet toistuvat ostoissa, varastossa, logistiikassa ja toimituksessa. Aloita yhdellä tuotteella. Et tarvitse koko pakettia."
+      },
+      "products": {
+        "title": "Tuotteet",
+        "tradey": "Kauppatiimeille. Pidä toimittajien tarjoukset, asiakirjat ja tilausluonnokset yhdessä.",
+        "producey": "Tehtaille. Kirjaa vastaanotetut tavarat ja näe varasto tuotteen, sijainnin, erän ja viimeisen käyttöpäivän mukaan.",
+        "shippy": "Huolitsijoille ja heidän asiakkailleen. Jaa ostotilaukset, asiakirjat ja toimitustila.",
+        "roady": "Myymälöille ja pääkonttorille. Näe tilaukset, suunnitellut pysähdykset ja vastaanotetut tavarat."
+      },
+      "proof": {
+        "kicker": "Workslip · Asiakastarina",
+        "title": "Paperisista työkorteista haettavaan dokumentaatioon",
+        "beforeLabel": "Ennen",
+        "before": "LVI-yritys piti työkortit paperilla ja kirjoitti samat tiedot uudelleen toimistossa.",
+        "afterLabel": "Jälkeen",
+        "after": "Asentajat kirjaavat työn, tunnit ja tarkastukset tehtävään. Toimisto voi hakea tapauksen ja sen laatudokumentaation."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Katso, miten Roady seuraa toimitusta pysähdysten ja luovutusten läpi. Pyydä meiltä esittely.",
+        "cta": "Pyydä Roady-demo"
+      },
+      "pricing": {
+        "title": "Hinnoittelu",
+        "intro": "Hinta pyynnöstä. Voit aloittaa yhdellä tuotteella. Kerro, mitä työnkulkua haluat parantaa."
+      },
+      "contact": {
+        "title": "Yhteystiedot",
+        "intro": "Kerro, minkä osan työstä haluat hallintaan. Aloitamme tuotteesta, joka sopii.",
+        "cta": "Ota yhteyttä MR Softwareen"
+      }
+    },
+    "nl": {
+      "hero": {
+        "title": "Software voor orders, voorraad en levering",
+        "intro": "Dezelfde handmatige stappen keren terug in inkoop, voorraad, logistiek en levering. Begin met één product. Je hebt niet het hele pakket nodig."
+      },
+      "products": {
+        "title": "Producten",
+        "tradey": "Voor handelsteams. Houd leveranciersoffertes, documenten en orderconcepten bij elkaar.",
+        "producey": "Voor fabrieken. Leg ontvangen goederen vast en zie de voorraad per product, locatie, batch en houdbaarheidsdatum.",
+        "shippy": "Voor expediteurs en hun klanten. Deel inkooporders, documenten en leveringsstatus.",
+        "roady": "Voor winkels en het hoofdkantoor. Zie orders, geplande stops en ontvangen goederen."
+      },
+      "proof": {
+        "kicker": "Workslip · Klantverhaal",
+        "title": "Van papieren werkbonnen naar doorzoekbare documentatie",
+        "beforeLabel": "Voor",
+        "before": "Het loodgietersbedrijf hield de dossiers op papier bij en typte dezelfde gegevens opnieuw in op kantoor.",
+        "afterLabel": "Na",
+        "after": "Monteurs registreren het werk, de uren en de controles op de klus. Het kantoor kan het dossier en de kwaliteitsdocumentatie zoeken."
+      },
+      "demo": {
+        "title": "Demo",
+        "intro": "Zie hoe Roady een levering volgt over stops en overdrachten. Vraag ons om een rondleiding.",
+        "cta": "Vraag een Roady-demo aan"
+      },
+      "pricing": {
+        "title": "Prijzen",
+        "intro": "Prijs op aanvraag. Je kunt beginnen met één product. Vertel ons welke werkstroom je wilt verbeteren."
+      },
+      "contact": {
+        "title": "Contact",
+        "intro": "Vertel ons welk deel van het werk je onder controle wilt hebben. We beginnen met het product dat past.",
+        "cta": "Neem contact op met MR Software"
+      }
     }
   }
 }
