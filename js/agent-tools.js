@@ -19,7 +19,8 @@ function products() {
   }));
 }
 
-const email = () => document.querySelector('[data-home-field="contact.cta"]')?.getAttribute('href')?.replace(/^mailto:/, '').split('?')[0] ?? '';
+// Each of the two sections has a button to the contact form, and the email address next to it.
+const mail = section => document.querySelector(section + ' [data-email] a')?.getAttribute('href') ?? '';
 // The WhatsApp button is only on the page when the company offers WhatsApp.
 const whatsapp = () => document.querySelector('[data-contact="whatsapp"]')?.getAttribute('href');
 const empty = { type: 'object', properties: {}, additionalProperties: false };
@@ -57,11 +58,11 @@ if (ids.length) {
       inputSchema: empty,
       run: () => ({
         language: document.documentElement.lang,
-        email: email(),
+        email: mail('#contact').replace(/^mailto:/, '').split('?')[0],
         ...(whatsapp() ? { whatsapp: whatsapp() } : {}),
         contact: text('[data-home-field="contact.intro"]'),
         demo: text('[data-home-field="demo.intro"]'),
-        demoLink: document.querySelector('[data-home-field="demo.cta"]')?.getAttribute('href') ?? '',
+        demoLink: mail('#demo'),
         pricing: text('[data-home-field="pricing.intro"]'),
       }),
     },

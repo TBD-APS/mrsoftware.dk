@@ -341,11 +341,13 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       ${body}
     </section>`;
   const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
-  const email = action('contact', 'mailto:' + contact);
+  // The form comes first; the address stays for people, and for the agent tools, that prefer email.
+  const email = subject => `<p data-email>${copy[locale].orEmail} <a${navigationHref('mailto:' + contact + (subject ? '?subject=' + encodeURIComponent(subject) : ''), preview)}>${contact}</a></p>`;
+  const form = action('contact', local + 'contact/');
   const contactActions = whatsapp ? `<p class="minimum-hero-actions">
-        ${email}
+        ${form}
         <a class="button" data-kind="nav" data-variant="outline" data-contact="whatsapp" rel="noreferrer"${navigationHref(whatsapp, preview)}>${copy[locale].whatsapp}</a>
-      </p>` : email;
+      </p>` : form;
   const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${copy[locale].nav}">
     <details class="minimum-products-menu">
@@ -373,7 +375,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
         ${editable('p', 'hero', 'intro')}
         ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
-          <a class="button button-primary" data-kind="nav"${navigationHref('#contact', preview)}>${field('contact', 'cta')}</a>
+          <a class="button button-primary" data-kind="nav"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
           <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
@@ -410,9 +412,11 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       ${placeholder(locale, story.startMedia, 'image', 'wide')}
     </section>
     ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
-      ${action('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale]))}`, ['mini-demo'])}
+      ${action('demo', local + 'contact/?product=roady')}
+      ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
-    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${contactActions}`, ['kontakt'])}
+    ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${contactActions}
+      ${email()}`, ['kontakt'])}
   </main>` };
 }
 
@@ -448,12 +452,12 @@ function renderHomeMarkdown(locale, modules, whatsapp) {
     `${story.image}: ${escapeMarkdown(story.startMedia)}`,
     `## ${text('demo', 'title')}`,
     text('demo', 'intro'),
-    link('demo', 'mailto:' + contact + '?subject=' + encodeURIComponent(demoSubject[locale])),
+    `${link('demo', local + 'contact/?product=roady')} ${copy[locale].orEmail} [${contact}](mailto:${contact}?subject=${encodeURIComponent(demoSubject[locale])})`,
     `## ${text('pricing', 'title')}`,
     text('pricing', 'intro'),
     `## ${text('contact', 'title')}`,
     text('contact', 'intro'),
-    link('contact', 'mailto:' + contact),
+    `${link('contact', local + 'contact/')} ${copy[locale].orEmail} [${contact}](mailto:${contact})`,
     ...(whatsapp ? [`[${copy[locale].whatsapp}](${whatsapp})`] : []),
     '---',
     `${languageMarkdownLinks(locale, '')} · [${privacyCopy[locale].title}](${local}privacy-policy/)`,
@@ -524,7 +528,7 @@ ${productIds.map(id => `- ${productNames[id]}: ${publicLocales.map(locale => `${
 
 ## Contact
 
-Write to ${contact}${whatsapp ? ', or on WhatsApp: ' + whatsapp : ''}. For a Roady demo, use the subject "${demoSubject.en}".
+Write to ${contact}${whatsapp ? ', or on WhatsApp: ' + whatsapp : ''}. For a Roady demo, use the subject "${demoSubject.en}". A person can also use the form: ${publicLocales.map(locale => `${origin}${localeHome(locale)}contact/`).join(', ')}.
 
 ## Content signals
 
@@ -555,6 +559,11 @@ function minimumPrivacy(locale, whatsapp) {
     <section>
       <h2>${t.site}</h2>
       ${[...t.siteText, ...(whatsapp ? [t.whatsappText] : [])].map(text => `<p>${text}</p>`).join('\n      ')}
+    </section>
+
+    <section id="form">
+      <h2>${t.form}</h2>
+      ${t.formText.map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
     <section id="cookies">
@@ -591,7 +600,7 @@ function hreflangLinks(suffix) {
 }
 
 // heading is HTML; description and jsonLd are plain text and data.
-export function page(locale, slug, heading, content, { missing = false, nav = '', agentTools = false, previewAsset, description, jsonLd } = {}) {
+export function page(locale, slug, heading, content, { missing = false, nav = '', script, previewAsset, description, jsonLd } = {}) {
   const local = localeHome(locale);
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -618,7 +627,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
   <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">
 ${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
-${agentTools ? '  <script type="module" src="/js/agent-tools.js"></script>\n' : ''}`}</head>
+${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
   <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}"></a>
@@ -640,7 +649,7 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 function homepage(locale, content, whatsapp, previewAsset) {
   const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
-    nav: rendered.nav, agentTools: true, previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
+    nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
   });
 }
 

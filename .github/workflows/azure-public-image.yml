@@ -13,6 +13,7 @@ on:
       - 'js/linking.js'
       - 'js/agent-tools.js'
       - 'js/consent.js'
+      - 'js/contact.js'
       - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
@@ -22,6 +23,7 @@ on:
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-product-pages.mjs'
+      - 'tools/azure-contact-page.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
@@ -53,6 +55,7 @@ on:
       - 'js/linking.js'
       - 'js/agent-tools.js'
       - 'js/consent.js'
+      - 'js/contact.js'
       - 'js/webmcp/**'
       - 'sikkerhed-og-dataprivatliv/**'
       - 'da/sikkerhed-og-dataprivatliv/**'
@@ -62,6 +65,7 @@ on:
       - 'tools/app-insights.mjs'
       - 'tools/azure-minimum-pages.mjs'
       - 'tools/azure-product-pages.mjs'
+      - 'tools/azure-contact-page.mjs'
       - 'tools/azure-home-publication.mjs'
       - 'tools/azure-mcp.mjs'
       - 'tools/azure-a2a.mjs'
@@ -175,7 +179,7 @@ jobs:
           curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base/"
           grep -qiF '</.well-known/api-catalog>; rel="api-catalog"' "$RUNNER_TEMP/front-headers.txt"
           grep -qiF '</.well-known/ai-catalog.json>; rel="ai-catalog"' "$RUNNER_TEMP/front-headers.txt"
-          for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js; do
+          for script in /js/agent-tools.js /js/webmcp/index.js /js/consent.js /js/contact.js; do
             test "$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base$script")" = '200 text/javascript; charset=utf-8'
           done
           for page in /products/tradey/ /da/products/roady/ /sv/products/tradey/ /nb/products/tradey/ /de/privacy-policy/ /fi/sikkerhed-og-dataprivatliv/ /nl/privacy-policy/ /sikkerhed-og-dataprivatliv/ /da/sikkerhed-og-dataprivatliv/ /privacy-policy/ /da/privacy-policy/; do
@@ -185,6 +189,14 @@ jobs:
             test "$(grep -oF "$consent" "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
             sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
             ! grep -Eq '<script|<noscript|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
+          done
+          # The contact page has the one form, its script, and the email address for a visitor who prefers it.
+          for page in /contact/ /da/contact/ /sv/contact/ /nb/contact/ /de/contact/ /fi/contact/ /nl/contact/; do
+            curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
+            grep -qF '<script type="module" src="/js/contact.js"></script>' "$RUNNER_TEMP/front.html"
+            grep -qF "$consent" "$RUNNER_TEMP/front.html"
+            grep -q 'mailto:wp@mrsoftware.dk' "$RUNNER_TEMP/front.html"
+            test "$(grep -o '<form' "$RUNNER_TEMP/front.html" | wc -l | tr -d ' ')" = 1
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/demos/shippy/")" = "301 $base/da/#shippy"
@@ -196,7 +208,7 @@ jobs:
           curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null "$base/"
           grep -qi '^x-robots-tag: noindex' "$RUNNER_TEMP/headers.txt"
           # The policy lets in the hosts of our ad tags, and only for what they do there: the whole header line must match.
-          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk"
+          csp="content-security-policy: base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk"
           for page in / /da/ /sv/ /privacy-policy/ /unknown/; do
             curl -sS -D "$RUNNER_TEMP/csp-headers.txt" -o /dev/null "$base$page"
             tr -d '\r' < "$RUNNER_TEMP/csp-headers.txt" > "$RUNNER_TEMP/csp-lines.txt"

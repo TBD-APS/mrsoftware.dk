@@ -1,18 +1,17 @@
 // Every public page asks once whether the visitor allows our ad tags, and loads them only after Allow: the Meta Pixel,
 // and Google Tag Manager with the LinkedIn Insight Tag and Google Ads. The answer stays in this browser's local
 // storage and is sent nowhere. Until Allow, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy
-// in tools/azure-minimum-pages.mjs says so: change it with this file.
+// in tools/azure-site-copy.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
-const key = 'mr-software-consent-3';
-// The first question named Meta only, and the second only page views. A no still counts; an old Allow does not cover
-// the rest, so the page asks again.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2'];
+const key = 'mr-software-consent-4';
+// The first question named Meta only, the second only page views, and the third not the contact form. A no still counts;
+// an old Allow does not cover the rest, so the page asks again.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3'];
 const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
 // A product page names its product on <main>. The other pages have none.
 const product = document.querySelector('main[data-product]')?.dataset.product;
-const about = product ? [{ content_name: product }] : [];
 let reopened = false;
 // True while the visitor's Allow holds and the pixel is loaded.
 let measuring = false;
@@ -45,20 +44,24 @@ function loadMetaPixel() {
   s.parentNode.insertBefore(t,s)}(window, document,'script',
   'https://connect.facebook.net/en_US/fbevents.js');
   // Meta's automatic events would also report every button click (the withdrawal click too) and page details. The
-  // visitor allowed page views, the product shown and the click to email us, so the automatic events stay off, before
+  // visitor allowed page views, the product shown and that they contact us, so the automatic events stay off, before
   // init as Meta requires.
   window.fbq('set', 'autoConfig', false, pixelId);
   window.fbq('init', pixelId);
   window.fbq('track', 'PageView');
-  if (product) window.fbq('track', 'ViewContent', ...about);
+  if (product) window.fbq('track', 'ViewContent', { content_name: product });
   measuring = true;
 }
 
-// A click on a button that opens an email to us. The plain addresses in the privacy policy do not count: people use
-// them to ask about their data or to complain to the authority. After a withdrawal the pixel would keep the event and
-// send it on a later Allow, so nothing is handed to it then.
+// A click on the email address next to a contact button or the form. The addresses in the privacy policy do not count:
+// people use them to ask about their data or to complain to the authority. After a withdrawal the pixel would keep the
+// event and send it on a later Allow, so nothing is handed to it then.
 document.addEventListener('click', event => {
-  if (measuring && event.target.closest('a.button[href^="mailto:"]')) window.fbq('track', 'Contact', ...about);
+  if (measuring && event.target.closest('[data-email] a[href^="mailto:"]')) window.fbq('track', 'Contact');
+});
+// js/contact.js says when Saley has confirmed an enquiry, with the name of the product the visitor chose, if any.
+document.addEventListener('enquiry-sent', event => {
+  if (measuring) window.fbq('track', 'Lead', ...(event.detail ? [{ content_name: event.detail }] : []));
 });
 
 // Google Tag Manager holds the LinkedIn Insight Tag and Google Ads. Each tag there names the consent it needs. The
@@ -90,10 +93,9 @@ function loadTags() {
 }
 
 // The tags' first-party cookies, on this host and on each parent domain they may have been set for, and what
-// LinkedIn and Google Ads keep in local storage.
+// LinkedIn, Google Ads and Meta keep in local storage.
 function forgetTags() {
-  forget('li_adsId');
-  forget('_gcl_ls');
+  ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime'].forEach(forget);
   const parts = location.hostname.split('.');
   const domains = [''];
   for (let i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  agentProductIds, breadcrumbs, contact, escapeMarkdown, escapeText, organizationId, origin, page, productNames, publicHomeFile,
+  agentProductIds, breadcrumbs, escapeMarkdown, escapeText, organizationId, origin, page, productNames, publicHomeFile,
   completeAzureHomepageContent,
 } from './azure-minimum-pages.mjs';
 
@@ -479,7 +479,7 @@ function read(locale, id, snapshot) {
   if (!Object.hasOwn(locales, locale) || !Object.hasOwn(products, id)) throw new Error('Unsupported product page');
   return { t: labels[locale], text: products[id][locale], modules: locales[locale], name: productNames[id] };
 }
-const mailto = name => 'mailto:' + contact + '?subject=' + encodeURIComponent(name);
+const enquiry = (locale, id) => home(locale) + 'contact/?product=' + id;
 
 // Each product page has its own hero shape and its own stops, so the four pages do not look alike.
 const productJourney = {
@@ -562,7 +562,7 @@ export function renderAzureProductPage(locale, id, snapshot) {
   const story = journey[locale];
   const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
-  const button = `<a class="button button-primary" data-kind="nav" href="${mailto(name)}">${t.cta} ${name}</a>`;
+  const button = `<a class="button button-primary" data-kind="nav" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
   const stops = journey.stops.map(stop => `<section class="minimum-journey minimum-journey-${stop.shape}">
       ${productPlaceholder(locale, stop[locale], stop.kind, stop.shape)}
       <h2>${escapeText(stop[locale])}</h2>
@@ -617,7 +617,7 @@ export function renderAzureProductMarkdown(locale, id, snapshot) {
     `## ${t.what} ${name}?`, escapeMarkdown(text.what),
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),
-    `## ${t.start}`, escapeMarkdown(text.start), `[${t.cta} ${name}](${mailto(name)})`,
+    `## ${t.start}`, escapeMarkdown(text.start), `[${t.cta} ${name}](${origin}${enquiry(locale, id)})`,
     `## ${t.price}`, escapeMarkdown(modules.pricing.intro),
     `## ${t.others}`, list(agentProductIds.filter(item => item !== id).map(item =>
       `[${productNames[item]}](${origin}${address(locale, item)}): ${escapeMarkdown(modules.products[item])}`)),

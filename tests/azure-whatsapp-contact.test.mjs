@@ -3,13 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { createA2aHandler } from '../tools/azure-a2a.mjs';
+import { localeFolder, publicLocales } from '../tools/azure-locales.mjs';
 import { agentCatalogue, renderAzureHomepage, renderAzureHomepageMarkdown, renderAzureHomepagePreview, renderAzureMinimumPages } from '../tools/azure-minimum-pages.mjs';
+import { copy, privacyCopy } from '../tools/azure-site-copy.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const snapshot = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
 const whatsapp = '4512345678';
 const link = 'https://wa.me/' + whatsapp;
-const labels = { en: 'Write on WhatsApp', da: 'Skriv på WhatsApp' };
+const labels = Object.fromEntries(publicLocales.map(locale => [locale, copy[locale].whatsapp]));
 
 test('without a number, no page or agent answer mentions WhatsApp', async () => {
   for (const [file, text] of await renderAzureMinimumPages(root, undefined, { whatsapp: '' })) assert.doesNotMatch(text, /whatsapp|wa\.me/i, file);
@@ -18,18 +20,17 @@ test('without a number, no page or agent answer mentions WhatsApp', async () => 
 test('with a number, the front pages, agents and privacy policy all offer the same WhatsApp address', async () => {
   const pages = await renderAzureMinimumPages(root, undefined, { whatsapp });
   const catalogue = JSON.parse(pages.get('.agent/catalogue.json'));
-  for (const [locale, prefix, promise] of [
-    ['en', '', /WhatsApp receives nothing from our page until you click it/], ['da', 'da/', /WhatsApp modtager ingenting fra vores side, før du klikker på den/],
-  ]) {
+  for (const locale of publicLocales) {
+    const prefix = localeFolder(locale);
     const html = pages.get(prefix + 'index.html');
     assert.equal(html.split(link).length, 2, locale);
-    // The button stands beside the email button in the contact section, and wa.me is not told which page it came from.
-    assert.match(html, new RegExp(`<section id="contact"[\\s\\S]+href="mailto:wp@mrsoftware\\.dk"[\\s\\S]+rel="noreferrer" href="${link}">${labels[locale]}</a>[\\s\\S]*?</section>`));
+    // The button stands between the form button and the email address, and wa.me is not told which page it came from.
+    assert.match(html, new RegExp(`<section id="contact"[\\s\\S]+href="/${prefix}contact/"[\\s\\S]+rel="noreferrer" href="${link}">${labels[locale]}</a>[\\s\\S]*?href="mailto:wp@mrsoftware\\.dk"[\\s\\S]*?</section>`));
     assert.ok(pages.get(prefix + 'index.md').includes(`[${labels[locale]}](${link})`), locale);
     assert.equal(catalogue[locale].contact.whatsapp, link);
     assert.equal(catalogue[locale].contact.email, 'wp@mrsoftware.dk');
     const privacy = pages.get(prefix + 'privacy-policy/index.html');
-    assert.match(privacy, promise);
+    assert.ok(privacy.includes(privacyCopy[locale].whatsappText), locale);
     assert.match(privacy, /WhatsApp Ireland Limited/);
     // Published homepage text goes through these renderers, so a CMS change keeps the button.
     assert.equal(renderAzureHomepage(locale, snapshot, { whatsapp }), html);

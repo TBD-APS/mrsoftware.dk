@@ -65,7 +65,8 @@ for (const [locale, path, labels] of [
       }
       await expect(page.locator('#proof')).toContainText('Workslip');
       const subject = locale === 'en' ? 'Roady%20demo' : locale === 'de' ? 'Roady-Demo' : 'Roady-demo';
-      await expect(page.locator('#demo a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
+      await expect(page.locator('#demo a.button')).toHaveAttribute('href', path + 'contact/?product=roady');
+      await expect(page.locator('#demo [data-email] a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
       await expect(page.locator('iframe, form')).toHaveCount(0);
       // The consent banner asks first; nothing loads from Meta or anywhere else before Allow.
       await expect(page.getByRole('region', { name: 'Cookies' })).toBeVisible();
