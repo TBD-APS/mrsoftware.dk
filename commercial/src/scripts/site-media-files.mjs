@@ -50,7 +50,11 @@ export async function prepareFilm(file, limit) {
   if (file.type !== 'video/mp4') throw new MediaProblem('Filmen skal være en MP4-fil.');
   if (file.size > mediaUploadLimits['video/mp4'])
     throw new MediaProblem(`Filmen fylder ${megabytes(file.size)}. Den må højst fylde ${megabytes(mediaUploadLimits['video/mp4'])}.`);
-  const url = URL.createObjectURL(file), film = document.createElement('video');
+  // The bytes are read once, so a file that changes on the disk afterwards cannot spoil the upload.
+  let blob;
+  try { blob = new Blob([await file.arrayBuffer()], { type: 'video/mp4' }); }
+  catch { throw new MediaProblem('Filen kan ikke læses. Vælg den igen.'); }
+  const url = URL.createObjectURL(blob), film = document.createElement('video');
   film.muted = film.playsInline = true;
   film.preload = 'auto';
   try {
@@ -65,5 +69,5 @@ export async function prepareFilm(file, limit) {
     URL.revokeObjectURL(url);
     throw new MediaProblem('Filmen kan ikke afspilles i browseren. Gem den som MP4 med H.264, og prøv igen.');
   }
-  return { ...await sizes(film, film.videoWidth, film.videoHeight, limit), film: { blob: file, url } };
+  return { ...await sizes(film, film.videoWidth, film.videoHeight, limit), film: { blob, url } };
 }
