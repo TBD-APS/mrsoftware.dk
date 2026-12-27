@@ -85,6 +85,51 @@ export function mediaPlace(id, preview) {
     slot.kind === 'video' ? 'Film' : 'Billede'} mangler</strong><span>${slot.show}</span><small>${mediaFormat(slot)}</small></div>` : '';
 }
 
+// A picture or a film the owner has put in a place, as the CMS keeps it (Platform's services/cms, SiteMedia.cs):
+// { picture: { file, width, height }, small?: { file, width, height }, film?: file, alt: { da, en } }.
+// A file is named by its content. With a film, the picture is what stands there until it plays.
+const mediaTypes = { webp: 'image/webp', jpg: 'image/jpeg', mp4: 'video/mp4' };
+export const mediaFileType = name => mediaTypes[/^[a-f0-9]{64}\.(webp|jpg|mp4)$/.exec(name ?? '')?.[1]];
+export const mediaFiles = ({ picture, small, film }) => [picture.file, small?.file, film].filter(Boolean);
+export const mediaTextLength = 240;
+
+const only = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key));
+const isPicture = value => only(value, ['file', 'width', 'height']) && /^image\//.test(mediaFileType(value.file)) &&
+  [value.width, value.height].every(size => Number.isInteger(size) && size >= 16 && size <= 4096);
+const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= mediaTextLength &&
+  !/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);
+export const isMedia = (id, media) => {
+  const slot = mediaSlots.find(item => item.id === id);
+  return Boolean(slot) && only(media, ['picture', 'small', 'film', 'alt']) && isPicture(media.picture) &&
+    (media.small === undefined || isPicture(media.small)) &&
+    (slot.kind === 'video' ? mediaFileType(media.film) === 'video/mp4' : media.film === undefined) &&
+    only(media.alt, ['da', 'en']) && isText(media.alt.da) && isText(media.alt.en);
+};
+
+// The classes of the pictures the front page already had, so a published one takes their place and their motion.
+const journeyLook = { picture: 'minimum-follow-picture', image: 'minimum-journey-image' };
+const looks = {
+  'home-hero': { first: true }, 'home-proof': { image: 'minimum-proof-image' },
+  'home-rasmus': {}, 'home-mahad': {}, 'home-william': {},
+  'home-ready': journeyLook, 'home-underway': journeyLook, 'home-ramp': journeyLook, 'home-arrived': journeyLook,
+};
+const attribute = text => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+// Draws a filled place. The public site and the CMS preview both use it, so the owner sees what a visitor will see.
+export function mediaElement(id, { picture, small, film, alt }, { locale = 'da', preview = false, address = file => '/media/' + file } = {}) {
+  const look = looks[id] ?? { image: 'minimum-media' };
+  const text = attribute(alt[locale] ?? alt.en);
+  // The owner describes a picture in Danish and English. The other languages read the English words as English.
+  const lang = Object.hasOwn(alt, locale) ? '' : ' lang="en"';
+  const size = `width="${picture.width}" height="${picture.height}"`;
+  const named = (look.image ? ` class="${look.image}"` : '') + mediaMark(id, preview);
+  if (film) {
+    return `<video${named} ${size} poster="${address(picture.file)}" aria-label="${text}"${lang} controls muted playsinline preload="none"><source src="${address(film)}" type="video/mp4"></video>`;
+  }
+  return `<picture${look.picture ? ` class="${look.picture}"` : ''}>${small ? `<source media="(max-width: 39rem)" srcset="${address(small.file)}">` : ''
+    }<img${named} src="${address(picture.file)}" ${size} alt="${text}"${lang} ${look.first ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></picture>`;
+}
+
 // The places on a rendered preview page that have their picture or film.
 export const filledPlaces = html =>
   [...html.matchAll(/ data-media-slot="([a-z-]+)"(?! data-media-empty)/g)].map(match => match[1]);

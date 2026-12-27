@@ -128,3 +128,21 @@ bundled page, and transient errors only keep the last published value for a
 bounded time. Validate both languages with the `X-MR-Home-Revision` response
 header. Never activate the relay and publish switch in advance of the reviewed
 catalogue and host rollout.
+
+### Pictures and films from the CMS
+
+Set `MR_PUBLIC_MEDIA_CONTAINER` to the container's own HTTPS address on the
+shared storage account, and `MR_PUBLIC_MEDIA_IDENTITY_CLIENT_ID` to the site's
+managed identity, which may only read that container. Platformy sets both with
+`published_media` in `infra/website-public`. Without them nothing changes.
+
+`tools/azure-public-media.mjs` reads `published.json` at most every ten seconds
+and never the draft. A published picture takes the place of the one in the
+image, or fills an empty place; `mediaElement` in `cms/site-media-slots.mjs`
+draws it here and in the CMS preview. If the container does not answer, the last
+list is kept for a minute, and then the page shows the pictures in the image.
+
+The files are served from `/media/<sha256>.<type>`, and only while they are
+published. A browser that already has one may keep it for an hour. A film is
+sent in parts of at most 4 MB, so a player can start and jump in it. The files
+go straight through: the site does not compress them again or hold a whole film.

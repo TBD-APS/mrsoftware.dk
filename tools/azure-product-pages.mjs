@@ -6,7 +6,7 @@ import {
 } from './azure-minimum-pages.mjs';
 import { orderMap, orderMarkdown } from './azure-order-map.mjs';
 import { copy } from './azure-site-copy.mjs';
-import { mediaPlace } from '../cms/site-media-slots.mjs';
+import { mediaElement, mediaPlace } from '../cms/site-media-slots.mjs';
 
 import { localeHome, localeNames, publicLocales } from './azure-locales.mjs';
 
@@ -532,9 +532,12 @@ const productBullets = {
 };
 
 // previewAsset turns on the private CMS preview: it shows the places that wait for a picture, and no link works.
-export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber, previewAsset } = {}) {
+export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber, previewAsset, media = {} } = {}) {
   const preview = Boolean(previewAsset);
-  const place = name => mediaPlace(id + '-' + name, preview);
+  const place = name => {
+    const slot = id + '-' + name;
+    return media[slot] ? mediaElement(slot, media[slot], { locale }) : mediaPlace(slot, preview);
+  };
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
   const section = (heading, body) => `<section data-mr-delight="stagger">\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;

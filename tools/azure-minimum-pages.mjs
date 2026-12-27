@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
-import { mediaMark, mediaPlace, mediaPlaceStyle } from '../cms/site-media-slots.mjs';
+import { mediaElement, mediaMark, mediaPlace, mediaPlaceStyle } from '../cms/site-media-slots.mjs';
 import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
@@ -273,7 +273,9 @@ const journeyCopy = {
 
 const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
-function renderHome(locale, modules, { preview = false, asset = path => path, whatsapp = '' } = {}) {
+// media holds what the owner has published for each place. It takes the place of the picture in the image, or fills an empty one.
+function renderHome(locale, modules, { preview = false, asset = path => path, whatsapp = '', media = {} } = {}) {
+  const shown = (id, bundled) => (media[id] ? mediaElement(id, media[id], { locale }) : bundled);
   const local = localeHome(locale);
   const field = (module, key) => escapeText(modules[module][key]);
   const editable = (tag, module, key, attrs = '') =>
@@ -303,21 +305,21 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
-  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">${mediaPlace('home-' + id, preview)}
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">${shown('home-' + id, mediaPlace('home-' + id, preview))}
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
       ${editable('p', 'products', id)}
       ${bullets(story.productBullets[id])}</li>`).join('\n');
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
-  const people = team.people.map(([name, role, photo]) => `<li>${photo
+  const people = team.people.map(([name, role, photo]) => `<li>${shown('home-' + name.toLowerCase(), photo
     ? `<img${mediaMark('home-' + name.toLowerCase(), preview)} src="${asset(photo)}" width="768" height="1024" alt="${name}" loading="lazy" decoding="async">`
-    : mediaPlace('home-' + name.toLowerCase(), preview)}<strong>${name}</strong><span>${role}</span></li>`).join('');
+    : mediaPlace('home-' + name.toLowerCase(), preview))}<strong>${name}</strong><span>${role}</span></li>`).join('');
   // A phone gets the narrower file. The pictures are below the first screen, so they load when the visitor gets near.
-  const journeyPicture = (place, name, alt) => `<picture class="minimum-follow-picture">
+  const journeyPicture = (place, name, alt) => shown(place, `<picture class="minimum-follow-picture">
             <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
             <img class="minimum-journey-image"${mediaMark(place, preview)} src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
-          </picture>`;
+          </picture>`);
   // Follow the parcel: the same carton with the red strap, from packed to handed over. css/azure-minimum.css pins the
   // four pictures and lets the scroll change them. Without that they stand beside each other, with the same words.
   const steps = [['home-ready', 'ready', readyAlt], ['home-underway', 'transit', transitAlt], ['home-ramp', 'ramp', heroAlt]].map(([place, name, alt], index) =>
@@ -336,10 +338,10 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
           <a class="button" data-kind="nav" data-mr-delight="press" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
-      <picture>
+      ${shown('home-hero', `<picture>
         <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
         <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
-      </picture>
+      </picture>`)}
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>
       <a class="button" data-kind="nav" data-variant="outline"${navigationHref(local + 'products/shippy/#order-map', preview)}>${escapeText(story.orderLink)}</a>`, ['solutions', 'produkter'])}
@@ -361,17 +363,17 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       </div>
     </div>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      <img class="minimum-proof-image"${mediaMark('home-proof', preview)} src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      ${shown('home-proof', `<img class="minimum-proof-image"${mediaMark('home-proof', preview)} src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">`)}
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" data-mr-delight="stagger" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
-    <section id="start" class="minimum-journey" data-mr-delight="stagger" aria-labelledby="home-start-title">${mediaPlace('home-start', preview)}
+    <section id="start" class="minimum-journey" data-mr-delight="stagger" aria-labelledby="home-start-title">${shown('home-start', mediaPlace('home-start', preview))}
       <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
       ${bullets(story.startBullets)}
     </section>
-    ${section('demo', 'minimum-contact', `${mediaPlace('home-demo', preview)}${editable('p', 'demo', 'intro')}
+    ${section('demo', 'minimum-contact', `${shown('home-demo', mediaPlace('home-demo', preview))}${editable('p', 'demo', 'intro')}
       ${action('demo', local + 'contact/?product=roady')}
       ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
@@ -602,24 +604,24 @@ ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${
 `;
 }
 
-function homepage(locale, content, whatsapp, previewAsset) {
-  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp });
+function homepage(locale, content, whatsapp, { previewAsset, media } = {}) {
+  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp, media });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
     nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
   });
 }
 
-export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
+export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber, media } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return homepage(locale, home[locale], whatsappLink(whatsapp));
+  return homepage(locale, home[locale], whatsappLink(whatsapp), { media });
 }
 
 // Preview is generated without browser actions, never stripped from rendered public HTML.
 export function renderAzureHomepagePreview(locale, snapshot, assetUrl, { whatsapp = whatsappNumber } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale) || typeof assetUrl !== 'function') throw new Error('Unsupported homepage preview');
-  return homepage(locale, home[locale], whatsappLink(whatsapp), assetUrl);
+  return homepage(locale, home[locale], whatsappLink(whatsapp), { previewAsset: assetUrl });
 }
 
 export function renderAzureHomepageMarkdown(locale, snapshot, { whatsapp = whatsappNumber } = {}) {
