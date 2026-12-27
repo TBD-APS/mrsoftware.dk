@@ -282,3 +282,8 @@ body:has(.minimum-motion-toggle:checked) [data-mr-reveal] { animation: none; opa
 @keyframes minimum-follow-give-way { to { translate: -12% 0; } }
 @keyframes minimum-follow-say { from { opacity: 0; transform: translateY(1.5rem); } }
 @keyframes minimum-follow-hush { to { opacity: 0; } }
+
+/* The map keeps the same width as the product grid, including at a direct fragment link. */
+.minimum-product .page-body > #order-map { max-width: none; scroll-margin-block-start: var(--s2); }
+.minimum-product #order-map .minimum-map-note { font-size: .9rem; color: var(--muted-on-light); margin: 0; }
+.minimum-product #order-map .button { text-decoration: none; white-space: normal; text-align: center; }
