@@ -1,3 +1,4 @@
+import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
 
 const languages = [['da', 'Dansk'], ['en', 'English']];
@@ -44,13 +45,13 @@ export function roomDraftContent(catalogueVersion, texts, values) {
 }
 
 // The hosted catalogue edits the headline and the lead. The other hero lines
-// stay the reviewed storefront defaults, and the action is not a link.
+// mirror the fixed defaults in Shoppy apps/storefront/cms/fields.ts (8af7a5fe). The action stays inert.
 const revisionId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const isRevision = value => typeof value === 'string' && revisionId.test(value) && value !== '00000000-0000-0000-0000-000000000000';
 const roomHeroFields = { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' };
 const roomHeroFixed = {
-  da: { eyebrow: 'Kompakt. Enkel. Klar.', body: 'Find din favorit blandt vores to modeller.', action: 'Se blenderne' },
-  en: { eyebrow: 'Compact. Simple. Ready.', body: 'Find your favourite from our two models.', action: 'See the blenders' },
+  da: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'Blenderen har en kop på 400 ml og fylder ikke meget på køkkenbordet.', action: 'Se mintblenderen' },
+  en: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'The 400 ml cup keeps the blender compact on your countertop.', action: 'See the mint blender' },
 };
 
 export function roomPreviewCopy(texts, values, locale) {
@@ -369,7 +370,8 @@ function boot() {
   const translate = document.getElementById('cms-translate');
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
-  let context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
+  let textBusy = false;
+  let view, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
   function fail(code, fallback = 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.') {
     failure.hidden = false;
@@ -412,7 +414,15 @@ function boot() {
       const copy = roomPreviewCopy(texts, values, locale);
       for (const part of Object.keys(copy)) {
         const node = preview.querySelector(`[data-preview="${part}"][data-locale="${locale}"]`);
-        if (node) node.textContent = copy[part];
+        if (!node) continue;
+        const field = view?.page === 'home' && view.locale === locale && texts.find(item => item.id === roomHeroFields[part]);
+        if (field) {
+          const source = form.querySelector(`[data-field="${field.id}"][data-locale="${locale}"]`);
+          // Updating the other language must not replace the field being edited.
+          const editor = node.querySelector('.shop-text') ?? visualText(node, source, field.label);
+          if (editor.value !== source.value) editor.value = source.value;
+          editor.disabled = textBusy;
+        } else node.textContent = copy[part];
       }
     }
   }
@@ -439,7 +449,9 @@ function boot() {
   }
 
   function setBusy(busy) {
+    textBusy = busy;
     main.setAttribute('aria-busy', busy ? 'true' : 'false');
+    for (const input of main.querySelectorAll('#cms-fields textarea, #cms-preview .shop-text')) input.disabled = busy || !canEdit;
     if (busy) {
       save.disabled = true;
       publish.disabled = true;
@@ -457,10 +469,19 @@ function boot() {
     record = info.record;
     canEdit = info.canEdit === true;
     canPublish = info.canPublish === true;
-    mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
+    const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
+    function enableView() {
+      if (canEdit) mountVisualView(next => {
+        view = next;
+        if (view) activate(view.locale);
+        paint();
+        modules.setView(view);
+      }, modules.setWidth);
+    }
     texts = roomTexts(record);
     fields.replaceChildren();
     if (!texts.length) {
+      enableView();
       status.textContent = 'Der er ingen tekst at redigere.';
       form.hidden = true;
       preview.hidden = true;
@@ -485,7 +506,8 @@ function boot() {
         input.disabled = !canEdit;
         input.addEventListener('focus', () => activate(locale));
         input.addEventListener('input', () => {
-          activate(locale);
+          activate(view?.locale ?? locale);
+          if (view) status.textContent = dirty() ? 'Forsideteksten er ikke gemt endnu.' : '';
           paint();
           refreshRelease();
         });
@@ -502,6 +524,7 @@ function boot() {
     activate('da');
     paint();
     refreshRelease();
+    enableView();
     status.textContent = canEdit ? '' : 'Du kan se teksten, men ikke gemme den.';
     failure.hidden = true;
     signIn.hidden = true;
@@ -537,10 +560,6 @@ function boot() {
     }
   });
 
-  function inputs() {
-    return [...form.querySelectorAll('textarea[data-field]')];
-  }
-
   translate.addEventListener('click', async () => {
     if (!context || !record || translate.hidden || translate.disabled || main.getAttribute('aria-busy') === 'true') return;
     const request = roomTranslationRequest(texts, currentValues());
@@ -549,8 +568,6 @@ function boot() {
       return;
     }
     setBusy(true);
-    // The Danish text stays as it was asked for until the answer is in.
-    for (const input of inputs()) input.disabled = true;
     report('Oversætter til engelsk… Første gang kan det tage op til et minut.');
     failure.hidden = true;
     try {
@@ -562,7 +579,7 @@ function boot() {
         const input = form.querySelector(`[data-field="${id}"][data-locale="en"]`);
         if (input) input.value = next[id].en;
       }
-      activate('en');
+      activate(view?.locale ?? 'en');
       paint();
       const tooLong = texts.some(text => next[text.id].en.length > text.maxLength);
       report(tooLong ? 'Oversat, men en engelsk tekst er længere end feltet tillader. Gør den kortere, før du gemmer.'
@@ -570,7 +587,6 @@ function boot() {
     } catch (error) {
       fail(error.message, 'Oversættelsen svarer ikke lige nu. Prøv igen om lidt.');
     } finally {
-      for (const input of inputs()) input.disabled = !canEdit;
       setBusy(false);
     }
   });

@@ -123,9 +123,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo']) {
     await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
   }
-  // The only scripts are the consent banner, the motion, the contact form, the front page's agent tools and the packages they import.
+  // Only public scripts. The isolated parcel page uses the local Mappy export.
   assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'contact.js', 'delight', 'delight/index.js', 'delight/motion.js',
-    'homepage.js', 'motion.js', 'shipment-hero.js', 'shipment-route.js', 'webmcp', 'webmcp/index.js']);
+    'homepage.js', 'mappy', 'mappy/checkpoints.js', 'mappy/earth.js', 'motion.js', 'parcel.js', 'shipment-hero.js', 'shipment-route.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -141,6 +141,14 @@ test('minimum public website has only supported routes, without auth, CMS or the
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
     }).on('error', reject).end();
   });
+  const canonicalTracking=await raw('/da/products/shippy/track/','www.mrsoftware.dk');
+  assert.equal(canonicalTracking.status,308);
+  assert.equal(canonicalTracking.headers.location,'https://mrsoftware.dk/da/products/shippy/track/');
+  assert.equal((await raw('/da/products/shippy/track/?number=test','www.mrsoftware.dk')).status,404);
+  assert.equal((await raw('/tracking/v1/parcel','www.mrsoftware.dk')).status,404);
+  assert.equal((await raw('/tracking/v1/parcel','mrsoftware.dk')).status,404);
+  assert.equal((await raw('/da/products/shippy/track/','mrsoftware.dk')).status,404);
+  assert.ok(!(await raw('/da/products/shippy/','mrsoftware.dk')).body.includes('/shippy/track/'));
   assert.deepEqual(await (await get('/health')).json(), {
     status: 'ok', site: 'mrsoftware', mode: 'azure-public-minimum', revision,
   });
@@ -398,16 +406,16 @@ test('the minimum privacy policy describes the minimum site, not the former one'
   const base = 'http://127.0.0.1:' + server.address().port;
   for (const [path, expected] of [
     ['/privacy-policy/', [/Until you do, the public pages set no cookies and send nothing to Meta, LinkedIn or Google/, /The front page also loads one small script\. It lets an AI assistant in your own browser/,
-      /No page loads any other script unless you allow the ad tags/,
-      /Every page also loads one small script that moves parts of the page gently as you scroll\. It stores nothing and sends nothing\./,
+      /Those pages load no other script unless you allow the ad tags/, /tracking number, selected carrier and optional postcode to 17TRACK/,
+      /Each of those pages also loads one small script that moves parts of the page gently as you scroll\. It stores nothing and sends nothing\./,
       /two machine addresses on the site, \/mcp and \/a2a\. They answer from the page text and keep nothing that an agent sends/, /<section id="cookies"[^>]*>\s*<h2>Cookies and ad tags<\/h2>/, /Google Tag Manager from Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /We do not use Google Analytics/, /which product the page is about, when you click to email us, and when you send the contact form and which product you chose in it/, /does not send your email or anything else you write to us/, /The contact page also loads one small script, which sends the form/, /straight to Saley, our own sales system at saley\.mrsoftware\.dk/, /a code made from the first part of your IP address/, /sets the cookie _fbp/, /lastExternalReferrer and lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /switched off the part of the tag that reports clicks/,
-      /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of every page/,
+      /joint controllers/, /your consent under Article 6\(1\)\(a\)/, /with Cookie settings at the bottom of the home page/,
       /Google may transfer the data to the United States under the EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hosts the site in Sweden/, /applies from 26 December 2026/, /We rely on your consent under Article 6\(1\)\(a\)/, /DK46743091/, /dt@datatilsynet\.dk/]],
     ['/da/privacy-policy/', [/Indtil da sætter de offentlige sider ingen cookies og sender ingenting til Meta, LinkedIn eller Google/, /Forsiden indlæser også et lille script\. Det lader en AI-assistent i din egen browser/,
-      /Ingen sider indlæser andre scripts, medmindre du tillader annoncetags/,
-      /Alle sider indlæser også et lille script, der lader dele af siden bevæge sig roligt, når du ruller\. Det gemmer ingenting og sender ingenting\./,
+      /De sider indlæser ingen andre scripts, medmindre du tillader annoncetags/, /pakkenummer, valgt transportør og eventuelt postnummer til 17TRACK/,
+      /De sider indlæser også et lille script, der lader dele af siden bevæge sig roligt, når du ruller\. Det gemmer ingenting og sender ingenting\./,
       /to maskineadresser på websitet, \/mcp og \/a2a\. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender/, /<section id="cookies"[^>]*>\s*<h2>Cookies og annoncetags<\/h2>/, /Google Tag Manager fra Google Ireland Limited/, /_gcl_au.*_gcl_aw.*_gcl_ls/, /Vi bruger ikke Google Analytics/, /hvilket produkt siden handler om, når du klikker for at skrive en e-mail til os, og når du sender kontaktformularen, og hvilket produkt du valgte i den/, /sender ikke din e-mail eller andet, du skriver til os/, /Kontaktsiden indlæser også et lille script, som sender formularen/, /direkte til Saley, vores eget salgssystem på saley\.mrsoftware\.dk/, /en kode dannet af den første del af din IP-adresse/, /sætter cookien _fbp/, /lastExternalReferrer og lastExternalReferrerTime/, /LinkedIn Ireland Unlimited Company/, /li_adsId.*li_fat_id.*li_giant/, /slået den del af tagget fra, der rapporterer klik/,
-      /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på alle sider/,
+      /fælles dataansvarlige/, /dit samtykke efter databeskyttelsesforordningens artikel 6, stk\. 1, litra a/, /med Cookie-indstillinger nederst på forsiden/,
       /Google kan overføre oplysningerne til USA under EU-U\.S\. Data Privacy Framework/, /Microsoft Azure hoster websitet i Sverige/, /gælder fra 26\. december 2026/, /Retsgrundlaget er dit samtykke/, /DK46743091/, /dt@datatilsynet\.dk/]],
   ]) {
     const html = await (await fetch(base + path)).text();
