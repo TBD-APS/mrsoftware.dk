@@ -28,7 +28,7 @@ async function drawn(source, width, height, limit) {
 
 async function sizes(source, width, height, limit) {
   if (width < narrowest || height < 16)
-    throw new MediaProblem(`Filen er for lille: ${width} × ${height} pixels. Den skal være mindst ${narrowest} pixels bred.`);
+    throw new MediaProblem(`Filen er for lille: ${width} × ${height} pixels. Den skal være mindst ${narrowest} pixels bred og 16 pixels høj.`);
   const picture = await drawn(source, width, height, limit);
   return { picture, ...(picture.width > phoneWidth ? { small: await drawn(source, width, height, phoneWidth) } : {}) };
 }
@@ -47,7 +47,8 @@ export async function preparePicture(file, limit) {
 
 /** A film keeps its bytes. Its first frame is the picture that stands there until somebody plays it. */
 export async function prepareFilm(file, limit) {
-  if (file.type !== 'video/mp4') throw new MediaProblem('Filmen skal være en MP4-fil.');
+  // Some computers do not know the type of an MP4 file. The browser finds out below whether it can play it.
+  if (file.type !== 'video/mp4' && (file.type || !/\.mp4$/i.test(file.name))) throw new MediaProblem('Filmen skal være en MP4-fil.');
   if (file.size > mediaUploadLimits['video/mp4'])
     throw new MediaProblem(`Filmen fylder ${megabytes(file.size)}. Den må højst fylde ${megabytes(mediaUploadLimits['video/mp4'])}.`);
   // The bytes are read once, so a file that changes on the disk afterwards cannot spoil the upload.

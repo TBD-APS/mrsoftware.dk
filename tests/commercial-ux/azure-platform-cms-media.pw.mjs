@@ -211,7 +211,13 @@ test.describe('with a store for files', () => {
     const form = page.locator('.cms-media-edit'), place = page.frameLocator('#cms-media-frame').locator('[data-media-slot="roady-film"]');
     await form.locator('input[type=file]').setInputFiles(photo);
     await expect(form.getByRole('status')).toHaveText('Filmen skal være en MP4-fil.');
-    await form.locator('input[type=file]').setInputFiles(clip);
+    // A computer that does not know MP4 gives the file no type.
+    const untyped = await page.evaluateHandle(content => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(content)], 'Levering.MP4'));
+      return transfer;
+    }, [...await readFile(clip)]);
+    await form.dispatchEvent('drop', { dataTransfer: untyped });
     await expect(form.getByRole('status')).toHaveText('Filmen er klar. Skriv, hvad man ser.');
     await expect(place).toHaveAttribute('poster', /^blob:/);
     await expect.poll(() => place.evaluate(async node => { node.load(); await node.play().catch(() => {}); return node.duration; })).toBe(1);
