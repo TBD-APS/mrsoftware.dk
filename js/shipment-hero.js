@@ -10,8 +10,22 @@ const clamp = (lo, x, hi) => Math.min(hi, Math.max(x, lo));
 export function shipmentHero(hero, copy, motion, order) {
   const picture = hero.querySelector('picture');
   const img = picture.querySelector('img');
-  const source = picture.querySelector('source');
-  const mobile = matchMedia(source.media);
+  const mobile = matchMedia('(max-width: 47.5rem)');
+  // The owner can publish other pictures in the CMS. The first scene is the picture at the top, and the other three are
+  // the ones in the story below, so both places always show the same.
+  const story = [...document.querySelectorAll('.minimum-follow .minimum-journey-image')];
+  const taken = image => {
+    const wide = image.getAttribute('src');
+    return { wide, narrow: image.parentElement.querySelector('source')?.srcset ?? wide, alt: image.alt, lang: image.lang };
+  };
+  const shots = { received: taken(img), ready: taken(story[0]), transit: taken(story[1]), ramp: taken(story[2]) };
+  // The points are measured on our own photos. Another picture stands without them.
+  const measured = name => shots[name].wide.endsWith(`/${name}.webp`);
+  // A small picture from the owner has no file of its own for a phone.
+  const source = picture.querySelector('source') ?? document.createElement('source');
+  source.media = mobile.media;
+  source.srcset = shots.received.narrow;
+  picture.prepend(source);
   const controls = document.createElement('div');
   controls.className = 'shipment-controls';
   controls.innerHTML = `
@@ -138,7 +152,10 @@ export function shipmentHero(hero, copy, motion, order) {
   }
 
   function caption() {
-    hero.dataset.frame = frames[current][0];
+    const name = frames[current][0];
+    hero.dataset.frame = name;
+    img.classList.toggle('minimum-own', !measured(name));
+    one('.shipment-points').hidden = !measured(name);
     one('.shipment-switch b').textContent = copy.scenes[current];
     one('.shipment-switch small').textContent = `0${current + 1} / 04`;
     points.forEach((point, i) => { point.ariaLabel = copy.objects[current * 2 + i]; });
@@ -150,10 +167,9 @@ export function shipmentHero(hero, copy, motion, order) {
     clearTimeout(timer);
     const token = ++changeId;
     wanted = (wanted + step + frames.length) % frames.length;
-    const [image] = frames[wanted];
-    const path = '/assets/images/stories/shipment/' + image;
+    const shot = shots[frames[wanted][0]];
     const preload = new Image();
-    preload.src = path + (mobile.matches ? '-mobile.webp' : '.webp');
+    preload.src = mobile.matches ? shot.narrow : shot.wide;
     try { await preload.decode(); } catch {
       if (token === changeId) schedule();
       return;
@@ -169,9 +185,10 @@ export function shipmentHero(hero, copy, motion, order) {
       picture.before(old);
     }
     current = wanted;
-    source.srcset = path + '-mobile.webp';
-    img.src = path + '.webp';
-    img.alt = document.querySelector(`.minimum-follow img[src$="/${image}.webp"]`).alt;
+    source.srcset = shot.narrow;
+    img.src = shot.wide;
+    img.alt = shot.alt;
+    img.lang = shot.lang;
     caption();
     if (old.isConnected) {
       const from = step > 0 ? '0 100% 0 0' : '0 0 0 100%';

@@ -5,8 +5,10 @@ import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
 import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
-import { agentProductIds, publicContentSignal } from './azure-minimum-pages.mjs';
+import bundledHome from './azure-homepage-content.json' with { type: 'json' };
+import { agentProductIds, publicContentSignal, renderAzureHomepage } from './azure-minimum-pages.mjs';
 import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-product-pages.mjs';
+import { createPublicMedia, publicMediaPath } from './azure-public-media.mjs';
 import {
   localeFromPath, localeHome, localePrefix as prefixOf, prefixedLocales, publicLocales, stripLocalePrefix,
 } from './azure-locales.mjs';
@@ -14,6 +16,8 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
@@ -146,7 +150,7 @@ const minimumSitemap = publicLocales.flatMap(locale => {
 }).map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
-export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, parcelFetcher, env = process.env } = {}) {
+export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, media, parcelFetcher, env = process.env } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public origin profile.');
   if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid public image revision.');
   const minimum = profile === 'minimum';
@@ -192,7 +196,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   }
 
   return observeAppInsights(observeHttp(createServer(async (req, res) => {
-    let result, tracking = false, forAgents = false, moved = false, endpoint;
+    let result, tracking = false, forAgents = false, moved = false, mediaFile = false, endpoint;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
@@ -262,7 +266,14 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
           // The bundled page gets no revision receipt and cannot satisfy a publish check.
           if (!(error instanceof PublicHomeUnavailable)) throw error;
         }
-        result = published
+        // The owner's own pictures. Without them, or without an answer, the page keeps the ones in the image.
+        const places = media && !markdown ? await media.places() : null;
+        if (places) {
+          const snapshot = published?.snapshot ?? bundledHome;
+          result = new Response(product ? renderAzureProductPage(locale, product, snapshot, { media: places })
+            : renderAzureHomepage(locale, snapshot, { media: places }),
+          { headers: { 'Content-Type': mime['.html'], ...(published ? { [homeRevisionHeader]: published.revision } : {}) } });
+        } else result = published
           ? new Response(product
             ? (markdown ? renderAzureProductMarkdown : renderAzureProductPage)(locale, product, published.snapshot)
             : markdown ? published.markdown : published.html, {headers: {
@@ -274,6 +285,12 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
           result.headers.set('Vary', 'Accept');
           if (!markdown) result.headers.set('Link', markdownLink(path));
         }
+      }
+      else if (media && url.pathname.startsWith(publicMediaPath)) {
+        const closed = new AbortController();
+        res.on('close', () => closed.abort());
+        result = await media.file(url.pathname.slice(publicMediaPath.length), { range: req.headers.range, signal: closed.signal });
+        mediaFile = result.ok;
       }
       else if (minimum && decoded === '/sitemap.xml') result = new Response(minimumSitemapXml, { headers: { 'Content-Type': mime['.xml'] } });
       else if (minimum && /^\/pricing(?:\/(?:shippy|tradey|workslip))?\/?$/.test(publicPath)) {
@@ -295,19 +312,23 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       result = new Response(error instanceof URIError ? 'Bad request' : 'Website unavailable', { status: error instanceof URIError ? 400 : 500 });
     }
     const headers = Object.fromEntries(result.headers);
-    let body = Buffer.from(await result.arrayBuffer());
-    // The agent endpoints answer in short JSON made for one question, so they are sent as they are.
-    if (!tracking && !endpoint && [200, 404].includes(result.status) && body.length >= minimumCompressedBytes && compressibleType.test(headers['content-type'])) {
-      headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
-      const encoding = preferredEncoding(req.headers['accept-encoding']);
-      if (encoding) {
-        body = compress(body, encoding);
-        headers['content-encoding'] = encoding;
+    // The owner's files are compressed already. They go straight through with the length the store gave, never held whole here.
+    let body;
+    if (!mediaFile) {
+      body = Buffer.from(await result.arrayBuffer());
+      // The agent endpoints answer in short JSON made for one question, so they are sent as they are.
+      if (!tracking && !endpoint && [200, 404].includes(result.status) && body.length >= minimumCompressedBytes && compressibleType.test(headers['content-type'])) {
+        headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
+        const encoding = preferredEncoding(req.headers['accept-encoding']);
+        if (encoding) {
+          body = compress(body, encoding);
+          headers['content-encoding'] = encoding;
+        }
       }
+      // The length is that of the bytes sent. A 204 has no body and may not name a length.
+      delete headers['content-length'];
+      if (result.status !== 204) headers['content-length'] = String(body.length);
     }
-    // The length is that of the bytes sent. A 204 has no body and may not name a length.
-    delete headers['content-length'];
-    if (result.status !== 204) headers['content-length'] = String(body.length);
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
@@ -319,7 +340,12 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       ...(!moved && (tracking || !indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown'))
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
-    res.end(req.method === 'HEAD' ? undefined : body);
+    // A visitor who leaves in the middle of a film is not an error.
+    if (mediaFile && req.method === 'GET') await pipeline(Readable.fromWeb(result.body), res).catch(() => res.destroy());
+    else {
+      if (mediaFile) await result.body?.cancel();
+      res.end(req.method === 'HEAD' ? undefined : body);
+    }
   }), env), env);
 }
 
@@ -334,5 +360,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     revision: process.env.MR_PUBLIC_REVISION || undefined,
     homepage: process.env.MR_PUBLIC_HOME_ENABLED === 'true'
       ? createPublicHomeReader(process.env.MR_PUBLIC_HOME_CATALOGUE_VERSION) : undefined,
+    media: process.env.MR_PUBLIC_MEDIA_CONTAINER
+      ? createPublicMedia({ container: process.env.MR_PUBLIC_MEDIA_CONTAINER, clientId: process.env.MR_PUBLIC_MEDIA_IDENTITY_CLIENT_ID }) : undefined,
   }).listen(port, process.env.HOST ?? '127.0.0.1');
 }

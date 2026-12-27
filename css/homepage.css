@@ -33,6 +33,8 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
 #hero.minimum-hero-stage[data-frame="ready"] img { width: 121%; object-position: 25% 51%; }
 #hero.minimum-hero-stage[data-frame="ramp"] img { width: 121%; object-position: 22% 43%; }
 #hero.minimum-hero-stage[data-frame="transit"] img { width: 137%; object-position: 24% 54%; }
+/* The cuts above are made for our own photos. A picture the owner publishes is shown from its middle. */
+#hero.minimum-hero-stage img.minimum-own, #hero.minimum-hero-stage[data-frame] img.minimum-own { width: 100%; object-position: 50% 50%; }
 #hero::before {
   content: ""; z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, rgb(15 12 11 / .92), rgb(15 12 11 / .74) 37%, transparent 76%),
@@ -157,6 +159,10 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   box-shadow: 0 .4rem 1.5rem #0001; scroll-margin-top: 21rem;
 }
 .journey-picker[data-product] .minimum-card-title { display: none; }
+/* A product's own picture (cms/site-media-slots.mjs) stands at the top of its card, in place of the parcel photo. */
+.journey-picker[data-product]:has(.minimum-product-card:not([hidden]) .minimum-media)::before { content: none; }
+.journey-picker[data-product]:has(.minimum-product-card:not([hidden]) .minimum-media) .journey-cards { grid-area: 1/2/3/3; }
+.journey-picker[data-product] .minimum-product-card .minimum-media { width: calc(100% + 3.2rem); max-width: none; margin: -1.25rem -1.6rem 1.25rem; }
 #products .journey-picker[data-product] h3 { text-wrap: pretty; }
 #products .journey-picker[data-product] .minimum-product-card h3 { margin: 0; font-size: 2rem; }
 .journey-picker[data-product] .minimum-bullets { font-size: .96rem; }
@@ -184,6 +190,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
 #demo > :not(.shipment-box) { grid-column: 1; justify-self: start; }
 #demo > p[data-home-field] { margin: .6rem 0 1.75rem; font: 500 clamp(1.85rem,3.2vw,4rem)/1.1 var(--journey-font); letter-spacing: -.04em; }
 #demo > [data-email] { font-size: .95rem; }
+#demo > .minimum-media { margin-block: 1.5rem .5rem; }
 #demo .shipment-box { grid-area: 1/2/6/3; position: relative; width: 100%; max-width: 40rem; }
 .journey-parcel { display: block; width: 88%; height: auto; margin: 0 0 0 auto; }
 .shipment-receipt {
@@ -212,6 +219,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   background: center / cover url(/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp);
 }
 #proof .minimum-proof-image { grid-area: 1/2/6/3; align-self: end; width: 91%; margin: 0 auto; box-shadow: 0 1rem 2rem #0003; }
+#proof picture { display: contents; }
 #proof .minimum-eyebrow { grid-row: 1; color: var(--paper); }
 #proof .minimum-proof { grid-template-columns: 1fr; }
 #proof .minimum-proof > div { background: transparent; padding: 0; border: 0; }
@@ -220,7 +228,8 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
 #holdet ul { margin-top: 2.2rem; }
 #holdet li { padding: 0; border: 0; font-size: 1.05rem; }
 #holdet li strong { font: 550 1.65rem var(--journey-font); margin-top: .75rem; }
-#holdet li:last-child { align-content: end; padding: 1.8rem; background: var(--mr-surface-alt); }
+/* The last one has no portrait in the bundle. With one from the CMS, all three look the same. */
+#holdet li:last-child:not(:has(img)) { align-content: end; padding: 1.8rem; background: var(--mr-surface-alt); }
 #main #pricing, #main #contact { background: var(--mr-surface-alt); width: 100%; padding-inline: var(--journey-edge); }
 #main #pricing { padding-bottom: 1rem; }
 #main #contact { padding-top: 1rem; border: 0; }
@@ -269,6 +278,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   .shipment-choices button { padding: .78rem 0; }
   .count-link { margin-bottom: 1rem; }
   .journey-picker[data-product] .minimum-product-card, .shipment-trial { padding: 1rem; scroll-margin-top: 11rem; }
+  .journey-picker[data-product] .minimum-product-card .minimum-media { width: calc(100% + 2rem); margin: -1rem -1rem 1rem; }
   #main #demo, #main #proof { display: block; }
   .shipment-box { margin-top: 1rem; padding-bottom: 3.5rem; }
   .shipment-receipt { padding: 1rem; bottom: 0; }
@@ -278,8 +288,8 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   #proof .minimum-proof-image { width: 100%; margin: 1rem 0; }
   #holdet ul { grid-template-columns: repeat(2, minmax(0,1fr)); }
   #holdet li { font-size: .9rem; }
-  #holdet li:last-child { grid-column: span 2; display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; }
-  #holdet li:last-child strong { margin: 0; }
+  #holdet li:last-child:not(:has(img)) { grid-column: span 2; display: flex; align-items: center; gap: 1rem; padding: .8rem 1rem; }
+  #holdet li:last-child:not(:has(img)) strong { margin: 0; }
 }
 
 body.minimum-site:has(#hero.minimum-hero-stage) > #main > :is(#demo,#proof,#contact,#pricing,.shipment-route),

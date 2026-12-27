@@ -46,6 +46,7 @@ on:
       - 'tools/azure-security-copy.mjs'
       - 'cms/azure-homepage-fields.mjs'
       - 'cms/site-media-slots.mjs'
+      - 'tests/azure-public-media.test.mjs'
       - 'tests/azure-public-origin.test.mjs'
       - 'tests/parcel-reader.test.mjs'
       - 'tests/ux/parcel.pw.mjs'
