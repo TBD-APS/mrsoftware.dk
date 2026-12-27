@@ -142,6 +142,11 @@ image, or fills an empty place; `mediaElement` in `cms/site-media-slots.mjs`
 draws it here and in the CMS preview. If the container does not answer, the last
 list is kept for a minute, and then the page shows the pictures in the image.
 
+The top of the front page changes between four pictures: its own, and the three
+from the story below it (`js/shipment-hero.js`). They follow what is published.
+The points on a photo are measured on the bundled one, so a published picture
+stands there without them.
+
 The files are served from `/media/<sha256>.<type>`, and only while they are
 published. A browser that already has one may keep it for an hour. A film is
 sent in parts of at most 4 MB, so a player can start and jump in it. The files
