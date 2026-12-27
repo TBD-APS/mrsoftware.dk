@@ -58,6 +58,19 @@ bookmark targets. The Roady call to action opens the contact form with Roady
 chosen, and shows the email address next to it.
 It must not promise a live demo until the direct Roady destination is verified.
 
+### Motion
+
+The front page has one large movement and every page has a few small ones.
+
+- **Follow the parcel** (`#undervejs` and `#fremme`): the picture stays in place while the visitor scrolls, and four
+  photographs of the same strapped carton drive in one after another: packed, on the way, on the ramp, handed over.
+  It lasts 2.4 screens of scrolling. It is CSS only, with scroll timelines, so it needs no script and never takes over
+  the scroll. A browser without scroll timelines shows the four pictures beside or under each other, with the same words.
+- **Sections and cards** land as they come into view, and product cards follow the pointer with a soft light.
+  `@mr-software/delight` does this, and `js/motion.js` starts it after the page has loaded. Only parts below the first
+  screen ever wait, so the first screen is never held back.
+- **Pause motion** and the visitor's own reduced-motion setting stop all of it and show the whole page as it stands.
+
 A place for a picture or a film is shown only when a real, approved one exists.
 Visitors never see an empty frame or a note about media to come. These are still
 wanted, and each one is added to the template together with its file:
