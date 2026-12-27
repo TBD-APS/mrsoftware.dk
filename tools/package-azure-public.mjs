@@ -72,6 +72,7 @@ const minimumAssets = [
   'js/motion.js', 'js/delight/index.js', 'js/delight/motion.js', 'css/delight.css',
   // The contact page's form.
   'js/contact.js',
+  'css/parcel.css', 'css/mappy-checkpoints.css', 'js/parcel.js', 'js/mappy/checkpoints.js', 'js/mappy/earth.js',
 ];
 
 export async function packageAzurePublic(output, source = sourceRoot, { profile = 'candidate', homepageSnapshot, whatsapp } = {}) {

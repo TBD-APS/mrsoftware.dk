@@ -12,6 +12,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
 ]);
 const fonts = new Map([
   ['/cms/assets/_astro/newsreader.woff2', 'newsreader.woff2'],
@@ -484,5 +485,208 @@ test('owner creates image sections, reorders the gallery by keyboard and reopens
     await expect(preview.locator('.room-content-imageText img')).toHaveAttribute('alt','da motiv 0');
     await expect(cms.getByRole('button',{name:'Gem modulkladde'})).toBeDisabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+async function visualEditor(page, canEdit = true, extra = []) {
+  const ids = ['a', 'b'].map(char => 'ast_' + char.repeat(64));
+  const lead = {id: 'cms_a6d8pmjn', label: 'Indledning', kind: 'plain', maxLength: 240,
+    defaults: {da: {text: 'Lidt plads'}, en: {text: 'A little room'}}};
+  const story = {id: randomUUID(), kind: 'imageText', da: {heading: 'En rolig morgen', body: 'En kort pause.'},
+    en: {heading: 'A quiet morning', body: 'A short break.'}, images: [{assetId: ids[0], alt: {da: 'Glas', en: 'Glass'}}]};
+  const faq = {id: randomUUID(), kind: 'faq', page: 'product', da: {heading: 'Hvor?', body: 'Her.'},
+    en: {heading: 'Where?', body: 'Here.'}};
+  const steps = {id: randomUUID(), kind: 'steps', page: 'product',
+    da: {items: [{heading: 'Ét', text: 'Start'}, {heading: 'To', text: 'Stop'}]},
+    en: {items: [{heading: 'One', text: 'Start'}, {heading: 'Two', text: 'Stop'}]}};
+  let state = {version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
+  const writes = [];
+  await page.route('**/api/cms/room/*', route => {
+    const operation = route.request().url().split('/').at(-1);
+    const input = route.request().postDataJSON();
+    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: false,
+      record: {catalogueVersion, fields: [fixtureField, lead], version: randomUUID()}}});
+    if (operation === 'room-media-list') return route.fulfill({json: {assets: ids.map(assetId => ({assetId, type: 'image/svg+xml'}))}});
+    if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="25" cy="25" r="20"/></svg>'});
+    if (operation === 'room-modules-read') return route.fulfill({json: state});
+    writes.push({operation, input});
+    if (operation === 'draft') return route.fulfill({json: {version: randomUUID(), revision: randomUUID()}});
+    if (operation === 'room-modules-draft') {
+      expect(input.expectedVersion).toBe(state.version);
+      expect(validRoomBlocks(input.blocks)).toBe(true);
+      state = {...state, version: randomUUID(), draft: {revision: randomUUID(), blocks: input.blocks}};
+      return route.fulfill({json: state});
+    }
+    return route.fulfill({status: 403});
+  });
+  const server = await serve();
+  return {server, writes, ids, url: 'http://127.0.0.1:' + server.address().port + '/cms/'};
+}
+
+test('Room visual editor changes the right language and page inline without publishing', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page);
+  try {
+    await page.goto(url);
+    await page.getByRole('link', {name: 'Redigér på siden'}).click();
+    const hero = page.locator('#cms-preview');
+    const heading = hero.getByRole('textbox', {name: 'Overskrift'});
+    await expect(heading).toHaveValue('Den eksisterende hero');
+    await expect(heading).toHaveAttribute('maxlength', '100');
+    await heading.fill('Fortryd mig');
+    await heading.press('Escape');
+    await expect(heading).toHaveValue('Den eksisterende hero');
+    await heading.fill('En lille blender');
+    await hero.getByRole('textbox', {name: 'Indledning'}).fill('En ny start');
+    await page.getByRole('button', {name: 'Gem kladden'}).click();
+    await expect(page.locator('#cms-status')).toContainText('Gemt.');
+    expect(writes[0].input.content.da.fields[fixtureField.id].text).toBe('En lille blender');
+    expect(writes[0].input.content.en.fields[fixtureField.id].text).toBe('Existing hero');
+    expect(writes[0].input.content.da.fields.cms_a6d8pmjn.text).toBe('En ny start');
+    const canvas = page.locator('[data-module-preview]');
+    await canvas.getByRole('textbox', {name: 'Overskrift'}).fill('En sen morgen');
+    await page.getByLabel('Vælg side').selectOption('product');
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(hero).toBeHidden();
+    await expect(canvas.locator('.room-content-imageText')).toHaveCount(0);
+    await expect(page).toHaveURL(url + '#butik/product/en');
+    const answer = canvas.getByRole('textbox', {name: 'Svar'});
+    await answer.fill('On the shelf.');
+    await canvas.getByRole('textbox', {name: 'Tekst'}).nth(1).fill('Finish');
+    await page.getByLabel('Vælg bredde').selectOption('phone');
+    expect(await canvas.evaluate(element => element.clientWidth <= 390 && element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.goBack();
+    await expect(answer).toHaveValue('Her.');
+    await page.goForward();
+    await expect(answer).toHaveValue('On the shelf.');
+    expect(writes.map(item => item.operation)).toEqual(['draft']);
+    await page.getByRole('button', {name: 'Gem modulkladde'}).click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    expect(writes.map(item => item.operation)).toEqual(['draft', 'room-modules-draft']);
+    const [story, faq, steps] = writes[1].input.blocks;
+    expect(story.da.heading).toBe('En sen morgen');
+    expect(story.en.heading).toBe('A quiet morning');
+    expect(faq.en.body).toBe('On the shelf.');
+    expect(steps.en.items.map(item => item.text)).toEqual(['Start', 'Finish']);
+    expect(steps.da.items[1].text).toBe('Stop');
+    await page.reload();
+    await expect(answer).toHaveValue('On the shelf.');
+    await page.getByRole('link', {name: 'Tilbage til felterne'}).click();
+    await expect(page.locator('[data-module-list]').getByLabel('Svar · English')).toHaveValue('On the shelf.');
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room visual editor swaps approved pictures, keeps descriptions and respects cancel', async ({page}) => {
+  const {server, url, writes, ids} = await visualEditor(page);
+  try {
+    await page.goto(url + '#butik/home/da');
+    const canvas = page.locator('[data-module-preview]');
+    const photo = canvas.getByRole('button', {name: 'Skift billede'});
+    const dialog = page.getByRole('dialog');
+    await photo.click();
+    await dialog.getByRole('button', {name: 'Billede 2'}).click();
+    await dialog.getByLabel('Dansk').fill('Skal ikke gemmes');
+    await dialog.getByRole('button', {name: 'Annuller'}).click();
+    await expect(photo.locator('img')).toHaveAttribute('alt', 'Glas');
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+    await photo.click();
+    await dialog.getByRole('button', {name: 'Billede 2'}).click();
+    await dialog.getByLabel('Dansk').fill('Skål');
+    await dialog.getByLabel('English').fill('Bowl');
+    await dialog.getByRole('button', {name: 'Brug billedet'}).click();
+    await expect(photo.locator('img')).toHaveAttribute('alt', 'Skål');
+    expect(writes).toEqual([]);
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    expect(writes[0].input.blocks[0].images).toEqual([{assetId: ids[1], alt: {da: 'Skål', en: 'Bowl'}}]);
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(photo.locator('img')).toHaveAttribute('alt', 'Bowl');
+    await page.reload();
+    await expect(page.locator('#cms-preview').getByRole('textbox', {name: 'Overskrift'})).toHaveValue('Existing hero');
+    await expect(page.locator('#cms-preview .hero:visible')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('a visual editing address grants no edit or publish capability', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, false);
+  try {
+    await page.goto(url + '#butik/home/da');
+    await expect(page.locator('[data-module-preview] .room-content-imageText')).toBeVisible();
+    await expect(page.getByRole('link', {name: 'Redigér på siden'})).toHaveCount(0);
+    await expect(page.locator('#cms-preview textarea, [data-module-preview] :is(button,textarea)')).toHaveCount(0);
+    await expect(page.locator('#cms-save')).toBeDisabled();
+    await expect(page.locator('[data-module-publish]')).toBeHidden();
+    expect(writes).toEqual([]);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room visual editing ties nested copy to its own block and rejects markup before a write', async ({page}) => {
+  const {blocks} = JSON.parse(await readFile(new URL('../fixtures/room-modules-v3.json', import.meta.url), 'utf8'));
+  const {server, url, writes} = await visualEditor(page, true, blocks);
+  try {
+    await page.goto(url + '#butik/product/en');
+    const canvas = page.locator('[data-module-preview]');
+    const value = canvas.locator('.room-content-comparison td textarea').nth(1);
+    await value.fill('<img src=x>');
+    await expect(canvas.locator('table img')).toHaveCount(0);
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('Brug almindelig tekst');
+    expect(writes).toEqual([]);
+    await value.fill('Another feature');
+    await canvas.locator('.room-content-included li textarea').first().fill('First piece');
+    await canvas.locator('.room-content-announcement u textarea').fill('See the range');
+    await page.getByLabel('Vælg side').selectOption('home');
+    await canvas.locator('.room-content-trust li textarea').last().fill('Help is available');
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    const saved = writes[0].input.blocks.slice(3);
+    const expected = structuredClone(blocks);
+    expected[0].action.en = 'See the range';
+    expected[2].items.at(-1).en.body = 'Help is available';
+    expected[3].rows[0].en.theirs = 'Another feature';
+    expected[4].items[0].en.heading = 'First piece';
+    expected[0].endsAt = new Date(expected[0].endsAt).toISOString();
+    expect(saved).toEqual(expected);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room visual editing preserves the insertion point and the section when changing width', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page);
+  try {
+    await page.goto(url);
+    const title = page.getByRole('heading', {level: 1});
+    await expect(title).toHaveAccessibleName('Redigér forsiden');
+    // Simulate a source without an explicit length limit. Existing limits must still be copied.
+    await page.locator('#cms-fields [data-field="cms_a6d8pmjn"][lang="da"]').evaluate(field => field.removeAttribute('maxlength'));
+    await page.getByRole('link', {name: 'Redigér på siden'}).click();
+    await expect(title).toHaveAccessibleName('Privat kladde');
+    const hero = page.locator('#cms-preview');
+    await expect(hero.getByRole('textbox', {name: 'Indledning'})).toHaveJSProperty('maxLength', -1);
+    const headline = hero.getByRole('textbox', {name: 'Overskrift'});
+    await headline.focus();
+    await page.locator('#cms-fields [data-field="cms_2b3zvb6f"][lang="en"]').evaluate(field => {
+      field.value = 'Changed in the form';
+      field.dispatchEvent(new Event('input'));
+    });
+    await expect(headline).toBeFocused();
+    await expect(hero.locator('[data-preview="headline"][data-locale="en"]')).toHaveText('Changed in the form');
+    const heading = page.locator('.room-content-imageText h3 textarea');
+    await heading.fill('En morgen');
+    await heading.evaluate(field => field.setSelectionRange(3, 3));
+    await page.keyboard.insertText('ny\nfin ');
+    await expect(heading).toHaveValue('En ny fin morgen');
+    expect(await heading.evaluate(field => field.selectionStart)).toBe(10);
+    await page.keyboard.insertText('lys ');
+    await expect(heading).toHaveValue('En ny fin lys morgen');
+    await page.evaluate(() => window.scrollTo(0, 180));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByLabel('Vælg bredde').selectOption('phone');
+    await expect(page.locator('[data-module-preview]')).toHaveAttribute('data-width', 'phone');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByRole('link', {name: 'Tilbage til felterne'}).click();
+    await expect(title).toHaveAccessibleName('Redigér forsiden');
+    await expect(page.locator('body:is([data-shop], [data-language], [data-width])')).toHaveCount(0);
+    expect(writes).toEqual([]);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

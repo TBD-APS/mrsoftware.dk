@@ -65,6 +65,10 @@
 !tools/azure-contact-page.mjs
 !tools/azure-product-pages.mjs
 !tools/azure-order-map.mjs
+!tools/azure-parcel.mjs
+!tools/parcel-reader.mjs
+!tools/parcel-proxy.mjs
+!tools/parcel-contract.mjs
 !tools/order-map.json
 !tools/azure-home-publication.mjs
 !tools/azure-homepage-content.json
