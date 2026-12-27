@@ -118,11 +118,6 @@ function start() {
     for (const place of doc?.querySelectorAll('[data-media-shown]') ?? []) place.removeAttribute('data-media-shown');
     for (const row of list.querySelectorAll('.cms-media-row')) {
       row.setAttribute('aria-pressed', String(row.dataset.slot === selected));
-      // Beside the page the list scrolls on its own, so the chosen row follows without moving the window.
-      if (row.dataset.slot === selected) {
-        const box = row.getBoundingClientRect(), view = list.getBoundingClientRect();
-        if (box.top < view.top || box.bottom > view.bottom) list.scrollTop += box.top - view.top;
-      }
     }
     const place = selected && doc?.querySelector(`[data-media-slot="${selected}"]`);
     if (!place) return;
@@ -130,6 +125,17 @@ function start() {
     // Leave room above it for the heading it belongs to.
     const view = doc.documentElement;
     view.scrollTo(0, view.scrollTop + place.getBoundingClientRect().top - 96);
+  }
+
+  // The chosen row comes on the screen with its form. Beside the page the list scrolls on its own, and the window moves only
+  // for what is left. This is for when a place is chosen: a list that moves later would take the form away from the one who
+  // is writing in it.
+  function follow() {
+    const row = list.querySelector(`.cms-media-row[data-slot="${selected}"]`), last = forms.get(selected) ?? row;
+    if (!row) return;
+    const { top } = row.getBoundingClientRect(), view = list.getBoundingClientRect();
+    if (top < view.top || last.getBoundingClientRect().bottom > Math.min(view.bottom, innerHeight)) list.scrollTop += top - view.top;
+    for (const part of [last, row]) part.scrollIntoView({ block: 'nearest' });
   }
 
   // One place's own form, under its row: the file, the description, and what can be done with it now.
@@ -153,6 +159,10 @@ function start() {
       if (present) {
         const thumbnail = element('img', '', 'cms-media-thumbnail');
         thumbnail.alt = 'Det valgte billede';
+        // Its room is there before the file is, so a late picture does not push the answer below it off the screen.
+        const { width, height } = (chosen ?? draft).picture;
+        thumbnail.style.aspectRatio = `${width} / ${height}`;
+        thumbnail.style.width = `min(100%, ${12 * width / height}rem)`;
         if (chosen) thumbnail.src = chosen.picture.url;
         else address(draft.picture.file).then(url => { thumbnail.src = url; }, () => say('Billedet kan ikke hentes lige nu.', { bad: true }));
         nodes.push(thumbnail);
@@ -313,6 +323,7 @@ function start() {
     history.replaceState(null, '', hashPrefix + id);
     const row = showForm();
     mark();
+    follow();
     if (held(id).draft?.film) draw(id);
     if (reveal && phone.matches) (store ? row : frame).scrollIntoView({ block: 'start' });
   }
@@ -363,6 +374,7 @@ function start() {
     intro.textContent = 'Vælg en plads, og læg et billede eller en film op. Besøgende ser den først, når du udgiver.';
     showStates();
     showForm();
+    follow();
     drawPage();
   }
 
@@ -397,7 +409,10 @@ function start() {
   panel.hidden = false;
   if (location.hash.startsWith(hashPrefix)) {
     open(location.hash.slice(hashPrefix.length));
-    if (selected) panel.scrollIntoView();
+    if (selected) {
+      panel.scrollIntoView();
+      follow();
+    }
   }
   connect();
 }

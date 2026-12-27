@@ -279,6 +279,34 @@ test.describe('with a store for files', () => {
     expect(Object.keys(media.draft())).toContain('home-start');
   });
 
+  test('the form is on the screen for every place, and its answer stays there when the picture comes late', async ({ cms: { page } }) => {
+    await page.goto(editor + '#media-home-hero');
+    const form = page.locator('.cms-media-edit'), status = form.getByRole('status');
+    for (const slot of mediaSlots.filter(item => item.page === 'home')) {
+      await page.evaluate(hash => { location.hash = hash; }, '#media-' + slot.id);
+      await expect(form).toHaveAttribute('aria-label', slot.title);
+      await expect(form.locator('.cms-media-pick button')).toBeInViewport({ ratio: 0.9 });
+    }
+    // The last one on the page, so nothing below it helps.
+    await form.locator('input[type=file]').setInputFiles(photo);
+    await expect(status).toHaveText('Billedet er klar. Skriv, hvad man ser.');
+    await form.getByLabel('Beskrivelse på dansk').fill('Kassen bliver kørt ud');
+    await form.getByLabel('Beskrivelse på engelsk').fill('The box is driven out');
+    await form.getByRole('button', { name: 'Gem kladde' }).click();
+    await expect(status).toHaveText('Kladden er gemt. Besøgende ser den ikke endnu.');
+
+    let send;
+    const held = new Promise(resolve => { send = resolve; });
+    await page.route('**/media-file', async route => { await held; await route.fallback(); });
+    await page.reload();
+    await form.getByRole('button', { name: 'Udgiv', exact: true }).click();
+    await expect(status).toContainText('Udgivet.');
+    await expect(status).toBeInViewport({ ratio: 0.9 });
+    send();
+    await expect.poll(() => form.locator('.cms-media-thumbnail').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+    await expect(status).toBeInViewport({ ratio: 0.9 });
+  });
+
   test('a file can be dropped on the open place, and a picture on the page opens its form', async ({ cms: { page } }) => {
     await page.goto(editor);
     await page.getByText('Billeder og film', { exact: true }).click();
