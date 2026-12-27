@@ -14,6 +14,12 @@ const assetBase = page + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const assetReference = /(?:["'])(\/_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs))(?=["'])/g;
 
+const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+export function bundleLayoutPreview(html, template) {
+  return html.replace('data-layout-preview="unpackaged"', () => 'data-layout-preview="bundled" ' +
+    ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
+}
+
 export async function packageAzurePlatformCms(source, output) {
   const html = await readFile(resolve(source, page.slice(1), 'index.html'), 'utf8');
   const pending = [...new Set([...html.matchAll(assetReference)].map(match => match[1].slice(1)))];
@@ -56,12 +62,10 @@ export async function packageAzurePlatformCms(source, output) {
       queue.push(path.slice(1));
       return assetBase + previewName + path.slice(1);
     };
-    const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const template = locale => renderAzureHomepagePreview(locale, snapshot, rewrite);
     const products = agentProductIds.map(id => [id, renderAzureProductPage('da', id, snapshot, { previewAsset: rewrite })]);
     const filled = [template('da'), ...products.map(([, body]) => body)].flatMap(filledPlaces);
-    packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
-      ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '))
+    packagedHtml = bundleLayoutPreview(html, template)
       .replace('data-media-preview="unpackaged"', () => 'data-media-preview="bundled" data-filled="' + filled.join(' ') + '" ' +
         products.map(([id, body]) => 'data-page-' + id + '="' + encode(body) + '"').join(' '));
     while (queue.length) {

@@ -112,3 +112,24 @@ test('each parcel picture in the private preview can be selected without moving 
     await expect(page).toHaveURL(new RegExp(`#media-${id}$`));
   }
 });
+
+
+test('changing or reselecting a page clears the marked row, preview and place URL', async ({ cms: { page } }) => {
+  await page.goto(editor + '#media-home-ready');
+  const panel = page.locator('#cms-media');
+  const rows = page.locator('#cms-media-list button');
+  const actual = page.frameLocator('#cms-media-frame');
+  await expect(rows.and(page.locator('[aria-pressed="true"]'))).toHaveCount(1);
+  await expect(actual.locator('[data-media-shown]')).toHaveCount(1);
+  await panel.locator('[data-page="home"]').click();
+  await expect(rows.and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
+  await expect(actual.locator('[data-media-shown]')).toHaveCount(0);
+  await expect(page).toHaveURL(editor);
+  await rows.and(page.locator('[data-slot="home-ready"]')).click();
+  await expect(page).toHaveURL(/#media-home-ready$/);
+  await panel.locator('[data-page="roady"]').click();
+  await expect(rows.and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
+  await expect(actual.locator('[data-media-slot="roady-film"]')).toBeVisible();
+  await expect(actual.locator('[data-media-shown]')).toHaveCount(0);
+  await expect(page).toHaveURL(editor);
+});

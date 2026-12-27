@@ -5,6 +5,7 @@ import { filledPlaces, mediaFormat, mediaPages, mediaPlace, mediaSlots } from '.
 import { publicLocales } from '../tools/azure-locales.mjs';
 import { agentProductIds, renderAzureHomepage, renderAzureHomepagePreview } from '../tools/azure-minimum-pages.mjs';
 import { renderAzureProductPage } from '../tools/azure-product-pages.mjs';
+import { bundleLayoutPreview } from '../tools/package-azure-platform-cms.mjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 const snapshot = JSON.parse(await read('tools/azure-homepage-content.json'));
@@ -68,4 +69,13 @@ test('every image that renders these pages carries the list', async () => {
     assert.match(await read(file), /^COPY .*cms\/site-media-slots\.mjs.* cms\/$/m, file);
   }
   assert.match(await read('Dockerfile.azure-public.dockerignore'), /^!cms\/site-media-slots\.mjs$/m);
+});
+
+
+test('packaged layout preserves literal dollar sequences in localized preview HTML', () => {
+  const html = '<main data-layout-preview="unpackaged"></main>';
+  const source = "<p>$$ $& $' $`</p>";
+  const encoded = "&lt;p&gt;$$ $&amp; $' $`&lt;/p&gt;";
+  assert.equal(bundleLayoutPreview(html, () => source),
+    `<main data-layout-preview="bundled" data-layout-da="${encoded}" data-layout-en="${encoded}"></main>`);
 });

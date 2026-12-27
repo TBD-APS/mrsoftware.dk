@@ -79,7 +79,12 @@ function start() {
     const button = element('button', `${name} ${count(mediaSlots.filter(slot => slot.page === page))}`, 'button secondary');
     button.type = 'button';
     button.dataset.page = page;
-    button.addEventListener('click', () => { selected = undefined; showPage(page); });
+    button.addEventListener('click', () => {
+      selected = undefined;
+      if (location.hash.startsWith(hashPrefix)) history.replaceState(null, '', location.pathname + location.search);
+      if (page === shownPage) mark();
+      else showPage(page);
+    });
     return button;
   }));
   frame.addEventListener('load', () => {

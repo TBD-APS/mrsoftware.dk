@@ -74,7 +74,8 @@ export const mediaSlot = id => {
 export const mediaFormat = ({ kind, ratio, seconds }) =>
   (kind === 'video' ? `Film · ${ratio} · højst ${seconds} sekunder · uden lyd` : `Billede · ${ratio}`);
 
-// Marks a picture that is in its place, so the CMS can tell it from an empty one. Public pages carry no marks.
+// Marks every selectable private preview place, including empty placeholders.
+// data-media-empty distinguishes placeholders; public pages carry neither mark.
 export const mediaMark = (id, preview) => (preview ? ` data-media-slot="${mediaSlot(id).id}"` : '');
 
 // Only the private CMS preview draws an empty place. A visitor never sees one.
