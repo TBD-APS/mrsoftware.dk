@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
+import { mediaMark, mediaPlace, mediaPlaceStyle } from '../cms/site-media-slots.mjs';
 import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
@@ -116,7 +117,7 @@ export function completeAzureHomepageContent(snapshot) {
   throw new Error('Unsupported homepage content at locales');
 }
 
-function navigationHref(href, preview) {
+export function navigationHref(href, preview) {
   return preview ? '' : ` href="${href}"`;
 }
 
@@ -146,8 +147,8 @@ function languageSwitch(locale, suffix, preview, missing = false) {
 }
 
 
-// The short titles and bullets around the pictures. A stop shows a picture or a film only when a real one is
-// approved, never an empty frame; docs/azure-public-origin.md lists the pictures that are still wanted.
+// The short titles and bullets around the pictures. A visitor sees a picture or a film only when a real one is
+// approved, never an empty frame. cms/site-media-slots.mjs lists every place, and the CMS preview shows the empty ones.
 const journeyCopy = {
   en: {
     orderLink: 'Track an example order on the map',
@@ -308,7 +309,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const heading = title === escapeText(bundledHome.locales[locale].hero.title) && title.endsWith(example.em)
     ? title.slice(0, -example.em.length) + '<em>' + escapeText(example.em) + '</em>' : title;
   const shortcuts = productIds.map(id => `<a${navigationHref('#' + id, preview)}><strong>${productNames[id]}</strong><span>${escapeText(story.productTitles[id])}</span></a>`).join('');
-  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">${mediaPlace('home-' + id, preview)}
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
       ${editable('p', 'products', id)}
@@ -316,18 +317,18 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
   const people = team.people.map(([name, role, photo]) => `<li>${photo
-    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}" loading="lazy" decoding="async">`
-    : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
+    ? `<img${mediaMark('home-' + name.toLowerCase(), preview)} src="${asset(photo)}" width="768" height="1024" alt="${name}" loading="lazy" decoding="async">`
+    : mediaPlace('home-' + name.toLowerCase(), preview)}<strong>${name}</strong><span>${role}</span></li>`).join('');
   // A phone gets the narrower file. The pictures are below the first screen, so they load when the visitor gets near.
-  const journeyPicture = (name, alt) => `<picture class="minimum-follow-picture">
+  const journeyPicture = (place, name, alt) => `<picture class="minimum-follow-picture">
             <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
-            <img class="minimum-journey-image" src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
+            <img class="minimum-journey-image"${mediaMark(place, preview)} src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
           </picture>`;
   // Follow the parcel: the same carton with the red strap, from packed to handed over. css/azure-minimum.css pins the
   // four pictures and lets the scroll change them. Without that they stand beside each other, with the same words.
-  const steps = [['ready', readyAlt], ['transit', transitAlt], ['ramp', heroAlt]].map(([name, alt], index) =>
+  const steps = [['home-ready', 'ready', readyAlt], ['home-underway', 'transit', transitAlt], ['home-ramp', 'ramp', heroAlt]].map(([place, name, alt], index) =>
     `<li class="minimum-follow-scene">
-          ${journeyPicture(name, alt[locale])}
+          ${journeyPicture(place, name, alt[locale])}
           <p class="minimum-follow-line">${escapeText(story.underwayBullets[index])}</p>
         </li>`).join('\n        ');
   return { nav, main: `<main id="main">
@@ -344,7 +345,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       </div>
       <picture>
         <source media="(max-width: 47.5rem)" srcset="${asset('/assets/images/stories/shipment/received-mobile.webp')}">
-        <img src="${asset('/assets/images/stories/shipment/received.webp')}" width="2240" height="1260" alt="${receivedAlt[locale]}" fetchpriority="high">
+        <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/received.webp')}" width="2240" height="1260" alt="${receivedAlt[locale]}" fetchpriority="high">
       </picture>
       <nav class="journey-shortcuts" aria-label="${field('products', 'title')}">${shortcuts}</nav>
     </section>
@@ -362,7 +363,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
         </ol>
       </section>
       <section id="fremme" class="minimum-journey minimum-follow-scene" aria-labelledby="home-fremme-title">
-          ${journeyPicture('received', receivedAlt[locale])}
+          ${journeyPicture('home-arrived', 'received', receivedAlt[locale])}
         <div class="minimum-follow-end">
           <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
           ${bullets(story.arrivedBullets)}
@@ -370,17 +371,17 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       </section>
       </div>
     </div>
-    ${section('demo', 'minimum-contact', `${editable('p', 'demo', 'intro')}
+    ${section('demo', 'minimum-contact', `${mediaPlace('home-demo', preview)}${editable('p', 'demo', 'intro')}
       ${action('demo', local + 'contact/?product=roady')}
       ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
-      <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
+      <img class="minimum-proof-image"${mediaMark('home-proof', preview)} src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
       <div class="minimum-proof">${proof}</div>`, ['results'])}
     <section id="holdet" class="minimum-team" data-mr-delight="stagger" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
-    <section id="start" class="minimum-journey" data-mr-delight="stagger" aria-labelledby="home-start-title">
+    <section id="start" class="minimum-journey" data-mr-delight="stagger" aria-labelledby="home-start-title">${mediaPlace('home-start', preview)}
       <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
       ${bullets(story.startBullets)}
     </section>
@@ -548,11 +549,11 @@ function minimumPrivacy(locale, whatsapp) {
 
 // A moving band of the work the products cover. The checkbox pauses it without a script, and the
 // duplicate track is hidden from assistive technology because the same names are already on the page.
-function motionBand(locale) {
+function motionBand(locale, preview) {
   const steps = [...motionSteps[locale], ...productIds.map(id => productNames[id])];
   const row = steps.map(step => `<span>${step}</span>`).join('');
   return `<div class="minimum-motion">
-    <input class="minimum-motion-toggle" id="minimum-motion" type="checkbox">
+    <input class="minimum-motion-toggle" id="minimum-motion" type="checkbox"${preview ? ' checked disabled' : ''}>
     <label for="minimum-motion">${copy[locale].pauseMotion}</label>
     <div class="minimum-flow" aria-hidden="true"><div class="minimum-flow-track">${row}${row}</div></div>
   </div>`;
@@ -590,9 +591,9 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="${asset('/assets/images/brand/favicon.svg')}" type="image/svg+xml">
   <link rel="stylesheet" href="${asset('/css/site.css')}">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
-  <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">${slug === 'products/shippy' ? '\n  <link rel="stylesheet" href="/css/mappy-order.css">' : ''}
+  <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">${slug === 'products/shippy' ? '\n  <link rel="stylesheet" href="' + asset('/css/mappy-order.css') + '">' : ''}
 ${nav ? `  <link rel="stylesheet" href="${asset('/css/homepage.css')}">` : ''}
-${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
+${preview ? `  <style>${mediaPlaceStyle}</style>\n` : `  <script type="module" src="/js/consent.js"></script>
   <script type="module" src="/js/motion.js"></script>
 ${nav ? '  <script type="module" src="/js/homepage.js"></script>\n' : ''}${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
@@ -601,7 +602,7 @@ ${nav ? '  <script type="module" src="/js/homepage.js"></script>\n' : ''}${scrip
     ${languageSwitch(locale, suffix, preview, missing)}
     ${nav}
   </header>
-  ${motionBand(locale)}
+  ${motionBand(locale, preview)}
   ${content}
   <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${c.products}">${productIds.map(id => `<a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a>`).join('')}</nav><nav aria-label="${c.legal}"><a${navigationHref(local + 'sikkerhed-og-dataprivatliv/', preview)}>${c.security}</a><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
 ${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>

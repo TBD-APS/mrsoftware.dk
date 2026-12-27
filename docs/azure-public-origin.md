@@ -82,18 +82,13 @@ The front page has one large movement and every page has a few small ones.
 - **Pause motion** and the visitor's own reduced-motion setting stop all of it and show the whole page as it stands.
 
 A place for a picture or a film is shown only when a real, approved one exists.
-Visitors never see an empty frame or a note about media to come. These are still
-wanted, and each one is added to the template together with its file:
-
-| Page | Picture or film |
-|---|---|
-| Front page, product cards | Offers on the table, goods on the shelf, order and documents, a stop at the store |
-| Front page, journey | A film of goods on the way, the first meeting |
-| Front page, team | A portrait of William |
-| Tradey | Offers and papers on the table, the offer, the document, a film of the order draft |
-| Producey | The factory stockroom, the shelf, a film of goods received |
-| Shippy | Customer and forwarder on the same order, the order, a film of the delivery |
-| Roady | A film of a delivery at the store, the stops, goods received |
+Visitors never see an empty frame or a note about media to come.
+`cms/site-media-slots.mjs` lists every place on the front page and the four product
+pages, with what it must show. The private CMS preview draws the empty ones, and
+"Billeder og film" in the editor lists them all. A picture is still added to the
+template together with its file: the editor has no upload yet. When a place is
+filled, mark the picture with `mediaMark` and the list counts it.
+[The media plan](media-plan.md) says what ties the pictures together.
 
 The checked-in seven-language copy in `tools/azure-homepage-content.json` is the
 offline content source. `renderAzureMinimumPages(root, snapshot)` can also

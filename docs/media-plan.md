@@ -18,7 +18,10 @@ are the four stops:
 | Arrived | Roady | The box is carried in, counted and signed for. |
 
 The four pictures in `assets/images/stories/shipment/` already show this box in
-daylight. They set the look for the rest.
+daylight. They set the look for the rest. The homepage now uses all four in the
+follow-the-parcel story. Each placement has its own permanent CMS identifier,
+including the ramp picture that appears both at the top and later in the story.
+The private preview holds the story still so each picture can be selected.
 
 Workslip is not a stop. It is the proof: a customer who can find a case again.
 

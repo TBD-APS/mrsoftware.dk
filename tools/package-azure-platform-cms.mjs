@@ -2,15 +2,23 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
+import { agentProductIds, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
+import { renderAzureProductPage } from './azure-product-pages.mjs';
+import { filledPlaces } from '../cms/site-media-slots.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|homepage|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/hero\/editorial\/workslip-wide\.6c8cadfa56e8\.webp|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ready|ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
+const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|homepage|brand-tokens|mappy-order)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/hero\/editorial\/workslip-wide\.6c8cadfa56e8\.webp|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ready|ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
 const previewName = 'homepage-preview/';
 const page = '/backoffice/cms/platform/';
 const assetBase = page + 'assets/';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const assetReference = /(?:["'])(\/_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs))(?=["'])/g;
+
+const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+export function bundleLayoutPreview(html, template) {
+  return html.replace('data-layout-preview="unpackaged"', () => 'data-layout-preview="bundled" ' +
+    ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
+}
 
 export async function packageAzurePlatformCms(source, output) {
   const html = await readFile(resolve(source, page.slice(1), 'index.html'), 'utf8');
@@ -54,10 +62,12 @@ export async function packageAzurePlatformCms(source, output) {
       queue.push(path.slice(1));
       return assetBase + previewName + path.slice(1);
     };
-    const encode = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const template = locale => renderAzureHomepagePreview(locale, snapshot, rewrite);
-    packagedHtml = html.replace(marker, 'data-layout-preview="bundled" ' +
-      ['da', 'en'].map(locale => 'data-layout-' + locale + '="' + encode(template(locale)) + '"').join(' '));
+    const products = agentProductIds.map(id => [id, renderAzureProductPage('da', id, snapshot, { previewAsset: rewrite })]);
+    const filled = [template('da'), ...products.map(([, body]) => body)].flatMap(filledPlaces);
+    packagedHtml = bundleLayoutPreview(html, template)
+      .replace('data-media-preview="unpackaged"', () => 'data-media-preview="bundled" data-filled="' + filled.join(' ') + '" ' +
+        products.map(([id, body]) => 'data-page-' + id + '="' + encode(body) + '"').join(' '));
     while (queue.length) {
       const file = queue.shift(), name = previewName + file;
       if (found.has(name)) continue;

@@ -21,6 +21,15 @@ import '../../../../styles/editorial.css';
       <h1>Redigér webstedet</h1>
       <p>Vælg en side, ret teksten, og gem en kladde i Platform. Den offentlige side ændres ikke.</p>
       <p id="cms-site" hidden></p>
+      <details id="cms-media" class="editorial-card" data-media-preview="unpackaged" hidden>
+        <summary><h2>Billeder og film</h2> <span id="cms-media-count"></span></summary>
+        <p>Se hver plads på mrsoftware.dk, og hvad den skal vise. Besøgende ser aldrig en tom plads. Du kan ikke lægge filer op her endnu.</p>
+        <div id="cms-media-pages" role="group" aria-label="Sider med billeder og film"></div>
+        <div id="cms-media-view">
+          <ol id="cms-media-list"></ol>
+          <iframe id="cms-media-frame" title="Pladserne på siden" sandbox="allow-same-origin"></iframe>
+        </div>
+      </details>
       <label class="cms-page-picker" hidden>Side
         <select id="cms-page"></select>
       </label>
@@ -84,7 +93,10 @@ import '../../../../styles/editorial.css';
         <div id="cms-preview-value"></div>
       </section>
     </main>
-    <script>import '../../../../scripts/platform-cms.mjs';</script>
+    <script>
+      import '../../../../scripts/platform-cms.mjs';
+      import '../../../../scripts/site-media.mjs';
+    </script>
   </body>
 </html>
 
@@ -110,4 +122,33 @@ import '../../../../styles/editorial.css';
   #cms-visual-field:not(:empty) { padding-block-start: var(--s2); }
   .cms-page-picker { display: grid; gap: 0.35rem; max-width: 28rem; margin-top: var(--s2); font-weight: 600; }
   .cms-page-picker select { font: inherit; padding: 0.6rem 0.75rem; }
+</style>
+
+<style is:global>
+  /* The script draws the rows, so these rules cannot be scoped. */
+  #cms-media { margin-top: var(--s3); padding: 0 var(--s3); overflow: visible; }
+  #cms-media[open] { padding-bottom: var(--s3); }
+  #cms-media > summary { min-height: 56px; padding-block: 14px; cursor: pointer; }
+  #cms-media > summary h2 { display: inline; margin: 0; }
+  #cms-media-count { margin-inline-start: var(--s1); color: var(--muted); }
+  #cms-media-pages { display: flex; flex-wrap: wrap; gap: var(--s1); margin-block: var(--s2); }
+  #cms-media-pages button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  #cms-media-view { display: grid; grid-template-columns: minmax(18rem, 1fr) minmax(0, 2fr); gap: var(--s3); align-items: start; }
+  #cms-media-list { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
+  #cms-media-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--s2); width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--line); background: transparent; text-align: start; }
+  #cms-media-list button:hover { background: var(--paper-raised); }
+  #cms-media-list button[aria-pressed="true"] { background: var(--paper-raised); box-shadow: inset 4px 0 0 var(--accent); }
+  #cms-media-list :is(.cms-media-show, .cms-media-why, small) { grid-column: 1 / -1; }
+  #cms-media-list .cms-media-why, #cms-media-list small { color: var(--muted); font-size: var(--fs-small); }
+  .cms-media-state { font-size: var(--fs-small); }
+  .cms-media-state[data-state="missing"] { color: var(--accent); font-weight: 600; }
+  #cms-media-list, #cms-media-frame { position: sticky; top: 16px; max-height: min(calc(100vh - 32px), 56rem); }
+  #cms-media-list { overflow-y: auto; }
+  #cms-media-frame { display: block; width: 100%; height: 100vh; border: 1px solid var(--ink); background: #fff; }
+  @media (max-width: 55rem) {
+    #cms-media { padding-inline: var(--s2); }
+    #cms-media-view { grid-template-columns: minmax(0, 1fr); }
+    #cms-media-list, #cms-media-frame { position: static; max-height: none; }
+    #cms-media-frame { height: 80vh; scroll-margin-top: 12px; }
+  }
 </style>

@@ -2,10 +2,11 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   agentProductIds, breadcrumbs, escapeMarkdown, escapeText, organizationId, origin, page, productNames, publicHomeFile,
-  completeAzureHomepageContent, whatsappButton, whatsappLink, whatsappNumber,
+  completeAzureHomepageContent, navigationHref, whatsappButton, whatsappLink, whatsappNumber,
 } from './azure-minimum-pages.mjs';
 import { orderMap, orderMarkdown } from './azure-order-map.mjs';
 import { copy } from './azure-site-copy.mjs';
+import { mediaPlace } from '../cms/site-media-slots.mjs';
 
 import { localeHome, localeNames, publicLocales } from './azure-locales.mjs';
 
@@ -530,41 +531,44 @@ const productBullets = {
   },
 };
 
-export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber } = {}) {
+// previewAsset turns on the private CMS preview: it shows the places that wait for a picture, and no link works.
+export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber, previewAsset } = {}) {
+  const preview = Boolean(previewAsset);
+  const place = name => mediaPlace(id + '-' + name, preview);
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
   const section = (heading, body) => `<section data-mr-delight="stagger">\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
-  const form = `<a class="button button-primary" data-kind="nav" data-mr-delight="press" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
+  const form = `<a class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(enquiry(locale, id), preview)}>${t.cta} ${name}</a>`;
   // Both buttons name the product, so we know what the question is about: the form chooses it, WhatsApp suggests a text.
   const whatsapp = whatsappLink(number, t.message(name));
   const contactActions = whatsapp
-    ? `<p class="minimum-hero-actions">${form} ${whatsappButton(locale, whatsapp)}</p>` : `<p>${form}</p>`;
+    ? `<p class="minimum-hero-actions">${form} ${whatsappButton(locale, whatsapp, preview)}</p>` : `<p>${form}</p>`;
   // js/consent.js reads the product name for consented product-view events.
   const main = `<main id="main" class="minimum-product" data-product="${name}">
     <section class="minimum-hero">
       <div class="minimum-hero-copy">
-      <p class="breadcrumbs"><a href="${home(locale)}">${t.home}</a> · ${name}</p>
+      <p class="breadcrumbs"><a${navigationHref(home(locale), preview)}>${t.home}</a> · ${name}</p>
       <h1>${name}: ${escapeText(text.tagline)}</h1>
       <p class="lead">${escapeText(modules.products[id])}</p>
       <ul class="minimum-bullets">${productBullets[id][locale].map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>
       ${contactActions}
-      </div>
+      </div>${place('hero')}
     </section>
     <div class="page-body">
-    ${section(`${t.what} ${name}?`, paragraph(text.what))}
-    ${id === 'shippy' ? orderMap(locale, enquiry(locale, id)) : ''}
+    ${section(`${t.what} ${name}?`, place('film') + paragraph(text.what))}
+    ${id === 'shippy' ? orderMap(locale, enquiry(locale, id), {preview}) : ''}
     ${section(t.who, paragraph(text.who))}
-    ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
+    ${section(t.features, place('screen') + `<div class="grid">${text.features.map(([title, body]) =>
     `<div class="card" data-mr-delight="reveal"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
     ${section(t.start, paragraph(text.start) + `\n      ${contactActions}`)}
     ${section(t.price, paragraph(modules.pricing.intro))}
     ${section(t.others, `<ul>${agentProductIds.filter(other => other !== id).map(other =>
-    `<li><a href="${address(locale, other)}">${productNames[other]}</a>: ${escapeText(modules.products[other])}</li>`).join('')}</ul>`)}
+    `<li><a${navigationHref(address(locale, other), preview)}>${productNames[other]}</a>: ${escapeText(modules.products[other])}</li>`).join('')}</ul>`)}
     </div>
   </main>`;
   return page(locale, 'products/' + id, `${name}: ${escapeText(text.tagline)}`, main, {
-    description: text.description,
+    previewAsset, description: text.description,
     jsonLd: [{
       '@type': 'SoftwareApplication', '@id': url + '#software', name, url, description: text.description, inLanguage: locale,
       applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser', featureList: text.features.map(([title]) => title),

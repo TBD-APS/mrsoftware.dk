@@ -64,17 +64,28 @@ function story(locale) {
   return {...words, steps:map.milestones.map(({name,at},i)=>({name,time:clock.format(new Date(at)),leg:words.legs[i]}))};
 }
 
-export function orderMap(locale, enquiry) {
+export function disableOrderMapPreview(markup) {
+  // The checked Mappy export has one exact fieldset. A changed export must fail the
+  // private bundle build instead of silently exposing active preview controls.
+  const fieldset = '<fieldset class="mappy-order">';
+  const starts = markup.match(/<fieldset\b[^>]*>/gi) ?? [];
+  if (starts.length !== 1 || starts[0] !== fieldset)
+    throw Error('Expected exactly one public order map fieldset');
+  return markup.replace(fieldset, '<fieldset class="mappy-order" disabled>');
+}
+
+export function orderMap(locale, enquiry, {preview = false} = {}) {
   const {title, example, lead, note, cta, steps}=story(locale);
   const fields={group:'shippy-order',example};
   steps.forEach(({time,leg},i)=>{fields['time'+i]=time;fields['leg'+i]=leg;});
-  const html=map.html.replace(/\{\{(\w+)\}\}/g,(_,key)=>escapeText(fields[key]));
+  const markup=map.html.replace(/\{\{(\w+)\}\}/g,(_,key)=>escapeText(fields[key]));
+  const html=preview ? disableOrderMapPreview(markup) : markup;
   return `<section id="order-map" aria-labelledby="order-map-title">
       <h2 id="order-map-title">${escapeText(title)}</h2>
       <p>${escapeText(lead)}</p>
       ${html}
       <p class="minimum-map-note">${escapeText(note)}</p>
-      <a class="button button-primary" data-kind="nav" data-mr-delight="press" href="${enquiry}">${escapeText(cta)}</a>
+      <a class="button button-primary" data-kind="nav" data-mr-delight="press"${preview ? '' : ` href="${enquiry}"`}>${escapeText(cta)}</a>
     </section>`;
 }
 
