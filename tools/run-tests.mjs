@@ -5,6 +5,8 @@ import { spawnSync } from 'node:child_process';
 // otherwise conflict with it. Normalize once for every child of the full gate.
 const env = { ...process.env };
 delete env.NO_COLOR; delete env.FORCE_COLOR;
+// Legacy Miniflare fixtures use bundled Request.cf metadata, never a remote fetch.
+env.CLOUDFLARE_CF_FETCH_ENABLED = 'false';
 const run = args => {
   const result = spawnSync(process.execPath, args, { env, stdio: 'inherit' });
   if (result.error) throw result.error;
