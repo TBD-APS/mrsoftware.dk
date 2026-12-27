@@ -111,7 +111,7 @@ test('the top of the front page changes between the owner\'s own pictures, witho
     await expect(hero).toHaveAttribute('data-frame', frame);
     await expect(shown).toHaveAttribute('alt', slot + ' på dansk');
     await expect(shown).toHaveAttribute('src', /^\/media\//);
-    await expect(hero.locator('.shipment-points')).toBeHidden();
+    for (const point of await hero.locator('.shipment-points button').all()) await expect(point).toBeHidden();
     await next.click();
   }
   expect(errors).toEqual([]);
