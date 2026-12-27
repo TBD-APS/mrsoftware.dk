@@ -33,7 +33,9 @@ function render(result){
   message.textContent=events.length?summary:summary+' · '+words.empty;
   if(!events.length)return;
   history.hidden=false;
+  svg.removeAttribute('hidden');
   const chart=plot(svg,events);
+  svg.toggleAttribute('hidden',!chart.pins.some(Boolean));
   const buttons=[];
   function choose(index){
     chart.select(index);

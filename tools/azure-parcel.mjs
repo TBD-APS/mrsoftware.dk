@@ -8,10 +8,10 @@ const words={
   da:{
     carrier:'Transportør', auto:'Find automatisk',
     title:'Spor din pakke', number:'Pakkenummer', postal:'Modtagers postnummer (valgfrit)', submit:'Spor pakke',
-    intro:'Se transportørens registreringer fra afsendelse til levering. Kortet viser omtrentlige steder, ikke løbende GPS.',
+    intro:'Følg pakken fra afsendelse til levering. Kortet forbinder de omtrentlige steder, hvor transportøren har scannet pakken.',
     consent:'Jeg må følge denne pakke og accepterer, at nummer og eventuelt postnummer sendes til 17TRACK.',
-    time:'Oplysninger kan være op til tre timer gamle. Tiderne vises i din tidszone.', clear:'Ryd', busy:'Henter registreringer …',
-    invalid:'Kontrollér nummeret og postnummeret.', unknown:'Ingen pakke fundet. Kontrollér nummeret, eller prøv hos transportøren.',
+    time:'Der kan gå op til tre timer, før en ny scanning vises. Tiderne vises i din tidszone.', clear:'Ryd', busy:'Henter registreringer …',
+    invalid:'Kontrollér nummeret og postnummeret.', unknown:'Ingen pakke fundet. Kontrollér nummeret, og vælg eventuelt transportør.',
     empty:'Transportøren har endnu ingen daterede registreringer.', unavailable:'Sporing er midlertidigt utilgængelig. Prøv senere.',
     limit:'Grænsen for opslag er nået. Prøv senere.', noPoint:'Ingen kortposition for dette stop.', city:'Bymidte', area:'Omtrentligt område',
     stages:['Registreret','Forsendelse oprettet','Afhentet','Undervejs','Klar til afhentning','Ude til levering','Levering mislykkedes','Leveret','Afvigelse','Sporing udløbet']
@@ -126,7 +126,7 @@ ${Object.entries(carriers).map(([id,c])=>`<option value="${id}">${c.label}</opti
 <section id="history" class="mappy-order" hidden>
 <div class="mp-stops"></div><div class="mo-atlas">
 <svg class="mo-map" viewBox="0 0 760 440" aria-hidden="true"></svg>
-<p id="precision"></p><small>Mappy · Natural Earth</small></div></section>
+<p id="precision" aria-live="polite"></p><small>Mappy · Natural Earth · <a href="https://www.geonames.org/" rel="noreferrer">GeoNames</a> <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">CC BY 4.0</a></small></div></section>
 <p class="notice">17TRACK · ${w.time} · <a href="${localeHome(locale)}privacy-policy/#parcel">${copy[locale].privacy}</a></p>
 </main></body></html>`,{headers:{'Content-Type':'text/html; charset=utf-8'}});
 }

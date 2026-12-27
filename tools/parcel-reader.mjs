@@ -33,10 +33,19 @@ export function projectHistory(reply,number,expectedCarrier) {
   const providers=info.tracking?.providers ?? [];
   if (!Array.isArray(providers)) return unavailable();
   const events=new Map();
+  const located=new Set();
   function add(raw) {
     const event=checkpoint(raw);
     if (!event) return;
-    const id=JSON.stringify([event.at,event.stage,event.city,event.country]);
+    // The provider list can repeat latest_event without its address. Keep the
+    // richer copy and preserve distinct named stops with the same timestamp.
+    const key=event.at+'/'+event.stage;
+    const hasPlace=Boolean(event.point || event.city || event.country);
+    if (hasPlace) {
+      located.add(key);
+      events.delete(key);
+    } else if (located.has(key)) return;
+    const id=hasPlace?JSON.stringify([key,event.city,event.country]):key;
     const old=events.get(id);
     if (!old || (!old.point && event.point)) events.set(id,event);
   }

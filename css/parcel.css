@@ -29,8 +29,9 @@
 #history [aria-pressed=true]::before {background:var(--mo-focus)}
 #history button:focus-visible {outline:3px solid var(--mo-text);outline-offset:1px}
 #history .mo-atlas {grid-template-rows:1fr auto;min-width:0}
-#history .mo-atlas small {bottom:.76rem}
-#tracking #precision {font-size:.84rem;line-height:1.4;color:var(--mo-muted);padding:.65rem 10rem .65rem 1rem}
+#history .mo-atlas small {position:static;padding:0 1rem .7rem}
+#history .mo-atlas small a {color:inherit;text-decoration:underline}
+#tracking #precision {font-size:.84rem;line-height:1.4;color:var(--mo-muted);padding:.45rem 1rem .25rem}
 #tracking .notice {font-size:.88rem;color:var(--muted-on-light)}
 #tracking .notice a {color:inherit;text-decoration:underline}
 @media (max-width:60rem) {

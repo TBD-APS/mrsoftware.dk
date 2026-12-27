@@ -120,3 +120,10 @@ test('the public site only contacts a fixed internal reader and never relays une
   data.events[0].point=[11.123456,55];
   assert.equal((await proxy(request())).status,503);
 });
+test('latest_event can complete an address-less scan without duplicating a stop',async()=>{
+  const data=reply(),info=data.data.accepted[0].track_info;
+  info.latest_event={...last,address:{city:'Taulov',country:'DK'}};
+  const result=await projectHistory(data,number).json();
+  assert.equal(result.events.length,2);
+  assert.equal(result.events.at(-1).city,'Taulov');
+});

@@ -24,6 +24,7 @@ async function fixture(url,init){
     {time_utc:'2026-03-17T12:15:00Z',stage:'OutForDelivery',address:{city:'København',country:'DK',
       coordinates:{latitude:'55.675',longitude:'12.568'}}}
   ];
+  if(item.number==='NOPIN0000') for(const event of events) delete event.address;
   if(item.number==='MISS0000') events.push({time_utc:'2026-03-17T13:40:00Z',stage:'Delivered'});
   return Response.json({code:0,data:{accepted:[{number:item.number,carrier:item.carrier??4011,
     track_info:{latest_status:{status:events.at(-1).stage},latest_event:events.at(-1),tracking:{providers:[
@@ -99,6 +100,11 @@ test('one private POST, selectable scans and no stale or simulated route',async(
   await expect(page.locator('#message')).toHaveText('GLS · Leveret');
   await expect(history.locator('.mp-selected')).toBeHidden();
   await expect(page.locator('#precision')).toContainText('Ingen kortposition');
+  await input.fill('NOPIN0000');
+  await submit.click();
+  await expect(history.locator('button')).toHaveCount(3);
+  await expect(history.locator('svg')).toBeHidden();
+  await expect(page.locator('#precision')).toContainText('Ingen kortposition');
   for(const [code,notice] of [['NONE0000','Ingen pakke fundet'],['FAIL0000','midlertidigt'],['MR-10482','Kontrollér']]){
     await input.fill(code);
     await submit.click();
@@ -110,7 +116,7 @@ test('one private POST, selectable scans and no stale or simulated route',async(
   await expect(input).toHaveValue('');
   await expect(checkbox).not.toBeChecked();
   await expect(page.locator('#parcel-postal')).toHaveValue('');
-  expect(sent).toHaveLength(4);
+  expect(sent).toHaveLength(5);
   expect(calls.every(r=>new URL(r.url()).origin===origin && !/[?]|EX123456789ZZ|2100/.test(r.url()))).toBe(true);
   for(const req of calls.filter(r=>r.method()!=='GET')){
     expect(req.url()).toBe(origin+api);
