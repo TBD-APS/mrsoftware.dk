@@ -61,7 +61,7 @@ const minimumAssets = [
   'assets/images/stories/shipment/transit.webp', 'assets/images/stories/shipment/transit-mobile.webp',
   'assets/images/stories/shipment/received.webp', 'assets/images/stories/shipment/received-mobile.webp',
   'assets/images/stories/workslip/sagsdetaljer.webp',
-  'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
+  'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css', 'css/mappy-order.css',
   // The front page's read-only agent tools and the served copy of @mr-software/webmcp they import.
   'css/homepage.css', 'js/homepage.js', 'js/shipment-hero.js', 'js/shipment-route.js',
   'assets/images/stories/shipment/parcel.webp', 'assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp',

@@ -681,7 +681,9 @@ test('every button to contact us leads to one form, which can only send to Saley
       [path + 'contact/', path + 'contact/?product=roady', path + 'contact/']);
     for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
       const product = await get(path + 'products/' + id + '/');
-      assert.equal(product.body.split(`href="${path}contact/?product=${id}"`).length, 3, id);
+      // Shippy also offers an enquiry beside the example order.
+      const contacts = [...product.body.matchAll(/href="([^"]*contact\/[^"]*)"/g)].map(match => match[1]);
+      assert.deepEqual(contacts, Array(id === 'shippy' ? 3 : 2).fill(`${path}contact/?product=${id}`), id);
       assert.ok((await get(path + 'products/' + id + '/index.md')).body.includes(`(https://mrsoftware.dk${path}contact/?product=${id})`), id);
     }
   }
@@ -852,4 +854,31 @@ test('text is sent compressed to a client that accepts it, and everything else s
   assert.equal(mcp.headers['content-encoding'], undefined);
   assert.equal(JSON.parse(mcp.bytes).id, 1);
   assert.equal((await open('/mcp', 'br', { method: 'OPTIONS' })).headers['content-length'], undefined);
+});
+
+test('the public order story uses the Shippy contact form and the same example in every representation', async t => {
+  const get = await minimumSite(t);
+  const css = await get('/css/mappy-order.css');
+  assert.equal(css.status, 200);
+  assert.doesNotMatch(css.body, /url\(|@import/i);
+  for (const locale of publicLocales) {
+    const home = localeHome(locale), path = home + 'products/shippy/';
+    for (const suffix of ['', 'index.md']) {
+      assert.ok((await get(home + suffix)).body.includes(path + '#order-map'));
+      const {body} = await get(path + suffix);
+      for (const label of ['MR-10482', 'Gdynia', 'Karlskrona', 'Malmö', 'Odense']) assert.ok(body.includes(label), label);
+      // A language choice must not move either event into the reader's time zone.
+      assert.ok(body.includes(locale === 'de' ? 'MEZ' : 'CET'));
+      assert.match(body, /Gdynia[^\n]*19[.:]00/);
+      assert.match(body, /Odense[^\n]*15[.:]40/);
+      assert.doesNotMatch(body, /{{|organizationId|recordId|\/api\/v1\/mobility|<iframe/i);
+      assert.ok(body.includes(home + 'contact/?product=shippy'));
+    }
+    const html = (await get(path)).body;
+    assert.equal(html.match(/type="radio" name="shippy-order"/g).length, 4);
+    assert.equal(html.match(/<time datetime="/g).length, 4);
+    assert.deepEqual([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]), ['/js/consent.js','/js/motion.js']);
+    assert.doesNotMatch((await get(home + 'products/tradey/')).body, /mappy-order|MR-10482/);
+    assert.doesNotMatch((await get(home)).body, /mappy-order|MR-10482/);
+  }
 });
