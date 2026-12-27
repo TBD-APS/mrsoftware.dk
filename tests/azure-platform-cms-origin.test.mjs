@@ -86,6 +86,16 @@ test('the origin accepts the packaged Shippy preview map style but no unrelated 
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const style = 'homepage-preview/css/mappy-order.css';
   assert.ok(manifest.includes(style));
+  for (const [asset, type] of [
+    ['homepage-preview/css/homepage.css', 'text/css; charset=utf-8'],
+    ['homepage-preview/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp', 'image/webp'],
+  ]) {
+    assert.ok(manifest.includes(asset), asset);
+    const response = await send(page + 'assets/' + asset);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers['content-type'], type);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+  }
   const editor = await send(page, { headers: { Cookie: cookie } });
   assert.equal(editor.status, 200);
   assert.match(editor.data, /data-page-shippy=/);
@@ -459,6 +469,8 @@ test('the homepage preview serves the team and journey photos', async t => {
   t.after(() => rm(bundle, { recursive: true, force: true }));
   const photos = [
     ['homepage-preview/assets/images/home/rasmus.jpg', 'image/jpeg'],
+    ['homepage-preview/css/homepage.css', 'text/css; charset=utf-8'],
+    ['homepage-preview/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp', 'image/webp'],
     ...['ramp', 'transit', 'received'].flatMap(name => ['', '-mobile'].map(size =>
       [`homepage-preview/assets/images/stories/shipment/${name}${size}.webp`, 'image/webp'])),
   ];

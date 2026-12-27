@@ -7,7 +7,7 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, readyAlt, receivedAlt, teamCopy, transitAlt,
+  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, readyAlt, receivedAlt, teamCopy, transitAlt, shipmentExample,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
@@ -303,6 +303,12 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
+  const example = shipmentExample[locale];
+  const title = field('hero', 'title');
+  // Only the bundled headline has a known line break. Arbitrary CMS titles stay escaped plain text.
+  const heading = title === escapeText(bundledHome.locales[locale].hero.title) && title.endsWith(example.em)
+    ? title.slice(0, -example.em.length) + '<em>' + escapeText(example.em) + '</em>' : title;
+  const shortcuts = productIds.map(id => `<a${navigationHref('#' + id, preview)}><strong>${productNames[id]}</strong><span>${escapeText(story.productTitles[id])}</span></a>`).join('');
   const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">${mediaPlace('home-' + id, preview)}
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
@@ -326,22 +332,27 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
           <p class="minimum-follow-line">${escapeText(story.underwayBullets[index])}</p>
         </li>`).join('\n        ');
   return { nav, main: `<main id="main">
-    <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
+    <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero"
+      ${preview ? '' : `data-example="${escapeAttribute(JSON.stringify(example))}"`} aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
-        ${editable('h1', 'hero', 'title', ' id="home-hero-title"')}
+        <p class="journey-kicker">${escapeText(example.sector)}</p>
+        <h1 id="home-hero-title" data-home-field="hero.title" data-cms-id="${homeFieldIds.get('hero.title')}">${heading}</h1>
         ${editable('p', 'hero', 'intro')}
-        ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
           <a class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
           <a class="button" data-kind="nav" data-mr-delight="press" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
       <picture>
-        <source media="(max-width: 39rem)" srcset="${asset('/assets/images/stories/shipment/ramp-mobile.webp')}">
-        <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
+        <source media="(max-width: 47.5rem)" srcset="${asset('/assets/images/stories/shipment/received-mobile.webp')}">
+        <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/received.webp')}" width="2240" height="1260" alt="${receivedAlt[locale]}" fetchpriority="high">
       </picture>
+      <nav class="journey-shortcuts" aria-label="${field('products', 'title')}">${shortcuts}</nav>
     </section>
-    ${section('products', 'minimum-products', `<ul>${cards}</ul>
+    ${section('products', 'minimum-products', `<div class="journey-picker">
+      <div><h3>${escapeText(example.choose)}</h3>${bullets(story.heroBullets)}</div>
+      <ul class="journey-cards">${cards}</ul>
+    </div>
       <a class="button" data-kind="nav" data-variant="outline"${navigationHref(local + 'products/shippy/#order-map', preview)}>${escapeText(story.orderLink)}</a>`, ['solutions', 'produkter'])}
     <div class="minimum-journeys">
       <div class="minimum-follow">
@@ -360,6 +371,9 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       </section>
       </div>
     </div>
+    ${section('demo', 'minimum-contact', `${mediaPlace('home-demo', preview)}${editable('p', 'demo', 'intro')}
+      ${action('demo', local + 'contact/?product=roady')}
+      ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
       <img class="minimum-proof-image"${mediaMark('home-proof', preview)} src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
       <div class="minimum-proof">${proof}</div>`, ['results'])}
@@ -371,9 +385,6 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
       <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
       ${bullets(story.startBullets)}
     </section>
-    ${section('demo', 'minimum-contact', `${mediaPlace('home-demo', preview)}${editable('p', 'demo', 'intro')}
-      ${action('demo', local + 'contact/?product=roady')}
-      ${email(demoSubject[locale])}`, ['mini-demo'])}
     ${section('pricing', 'minimum-contact', editable('p', 'pricing', 'intro'))}
     ${section('contact', 'minimum-contact', `${editable('p', 'contact', 'intro')}${contactActions}
       ${email()}`, ['kontakt'])}
@@ -581,12 +592,13 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="${asset('/css/site.css')}">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
   <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">${slug === 'products/shippy' ? '\n  <link rel="stylesheet" href="' + asset('/css/mappy-order.css') + '">' : ''}
+${nav ? `  <link rel="stylesheet" href="${asset('/css/homepage.css')}">` : ''}
 ${preview ? `  <style>${mediaPlaceStyle}</style>\n` : `  <script type="module" src="/js/consent.js"></script>
   <script type="module" src="/js/motion.js"></script>
-${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
+${nav ? '  <script type="module" src="/js/homepage.js"></script>\n' : ''}${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
-  <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}"></a>
+  <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}">${nav ? '<span class="journey-brand">Software</span>' : ''}</a>
     ${languageSwitch(locale, suffix, preview, missing)}
     ${nav}
   </header>
