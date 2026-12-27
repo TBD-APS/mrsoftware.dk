@@ -265,12 +265,12 @@ test('the hero preview follows the language being edited', () => {
   const english = roomPreviewCopy(texts, values, 'en');
   assert.equal(danish.headline, 'Ny overskrift');
   assert.equal(danish.lead, 'Ny indledning');
-  assert.equal(danish.eyebrow, 'Kompakt. Enkel. Klar.');
-  assert.equal(danish.action, 'Se blenderne');
+  assert.equal(danish.eyebrow, 'CREATE · MINI BLENDER MINT');
+  assert.equal(danish.action, 'Se mintblenderen');
   assert.equal(english.headline, 'New heading');
   assert.equal(english.lead, 'New intro');
-  assert.equal(english.body, 'Find your favourite from our two models.');
-  assert.equal(english.action, 'See the blenders');
+  assert.equal(english.body, 'The 400 ml cup keeps the blender compact on your countertop.');
+  assert.equal(english.action, 'See the mint blender');
   assert.notEqual(danish.headline, english.headline);
   const untouched = roomPreviewCopy(texts, {}, 'en');
   assert.equal(untouched.headline, 'English heading');
@@ -314,7 +314,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-contract.js', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/section-templates.js']);
+  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-contract.js', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/room-visual.js', '_astro/section-templates.js']);
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
   assert.equal(createHash('sha256').update(await readFile(join(output, '_astro/section-templates.js'))).digest('hex'),
     '1dd12a56f0d882f716653be4a73c13e31c450059c51bd186b8f4ca69cfa12887');

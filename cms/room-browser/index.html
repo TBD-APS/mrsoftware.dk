@@ -8,6 +8,7 @@
     <link rel="modulepreload" href="/cms/assets/_astro/section-templates.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-contract.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-modules.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/room-visual.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
   <body>
@@ -17,7 +18,20 @@
       <a href="/auth/room-cms/sign-out">Log ud</a>
     </header>
     <main id="main">
-      <h1>Redigér forsiden</h1>
+      <div class="room-intro">
+        <h1>Redigér forsiden</h1>
+        <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
+      </div>
+      <nav id="room-view" aria-label="Redigér på siden" hidden>
+        <a href="#main">Tilbage til felterne</a>
+        <select data-shop-page aria-label="Vælg side"><option value="home">Forside</option><option value="product">Produktside</option></select>
+        <select data-shop-language aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
+        <select data-shop-width aria-label="Vælg bredde"><option value="wide">Computer</option><option value="phone">Mobil</option></select>
+      </nav>
+      <div class="shop-note">
+        <h1>Privat kladde</h1>
+        <p>Tryk på tekst eller billeder for at rette dem. Gem forsidetekst og sektioner hver for sig. Kun Udgiv ændrer butikken.</p>
+      </div>
       <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
@@ -43,6 +57,7 @@
       </section>
       <form id="cms-draft" hidden>
         <div id="cms-fields"></div>
+        <p class="shop-note">Forsidetekst · Dansk og engelsk</p>
         <div class="actions">
           <button id="cms-translate" class="quiet" type="button" hidden>Oversæt til engelsk</button>
           <button id="cms-save" type="submit">Gem kladden</button>
@@ -69,6 +84,7 @@
       <section id="room-modules" aria-labelledby="room-modules-title" hidden>
         <h2 id="room-modules-title">Indholdsmoduler</h2>
         <p>Sæt op til 16 moduler ind på forsiden og produktsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>
+        <p class="shop-note">Sektioner · Begge sider og begge sprog</p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
           <div class="actions" data-module-choices aria-label="Tilføj et modul"></div>
@@ -98,7 +114,19 @@
             <button value="confirm">Bekræft</button>
           </form>
         </dialog>
+        <dialog id="shop-picture" aria-labelledby="picture-title">
+          <h3 id="picture-title">Skift billede</h3>
+          <p>Det samme billede vises på begge sprog.</p>
+          <div data-picture-options></div>
+          <label>Beskrivelse · Dansk<input lang="da" maxlength="240" /></label>
+          <label>Beskrivelse · English<input lang="en" maxlength="240" /></label>
+          <div class="actions">
+            <button type="button" class="quiet" data-picture-cancel>Annuller</button>
+            <button type="button" data-picture-use>Brug billedet</button>
+          </div>
+        </dialog>
       </section>
+      <p class="shop-note" id="shop-modules-wait" role="status">Henter sektionerne…</p>
     </main>
     <script type="module" src="/cms/assets/_astro/room-editor.js"></script>
   </body>
