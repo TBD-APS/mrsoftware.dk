@@ -3,10 +3,12 @@ import {cities,land} from './earth.js';
 // Ordered, public-safe carrier events only. No account data, tile servers,
 // tracking numbers or vehicles enter this component.
 export function locate({point,city,country}) {
+  // Treat the [0,0] placeholder as missing. Either axis can still be zero.
   if(Array.isArray(point) && point.length===2 && point.every(Number.isFinite)
       && Math.abs(point[0])<=180 && Math.abs(point[1])<=90 && (point[0] || point[1]))
     return {point,source:'area'};
-  const key=country+' '+city?.toUpperCase();
+  if(typeof country!=='string' || typeof city!=='string') return null;
+  const key=country.trim().toUpperCase()+' '+city.trim().toUpperCase();
   return Object.hasOwn(cities,key) ? {point:cities[key],source:'city'} : null;
 }
 
@@ -75,10 +77,12 @@ export function plot(svg,events) {
     selected.setAttribute('transform',`translate(${pin.x} ${pin.y})`);
     title.textContent=events[index].city || events[index].country || '';
     title.setAttribute('y',pin.y>328?pin.y-55:pin.y+69);
-    const half=Math.min(340,title.getComputedTextLength()/2)+12;
     if(title.getComputedTextLength()>680) title.textContent=events[index].country || '';
+    const half=Math.min(340,title.getComputedTextLength()/2)+12;
     title.setAttribute('x',Math.max(half,Math.min(760-half,pin.x)));
   }
+  // Match the newest timeline row even when it has no location. An older
+  // scan must not be presented as the current package position.
   select(pins.length-1);
   return {pins,select};
 }

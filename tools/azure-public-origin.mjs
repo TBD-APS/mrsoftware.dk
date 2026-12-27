@@ -216,7 +216,13 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       moved = minimum && wwwHost.test(req.headers.host ?? '');
       const canonical = /^mrsoftware\.dk(?::443)?$/i.test(req.headers.host ?? '');
       tracking = minimum && (url.pathname === parcelPath || url.pathname === trackingPath(locale));
-      if (tracking) {
+      // Canonicalize a clean page link only. Never replay a lookup POST or
+      // forward a query string which might contain a private number.
+      if (tracking && moved && url.pathname === trackingPath(locale) && req.url === url.pathname
+          && ['GET', 'HEAD'].includes(req.method)) {
+        result = new Response(null, {status:308, headers:{Location:origin + url.pathname}});
+      }
+      else if (tracking) {
         moved = false;
         if (!parcels || !canonical || req.url !== url.pathname) result = notFound();
         else if (url.pathname === parcelPath) {

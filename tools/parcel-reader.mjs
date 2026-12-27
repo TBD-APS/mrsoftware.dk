@@ -11,7 +11,7 @@ function checkpoint(raw) {
   const a=raw.address, coords=a?.coordinates;
   const lat=coordinate(coords?.latitude,90), lon=coordinate(coords?.longitude,180);
   const city=typeof a?.city==='string' && /^[\p{L}\p{M} .’'-]{1,60}$/u.test(a.city) ? a.city.trim() : '';
-  const country=typeof a?.country==='string' && /^[A-Z]{2}$/.test(a.country) ? a.country : '';
+  const country=typeof a?.country==='string' && /^[a-zA-Z]{2}$/.test(a.country.trim()) ? a.country.trim().toUpperCase() : '';
   const stage=[raw.stage,typeof raw.sub_status==='string' && raw.sub_status.split('_')[0]].find(s=>kinds.has(s)) ?? 'Scan';
   // Never send shipment addresses, phone numbers, courier text, URLs, signatures or precise GPS.
   return {at,stage,city,country,point:lat!==null && lon!==null && (lat||lon) ? [lon,lat] : null};
@@ -126,6 +126,12 @@ export function createReaderServer(options) {
     }
   });
 }
+export function readerPort(value) {
+  const port=Number(value?.trim() || '8080');
+  if(!Number.isInteger(port) || port<1 || port>65535) throw Error('Invalid reader port');
+  return port;
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
-  createReaderServer({env:process.env}).listen(Number(process.env.PORT??8080),process.env.HOST??'127.0.0.1');
+  createReaderServer({env:process.env}).listen(readerPort(process.env.PORT),process.env.HOST||'127.0.0.1');
 }

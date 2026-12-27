@@ -17,6 +17,7 @@ export function instant(raw) {
   return Number.isFinite(n) ? new Date(n).toISOString() : null;
 }
 export async function readReply(response) {
+  if (!response.body) return null;
   const chunks=[];
   let size=0;
   for await (const part of response.body) {
@@ -46,7 +47,7 @@ export function validate({method,headers,body}) {
   if(method!=='POST') return issue('method',405);
   if(headers.origin!=='https://mrsoftware.dk' || headers['x-mr-parcel']!=='1'
      || (headers['sec-fetch-site'] && headers['sec-fetch-site']!=='same-origin')) return issue('origin',403);
-  if(headers['content-type']!=='application/json') return issue('format',415);
+  if(!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(headers['content-type']??'')) return issue('format',415);
   const item=parse(body);
   if(!item) return issue('invalid',400);
   return item;

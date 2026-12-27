@@ -12,7 +12,7 @@ function history(data,item){
   if(item.carrier && item.carrier!==carrier?.id) return unavailable();
   const events=[];
   for(const event of data.events){
-    const {at,city,country,point}=event;
+    const {at,city,country,point=null}=event;
     if(!stage(event.stage) || instant(at)!==at || !at || at<events.at(-1)?.at
         || typeof country!=='string' || (country && !/^[A-Z]{2}$/.test(country))
         || typeof city!=='string' || !/^[\p{L}\p{M} .’'-]{0,60}$/u.test(city)) return unavailable();

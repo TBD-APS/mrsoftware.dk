@@ -6,6 +6,7 @@ import {localeHome} from './azure-locales.mjs';
 // scripts and the public demo. Only static translations appear in this HTML.
 const words={
   da:{
+    script:'Slå JavaScript til for at slå pakken op.',
     carrier:'Transportør', auto:'Find automatisk',
     title:'Spor din pakke', number:'Pakkenummer', postal:'Modtagers postnummer (valgfrit)', submit:'Spor pakke',
     intro:'Følg pakken fra afsendelse til levering. Kortet forbinder de omtrentlige steder, hvor transportøren har scannet pakken.',
@@ -17,6 +18,7 @@ const words={
     stages:['Registreret','Forsendelse oprettet','Afhentet','Undervejs','Klar til afhentning','Ude til levering','Levering mislykkedes','Leveret','Afvigelse','Sporing udløbet']
   },
   en:{
+    script:'Enable JavaScript to look up your parcel.',
     carrier:'Carrier', auto:'Detect automatically',
     title:'Track your parcel', number:'Tracking number', postal:'Destination postcode (optional)', submit:'Track parcel',
     intro:'See the carrier’s scans from dispatch to delivery. The map shows approximate locations, not continuous GPS.',
@@ -28,6 +30,7 @@ const words={
     stages:['Scanned','Shipment created','Collected','In transit','Ready for pickup','Out for delivery','Delivery failed','Delivered','Exception','Tracking expired']
   },
   de:{
+    script:'Aktivieren Sie JavaScript, um Ihr Paket zu verfolgen.',
     carrier:'Paketdienst', auto:'Automatisch erkennen',
     title:'Paket verfolgen', number:'Sendungsnummer', postal:'Postleitzahl des Empfängers (optional)', submit:'Paket verfolgen',
     intro:'Vom Versand bis zur Zustellung sehen Sie die Meldungen des Paketdienstes. Die Karte zeigt ungefähre Orte, keine GPS-Liveposition.',
@@ -39,6 +42,7 @@ const words={
     stages:['Erfasst','Angekündigt','Abgeholt','Unterwegs','Abholbereit','In Zustellung','Zustellung fehlgeschlagen','Zugestellt','Abweichung','Verfolgung abgelaufen']
   },
   sv:{
+    script:'Aktivera JavaScript för att spåra paketet.',
     carrier:'Transportör', auto:'Identifiera automatiskt',
     title:'Spåra ditt paket', number:'Spårningsnummer', postal:'Mottagarens postnummer (valfritt)', submit:'Spåra paket',
     intro:'Se transportörens registreringar från avsändning till leverans. Kartan visar ungefärliga platser, inte löpande GPS.',
@@ -50,6 +54,7 @@ const words={
     stages:['Registrerat','Försändelse skapad','Upphämtat','På väg','Kan hämtas','Ute för leverans','Leveransen misslyckades','Levererat','Avvikelse','Spårningen har löpt ut']
   },
   nb:{
+    script:'Slå på JavaScript for å spore pakken.',
     carrier:'Transportør', auto:'Finn automatisk',
     title:'Spor pakken din', number:'Sporingsnummer', postal:'Mottakerens postnummer (valgfritt)', submit:'Spor pakke',
     intro:'Se transportørens registreringer fra sending til levering. Kartet viser omtrentlige steder, ikke løpende GPS.',
@@ -61,6 +66,7 @@ const words={
     stages:['Registrert','Sending opprettet','Hentet','Underveis','Klar for henting','Ute for levering','Levering mislyktes','Levert','Avvik','Sporing utløpt']
   },
   fi:{
+    script:'Ota JavaScript käyttöön paketin seuraamiseksi.',
     carrier:'Kuljetusyhtiö', auto:'Tunnista automaattisesti',
     title:'Seuraa pakettiasi', number:'Seurantatunnus', postal:'Vastaanottajan postinumero (valinnainen)', submit:'Seuraa pakettia',
     intro:'Näet kuljetusyhtiön kirjaukset lähetyksestä toimitukseen. Kartalla näkyvät likimääräiset paikat, ei jatkuvaa GPS-paikannusta.',
@@ -72,6 +78,7 @@ const words={
     stages:['Kirjattu','Lähetys luotu','Noudettu','Matkalla','Noudettavissa','Jakelussa','Toimitus epäonnistui','Toimitettu','Poikkeama','Seuranta vanhentunut']
   },
   nl:{
+    script:'Schakel JavaScript in om je pakket te volgen.',
     carrier:'Vervoerder', auto:'Automatisch herkennen',
     title:'Volg je pakket', number:'Trackingnummer', postal:'Postcode ontvanger (optioneel)', submit:'Volg pakket',
     intro:'Bekijk de scans van de vervoerder vanaf verzending tot bezorging. De kaart toont geschatte locaties, geen doorlopende gps-positie.',
@@ -121,7 +128,7 @@ ${Object.entries(carriers).map(([id,c])=>`<option value="${id}">${c.label}</opti
 <label class="permission"><input type="checkbox" required>${w.consent}</label>
 <button class="button button-primary" id="lookup" type="submit" disabled>${w.submit}</button>
 </form>
-<noscript>JavaScript · ${w.unavailable}</noscript>
+<p id="script-required">${w.script}</p>
 <div class="parcel-status"><p id="message" role="status"></p><button id="clear" type="button" hidden>${w.clear}</button></div>
 <section id="history" class="mappy-order" hidden>
 <div class="mp-stops"></div><div class="mo-atlas">

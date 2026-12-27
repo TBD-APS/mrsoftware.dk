@@ -117,13 +117,30 @@ test('the public site only contacts a fixed internal reader and never relays une
   assert.equal(response.headers.get('set-cookie'),null);
   assert.doesNotMatch(await response.text(),/PRIVATE/);
   assert.deepEqual(call.headers,headers);
+  delete data.events[0].point;
+  assert.equal((await (await proxy(request())).json()).events[0].point,null);
   data.events[0].point=[11.123456,55];
   assert.equal((await proxy(request())).status,503);
 });
 test('latest_event can complete an address-less scan without duplicating a stop',async()=>{
   const data=reply(),info=data.data.accepted[0].track_info;
-  info.latest_event={...last,address:{city:'Taulov',country:'DK'}};
+  info.latest_event={...last,address:{city:'Taulov',country:'dk'}};
   const result=await projectHistory(data,number).json();
   assert.equal(result.events.length,2);
   assert.equal(result.events.at(-1).city,'Taulov');
+  assert.equal(result.events.at(-1).country,'DK');
+});
+test('empty port uses the deployment default and zero cannot bind a random port',async()=>{
+  const {readerPort}=await import('../tools/parcel-reader.mjs');
+  for(const port of [undefined,'',' '])assert.equal(readerPort(port),8080);
+  assert.equal(readerPort('8081'),8081);
+  for(const port of ['0','65536','abc'])assert.throws(()=>readerPort(port));
+});
+test('UTF-8 JSON works and missing provider bodies fail without disclosure',async()=>{
+  const reader=createParcelReader({env,fetcher:async()=>new Response(null,{status:204})});
+  for(const mime of ['application/json; charset=utf-8','application/json;Charset="UTF-8"']){
+    const result=await reader({...request(),headers:{...headers,'content-type':mime}});
+    assert.deepEqual(await result.json(),{error:'unavailable'});
+  }
+  assert.equal((await reader({...request(),headers:{...headers,'content-type':'application/json; charset=utf-16'}})).status,415);
 });

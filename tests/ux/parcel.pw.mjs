@@ -93,20 +93,24 @@ test('one private POST, selectable scans and no stale or simulated route',async(
   await expect(page.locator('#precision')).toHaveText('Bymidte');
   await expect(history.locator('.mp-later')).toHaveCount(1);
   expect(sent).toHaveLength(1);
+  await expect(checkbox).not.toBeChecked();
   expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length,document.cookie])).toEqual([0,0,'']);
   await input.fill('MISS0000');
   await expect(history).toBeHidden();
+  await checkbox.check();
   await submit.click();
   await expect(page.locator('#message')).toHaveText('GLS · Leveret');
   await expect(history.locator('.mp-selected')).toBeHidden();
   await expect(page.locator('#precision')).toContainText('Ingen kortposition');
   await input.fill('NOPIN0000');
+  await checkbox.check();
   await submit.click();
   await expect(history.locator('button')).toHaveCount(3);
   await expect(history.locator('svg')).toBeHidden();
   await expect(page.locator('#precision')).toContainText('Ingen kortposition');
   for(const [code,notice] of [['NONE0000','Ingen pakke fundet'],['FAIL0000','midlertidigt'],['MR-10482','Kontrollér']]){
     await input.fill(code);
+    await checkbox.check();
     await submit.click();
     await expect(page.locator('#message')).toContainText(notice);
     await expect(history).toBeHidden();
@@ -141,4 +145,14 @@ test('all Shippy pages link to an isolated localised form only when enabled',asy
   expect((await request.get(origin+path+'?number=EX123456789ZZ')).status()).toBe(404);
   expect((await request.get(origin+api)).status()).toBe(405);
   expect((await request.post(origin+api,{data:{}})).status()).toBe(403);
+});
+
+test('without scripts the form explains how to enable tracking and has no named fields',async({browser})=>{
+  const page=await browser.newPage({javaScriptEnabled:false});
+  try {
+    await page.goto(origin+path);
+    await expect(page.getByText('Slå JavaScript til for at slå pakken op.')).toBeVisible();
+    await expect(page.locator('#lookup')).toBeDisabled();
+    await expect(page.locator('#find [name]')).toHaveCount(0);
+  } finally {await page.close();}
 });

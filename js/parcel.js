@@ -2,10 +2,11 @@ import {plot} from './mappy/checkpoints.js';
 
 const get=id=>document.getElementById(id);
 const form=get('find'), submit=get('lookup'), clear=get('clear'), message=get('message');
+const permission=form.querySelector('[type=checkbox]');
 const number=get('parcel-number'), postal=get('parcel-postal'), carrier=get('carrier');
 const history=get('history'), stops=history.querySelector('.mp-stops'), svg=history.querySelector('svg');
 const words=JSON.parse(get('tracking').dataset.labels);
-const format=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'short'});
+const format=new Intl.DateTimeFormat(document.documentElement.lang || 'en',{dateStyle:'medium',timeStyle:'short'});
 const stages=['Scan','InfoReceived','PickedUp','InTransit','AvailableForPickup','OutForDelivery',
   'DeliveryFailure','Delivered','Exception','Expired'];
 const label=stage=>words.stages[stages.indexOf(stage)] ?? words.stages[0];
@@ -28,7 +29,7 @@ function reset(){
 }
 
 function render(result){
-  const events=result.events;
+  const events=result.events.filter(e=>typeof e?.at==='string' && Number.isFinite(Date.parse(e.at)));
   const summary=[result.carrier,label(result.status)].filter(Boolean).join(' · ');
   message.textContent=events.length?summary:summary+' · '+words.empty;
   if(!events.length)return;
@@ -59,7 +60,8 @@ function render(result){
   stops.scrollTop=0;
 }
 
-form.addEventListener('input',()=>{
+form.addEventListener('input',event=>{
+  if(event.target!==permission) permission.checked=false;
   resetResult();
   clear.hidden=false;
 });
@@ -68,6 +70,8 @@ form.addEventListener('submit',async e=>{
   if(pending)return;
   resetResult();
   clear.hidden=false;
+  const authorized=permission.checked;
+  permission.checked=false;
   const controller=pending=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),35000);
   submit.disabled=true;
@@ -76,7 +80,7 @@ form.addEventListener('submit',async e=>{
     const response=await fetch('/tracking/v1/parcel',{
       method:'POST',headers:{'content-type':'application/json','x-mr-parcel':'1'},
       body:JSON.stringify({number:number.value,postalCode:postal.value,carrier:carrier.value,
-        authorized:form.querySelector('[type=checkbox]').checked}),
+        authorized}),
       credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
     });
     const data=await response.json();
@@ -99,3 +103,4 @@ form.addEventListener('submit',async e=>{
 clear.addEventListener('click',()=>{reset();number.focus();});
 window.addEventListener('pagehide',reset);
 reset();
+get('script-required').hidden=true;

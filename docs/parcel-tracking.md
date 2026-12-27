@@ -33,11 +33,11 @@ Other products can reuse the reader after explicit onboarding of an approved hos
 
 Run `node --test tests/parcel-reader.test.mjs tests/azure-public-origin.test.mjs` and `npx playwright test parcel.pw order-map.pw`. Tests use an injected provider fixture and run both servers locally. They never use a real number or key.
 
-The local chart comes from Mappy revision `617a88e6c7e04fb236aaebc89c2823b9fef8871f`, exported by `node parcel-map/export.mjs <target>`. Copy the two JS files together to `js/mappy/` and the sheets to `css/mappy-checkpoints.css` and `css/mappy-order.css`. The existing order sheet is identical. Keep the Natural Earth and GeoNames credits. The Danish supplement uses 405 additional names from the [cities1000 extract](https://github.com/lutangar/cities.json/blob/16010a13ce8d15721c67ecefcda50ca7589eebec/cities.json), selected for unique names and rounded to two decimals ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). SHA-256 digests
+The local chart comes from Mappy revision `022bb438ddb773d4e9140d924bc4500c268db299`, exported by `node parcel-map/export.mjs <target>`. Copy the two JS files together to `js/mappy/` and the sheets to `css/mappy-checkpoints.css` and `css/mappy-order.css`. The existing order sheet is identical. Keep the Natural Earth and GeoNames credits. The Danish supplement uses 405 additional names from the [cities1000 extract](https://github.com/lutangar/cities.json/blob/16010a13ce8d15721c67ecefcda50ca7589eebec/cities.json), selected for unique names and rounded to two decimals ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). SHA-256 digests
 
 ```text
 c65319d2ed7a94abceac6ccb980761c5f461223543c5ed9fe97fddef324c751f  css/mappy-checkpoints.css
 27c5958b350606a1c699ed4d858067d20d844ebff1d088e9fc2569fe0e88716e  css/mappy-order.css
-f0bc3b9f62a9807330d05113a9aa7a60718fecf00bbe84aa1986a10778469e30  js/mappy/checkpoints.js
+4c2828ce679f0ddd85e6d1ca42254d3cc94de4e28cc9beb118a516fa5485d6bb  js/mappy/checkpoints.js
 bfadc4dc412d46886e709e7c6002db0f74601fbedf34109015026f10e99b6362  js/mappy/earth.js
 ```
