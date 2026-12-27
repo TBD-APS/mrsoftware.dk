@@ -40,7 +40,9 @@ The default Docker profile is now `minimum`. It exposes English, Danish, Swedish
 - **Release order:** Saley must run with `PUBLIC_ENQUIRIES=true`, as it has since 26 December 2026. Without it every send ends in "We could not confirm that the message arrived" with the email address next to it.
 - Saley scales to zero. The form asks it to wake when the visitor enters the first field, says that it is still sending after five seconds and gives up after a minute. The same details keep the same request id, so a retry is never a second enquiry.
 - Saley has no Roady or Producey in its own product list, so those go as `other`, with `Product: Roady` first in the message.
-- After a confirmed enquiry, and only with an Allow, `js/consent.js` reports the Meta event `Lead` with the product's name. Nothing the visitor wrote goes to an ad tag. Keep automatic advanced matching off at Meta: it reads email fields on the page.
+- After a confirmed enquiry, and only with an Allow, `js/consent.js` tells the three ad companies that a form was sent. Meta gets the event `Lead` with the product's name. LinkedIn gets the conversion "mrsoftware.dk - contact form sent". Google gets the container event `demo_enquiry_submitted`, which starts the Google Ads conversion tag that is already in GTM-NXM5QX56. LinkedIn counts a conversion only when it belongs to an ad set.
+- Nothing the visitor wrote goes to an ad tag. Google's tag looks for email addresses, phone numbers and postal addresses on the page by itself, because automatic collection is on in the Google Ads account, and it sent the email address hashed. `gtag('set', 'user_data', {})` in `js/consent.js` stops that. Keep that line, also if the setting is turned off at Google.
+- Keep automatic advanced matching off at Meta: it reads email fields on the page.
 
 ### Homepage modules and editorial handoff
 
