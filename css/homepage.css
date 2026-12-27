@@ -79,7 +79,12 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
 .journey-shortcuts a:hover { color: var(--mr-kind-nav); }
 .journey-shortcuts strong { font: 550 clamp(1.1rem, 1.8vw, 2rem)/1.05 var(--journey-font); letter-spacing: -.04em; }
 .journey-shortcuts span { grid-row: 2; color: var(--journey-quiet); font-size: clamp(.8rem, 1vw, 1rem); }
-.journey-shortcuts a::after { content: "↗"; font-family: system-ui, sans-serif; grid-column: 2; grid-row: 1 / 3; }
+.journey-shortcuts a::after, #products .minimum-product-card h3 a::before {
+  content: ""; display: block; width: .8rem; height: .8rem;
+  border-top: 2px solid currentColor; border-right: 2px solid currentColor;
+  background: linear-gradient(135deg, transparent calc(50% - 1px), currentColor 0 calc(50% + 1px), transparent 0);
+}
+.journey-shortcuts a::after { grid-column: 2; grid-row: 1 / 3; }
 #hero .shipment-controls { z-index: 3; pointer-events: none; }
 .shipment-controls button, #shipment-card, .shipment-switch { pointer-events: auto; }
 .shipment-controls button, .shipment-stepper button, .shipment-tabs button, .shipment-choices button {
@@ -132,7 +137,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
 .journey-cards [hidden] { display: none; }
 #products .minimum-product-card h3 { font-size: 2rem; }
 #products .minimum-product-card h3 a { text-decoration: none; }
-#products .minimum-product-card h3 a::before { content: "↗"; font-family: system-ui, sans-serif; float: right; color: var(--mr-kind-nav); font-size: 1.3rem; }
+#products .minimum-product-card h3 a::before { float: right; margin-top: .2em; color: var(--mr-kind-nav); }
 .journey-picker[data-product] {
   display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
   grid-template-rows: minmax(13rem, 18vw) auto auto; column-gap: 6vw;
@@ -233,7 +238,7 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   .journey-brand { font-size: 1.24rem; }
   .minimum-motion { gap: .55rem; }
   .minimum-motion label { font-size: .75rem; }
-  #hero.minimum-hero-stage { min-height: calc(100svh - 8.5rem); align-items: end; }
+  #hero.minimum-hero-stage { min-height: calc(100svh - 8.25rem); align-items: end; }
   #hero.minimum-hero-stage picture, #hero .shipment-outgoing { bottom: calc(var(--journey-height) + 10%); }
   #hero.minimum-hero-stage img, #hero.minimum-hero-stage[data-frame] img { width: 100%; object-position: 50% 49%; }
   #hero::before { background: linear-gradient(180deg, #0d0909c4, transparent 22%, transparent 32%, #110e0dca 56%, #110e0d 90%); }
@@ -256,7 +261,6 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   .journey-shortcuts a { padding-inline: 3vw 0; }
   .journey-shortcuts a:nth-child(odd) { padding-inline: 0 3vw; border: 0; }
   .journey-shortcuts span { font-size: .73rem; }
-  .journey-shortcuts a::after { font-size: .86rem; }
   .journey-picker[data-product] { display: flex; flex-direction: column; }
   .journey-picker[data-product]::before { order: 1; height: 13.5rem; margin: 0 0 -3rem; }
   .journey-picker[data-product] .journey-cards { order: 2; margin-inline: .7rem; }

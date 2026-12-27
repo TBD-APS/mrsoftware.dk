@@ -195,6 +195,15 @@ function deliveryRoute(motion) {
 }
 
 export function installShipment(hero) {
+  // Sticky scenes overlap. Native lazy loading can skip the clipped photos
+  // until the scroll reveal has already begun. Fetch them as the story nears.
+  const story = document.querySelector('.minimum-follow');
+  const preload = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    preload.disconnect();
+    for (const image of story.querySelectorAll('img')) image.loading = 'eager';
+  }, { rootMargin: '100% 0px' });
+  preload.observe(story);
   const copy = JSON.parse(hero.dataset.example);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const toggle = document.querySelector('.minimum-motion-toggle');
