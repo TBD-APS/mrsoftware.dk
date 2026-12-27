@@ -1,4 +1,13 @@
 # The exact Node release used by the company website CI.
+# Separate internal service. The public runtime below has no provider key.
+FROM node:22.23.5-bookworm-slim AS parcel-reader
+WORKDIR /app
+COPY tools/parcel-reader.mjs tools/parcel-contract.mjs tools/
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080
+USER node
+EXPOSE 8080
+CMD ["node", "tools/parcel-reader.mjs"]
+
 FROM node:22.23.5-bookworm-slim AS public-assets
 WORKDIR /src
 COPY . .
@@ -13,7 +22,7 @@ COPY vendor/boney/mr-software-content-0.2.0.tgz /tmp/mr-software-content.tgz
 RUN mkdir -p node_modules/@mr-software/content \
  && tar -xzf /tmp/mr-software-content.tgz -C node_modules/@mr-software/content --strip-components=1 \
  && rm /tmp/mr-software-content.tgz
-COPY tools/azure-public-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/azure-product-pages.mjs tools/azure-order-map.mjs tools/order-map.json tools/azure-mcp.mjs tools/azure-a2a.mjs tools/azure-locales.mjs tools/azure-site-copy.mjs tools/azure-security-copy.mjs tools/azure-homepage-content.json tools/
+COPY tools/azure-public-origin.mjs tools/azure-home-publication.mjs tools/azure-minimum-pages.mjs tools/azure-product-pages.mjs tools/azure-order-map.mjs tools/azure-parcel.mjs tools/parcel-contract.mjs tools/parcel-proxy.mjs tools/order-map.json tools/azure-mcp.mjs tools/azure-a2a.mjs tools/azure-locales.mjs tools/azure-site-copy.mjs tools/azure-security-copy.mjs tools/azure-homepage-content.json tools/
 COPY cms/azure-homepage-fields.mjs cms/site-media-slots.mjs cms/
 COPY tools/boney-telemetry.mjs tools/app-insights.mjs tools/
 COPY dashboard/handler.mjs dashboard/error-snapshot.mjs dashboard/

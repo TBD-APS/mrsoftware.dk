@@ -1,3 +1,4 @@
+import { visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { isRoomImage, roomBlockLimit, validRoomBlock } from './room-contract.js';
 
@@ -98,7 +99,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const mediaNote = root.querySelector('[data-module-media-note]');
   const dialog = root.querySelector('dialog');
   const dialogCopy = dialog.querySelector('p');
-  let action = null;
+  const picker = root.querySelector('#shop-picture');
+  const sources = new WeakMap();
+  let view, action = null;
   let state, blocks = [], baseline = '[]', busy = false;
   let approved = [];
   // Asset names are content hashes, so what one holds never changes while the page is open.
@@ -147,11 +150,84 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     empty.lang = 'da';
     return empty;
   }
-  const showPicture = (image, locale) => image.assetId ? showFile(image.assetId, image.alt[locale]) : missing('Vælg et billede');
+  // One button per approved file, so the owner chooses what they see and not a code.
+  function pick(parent, labelText, wanted, current, change, none, repaint = true) {
+    const group = node('div');
+    group.className = 'room-module-files';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', labelText);
+    const files = approved.filter(asset => wanted(asset.assetId)).map(asset => asset.assetId);
+    const add = (id, shown, label) => {
+      const choice = button('', () => {
+        change(id);
+        for (const other of group.children) other.setAttribute('aria-pressed', String(other === choice));
+        if (repaint) paint();
+      }, label);
+      choice.append(shown);
+      if (isVideo(id)) choice.append(node('span', label));
+      choice.setAttribute('aria-pressed', String(id === (current ?? '')));
+      group.append(choice);
+    };
+    if (none) add('', node('span', none), none);
+    files.forEach((id, position) => add(id, showFile(id, ''), labelText + ' ' + (position + 1)));
+    const label = node('p', labelText);
+    label.className = 'room-module-files-label';
+    parent.append(label, group);
+    if (current && !files.includes(current)) parent.append(node('p', 'Den valgte fil er ikke længere godkendt. Vælg en anden.'));
+  }
+
+  function editPhoto(image, trigger) {
+    if (!view || !canEdit || busy) return;
+    const options = picker.querySelector('[data-picture-options]');
+    const use = picker.querySelector('[data-picture-use]');
+    const descriptions = picker.querySelectorAll('input');
+    const next = structuredClone(image);
+    const refresh = () => {
+      use.disabled = !known(next.assetId) || isVideo(next.assetId) || !isRoomImage(next);
+    };
+    options.replaceChildren();
+    pick(options, 'Billede', id => !isVideo(id), image.assetId, id => {
+      next.assetId = id;
+      refresh();
+    }, null, false);
+    for (const input of descriptions) {
+      input.value = image.alt[input.lang];
+      input.oninput = () => { next.alt[input.lang] = input.value; refresh(); };
+    }
+    refresh();
+    picker.querySelector('[data-picture-cancel]').onclick = () => picker.close();
+    use.onclick = () => {
+      if (!view || busy || use.disabled) return;
+      const index = [...canvas.querySelectorAll('.shop-picture')].indexOf(trigger);
+      Object.assign(image, next);
+      status.textContent = dirty() ? 'Sektionerne er ikke gemt endnu.' : '';
+      picker.close();
+      fields();
+      paint();
+      canvas.querySelectorAll('.shop-picture')[index]?.focus();
+    };
+    picker.showModal();
+  }
+  function showPicture(image, locale) {
+    const photo = image.assetId ? showFile(image.assetId, image.alt[locale]) : missing('Vælg et billede');
+    if (!view) return photo;
+    const edit = button('', () => editPhoto(image, edit), 'Skift billede · ' + (image.alt[locale] || 'Vælg et billede'));
+    edit.className = 'shop-picture';
+    edit.append(photo, node('span', 'Skift billede'));
+    return edit;
+  }
+
+  // The field list binds each piece of copy by object identity, including repeated rows and their translations.
+  function showText(tag, copy, key, fallback = '…') {
+    const shown = node(tag, copy[key] || fallback);
+    const source = view && sources.get(copy)?.get(key);
+    if (source) visualText(shown, source.input, source.label);
+    return shown;
+  }
   // The shop leaves out a button to the page the customer is already on.
   const opens = (block, target) => !(target === 'product' && block.page === 'product');
   function showLink(action, locale) {
-    const link = node('span', action[locale] || '…');
+    const link = showText('span', action, locale);
     link.className = 'room-module-cta';
     return link;
   }
@@ -162,17 +238,17 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     section.dataset.kind = block.kind;
     if (block.kind === 'announcement') {
       const line = node('p');
-      line.append(node('strong', copy.heading || '…'));
-      if (copy.body) line.append(node('span', copy.body));
+      line.append(showText('strong', copy, 'heading'));
+      if (copy.body || view) line.append(showText('span', copy, 'body', ''));
       if (block.endsAt) line.append(node('span', ended(block) ? (locale === 'da' ? 'Slut' : 'Ended')
         : (locale === 'da' ? 'Slutter om ' : 'Ends in ') + countdown(Date.parse(block.endsAt) - Date.now(), locale)));
-      if (block.action) line.append(node('u', block.action[locale] || '…'));
+      if (block.action) line.append(showText('u', block.action, locale));
       section.append(line);
       return section;
     }
     const text = node('div');
-    text.append(node('h3', copy.heading || '…'));
-    if (copy.body) text.append(node('p', copy.body));
+    text.append(showText('h3', copy, 'heading'));
+    if (copy.body || view) text.append(showText('p', copy, 'body', ''));
     if (block.kind === 'hero') {
       const frame = node('div');
       frame.className = 'room-hero-media';
@@ -184,6 +260,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         if (block.images[0].assetId) void load(block.images[0].assetId).then(({url}) => { player.poster = url ?? ''; });
         void load(block.videoAssetId).then(({url}) => { if (!url) players.delete(block.videoAssetId); });
         frame.append(player);
+        if (view) {
+          const poster = button('Skift forsidebillede', () => editPhoto(block.images[0], poster));
+          poster.className = 'shop-picture shop-poster';
+          frame.append(poster);
+        }
       } else frame.append(showPicture(block.images[0], locale));
       text.className = 'room-hero-copy';
       if (block.action && opens(block, block.action.target)) text.append(showLink(block.action, locale));
@@ -195,7 +276,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       const table = node('table');
       const line = (tag, value) => {
         const row = node('tr');
-        row.append(node(tag, value.ours || '…'), node(tag, value.theirs || '…'));
+        row.append(showText(tag, value, 'ours'), showText(tag, value, 'theirs'));
         return row;
       };
       table.append(line('th', block.columns[locale]), ...block.rows.map(row => line('td', row[locale])));
@@ -210,8 +291,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       for (const item of block.items) {
         const row = node('li');
         const itemText = node('div');
-        itemText.append(node('h4', item[locale].heading || '…'));
-        if (item[locale].body) itemText.append(node('p', item[locale].body));
+        itemText.append(showText('h4', item[locale], 'heading'));
+        if (item[locale].body || view) itemText.append(showText('p', item[locale], 'body', ''));
         row.append(item.image ? showPicture(item.image, locale) : drawing(item.icon), itemText);
         items.append(row);
       }
@@ -230,6 +311,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
       needsPicture(add.dataset.kind) && pictureCount() < (add.dataset.kind === 'gallery' ? 2 : 1) ||
       add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
+    for (const input of canvas.querySelectorAll('.shop-text, .shop-picture'))
+      input.disabled = busy || !canEdit || input.matches('.shop-picture') && !pictureCount();
     for (const element of list.querySelectorAll('input, textarea, select, button')) {
       element.disabled = busy || !canEdit || element.dataset.edge === 'true';
     }
@@ -240,16 +323,18 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     canvas.lang = locale;
     canvas.dataset.width = widthInput.value;
     canvas.replaceChildren();
-    if (!blocks.length) {
-      const empty = node('p', 'Tilføj et modul for at se, hvordan det ser ud i butikken.');
+    const visible = view ? blocks.filter(block => block.kind === 'announcement' || (block.page ?? 'home') === view.page) : blocks;
+    if (!visible.length) {
+      const empty = node('p', view ? 'Der er ingen sektioner på siden. Tilføj dem i feltlisten.'
+        : 'Tilføj et modul for at se, hvordan det ser ud i butikken.');
       empty.lang = 'da';
       canvas.append(empty);
     }
     // The order customers meet them in: the campaign bar on every page, then the front page, then the product page.
     const place = block => block.kind === 'announcement' ? 0 : block.page === 'product' ? 2 : 1;
-    const labelled = blocks.some(block => place(block) === 2);
+    const labelled = !view && blocks.some(block => place(block) === 2);
     let group = 0;
-    for (const block of blocks.toSorted((a, b) => place(a) - place(b))) {
+    for (const block of visible.toSorted((a, b) => place(a) - place(b))) {
       if (labelled && place(block) !== group) {
         group = place(block);
         const label = node('p', group === 1 ? 'Forsiden' : 'Produktsiden');
@@ -276,7 +361,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         for (const item of copy.items) {
           const row = node('li');
           row.className = 'room-content-block';
-          row.append(node('h3', item.heading || '…'), node('p', item.text));
+          row.append(showText('h3', item, 'heading'), showText('p', item, 'text', ''));
           items.append(row);
         }
         canvas.append(items);
@@ -284,13 +369,14 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }
       if (block.kind === 'faq') {
         const details = node('details');
-        details.append(node('summary', copy.heading || '…'), node('p', copy.body));
+        if (view) details.open = true;
+        details.append(showText('summary', copy, 'heading'), showText('p', copy, 'body', ''));
         section.append(details);
       } else {
-        section.append(node('h3', copy.heading || '…'));
-        if (block.kind !== 'cta') section.append(node('p', copy.body));
+        section.append(showText('h3', copy, 'heading'));
+        if (block.kind !== 'cta') section.append(showText('p', copy, 'body', ''));
         if (block.kind === 'cta' || block.kind === 'callout' && opens(block, 'product')) {
-          const previewLink = node('span', block.kind === 'cta' ? copy.label : cta[locale]);
+          const previewLink = block.kind === 'cta' ? showText('span', copy, 'label', '') : node('span', cta[locale]);
           previewLink.className = 'room-module-cta';
           section.append(previewLink);
         }
@@ -344,7 +430,15 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         input.value = copy[key];
         input.maxLength = max;
         input.lang = locale;
-        input.addEventListener('input', () => { copy[key] = input.value; paint(); });
+        if (!sources.has(copy)) sources.set(copy, new Map());
+        sources.get(copy).set(key, {input, label: label.textContent});
+        input.addEventListener('input', () => {
+          copy[key] = input.value;
+          if (view) {
+            status.textContent = dirty() ? 'Sektionerne er ikke gemt endnu.' : '';
+            controls();
+          } else paint();
+        });
         label.append(input);
         parent.append(label);
       }
@@ -356,31 +450,6 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         input.addEventListener('change', () => { change(input.value); paint(); });
         label.append(input);
         parent.append(label);
-      }
-      // One button per approved file, so the owner chooses what they see and not a code.
-      function pick(parent, labelText, wanted, current, change, none) {
-        const group = node('div');
-        group.className = 'room-module-files';
-        group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', labelText);
-        const files = approved.filter(asset => wanted(asset.assetId)).map(asset => asset.assetId);
-        const add = (id, shown, label) => {
-          const choice = button('', () => {
-            change(id);
-            for (const other of group.children) other.setAttribute('aria-pressed', String(other === choice));
-            paint();
-          }, label);
-          choice.append(shown);
-          if (isVideo(id)) choice.append(node('span', label));
-          choice.setAttribute('aria-pressed', String(id === (current ?? '')));
-          group.append(choice);
-        };
-        if (none) add('', node('span', none), none);
-        files.forEach((id, position) => add(id, showFile(id, ''), labelText + ' ' + (position + 1)));
-        const label = node('p', labelText);
-        label.className = 'room-module-files-label';
-        parent.append(label, group);
-        if (current && !files.includes(current)) parent.append(node('p', 'Den valgte fil er ikke længere godkendt. Vælg en anden.'));
       }
       function editPicture(parent, image, control = 'alt') {
         pick(parent, 'Billede', id => !isVideo(id), image.assetId, value => { image.assetId = value; });
@@ -504,7 +573,10 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (focusId) list.querySelector('[data-module-id="' + focusId + '"] [data-control="' + focusControl + '"]')?.focus();
   }
 
-  function report(message) { status.textContent = message; }
+  function report(message) {
+    status.textContent = message;
+    if (view) status.scrollIntoView({block: 'nearest'});
+  }
   async function update(kind) {
     if (busy) return;
     if (kind === 'draft' && save.disabled || kind === 'publish' && publish.disabled || kind === 'rollback' && rollback.disabled) return;
@@ -569,13 +641,32 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       mediaNote.textContent = pictureCount() >= 2 ? '' : pictureCount() === 1
         ? 'Billedgalleriet kræver to forskellige godkendte billeder.'
         : 'Billedsektioner kan tilføjes, når der er godkendte billeder.';
-      if (blocks.some(block => pictures(block).length)) fields();
+      if (!blocks.some(block => pictures(block).length)) return controls();
+      // A slow file list must not take the caret from a page editor. Photos already use the media cache.
+      if (view && !blocks.some(block => block.videoAssetId)) return controls();
+      fields();
       paint();
     }).catch(() => { mediaNote.textContent = 'Billederne kunne ikke hentes. Genindlæs for at tilføje billedsektioner.'; });
   }).catch(issue => {
-    if (issue.message === 'unknown_operation') return; // Server flag off.
+    if (issue.message === 'unknown_operation') {
+      document.getElementById('shop-modules-wait').textContent = 'Sektioner er ikke slået til for denne butik.';
+      return;
+    }
     report('Indholdsmoduler kunne ikke hentes. Genindlæs for at prøve igen.');
     root.querySelector('[data-module-controls]').hidden = true;
     root.hidden = false;
   });
+
+  return {
+    setWidth(width) {
+      widthInput.value = width;
+      canvas.dataset.width = width;
+    },
+    setView(next) {
+      if (picker.open) picker.close();
+      view = canEdit ? next : null;
+      if (view) localeInput.value = view.locale;
+      if (state) { fields(); paint(); }
+    },
+  };
 }
