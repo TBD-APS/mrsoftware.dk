@@ -20,7 +20,7 @@
     <main id="main">
       <nav id="room-view" aria-label="Redigér på siden" hidden>
         <a href="#main">Tilbage til felterne</a>
-        <select data-shop-page aria-label="Vælg side"><option value="home">Forside</option><option value="product">Produktside</option></select>
+        <select data-shop-page aria-label="Vælg side"><option value="home">Forside</option><option value="product">Produktside</option><option value="links" hidden>Menu og sidefod</option></select>
         <select data-shop-language aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
         <select data-shop-width aria-label="Vælg bredde"><option value="wide">Computer</option><option value="phone">Mobil</option></select>
       </nav>
@@ -28,11 +28,16 @@
         <h1><span>Redigér forsiden</span><span class="shop-note">Privat kladde</span></h1>
         <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
       </div>
-      <p class="shop-note">Tryk på tekst eller billeder for at rette dem. Gem forsidetekst og sektioner hver for sig. Kun Udgiv ændrer butikken.</p>
+      <p class="shop-note">Tryk på tekst eller billeder for at rette dem. Forsideteksten gemmes for sig. Kun Udgiv ændrer butikken.</p>
       <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
+      <section class="shop-links" id="shop-menu" aria-label="Menu" hidden>
+        <div class="shop-link-heading"><strong>The Room</strong><span>Menu</span></div>
+        <div data-link-row></div>
+        <button type="button" class="quiet" data-links-save disabled>Gem sektioner og links</button>
+      </section>
       <section id="cms-preview" aria-label="Forhåndsvisning" hidden>
         <p>Overskrift og indledning ændres med det samme her. Gem ændrer ikke den udgivne tekst.</p>
         <div class="previews">
@@ -84,6 +89,10 @@
         <p class="shop-note">Sektioner · Begge sider og begge sprog</p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
+          <details data-link-fields hidden>
+            <summary>Menu og sidefod</summary>
+            <p>Her retter du linkteksterne i butikken. Linkene fører stadig til de samme sider.</p>
+          </details>
           <div class="actions" data-module-choices aria-label="Tilføj et modul"></div>
           <p data-module-media-note></p>
           <div class="module-toolbar">
@@ -97,6 +106,11 @@
               <div data-module-preview></div>
             </div>
           </div>
+          <section class="shop-links" id="shop-footer" aria-label="Sidefod" hidden>
+            <div class="shop-link-heading"><strong>The Room</strong><span>Sidefod</span></div>
+            <div data-link-row></div>
+            <p>Linkene til levering, fortrydelse, vilkår og privatliv er låst.</p>
+          </section>
           <div class="actions">
             <button type="button" data-module-save disabled>Gem modulkladde</button>
             <button type="button" data-module-publish hidden>Udgiv moduler</button>
@@ -106,6 +120,7 @@
         <dialog aria-labelledby="room-module-confirm-title">
           <h3 id="room-module-confirm-title">Bekræft ændring i butikken</h3>
           <p></p>
+          <div data-link-review></div>
           <form method="dialog" class="actions">
             <button class="quiet" value="cancel" autofocus>Annuller</button>
             <button value="confirm">Bekræft</button>

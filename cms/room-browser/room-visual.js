@@ -1,3 +1,5 @@
+import { roomLabelKeys, validRoomLabel } from './room-contract.js';
+
 // The address selects a private view only. Neither text nor a permission lives in the URL.
 export function mountVisualView(change, resizeSections) {
   const entry = document.getElementById('room-enter');
@@ -11,7 +13,7 @@ export function mountVisualView(change, resizeSections) {
     resizeSections(width.value);
   }
   function show() {
-    const route = /^#butik\/(home|product)\/(da|en)$/.exec(location.hash);
+    const route = /^#butik\/(home|product|links)\/(da|en)$/.exec(location.hash);
     bar.hidden = !route;
     entry.hidden = Boolean(route);
     if (!route) {
@@ -76,3 +78,89 @@ export function visualText(target, source, label) {
   target.replaceChildren(input);
   return input;
 }
+
+// These are the storefront's existing five editable labels, in display order.
+// The links themselves stay in Shoppy. Saving an unrelated section must not pin the defaults.
+const defaults = {
+  da: {menuProducts:'Produkter', menuUniverse:'Univers', footerProducts:'Blenderen',
+    footerArticles:'Artikler og gode idéer', footerContact:'Kontakt'},
+  en: {menuProducts:'Products', menuUniverse:'Universe', footerProducts:'Blender',
+    footerArticles:'Articles and ideas', footerContact:'Contact'},
+};
+const names = {menuProducts:'Menu · Produkter', menuUniverse:'Menu · Univers', footerProducts:'Sidefod · Produkter',
+  footerArticles:'Sidefod · Artikler', footerContact:'Sidefod · Kontakt'};
+
+export function mountLinkLabels(root, saved, change, save) {
+  const menu = document.getElementById('shop-menu');
+  const footer = root.querySelector('#shop-footer');
+  const fields = root.querySelector('[data-link-fields]');
+  const quickSave = menu.querySelector('[data-links-save]');
+  quickSave.addEventListener('click', save);
+  document.querySelector('[data-shop-page] option[value="links"]').hidden = false;
+  fields.hidden = false;
+  const inputs = [];
+  for (const [locale, language] of [['da', 'Dansk'], ['en', 'English']]) {
+    const group = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = language;
+    group.append(legend);
+    for (const key of roomLabelKeys) {
+      const label = document.createElement('label');
+      label.textContent = names[key];
+      const input = document.createElement('input');
+      input.lang = locale;
+      input.maxLength = 32;
+      input.value = (saved ?? defaults)[locale][key];
+      input.addEventListener('input', change);
+      inputs.push({input, key, locale, language});
+      label.append(input);
+      group.append(label);
+    }
+    fields.append(group);
+  }
+
+  return {
+    show(view) {
+      menu.hidden = footer.hidden = !view;
+      const top = menu.querySelector('[data-link-row]');
+      const bottom = footer.querySelector('[data-link-row]');
+      top.replaceChildren();
+      bottom.replaceChildren();
+      if (!view) return;
+      for (const {input, key, locale} of inputs) {
+        if (locale !== view.locale) continue;
+        const slot = document.createElement('div');
+        visualText(slot, input, names[key]);
+        (key.startsWith('menu') ? top : bottom).append(slot);
+      }
+    },
+    controls(busy, disabled) {
+      quickSave.disabled = disabled;
+      for (const {input} of inputs) input.disabled = busy;
+      for (const input of document.querySelectorAll('.shop-links .shop-text')) input.disabled = busy;
+    },
+    values() {
+      const labels = {da:{}, en:{}};
+      for (const {input, key, locale} of inputs) labels[locale][key] = input.value.trim();
+      return labels;
+    },
+    invalid() {
+      const bad = inputs.find(({input}) => !validRoomLabel(input.value.trim()));
+      return bad && names[bad.key] + ' · ' + bad.language;
+    },
+    review(container, labels) {
+      for (const {key, locale, language} of inputs) {
+        const row = document.createElement('p');
+        row.textContent = language + ' · ' + names[key];
+        const value = document.createElement('strong');
+        value.lang = locale;
+        value.textContent = labels[locale][key];
+        row.append(value);
+        container.append(row);
+      }
+    },
+  };
+}
+
+export const sameLabels = (left, right = defaults) => ['da', 'en'].every(locale =>
+  roomLabelKeys.every(key => left[locale][key] === right[locale][key]));

@@ -13,6 +13,12 @@ const plain = (text, max, lines = false) => typeof text === 'string' && text.tri
 const many = (list, min, max, check) => Array.isArray(list) && list.length >= min && list.length <= max && list.every(check);
 const both = (value, check) => check(value.da) && check(value.en);
 
+// No link URLs, legal labels or language fallbacks are accepted in the label extension.
+export const roomLabelKeys = Object.freeze(['menuProducts', 'menuUniverse', 'footerProducts', 'footerArticles', 'footerContact']);
+export const validRoomLabel = text => plain(text, 32) && text === text.trim() && /[\p{L}\p{Nd}]/u.test(text) && !/\p{Cf}/u.test(text);
+export const validRoomLabels = labels => exact(labels, ['da', 'en']) && both(labels, copy =>
+  exact(copy, roomLabelKeys) && roomLabelKeys.every(key => validRoomLabel(copy[key])));
+
 export const isRoomAsset = id => typeof id === 'string' && /^ast_[a-f0-9]{64}$/.test(id);
 export const isRoomImage = image => exact(image, ['assetId', 'alt']) && isRoomAsset(image.assetId) &&
   exact(image.alt, ['da', 'en']) && both(image.alt, text => plain(text, 240));

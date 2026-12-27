@@ -364,14 +364,19 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
       active: async () => true,
       validate: async (token, config) => token === 'room-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null,
     },
-    fetcher: () => assert.fail('Opening the page must not read the draft.'),
+    fetcher: (url, init) => {
+      assert.equal(String(url), roomBackend + '/api/cms/room-modules-published');
+      assert.deepEqual(init.headers, {Accept:'application/json'});
+      const copy = {menuProducts:'Shop', menuUniverse:'Ideas', footerProducts:'Blenders', footerArticles:'Recipes', footerContact:'Contact'};
+      return Response.json({...contract, schemaVersion:'room-modules-v4', labels:{da:copy, en:copy}});
+    },
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
-  const send = path => new Promise((resolve, reject) => {
+  const send = (path, accept = 'application/json') => new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path,
-      headers: { Host: 'cms.theroom.mrsoftware.dk', Cookie: '__Host-room-cms=room-token' } }, response => {
+      headers: { Host: 'cms.theroom.mrsoftware.dk', Cookie: '__Host-room-cms=room-token', Accept: accept } }, response => {
       let data = '';
       response.setEncoding('utf8');
       response.on('data', chunk => { data += chunk; });
@@ -394,6 +399,11 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const asset = await send('/cms/assets/_astro/room-editor.js');
   assert.equal(asset.status, 200);
   assert.match(asset.type, /javascript/);
+  const projection = '/api/cms/room-modules-published';
+  assert.deepEqual(JSON.parse((await send(projection)).data), contract);
+  const current = JSON.parse((await send(projection, 'application/vnd.shoppy.room-modules.v4+json, application/json')).data);
+  assert.equal(current.labels.en.footerArticles, 'Recipes');
+  assert.equal(current.schemaVersion, 'room-modules-v4');
 });
 
 test('the Room image build stays separate from the MR Software editor image', async () => {
@@ -513,4 +523,26 @@ test('an unchanged draft reads the same however the CMS wrote it', async () => {
   assert.equal(JSON.stringify(canonical([{ ...reordered, page: 'home' }])), JSON.stringify(canonical([hero])));
   assert.equal(canonical([announcement])[0].endsAt, '2099-12-24T22:59:59.000Z');
   assert.deepEqual([countdown(90_061_000, 'da'), countdown(3_600_000, 'en'), countdown(61_000, 'da')], ['1 dag 1 t.', '1 hr 0 min.', '1 min. 1 sek.']);
+});
+
+test('the v4 relay requires a complete bilingual set of link labels and the original section contract', async () => {
+  const da = {menuProducts:'Varer', menuUniverse:'Idéer', footerProducts:'Blendere', footerArticles:'Læs mere', footerContact:'Kontakt os'};
+  const en = {menuProducts:'Shop', menuUniverse:'Ideas', footerProducts:'Blenders', footerArticles:'Read more', footerContact:'Contact us'};
+  const labels = {da, en};
+  const layout = {...contract, schemaVersion:'room-modules-v4', labels};
+  assert.deepEqual(projectRoomModules(layout), layout);
+  const read = (accept, body = layout) => readRoomModulesPublished(async () => Response.json(body), roomBackendOrigin, undefined, accept);
+  for (const accept of [undefined, 'application/json', '*/*', 'application/vnd.shoppy.room-modules.v4+json;q=0']) {
+    const legacy = await read(accept);
+    assert.deepEqual(await legacy.json(), contract);
+    assert.match(legacy.headers.get('vary'), /Accept/);
+  }
+  const upgraded = await read('application/vnd.shoppy.room-modules.v4+json, application/json');
+  assert.deepEqual(await upgraded.json(), layout);
+  assert.equal((await read('application/json', {...layout, labels:{da}})).status, 404);
+  for (const bad of [{...contract, labels}, {...layout, draft:{}}, {...layout, blocks:[{...contract.blocks[0], price:1}]},
+    ...[null, {da}, {...labels, nb:en}, {da, en:{...en, href:'/checkout'}}, {da:{...da, terms:'Hidden'}, en},
+      ...['', ' ', ' padded', '\u200b', 'X\u202e', 'X\nY', '<b>', 'X'.repeat(33)].map(menuProducts => ({da:{...da, menuProducts}, en}))]
+      .map(labels => ({...layout, labels}))])
+    assert.equal(projectRoomModules(bad), null);
 });

@@ -86,7 +86,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     const { pathname, search } = new URL(request.url);
     if (room && (pathname === roomPublishedPath || pathname === roomModulesPublishedPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
-      return (pathname === roomPublishedPath ? readRoomPublished : readRoomModulesPublished)(dependencies.fetcher, backend, request.signal);
+      return pathname === roomPublishedPath
+        ? readRoomPublished(dependencies.fetcher, backend, request.signal)
+        : readRoomModulesPublished(dependencies.fetcher, backend, request.signal, request.headers.get('accept'));
     }
     if (room && pathname.startsWith(roomMediaPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();

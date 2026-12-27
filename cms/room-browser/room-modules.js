@@ -1,6 +1,6 @@
-import { visualText } from './room-visual.js';
+import { mountLinkLabels, sameLabels, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
-import { isRoomImage, roomBlockLimit, validRoomBlock } from './room-contract.js';
+import { isRoomImage, roomBlockLimit, validRoomBlock, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -101,18 +101,27 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const dialogCopy = dialog.querySelector('p');
   const picker = root.querySelector('#shop-picture');
   const sources = new WeakMap();
-  let view, action = null;
+  let view, links, action = null;
   let state, blocks = [], baseline = '[]', busy = false;
   let approved = [];
   // Asset names are content hashes, so what one holds never changes while the page is open.
   const media = new Map();
   const players = new Map();
-  const dirty = () => baseline !== JSON.stringify(canonical(blocks));
+  const dirty = () => baseline !== JSON.stringify(canonical(blocks)) ||
+    Boolean(links && !sameLabels(links.values(), state.draft?.labels));
 
   const confirm = (kind) => {
     action = kind;
     dialogCopy.textContent = kind === 'publish' ? 'Den gemte kladde bliver synlig i butikken.'
       : 'Den forrige udgivelse gendannes. Hvis dette er den første, fjernes modulerne fra butikken. Kladden bevares.';
+    const review = dialog.querySelector('[data-link-review]');
+    review.replaceChildren();
+    if (state.draft?.labels) {
+      dialogCopy.textContent = kind === 'publish'
+        ? 'Udgiv linkteksterne på begge sprog sammen med alle gemte sektioner (' + state.draft.blocks.length + ')? Linkmålene er uændrede.'
+        : 'Gendan den forrige udgivelse af sektioner, menu og sidefod på begge sprog? Kladden bevares.';
+      if (kind === 'publish') links.review(review, state.draft.labels);
+    }
     dialog.returnValue = 'cancel';
     dialog.showModal();
   };
@@ -304,9 +313,10 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const pictureCount = () => approved.filter(asset => asset.type !== 'video/mp4').length;
   function controls() {
     save.disabled = busy || !canEdit || !dirty();
-    publish.hidden = !canPublish;
-    publish.disabled = busy || !canPublish || dirty() || !state?.draft || state.draft.revision === state.publishedRevision;
-    rollback.hidden = !canPublish || !state?.publishedRevision || state.canRollback !== true;
+    links?.controls(busy || !canEdit, save.disabled);
+    publish.hidden = !canPublish || !canEdit || (view?.page === 'links' && !links);
+    publish.disabled = busy || publish.hidden || dirty() || !state?.draft || state.draft.revision === state.publishedRevision;
+    rollback.hidden = publish.hidden || !state?.publishedRevision || state.canRollback !== true;
     rollback.disabled = busy || rollback.hidden;
     for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
       needsPicture(add.dataset.kind) && pictureCount() < (add.dataset.kind === 'gallery' ? 2 : 1) ||
@@ -320,6 +330,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   function paint() {
     const locale = localeInput.value;
+    if (!links) {
+      const unavailable = 'Menu og sidefod er ikke tilgængelige endnu. Vælg forsiden eller produktsiden.';
+      if (view?.page === 'links') status.textContent = unavailable;
+      else if (status.textContent === unavailable) status.textContent = '';
+    }
     canvas.lang = locale;
     canvas.dataset.width = widthInput.value;
     canvas.replaceChildren();
@@ -582,6 +597,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (kind === 'draft' && save.disabled || kind === 'publish' && publish.disabled || kind === 'rollback' && rollback.disabled) return;
     const input = { context, document: 'page-room-home', expectedVersion: state.version };
     if (kind === 'draft') {
+      if (links) {
+        const invalid = links.invalid();
+        if (invalid) return report(invalid + ' · Brug en kort tekst med bogstaver eller tal og uden kode.');
+        const labels = links.values();
+        if (state.draft?.labels || !sameLabels(labels)) input.labels = labels;
+      }
       input.blocks = canonical(blocks);
       const duplicate = input.blocks.findIndex(block => block.kind === 'gallery' &&
         block.images.some((image, i) => image.assetId && block.images.findIndex(other => other.assetId === image.assetId) !== i));
@@ -593,14 +614,20 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     } else {
       input.revision = kind === 'publish' ? state.draft.revision : state.publishedRevision;
       input.confirmed = true;
+      if (state.draft?.labels) input.includesLabels = true;
     }
     busy = true;
     controls();
     try {
-      state = await call('room-modules-' + kind, input);
+      const next = await call('room-modules-' + kind, input);
+      if (input.labels && (!validRoomLabels(next.draft?.labels) || !sameLabels(input.labels, next.draft.labels)))
+        throw new Error('stale_version');
+      state = next;
       if (kind === 'draft') {
         baseline = JSON.stringify(input.blocks);
       }
+      if (state.draft?.labels) return report(kind === 'draft' ? 'Sektioner og links er gemt. Butikken er uændret.'
+        : kind === 'publish' ? 'Sektioner og links er udgivet.' : 'Forrige visning er gendannet. Din kladde er uændret.');
       report(kind === 'draft' ? 'Modulkladden er gemt. Butikken er uændret.'
         : kind === 'publish' ? 'Modulerne er udgivet i butikken.' : 'Forrige visning er gendannet. Din kladde er uændret.');
     } catch (issue) {
@@ -629,9 +656,22 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   publish.addEventListener('click', () => confirm('publish'));
   rollback.addEventListener('click', () => confirm('rollback'));
 
-  call('room-modules-read', {context, document: 'page-room-home'}).then(view => {
-    state = view;
-    blocks = structuredClone(view.draft?.blocks ?? []);
+  call('room-modules-read', {context, document: 'page-room-home'}).then(result => {
+    const saved = result.draft?.labels;
+    if (saved !== undefined && (result.supportsLabels !== true || !validRoomLabels(saved))) throw new Error('invalid_content');
+    state = result;
+    if (canEdit && result.supportsLabels === true) {
+      links = mountLinkLabels(root, saved, () => {
+        status.textContent = dirty() ? 'Sektioner og links er ikke gemt endnu.' : '';
+        controls();
+      }, () => void update('draft'));
+      save.textContent = 'Gem sektioner og links';
+      publish.textContent = 'Udgiv sektioner og links';
+      rollback.textContent = 'Fortryd udgivelsen af sektioner og links';
+      root.querySelector('.shop-note').textContent = 'Sektioner, menu og sidefod gemmes samlet på begge sprog.';
+      links.show(view);
+    }
+    blocks = structuredClone(result.draft?.blocks ?? []);
     baseline = JSON.stringify(canonical(blocks));
     root.hidden = false;
     fields();
@@ -666,6 +706,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       if (picker.open) picker.close();
       view = canEdit ? next : null;
       if (view) localeInput.value = view.locale;
+      links?.show(view);
       if (state) { fields(); paint(); }
     },
   };
