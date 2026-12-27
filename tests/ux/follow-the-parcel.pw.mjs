@@ -37,7 +37,8 @@ const at = (page, part) => page.evaluate(async part => {
   const frame = frames[onTop], texts = [...headings, ...words].map(textBox);
   return {
     headings: headings.map(item => item.textContent), words: words.map(item => item.textContent),
-    picture: story.querySelectorAll('.minimum-journey-image')[onTop].currentSrc.split('/').pop().replace(/(-mobile)?\.webp$/, ''),
+    // The name in the page, not currentSrc: that one is empty until a waiting picture starts to load.
+    picture: story.querySelectorAll('.minimum-journey-image')[onTop].getAttribute('src').split('/').pop().replace(/\.webp$/, ''),
     pictureTop: frame.top,
     filled: image.left <= frame.left + 1 && image.right >= frame.right - 1,
     // The words never lie on the picture, and the heading stands above the words.
