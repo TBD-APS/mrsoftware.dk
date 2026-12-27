@@ -439,6 +439,8 @@ test('the homepage preview serves the team and journey photos', async t => {
   t.after(() => rm(bundle, { recursive: true, force: true }));
   const photos = [
     ['homepage-preview/assets/images/home/rasmus.jpg', 'image/jpeg'],
+    ['homepage-preview/css/homepage.css', 'text/css; charset=utf-8'],
+    ['homepage-preview/assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp', 'image/webp'],
     ...['ramp', 'transit', 'received'].flatMap(name => ['', '-mobile'].map(size =>
       [`homepage-preview/assets/images/stories/shipment/${name}${size}.webp`, 'image/webp'])),
   ];
