@@ -200,8 +200,9 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 #room-view select { min-height: 44px; min-width: 0; padding: 6px; border-radius: 8px; border: 1px solid #a8a29e; font: inherit; background: white; color: inherit; }
 .shop-note { display: none; }
 [data-shop] .shop-note { display: block; margin-block: 12px; }
-[data-shop] p.shop-note, [data-shop] .shop-note p { color: #44403c; margin-block: 4px 10px; font-size: .9375rem; }
-[data-shop] .room-intro, [data-shop] #main > p:not([id]), [data-shop] #cms-preview > p,
+[data-shop] h1 .shop-note { margin-block: 12px 4px; }
+[data-shop] p.shop-note { color: #44403c; margin-block: 4px 10px; font-size: .9375rem; }
+[data-shop] h1 span:first-child, [data-shop] #main > p:not([id], .shop-note), [data-shop] #cms-preview > p,
 [data-shop] #cms-fields, [data-shop] #cms-translate, [data-shop] #room-locale-review,
 [data-shop] #room-modules > h2, [data-shop] #room-modules > p:first-of-type,
 [data-shop] :is([data-module-choices], [data-module-media-note], .module-toolbar, [data-module-list], .module-preview-wrap > h3),

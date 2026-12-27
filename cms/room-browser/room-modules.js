@@ -658,13 +658,14 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   });
 
   return {
+    setWidth(width) {
+      widthInput.value = width;
+      canvas.dataset.width = width;
+    },
     setView(next) {
       if (picker.open) picker.close();
       view = canEdit ? next : null;
-      if (view) {
-        localeInput.value = view.locale;
-        widthInput.value = view.width;
-      }
+      if (view) localeInput.value = view.locale;
       if (state) { fields(); paint(); }
     },
   };

@@ -18,20 +18,17 @@
       <a href="/auth/room-cms/sign-out">Log ud</a>
     </header>
     <main id="main">
-      <div class="room-intro">
-        <h1>Redigér forsiden</h1>
-        <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
-      </div>
       <nav id="room-view" aria-label="Redigér på siden" hidden>
         <a href="#main">Tilbage til felterne</a>
         <select data-shop-page aria-label="Vælg side"><option value="home">Forside</option><option value="product">Produktside</option></select>
         <select data-shop-language aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
         <select data-shop-width aria-label="Vælg bredde"><option value="wide">Computer</option><option value="phone">Mobil</option></select>
       </nav>
-      <div class="shop-note">
-        <h1>Privat kladde</h1>
-        <p>Tryk på tekst eller billeder for at rette dem. Gem forsidetekst og sektioner hver for sig. Kun Udgiv ændrer butikken.</p>
+      <div class="room-intro">
+        <h1><span>Redigér forsiden</span><span class="shop-note">Privat kladde</span></h1>
+        <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
       </div>
+      <p class="shop-note">Tryk på tekst eller billeder for at rette dem. Gem forsidetekst og sektioner hver for sig. Kun Udgiv ændrer butikken.</p>
       <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>

@@ -573,7 +573,7 @@ test('Room visual editor changes the right language and page inline without publ
     await expect(answer).toHaveValue('On the shelf.');
     await page.getByRole('link', {name: 'Tilbage til felterne'}).click();
     await expect(page.locator('[data-module-list]').getByLabel('Svar · English')).toHaveValue('On the shelf.');
-  } finally { server.close(); }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
 test('Room visual editor swaps approved pictures, keeps descriptions and respects cancel', async ({page}) => {
@@ -605,7 +605,7 @@ test('Room visual editor swaps approved pictures, keeps descriptions and respect
     await expect(page.locator('#cms-preview').getByRole('textbox', {name: 'Overskrift'})).toHaveValue('Existing hero');
     await expect(page.locator('#cms-preview .hero:visible')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  } finally { server.close(); }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
 test('a visual editing address grants no edit or publish capability', async ({page}) => {
@@ -618,7 +618,7 @@ test('a visual editing address grants no edit or publish capability', async ({pa
     await expect(page.locator('#cms-save')).toBeDisabled();
     await expect(page.locator('[data-module-publish]')).toBeHidden();
     expect(writes).toEqual([]);
-  } finally { server.close(); }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
 test('Room visual editing ties nested copy to its own block and rejects markup before a write', async ({page}) => {
@@ -648,5 +648,45 @@ test('Room visual editing ties nested copy to its own block and rejects markup b
     expected[4].items[0].en.heading = 'First piece';
     expected[0].endsAt = new Date(expected[0].endsAt).toISOString();
     expect(saved).toEqual(expected);
-  } finally { server.close(); }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room visual editing preserves the insertion point and the section when changing width', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page);
+  try {
+    await page.goto(url);
+    const title = page.getByRole('heading', {level: 1});
+    await expect(title).toHaveAccessibleName('Redigér forsiden');
+    // Simulate a source without an explicit length limit. Existing limits must still be copied.
+    await page.locator('#cms-fields [data-field="cms_a6d8pmjn"][lang="da"]').evaluate(field => field.removeAttribute('maxlength'));
+    await page.getByRole('link', {name: 'Redigér på siden'}).click();
+    await expect(title).toHaveAccessibleName('Privat kladde');
+    const hero = page.locator('#cms-preview');
+    await expect(hero.getByRole('textbox', {name: 'Indledning'})).toHaveJSProperty('maxLength', -1);
+    const headline = hero.getByRole('textbox', {name: 'Overskrift'});
+    await headline.focus();
+    await page.locator('#cms-fields [data-field="cms_2b3zvb6f"][lang="en"]').evaluate(field => {
+      field.value = 'Changed in the form';
+      field.dispatchEvent(new Event('input'));
+    });
+    await expect(headline).toBeFocused();
+    await expect(hero.locator('[data-preview="headline"][data-locale="en"]')).toHaveText('Changed in the form');
+    const heading = page.locator('.room-content-imageText h3 textarea');
+    await heading.fill('En morgen');
+    await heading.evaluate(field => field.setSelectionRange(3, 3));
+    await page.keyboard.insertText('ny\nfin ');
+    await expect(heading).toHaveValue('En ny fin morgen');
+    expect(await heading.evaluate(field => field.selectionStart)).toBe(10);
+    await page.keyboard.insertText('lys ');
+    await expect(heading).toHaveValue('En ny fin lys morgen');
+    await page.evaluate(() => window.scrollTo(0, 180));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByLabel('Vælg bredde').selectOption('phone');
+    await expect(page.locator('[data-module-preview]')).toHaveAttribute('data-width', 'phone');
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await page.getByRole('link', {name: 'Tilbage til felterne'}).click();
+    await expect(title).toHaveAccessibleName('Redigér forsiden');
+    await expect(page.locator('body:is([data-shop], [data-language], [data-width])')).toHaveCount(0);
+    expect(writes).toEqual([]);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

@@ -418,7 +418,10 @@ function boot() {
         const field = view?.page === 'home' && view.locale === locale && texts.find(item => item.id === roomHeroFields[part]);
         if (field) {
           const source = form.querySelector(`[data-field="${field.id}"][data-locale="${locale}"]`);
-          visualText(node, source, field.label).disabled = textBusy;
+          // Updating the other language must not replace the field being edited.
+          const editor = node.querySelector('.shop-text') ?? visualText(node, source, field.label);
+          if (editor.value !== source.value) editor.value = source.value;
+          editor.disabled = textBusy;
         } else node.textContent = copy[part];
       }
     }
@@ -473,7 +476,7 @@ function boot() {
         if (view) activate(view.locale);
         paint();
         modules.setView(view);
-      });
+      }, modules.setWidth);
     }
     texts = roomTexts(record);
     fields.replaceChildren();
@@ -503,9 +506,9 @@ function boot() {
         input.disabled = !canEdit;
         input.addEventListener('focus', () => activate(locale));
         input.addEventListener('input', () => {
-          activate(locale);
+          activate(view?.locale ?? locale);
           if (view) status.textContent = dirty() ? 'Forsideteksten er ikke gemt endnu.' : '';
-          else paint();
+          paint();
           refreshRelease();
         });
         label.append(input);
@@ -576,7 +579,7 @@ function boot() {
         const input = form.querySelector(`[data-field="${id}"][data-locale="en"]`);
         if (input) input.value = next[id].en;
       }
-      activate('en');
+      activate(view?.locale ?? 'en');
       paint();
       const tooLong = texts.some(text => next[text.id].en.length > text.maxLength);
       report(tooLong ? 'Oversat, men en engelsk tekst er længere end feltet tillader. Gør den kortere, før du gemmer.'
