@@ -866,6 +866,10 @@ test('the public order story uses the Shippy contact form and the same example i
       assert.ok((await get(home + suffix)).body.includes(path + '#order-map'));
       const {body} = await get(path + suffix);
       for (const label of ['MR-10482', 'Gdynia', 'Karlskrona', 'Malmö', 'Odense']) assert.ok(body.includes(label), label);
+      // A language choice must not move either event into the reader's time zone.
+      assert.ok(body.includes(locale === 'de' ? 'MEZ' : 'CET'));
+      assert.match(body, /Gdynia[^\n]*19[.:]00/);
+      assert.match(body, /Odense[^\n]*15[.:]40/);
       assert.doesNotMatch(body, /{{|organizationId|recordId|\/api\/v1\/mobility|<iframe/i);
       assert.ok(body.includes(home + 'contact/?product=shippy'));
     }

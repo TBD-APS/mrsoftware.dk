@@ -12,7 +12,7 @@ public domain geography. Do not upload real orders to the public content bundle.
 
 ## Updating the Mappy export
 
-The export format is v1. The source revision is 03d1e86bb76e7278bbbc7dec5adcb8e04704a658.
+The export format is v1. The source revision is 91bc25f40f16a41e2700ebe9de509c2c5b328dcc.
 Take the two files from the same reviewed Mappy export. Copy order-map.json to
 `tools/order-map.json` and order-map.css to `css/mappy-order.css`.
 The HTML in the kit is treated like other reviewed source code. No CMS input
