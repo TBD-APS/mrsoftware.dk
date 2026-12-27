@@ -532,13 +532,19 @@ test('the v4 relay requires a complete bilingual set of link labels and the orig
   const layout = {...contract, schemaVersion:'room-modules-v4', labels};
   assert.deepEqual(projectRoomModules(layout), layout);
   const read = (accept, body = layout) => readRoomModulesPublished(async () => Response.json(body), roomBackendOrigin, undefined, accept);
-  for (const accept of [undefined, 'application/json', '*/*', 'application/vnd.shoppy.room-modules.v4+json;q=0']) {
+  const media = 'application/vnd.shoppy.room-modules.v4+json';
+  for (const accept of [undefined, 'application/json', '*/*', media + ';q=0', media + '; q=0.000',
+    media + ';q=1.1', media + ';q=bad', media + ';q=0;q=1']) {
     const legacy = await read(accept);
     assert.deepEqual(await legacy.json(), contract);
     assert.match(legacy.headers.get('vary'), /Accept/);
   }
-  const upgraded = await read('application/vnd.shoppy.room-modules.v4+json, application/json');
-  assert.deepEqual(await upgraded.json(), layout);
+  for (const accept of [media + ', application/json', media + ';q=1', media.toUpperCase() + '; Q=1.00',
+    'application/json, ' + media + '; q=0.75'])
+    assert.deepEqual(await (await read(accept)).json(), layout, accept);
+  // A URL-like caption is still plain text. A destination field is never accepted.
+  const text = {...layout, labels:{da:{...da, menuUniverse:'example.dk'}, en}};
+  assert.deepEqual(projectRoomModules(text), text);
   assert.equal((await read('application/json', {...layout, labels:{da}})).status, 404);
   for (const bad of [{...contract, labels}, {...layout, draft:{}}, {...layout, blocks:[{...contract.blocks[0], price:1}]},
     ...[null, {da}, {...labels, nb:en}, {da, en:{...en, href:'/checkout'}}, {da:{...da, terms:'Hidden'}, en},

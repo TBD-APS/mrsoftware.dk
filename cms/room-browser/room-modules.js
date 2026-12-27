@@ -102,6 +102,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const picker = root.querySelector('#shop-picture');
   const sources = new WeakMap();
   let view, links, action = null;
+  let readOnlyReason = '';
   let state, blocks = [], baseline = '[]', busy = false;
   let approved = [];
   // Asset names are content hashes, so what one holds never changes while the page is open.
@@ -312,19 +313,21 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   const pictureCount = () => approved.filter(asset => asset.type !== 'video/mp4').length;
   function controls() {
-    save.disabled = busy || !canEdit || !dirty();
-    links?.controls(busy || !canEdit, save.disabled);
-    publish.hidden = !canPublish || !canEdit || (view?.page === 'links' && !links);
+    const editable = canEdit && !readOnlyReason;
+    if (readOnlyReason) status.textContent = readOnlyReason;
+    save.disabled = busy || !editable || !dirty();
+    links?.controls(busy || !editable, save.disabled);
+    publish.hidden = !canPublish || !editable || (view?.page === 'links' && !links);
     publish.disabled = busy || publish.hidden || dirty() || !state?.draft || state.draft.revision === state.publishedRevision;
     rollback.hidden = publish.hidden || !state?.publishedRevision || state.canRollback !== true;
     rollback.disabled = busy || rollback.hidden;
-    for (const add of choices.querySelectorAll('button')) add.disabled = busy || !canEdit || blocks.length >= roomBlockLimit ||
+    for (const add of choices.querySelectorAll('button')) add.disabled = busy || !editable || blocks.length >= roomBlockLimit ||
       needsPicture(add.dataset.kind) && pictureCount() < (add.dataset.kind === 'gallery' ? 2 : 1) ||
       add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
     for (const input of canvas.querySelectorAll('.shop-text, .shop-picture'))
-      input.disabled = busy || !canEdit || input.matches('.shop-picture') && !pictureCount();
+      input.disabled = busy || !editable || input.matches('.shop-picture') && !pictureCount();
     for (const element of list.querySelectorAll('input, textarea, select, button')) {
-      element.disabled = busy || !canEdit || element.dataset.edge === 'true';
+      element.disabled = busy || !editable || element.dataset.edge === 'true';
     }
   }
 
@@ -593,7 +596,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (view) status.scrollIntoView({block: 'nearest'});
   }
   async function update(kind) {
-    if (busy) return;
+    if (busy || readOnlyReason) return;
     if (kind === 'draft' && save.disabled || kind === 'publish' && publish.disabled || kind === 'rollback' && rollback.disabled) return;
     const input = { context, document: 'page-room-home', expectedVersion: state.version };
     if (kind === 'draft') {
@@ -620,8 +623,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     controls();
     try {
       const next = await call('room-modules-' + kind, input);
-      if (input.labels && (!validRoomLabels(next.draft?.labels) || !sameLabels(input.labels, next.draft.labels)))
-        throw new Error('stale_version');
+      if (input.labels && (!validRoomLabels(next?.draft?.labels) || !sameLabels(input.labels, next.draft.labels))) {
+        // The write may have succeeded. Neither the old version nor this response is safe to use again.
+        readOnlyReason = 'Din kladde kan være gemt. Kopiér dine ændringer, og genindlæs siden for at tjekke dem.';
+        return report(readOnlyReason);
+      }
       state = next;
       if (kind === 'draft') {
         baseline = JSON.stringify(input.blocks);
@@ -658,7 +664,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   call('room-modules-read', {context, document: 'page-room-home'}).then(result => {
     const saved = result.draft?.labels;
-    if (saved !== undefined && (result.supportsLabels !== true || !validRoomLabels(saved))) throw new Error('invalid_content');
+    if (saved !== undefined && !validRoomLabels(saved)) throw new Error('invalid_content');
+    if (saved !== undefined && result.supportsLabels !== true) {
+      // A section-only write could discard the saved captions on an older server.
+      readOnlyReason = 'Sektionerne kan kun læses, fordi de gemte linktekster ikke kan redigeres her. Genindlæs siden senere.';
+    }
     state = result;
     if (canEdit && result.supportsLabels === true) {
       links = mountLinkLabels(root, saved, () => {

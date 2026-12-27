@@ -13,7 +13,8 @@ const plain = (text, max, lines = false) => typeof text === 'string' && text.tri
 const many = (list, min, max, check) => Array.isArray(list) && list.length >= min && list.length <= max && list.every(check);
 const both = (value, check) => check(value.da) && check(value.en);
 
-// No link URLs, legal labels or language fallbacks are accepted in the label extension.
+// Only captions are editable. A caption is rendered as text, never used as a URL.
+// Link destinations and legal captions stay in the shop. Both languages are required.
 export const roomLabelKeys = Object.freeze(['menuProducts', 'menuUniverse', 'footerProducts', 'footerArticles', 'footerContact']);
 export const validRoomLabel = text => plain(text, 32) && text === text.trim() && /[\p{L}\p{Nd}]/u.test(text) && !/\p{Cf}/u.test(text);
 export const validRoomLabels = labels => exact(labels, ['da', 'en']) && both(labels, copy =>

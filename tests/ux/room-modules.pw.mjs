@@ -765,10 +765,15 @@ test('Room visual link labels survive a stale draft and never appear on an unsup
     await expect(page.locator('[data-module-status]')).toContainText('nyere version');
     await expect(link).toBeEnabled();
     await expect(link).toHaveValue('Gode idéer');
-    await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{version:null,draft:null}}));
-    await page.reload();
-    await expect(page.locator('#room-modules')).toBeVisible();
-    await expect(link).toHaveCount(0);
+    for (const flags of [{supportsLabels:false}, {}]) {
+      await page.route('**/api/cms/room/room-modules-read', route =>
+        route.fulfill({json:{version:null,draft:null,...flags}}), {times:1});
+      await page.reload();
+      await expect(page.locator('#room-modules')).toBeVisible();
+      await expect(page.locator('[data-module-status]')).toContainText('ikke tilgængelige');
+      await expect(link).toHaveCount(0);
+      await expect(page.locator('[data-module-publish]')).toBeHidden();
+    }
     expect(writes).toEqual([]);
   } finally { server.close(); }
 });
@@ -793,5 +798,75 @@ test('Room section-only edits keep the old projection and the field list shares 
     await expect(page.locator('[data-module-status]')).toContainText('Sektioner og links er gemt');
     expect(writes[1].input.labels.en.footerContact).toBe('Talk to us');
     expect(writes[1].input.blocks[0].da.heading).toBe('En ny dag');
+  } finally { server.close(); }
+});
+
+test('Room link fields stay locked across language switches during a save', async ({page}) => {
+  const {server, url} = await visualEditor(page, true, [], true);
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  try {
+    await page.route('**/api/cms/room/room-modules-draft', async route => {
+      await wait;
+      await route.fallback();
+    });
+    await page.goto(url + '#butik/links/da');
+    const link = page.getByRole('textbox', {name:'Menu · Univers', exact:true});
+    await link.fill('Gode idéer');
+    await page.locator('[data-module-save]').click();
+    await expect(link).toBeDisabled();
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(link).toHaveValue('Universe');
+    await expect(link).toBeDisabled();
+    release();
+    await expect(link).toBeEnabled();
+    await expect(page.locator('[data-module-status]')).toContainText('Butikken er uændret');
+  } finally { release(); server.close(); }
+});
+
+test('Room sections stay visible but locked when this server cannot preserve saved link labels', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  try {
+    const copy = {menuProducts:'Products', menuUniverse:'Ideas', footerProducts:'Blenders', footerArticles:'Recipes', footerContact:'Contact'};
+    const story = {heading:'A saved heading',body:'A saved paragraph'};
+    const draft = {revision:randomUUID(), labels:{da:copy,en:copy}, blocks:[{id:randomUUID(),kind:'story',da:story,en:story}]};
+    await page.route('**/api/cms/room/room-modules-read', route =>
+      route.fulfill({json:{supportsLabels:false,version:randomUUID(),draft}}));
+    await page.goto(url + '#butik/home/da');
+    const heading = page.locator('[data-module-preview]').getByRole('textbox',{name:'Overskrift'});
+    await expect(heading).toHaveValue(story.heading);
+    await expect(heading).toBeDisabled();
+    await expect(page.locator('[data-module-status]')).toContainText('kun læses');
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+    await expect(page.locator('[data-module-publish]')).toBeHidden();
+    await expect(page.locator('[data-module-rollback]')).toBeHidden();
+    expect(writes).toEqual([]);
+  } finally { server.close(); }
+});
+
+test('Room preserves the text and requires a reload after an inconsistent successful save', async ({page}) => {
+  const {server, url} = await visualEditor(page, true, [], true);
+  try {
+    const writes = [];
+    await page.route('**/api/cms/room/room-modules-draft', route => {
+      const {blocks,labels} = route.request().postDataJSON();
+      const replies = [undefined, {da:labels.da}, {...labels,da:{...labels.da,menuUniverse:'Andet'}}];
+      const draft = {revision:randomUUID(),blocks,labels:replies[writes.length]};
+      writes.push(draft);
+      return route.fulfill({json:{supportsLabels:true,version:randomUUID(),draft}});
+    });
+    for (let n = 1; n <= 3; n++) {
+      await page.goto(url + '#butik/links/da');
+      const link = page.getByRole('textbox',{name:'Menu · Univers',exact:true});
+      await link.fill('Nye idéer');
+      await page.locator('[data-module-save]').click();
+      await expect(page.locator('[data-module-status]')).toContainText('kan være gemt');
+      await expect(link).toHaveValue('Nye idéer');
+      await expect(page.locator('[data-module-save]')).toBeDisabled();
+      await expect(page.locator('[data-module-publish]')).toBeHidden();
+      await expect(page.locator('[data-module-rollback]')).toBeHidden();
+      expect(writes).toHaveLength(n);
+      await page.reload();
+    }
   } finally { server.close(); }
 });
