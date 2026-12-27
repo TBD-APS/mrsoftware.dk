@@ -63,6 +63,9 @@ draft shows on the page in the CMS only. A published one can be taken back.
 
 - A picture is made smaller and loses the camera's notes before it leaves your
   computer. Use JPG, PNG or WebP. Chrome cannot read an iPhone's HEIC file.
-- A film is an MP4 of at most 24 MB. One that says where it was taken is refused.
+- A film is an MP4 of at most 24 MB. The original bytes are uploaded.
+  Remove audio, location and device metadata before choosing the file. The CMS
+  blocks some location tags but does not sanitize the film. Removing a slot
+  leaves other uses intact and cannot recall copies already downloaded.
 - Fill the four product cards on the front page at the same time. One card with a
   picture beside three without looks unfinished.

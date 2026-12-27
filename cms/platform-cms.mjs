@@ -5,7 +5,7 @@ import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform
 import { isRoomAsset, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
-import { mediaUploadLimits } from './site-media-slots.mjs';
+import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
 
 export const pilotPage = '/backoffice/cms/platform/';
 const privateOrigin = 'https://backoffice.mrsoftware.dk';
@@ -382,9 +382,10 @@ async function siteMedia(operation, request, { fetcher, backendOrigin, token, ty
   const input = siteMediaInput(operation, await readJson(request, { oversizeStatus: 413 }));
   if (!input) return error('invalid_request', 400);
   if (operation !== 'media-file') return answer(siteMediaView(await call(input)));
+  const expected = mediaFileType(input.file);
   return roomMedia(fetcher, new URL('/api/cms/v2/' + target, backendOrigin), { method: 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: Object.keys(mediaUploadLimits).join(', ') },
-    body: JSON.stringify(input) }, request.signal, { types: Object.keys(mediaUploadLimits), limit: mediaUploadLimits['video/mp4'] });
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: expected },
+    body: JSON.stringify(input) }, request.signal, { types: [expected], limit: mediaUploadLimits[expected] });
 }
 
 export function withPlatformCms(next, options = {}) {

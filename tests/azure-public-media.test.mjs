@@ -59,7 +59,7 @@ test('a published file is served as itself, and only while it is published', asy
   const answer = await get(shown);
   assert.equal(answer.status, 200);
   assert.equal(answer.headers.get('content-type'), 'image/webp');
-  assert.equal(answer.headers.get('cache-control'), 'public, max-age=3600');
+  assert.equal(answer.headers.get('cache-control'), 'no-store');
   assert.equal(answer.headers.get('x-content-type-options'), 'nosniff');
   assert.deepEqual(Buffer.from(await answer.arrayBuffer()), storage.bytes('start'));
   // A page is compressed on the way. The owner's files are compressed already, so they are sent as they are.
@@ -87,6 +87,7 @@ test('a film comes in parts, so a player can start and jump in it', async t => {
   for (const [range, from, to] of [['bytes=0-', 0, part], ['bytes=0-0', 0, 1], ['bytes=0-1', 0, 2], [`bytes=${2 * part}-`, 2 * part, whole.length]]) {
     const answer = await get(film, { headers: { Range: range } });
     assert.equal(answer.status, 206, range);
+    assert.equal(answer.headers.get('cache-control'), 'no-store');
     assert.equal(answer.headers.get('content-range'), `bytes ${from}-${to - 1}/${whole.length}`);
     assert.equal(answer.headers.get('content-length'), String(to - from));
     assert.ok(Buffer.from(await answer.arrayBuffer()).equals(whole.subarray(from, to)));

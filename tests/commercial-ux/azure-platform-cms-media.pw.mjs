@@ -249,7 +249,10 @@ test.describe('with a store for files', () => {
     await expect(row).toContainText('Fjernes, når du udgiver');
     await expect(hero).toHaveAttribute('src', original);
     expect(Object.keys(media.published())).toEqual(['home-hero']);
+    const confirmation = page.waitForEvent('dialog');
     await form.getByRole('button', { name: 'Udgiv uden billedet' }).click();
+    expect((await confirmation).message()).toContain('Hentede kopier kan ikke kaldes tilbage');
+    await expect(form.getByRole('status')).toContainText('Andre pladser påvirkes ikke');
     await expect(row).toContainText('På plads');
     expect(media.published()).toEqual({});
   });
