@@ -47,6 +47,7 @@ export function visualText(target, source, label) {
   input.className = 'shop-text';
   input.rows = 1;
   input.lang = source.lang;
+  input.disabled = source.disabled;
   if (source.maxLength >= 0) input.maxLength = source.maxLength;
   input.value = source.value;
   input.placeholder = label;

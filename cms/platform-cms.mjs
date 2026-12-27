@@ -250,7 +250,14 @@ export function projectRoomModules(body) {
 export async function readRoomModulesPublished(fetcher, backendOrigin, signal, accept) {
   // A cached v3 shop rejects the entire layout on an unknown schema. Validate the complete
   // public revision first, then omit only the labels unless the reader opts in to v4.
-  const supportsLabels = accept?.split(',').some(type => type.trim().toLowerCase() === 'application/vnd.shoppy.room-modules.v4+json');
+  const supportsLabels = accept?.split(',').some(entry => {
+    const [type, ...parameters] = entry.toLowerCase().split(';').map(part => part.trim());
+    if (type !== 'application/vnd.shoppy.room-modules.v4+json') return false;
+    if (!parameters.length) return true;
+    // A positive HTTP quality weight opts in. Do not upgrade a refusal or a malformed range.
+    const weight = parameters[0].match(/^q=(1(?:\.0{0,3})?|0\.[0-9]{1,3})$/);
+    return parameters.length === 1 && weight && Number(weight[1]) > 0;
+  });
   const response = await readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, body => {
     const layout = projectRoomModules(body);
     if (!supportsLabels && layout?.schemaVersion === 'room-modules-v4') {
