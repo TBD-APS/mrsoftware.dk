@@ -14,6 +14,12 @@ on:
       - 'js/agent-tools.js'
       - 'js/consent.js'
       - 'js/contact.js'
+      - 'js/parcel.js'
+      - 'js/mappy/**'
+      - 'tools/azure-parcel.mjs'
+      - 'tools/parcel-reader.mjs'
+      - 'tools/parcel-proxy.mjs'
+      - 'tools/parcel-contract.mjs'
       - 'js/motion.js'
       - 'js/homepage.js'
       - 'js/shipment-hero.js'
@@ -42,6 +48,8 @@ on:
       - 'cms/site-media-slots.mjs'
       - 'tests/azure-public-media.test.mjs'
       - 'tests/azure-public-origin.test.mjs'
+      - 'tests/parcel-reader.test.mjs'
+      - 'tests/ux/parcel.pw.mjs'
       - 'tests/azure-mcp.test.mjs'
       - 'tests/azure-a2a.test.mjs'
       - 'css/**'
@@ -67,6 +75,12 @@ on:
       - 'js/agent-tools.js'
       - 'js/consent.js'
       - 'js/contact.js'
+      - 'js/parcel.js'
+      - 'js/mappy/**'
+      - 'tools/azure-parcel.mjs'
+      - 'tools/parcel-reader.mjs'
+      - 'tools/parcel-proxy.mjs'
+      - 'tools/parcel-contract.mjs'
       - 'js/motion.js'
       - 'js/homepage.js'
       - 'js/shipment-hero.js'
@@ -118,6 +132,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check isolated parcel reader image with no credentials or provider traffic
+        run: |
+          set -Eeuo pipefail
+          docker build --platform linux/amd64 --target parcel-reader -f Dockerfile.azure-public -t mrsoftware-parcel-reader:ci .
+          test "$(docker image inspect -f '{{.Config.User}}' mrsoftware-parcel-reader:ci)" = node
+          docker run --rm --network none mrsoftware-parcel-reader:ci node --input-type=module -e "
+            import {createParcelReader} from './tools/parcel-reader.mjs';
+            if (createParcelReader({env:process.env}) !== null) process.exit(1);"
       - name: Build and verify the amd64 image
         run: |
           set -Eeuo pipefail

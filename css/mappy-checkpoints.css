@@ -1,0 +1,4 @@
+.mappy-order .mp-dots, .mappy-order .mp-selected {color:var(--mo-focus)}
+.mappy-order .mp-later {stroke:var(--mo-muted);stroke-width:3;stroke-dasharray:6 11}
+.mappy-order .mp-caption {fill:var(--mo-text);stroke:var(--mo-water);stroke-width:7;stroke-linejoin:round;paint-order:stroke;font-weight:650;font-size:25px}
+@container(max-width:48rem){.mappy-order .mp-caption {font-size:30px}}
