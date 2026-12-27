@@ -39,6 +39,7 @@ const problems = {
   unavailable_file: 'Filen er ikke i CMS længere. Prøv at gemme igen.',
   unsupported_file: 'Filen kan ikke bruges. Vælg et andet format, og prøv igen.',
   file_too_large: 'Filen fylder for meget.',
+  film_not_approved: 'Filmen er ikke godkendt til denne plads. Vælg den godkendte MP4-fil.',
   location_in_file: 'Filmen fortæller, hvor den er optaget. Gem den uden placering, og prøv igen.',
 };
 const explained = issue => (issue instanceof MediaProblem ? issue.message : problems[issue.message] ?? 'CMS svarer ikke lige nu. Prøv igen om lidt.');
@@ -173,7 +174,7 @@ function start() {
       choose.type = 'button';
       choose.addEventListener('click', () => file.click());
       const pick = element('div', '', 'cms-media-pick');
-      pick.append(file, choose, ...(film ? [element('small', 'MP4, højst 24 MB. Fjern lyd, placering og andre private oplysninger før upload.')] : []), element('small', 'Du kan også trække filen hertil.', 'cms-media-drop'));
+      pick.append(file, choose, ...(film ? [element('small', 'Kun godkendte MP4-filer uden lyd, placering eller private oplysninger. Højst 24 MB.')] : []), element('small', 'Du kan også trække filen hertil.', 'cms-media-drop'));
       nodes.push(pick);
       if (present) {
         for (const [language, label] of [['da', 'Beskrivelse på dansk'], ['en', 'Beskrivelse på engelsk']]) {

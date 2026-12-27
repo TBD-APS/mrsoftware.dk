@@ -361,6 +361,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     homepage: process.env.MR_PUBLIC_HOME_ENABLED === 'true'
       ? createPublicHomeReader(process.env.MR_PUBLIC_HOME_CATALOGUE_VERSION) : undefined,
     media: process.env.MR_PUBLIC_MEDIA_CONTAINER
-      ? createPublicMedia({ container: process.env.MR_PUBLIC_MEDIA_CONTAINER, clientId: process.env.MR_PUBLIC_MEDIA_IDENTITY_CLIENT_ID }) : undefined,
+      ? createPublicMedia({ container: process.env.MR_PUBLIC_MEDIA_CONTAINER, clientId: process.env.MR_PUBLIC_MEDIA_IDENTITY_CLIENT_ID,
+        approvedFilms: process.env.MR_PUBLIC_APPROVED_FILMS }) : undefined,
   }).listen(port, process.env.HOST ?? '127.0.0.1');
 }

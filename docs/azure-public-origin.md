@@ -154,3 +154,13 @@ within ten seconds). Existing downloads, in-flight responses and previously cach
 copies cannot be recalled. A film is
 sent in parts of at most 4 MB, so a player can start and jump in it. The files
 go straight through: the site does not compress them again or hold a whole film.
+
+### Approved MP4 exports
+
+Films are disabled by default. Deployment operators must separately review the exact final silent export, location and metadata removal, visible content, playback, dimensions, duration and intended placement. Never derive approval from the upload, a blob property, the CMS manifest or a browser confirmation. These checks reject unknown bytes and do not sanitize them.
+
+The trusted deployment setting uses semicolon-separated records, with no spaces or trailing delimiter. Each record is `silent-v1:<lowercase SHA-256 hex>:<byte count>:<duration in ms>:<slot>`. Repeat the record for each approved slot. Only home-demo (45 seconds maximum) and tradey-film, producey-film, shippy-film and roady-film (30 seconds maximum) qualify. Limit 24 MiB. Duration and profile are attestations tied to the exact digest. Missing or empty policy permits no film and invalid entries fail configuration.
+
+Keep both catalogues empty until approval. Ship the public reader first and the CMS checks second. Migrate or withdraw unapproved legacy placements, including undo history. Use the same reviewed list on both sides. Revoke on the public reader first and roll all replicas before relying on withdrawal. Copies already downloaded cannot be recalled.
+
+The site's setting is MR_PUBLIC_APPROVED_FILMS. The reader verifies the complete file once by streaming it through SHA-256, then conditions every storage read on that exact strong ETag. An initial range request can therefore take longer. If storage changes the file, the request fails closed and a new verification is required.

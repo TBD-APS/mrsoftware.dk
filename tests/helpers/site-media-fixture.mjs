@@ -77,11 +77,20 @@ export function siteMediaStorage(list, extra = {}, { filmSize = 64, now = Date.n
   };
   let current = list;
   for (const [label, bytes] of Object.entries(extra)) add(label, 'webp', bytes);
-  for (const media of Object.values(list.places)) {
+  const approvals = [];
+  for (const [place, media] of Object.entries(list.places)) {
     const label = media.alt.da.replace(/ på dansk$/, '');
     add(label);
     if (media.small) add(label + '-small');
-    if (media.film) add(label + '-film', 'mp4');
+    if (media.film) {
+      const key = label + '-film';
+      const bytes = real.get(media.film) ?? Buffer.from(key.padEnd(filmSize, '.'));
+      const digest = hash(bytes);
+      media.film = digest + '.mp4';
+      contents.set(media.film, bytes);
+      labels.set(key, media.film);
+      approvals.push(`silent-v1:${digest}:${bytes.length}:1000:${place}`);
+    }
   }
   async function fetcher(input, { headers = {} } = {}) {
     const url = new URL(input);
@@ -100,16 +109,18 @@ export function siteMediaStorage(list, extra = {}, { filmSize = 64, now = Date.n
     const bytes = contents.get(name.replace(/^files\//, ''));
     if (failing.has('files')) return new Response(null, { status: 500 });
     if (!name.startsWith('files/') || !bytes) return new Response(null, { status: 404 });
+    const ETag = '"fixture-v1"';
+    if (headers['If-Match'] && headers['If-Match'] !== ETag) return new Response(null, { status: 412 });
     const range = /^bytes=(\d+)-(\d+)$/.exec(headers.Range ?? '');
-    if (!range) return new Response(bytes, { headers: { 'Content-Length': String(bytes.length) } });
+    if (!range) return new Response(bytes, { headers: { ETag, 'Content-Length': String(bytes.length) } });
     const from = Number(range[1]), to = Math.min(Number(range[2]), bytes.length - 1);
     if (from >= bytes.length) return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + bytes.length } });
     return new Response(bytes.subarray(from, to + 1), { status: 206,
-      headers: { 'Content-Length': String(to - from + 1), 'Content-Range': `bytes ${from}-${to}/${bytes.length}` } });
+      headers: { ETag, 'Content-Length': String(to - from + 1), 'Content-Range': `bytes ${from}-${to}/${bytes.length}` } });
   }
   return {
-    settings: { container, clientId: '88888888-8888-4888-8888-888888888801', identity: { endpoint: 'http://identity.test/token', header: 'fixture' }, fetcher },
-    name: nameOf, bytes: label => contents.get(labels.get(label)), count: () => ({ ...calls }),
+    settings: { approvedFilms: approvals.join(';'), container, clientId: '88888888-8888-4888-8888-888888888801', identity: { endpoint: 'http://identity.test/token', header: 'fixture' }, fetcher },
+    name: (label, extension) => labels.get(label) ?? nameOf(label, extension), bytes: label => contents.get(labels.get(label)), count: () => ({ ...calls }),
     publish(next) { current = next; }, fail(what) { failing.add(what); }, recover() { failing.clear(); },
   };
 }
