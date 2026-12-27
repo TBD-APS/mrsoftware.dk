@@ -26,6 +26,14 @@ The default Docker profile is now `minimum`. It exposes English, Danish, Swedish
 - Do not restore the retired Cloudflare paths, change Authy or the private CMS, or reopen old Backoffice as part of this deployment.
 - Application Insights stays off unless `APPLICATIONINSIGHTS_CONNECTION_STRING` is set on the Container App. The sender uses `cloud_RoleName` from `APPLICATIONINSIGHTS_CLOUD_ROLE_NAME`, otherwise the Container App name, otherwise `ca-mrsoftware-public-prod`. It records page requests, 4xx/5xx, warnings, errors and exceptions, and drops health probes, favicon, robots/sitemap and successful static assets. Query strings, cookies, headers and client addresses are not sent.
 
+### Compressed answers
+
+The server compresses its own answers, because the Container App ingress does not. HTML, CSS, JavaScript, JSON, XML, SVG, Markdown and plain text of 1 KB or more go out as Brotli or gzip, whichever the request's `Accept-Encoding` likes best, and those answers say `Vary: Accept-Encoding`. Pictures, films and fonts are compressed already and are sent as they are. So are the answers from `/mcp` and `/a2a`.
+
+- Each text is compressed the first time someone asks for it and kept in memory under the digest of its content. A newly published CMS text has another digest, so it is never answered with the old copy.
+- `HEAD` gives the same headers as `GET`, including the length of the compressed answer.
+- No answer holds a secret or repeats what the visitor sent, so compression gives nothing away (the BREACH attack needs both). Look at this again before a page shows either one.
+
 ### Contact form
 
 `/contact/`, and the same address under each language's prefix, holds the one form on the site (`tools/azure-contact-page.mjs`, `js/contact.js`). Every contact button leads there, and `?product=shippy` chooses the product. The form's journeys:
