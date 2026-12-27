@@ -59,12 +59,18 @@ for (const locale of publicLocales) {
     for (const id of ['tradey', 'producey', 'shippy', 'roady']) {
       await page.goto(`${origin}${localeHome(locale)}products/${id}/`);
       await expect(buttons).toHaveCount(2);
-      const forms = page.locator(`main a.button[href$="contact/?product=${id}"]`);
-      for (const index of [0, 1]) {
-        await buttons.nth(index).scrollIntoViewIfNeeded();
-        await expect(forms.nth(index)).toBeInViewport();
-        expect((await buttons.nth(index).boundingBox()).height).toBeGreaterThanOrEqual(44);
-        await expect(buttons.nth(index)).toHaveCSS('text-decoration-line', 'none');
+      const form = `a.button[href$="contact/?product=${id}"]`;
+      // The order map has its own form link between the two WhatsApp groups.
+      if (id === 'shippy') await expect(page.locator('#order-map').locator(form)).toHaveCount(1);
+      for (const section of ['.minimum-hero', '.page-body']) {
+        const group = page.locator(`main ${section} .minimum-hero-actions`);
+        await expect(group).toHaveCount(1);
+        const button = group.getByRole('link', { name: copy[locale].whatsapp });
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport();
+        await expect(group.locator(form)).toBeInViewport();
+        expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+        await expect(button).toHaveCSS('text-decoration-line', 'none');
       }
       expect(await sideways(page), id).toBeLessThanOrEqual(0);
     }
