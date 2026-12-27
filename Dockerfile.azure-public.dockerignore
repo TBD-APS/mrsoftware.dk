@@ -64,6 +64,8 @@
 !tools/azure-minimum-pages.mjs
 !tools/azure-contact-page.mjs
 !tools/azure-product-pages.mjs
+!tools/azure-order-map.mjs
+!tools/order-map.json
 !tools/azure-home-publication.mjs
 !tools/azure-homepage-content.json
 !tools/azure-locales.mjs

@@ -4,10 +4,12 @@
 // in tools/azure-site-copy.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
-const key = 'mr-software-consent-4';
-// The first question named Meta only, the second only page views, and the third not the contact form. A no still counts;
-// an old Allow does not cover the rest, so the page asks again.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3'];
+// LinkedIn's number for the conversion "mrsoftware.dk - contact form sent" in Campaign Manager.
+const linkedInConversion = 33307010;
+const key = 'mr-software-consent-5';
+// The first question named Meta only, the second only page views, the third not the contact form, and the fourth said
+// that only Meta hears about it. A no still counts; an old Allow does not cover the rest, so the page asks again.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4'];
 const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
 // A product page names its product on <main>. The other pages have none.
@@ -59,9 +61,14 @@ function loadMetaPixel() {
 document.addEventListener('click', event => {
   if (measuring && event.target.closest('[data-email] a[href^="mailto:"]')) window.fbq('track', 'Contact');
 });
-// js/contact.js says when Saley has confirmed an enquiry, with the name of the product the visitor chose, if any.
+// js/contact.js says when Saley has confirmed an enquiry, with the name of the product the visitor chose, if any. Meta
+// is told the product too. LinkedIn and Google are told only that a form was sent: the container's Google Ads conversion
+// tag waits for this event name.
 document.addEventListener('enquiry-sent', event => {
-  if (measuring) window.fbq('track', 'Lead', ...(event.detail ? [{ content_name: event.detail }] : []));
+  if (!measuring) return;
+  window.fbq('track', 'Lead', ...(event.detail ? [{ content_name: event.detail }] : []));
+  window.lintrk('track', { conversion_id: linkedInConversion });
+  window.dataLayer.push({ event: 'demo_enquiry_submitted' });
 });
 
 // Google Tag Manager holds the LinkedIn Insight Tag and Google Ads. Each tag there names the consent it needs. The
@@ -73,13 +80,19 @@ const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_persona
 function loadTagManager() {
   if (window.gtag) return;
   // The LinkedIn tag would also report clicks and time on the page (LinkedIn's Website Actions). The visitor allowed
-  // LinkedIn page views only, and LinkedIn has no documented switch, so this marks that part as already started and
-  // the tag skips it. The content security policy is the second lock: it lets the tag send its page view image, not
+  // LinkedIn page views and sent forms only, and LinkedIn has no documented switch, so this marks that part as already
+  // started and the tag skips it. The content security policy is the second lock: it lets the tag send its images, not
   // the requests that carry clicks.
   window.ORIBILI = { scriptInitialized: true };
+  // LinkedIn's own queue. It holds a sent form until the tag has loaded and takes over.
+  window.lintrk = (...call) => { window.lintrk.q.push(call); };
+  window.lintrk.q = [];
   window.dataLayer = [];
   window.gtag = function () { window.dataLayer.push(arguments); };
   window.gtag('consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' });
+  // Google's tag would otherwise look for an email address, a phone number and a postal address on the page and send
+  // them hashed when the visitor sends the form. Naming the visitor's details here, as none, stops that search.
+  window.gtag('set', 'user_data', {});
   window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
   const script = document.createElement('script');
   script.async = true;

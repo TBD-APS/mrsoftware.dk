@@ -151,6 +151,7 @@ function languageSwitch(locale, suffix, preview, missing = false) {
 // approved, never an empty frame. cms/site-media-slots.mjs lists every place, and the CMS preview shows the empty ones.
 const journeyCopy = {
   en: {
+    orderLink: 'Track an example order on the map',
     heroBullets: ['Gather offers and documents in one place', 'See what is in stock', 'Follow the goods all the way'],
     productTitles: { tradey: 'Offers and buying', producey: 'Stock in the factory', shippy: 'Freight with the customer', roady: 'Delivery to the store' },
     productBullets: {
@@ -167,6 +168,7 @@ const journeyCopy = {
     startBullets: ['Tell us what you want under control', 'We start with one product', 'Price on request'],
   },
   da: {
+    orderLink: 'Følg en eksempelordre på kortet',
     heroBullets: ['Saml tilbud og bilag ét sted', 'Se hvad der er på lager', 'Følg varen hele vejen'],
     productTitles: { tradey: 'Tilbud og indkøb', producey: 'Lager på fabrikken', shippy: 'Fragt med kunden', roady: 'Levering til butikken' },
     productBullets: {
@@ -183,6 +185,7 @@ const journeyCopy = {
     startBullets: ['Fortæl hvad I vil have styr på', 'Vi starter med ét produkt', 'Pris efter aftale'],
   },
   sv: {
+    orderLink: 'Följ en exempelorder på kartan',
     heroBullets: ['Samla offerter och underlag på ett ställe', 'Se vad som finns i lager', 'Följ varan hela vägen'],
     productTitles: { tradey: 'Offerter och inköp', producey: 'Lager i fabriken', shippy: 'Frakt med kunden', roady: 'Leverans till butiken' },
     productBullets: {
@@ -199,6 +202,7 @@ const journeyCopy = {
     startBullets: ['Berätta vad ni vill ha koll på', 'Vi börjar med en produkt', 'Pris efter överenskommelse'],
   },
   nb: {
+    orderLink: 'Følg en eksempelordre på kartet',
     heroBullets: ['Samle tilbud og bilag på ett sted', 'Se hva som er på lager', 'Følg varen hele veien'],
     productTitles: { tradey: 'Tilbud og innkjøp', producey: 'Lager på fabrikken', shippy: 'Frakt med kunden', roady: 'Levering til butikken' },
     productBullets: {
@@ -215,6 +219,7 @@ const journeyCopy = {
     startBullets: ['Fortell hva dere vil ha styr på', 'Vi starter med ett produkt', 'Pris etter avtale'],
   },
   de: {
+    orderLink: 'Eine Beispielbestellung auf der Karte verfolgen',
     heroBullets: ['Angebote und Belege an einem Ort sammeln', 'Sehen, was auf Lager ist', 'Die Ware den ganzen Weg verfolgen'],
     productTitles: { tradey: 'Angebote und Einkauf', producey: 'Lager in der Fabrik', shippy: 'Fracht mit dem Kunden', roady: 'Lieferung an den Laden' },
     productBullets: {
@@ -231,6 +236,7 @@ const journeyCopy = {
     startBullets: ['Sagen Sie uns, was Sie im Griff haben wollen', 'Wir beginnen mit einem Produkt', 'Preis auf Anfrage'],
   },
   fi: {
+    orderLink: 'Seuraa esimerkkitilausta kartalla',
     heroBullets: ['Kokoa tarjoukset ja asiakirjat yhteen paikkaan', 'Näe, mitä on varastossa', 'Seuraa tavaraa koko matkan'],
     productTitles: { tradey: 'Tarjoukset ja ostot', producey: 'Varasto tehtaalla', shippy: 'Rahti asiakkaan kanssa', roady: 'Toimitus myymälään' },
     productBullets: {
@@ -247,6 +253,7 @@ const journeyCopy = {
     startBullets: ['Kerro, mitä haluatte hallita', 'Aloitamme yhdellä tuotteella', 'Hinta pyynnöstä'],
   },
   nl: {
+    orderLink: 'Volg een voorbeeldbestelling op de kaart',
     heroBullets: ['Verzamel offertes en documenten op één plek', 'Zie wat er op voorraad is', 'Volg de goederen de hele weg'],
     productTitles: { tradey: 'Offertes en inkoop', producey: 'Voorraad in de fabriek', shippy: 'Vracht met de klant', roady: 'Levering aan de winkel' },
     productBullets: {
@@ -334,7 +341,8 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
         <img${mediaMark('home-hero', preview)} src="${asset('/assets/images/stories/shipment/ramp.webp')}" width="2240" height="1260" alt="${heroAlt[locale]}" fetchpriority="high">
       </picture>
     </section>
-    ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
+    ${section('products', 'minimum-products', `<ul>${cards}</ul>
+      <a class="button" data-kind="nav" data-variant="outline"${navigationHref(local + 'products/shippy/#order-map', preview)}>${escapeText(story.orderLink)}</a>`, ['solutions', 'produkter'])}
     <div class="minimum-journeys">
       <div class="minimum-follow">
       <section id="undervejs" class="minimum-journey" aria-labelledby="home-undervejs-title">
@@ -385,6 +393,7 @@ function renderHomeMarkdown(locale, modules, whatsapp) {
     list(story.heroBullets),
     `## ${text('products', 'title')}`,
     productIds.map(id => `- [${productNames[id]}](${local}products/${id}/): ${escapeMarkdown(story.productTitles[id])}. ${text('products', id)} ${story.productBullets[id].map(escapeMarkdown).join(' ')}`).join('\n'),
+    `[${escapeMarkdown(story.orderLink)}](${local}products/shippy/#order-map)`,
     `## ${escapeMarkdown(story.underwayTitle)}`,
     list(story.underwayBullets),
     `## ${escapeMarkdown(story.arrivedTitle)}`,
@@ -571,7 +580,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="${asset('/assets/images/brand/favicon.svg')}" type="image/svg+xml">
   <link rel="stylesheet" href="${asset('/css/site.css')}">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
-  <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">
+  <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">${slug === 'products/shippy' ? '\n  <link rel="stylesheet" href="' + asset('/css/mappy-order.css') + '">' : ''}
 ${preview ? `  <style>${mediaPlaceStyle}</style>\n` : `  <script type="module" src="/js/consent.js"></script>
   <script type="module" src="/js/motion.js"></script>
 ${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>

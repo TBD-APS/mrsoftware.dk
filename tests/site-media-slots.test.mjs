@@ -79,3 +79,15 @@ test('packaged layout preserves literal dollar sequences in localized preview HT
   assert.equal(bundleLayoutPreview(html, () => source),
     `<main data-layout-preview="bundled" data-layout-da="${encoded}" data-layout-en="${encoded}"></main>`);
 });
+
+
+test('Shippy preview includes the example map without an active link or selectable shipment stops', () => {
+  const html = preview('shippy');
+  assert.match(html, /id="order-map"/);
+  assert.match(html, /<fieldset class="mappy-order" disabled>/);
+  assert.match(html, /href="\/private\/css\/mappy-order.css"/);
+  assert.doesNotMatch(html, /<script|<form|<a\b[^>]*\shref=/i);
+  const published = renderAzureProductPage('da', 'shippy', snapshot);
+  assert.match(published, /<fieldset class="mappy-order">/);
+  assert.match(published, /href="\/css\/mappy-order.css"/);
+});

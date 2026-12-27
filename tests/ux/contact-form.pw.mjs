@@ -59,12 +59,18 @@ const send = page => page.locator('#enquiry button[type="submit"]');
 const status = page => page.locator('#enquiry-status');
 const answer = (page, name) => page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name, exact: true }).click();
 const pixel = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
+// What LinkedIn and Google Ads count as a sent form. Neither gets the product or anything the visitor wrote.
+const counted = page => page.evaluate(() => ({
+  linkedIn: window.lintrk?.q ?? null,
+  google: window.dataLayer?.filter(entry => entry.event === 'demo_enquiry_submitted') ?? null,
+}));
+const oneForm = { linkedIn: [['track', { conversion_id: 33307010 }]], google: [{ event: 'demo_enquiry_submitted' }] };
 
 for (const [locale, home, labels] of [
   ['en', '/', { cta: 'Contact us about Roady', allow: 'Allow', done: 'Thank you. We have your message.' }],
   ['da', '/da/', { cta: 'Roady', allow: 'Tillad', done: 'Tak. Vi har fået din besked.' }],
 ]) {
-  test(`contact form: from the ${locale} Roady page to a receipt, and Meta learns only the product`, async ({ page }) => {
+  test(`contact form: from the ${locale} Roady page to a receipt, and the ad tags learn only that it was sent, Meta also the product`, async ({ page }) => {
     const { sent, wakes, problems } = await open(page, home + 'products/roady/');
     await answer(page, labels.allow);
     await page.locator('main a.button').first().click();
@@ -92,10 +98,11 @@ for (const [locale, home, labels] of [
     const reported = await pixel(page);
     expect(reported.at(-1)).toEqual(['track', 'Lead', { content_name: 'Roady' }]);
     expect(reported.filter(([, event]) => event === 'Lead')).toHaveLength(1);
-    const told = JSON.stringify([reported, await page.evaluate(() => window.dataLayer.map(entry => entry.event ?? [...entry]))]);
+    expect(await counted(page)).toEqual(oneForm);
+    const told = JSON.stringify([reported, await counted(page), await page.evaluate(() => window.dataLayer.map(entry => entry.event ?? [...entry]))]);
     for (const secret of [...Object.values(visitor), 'by hand', 'MR-TEST-1']) expect(told).not.toContain(secret);
     expect(page.url()).toBe(origin + home + 'contact/?product=roady');
-    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-4']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-5']);
     expect(problems).toEqual([]);
   });
 }
@@ -135,6 +142,7 @@ test('contact form: without an Allow nothing is reported, and Saley gets its own
   await send(page).click();
   await expect(page.locator('#enquiry-done')).toBeVisible();
   expect(await pixel(page)).toBeNull();
+  expect(await counted(page)).toEqual({ linkedIn: null, google: null });
   expect(sent[0]).toMatchObject({ product: 'shippy', message: '' });
 
   // An unknown product in the address, or none chosen, is an enquiry about nothing in particular.
@@ -144,6 +152,26 @@ test('contact form: without an Allow nothing is reported, and Saley gets its own
   await send(page).click();
   await expect(page.locator('#enquiry-done')).toBeVisible();
   expect(sent[1]).toMatchObject({ product: 'other', message: '' });
+});
+
+test('contact form: a form sent after withdrawing is counted nowhere', async ({ page }) => {
+  // Storage only reads, so the page stays with the tags switched off instead of starting again.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('mr-software-consent-5', 'allow');
+      sessionStorage.setItem('seeded', '1');
+    }
+    for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
+  });
+  const { sent } = await open(page, '/contact/');
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await answer(page, 'Only necessary');
+  await fill(page);
+  await send(page).click();
+  await expect(page.locator('#enquiry-done')).toBeVisible();
+  expect(sent).toHaveLength(1);
+  expect((await pixel(page)).some(([, event]) => event === 'Lead')).toBe(false);
+  expect(await counted(page)).toEqual({ linkedIn: [], google: [] });
 });
 
 test('contact form: a failed send keeps the text, ends the wait, and a retry is the same enquiry', async ({ page }) => {
@@ -160,6 +188,7 @@ test('contact form: a failed send keeps the text, ends the wait, and a retry is 
     await expect(page.locator('#enquiry [data-email] a')).toBeVisible();
   }
   expect((await pixel(page)).some(([, event]) => event === 'Lead')).toBe(false);
+  expect(await counted(page)).toEqual({ linkedIn: [], google: [] });
   // Only changed details make a new enquiry.
   await field(page, 'company').fill('Another Company');
   await send(page).click();

@@ -134,7 +134,8 @@ form.addEventListener('submit', async event => {
   }
   done.querySelector('[data-enquiry="email"]').textContent = details.email;
   done.querySelector('[data-enquiry="reference"]').textContent = result.reference;
-  // js/consent.js tells the Meta Pixel which product it was about, if the visitor allowed it. No details go along.
+  // js/consent.js tells the ad tags that a form was sent, and Meta which product it was about, if the visitor allowed
+  // it. No details go along.
   document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: about }));
   form.reset();
   form.hidden = true;
