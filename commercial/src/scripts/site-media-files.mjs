@@ -30,7 +30,9 @@ async function sizes(source, width, height, limit) {
   if (width < narrowest || height < 16)
     throw new MediaProblem(`Filen er for lille: ${width} × ${height} pixels. Den skal være mindst ${narrowest} pixels bred og 16 pixels høj.`);
   const picture = await drawn(source, width, height, limit);
-  return { picture, ...(picture.width > phoneWidth ? { small: await drawn(source, width, height, phoneWidth) } : {}) };
+  if (picture.width <= phoneWidth) return { picture };
+  try { return { picture, small: await drawn(source, width, height, phoneWidth) }; }
+  catch (error) { URL.revokeObjectURL(picture.url); throw error; }
 }
 
 export async function preparePicture(file, limit) {
@@ -70,5 +72,6 @@ export async function prepareFilm(file, limit) {
     URL.revokeObjectURL(url);
     throw new MediaProblem('Filmen kan ikke afspilles i browseren. Gem den som MP4 med H.264, og prøv igen.');
   }
-  return { ...await sizes(film, film.videoWidth, film.videoHeight, limit), film: { blob, url } };
+  try { return { ...await sizes(film, film.videoWidth, film.videoHeight, limit), film: { blob, url } }; }
+  catch (error) { URL.revokeObjectURL(url); throw error; }
 }

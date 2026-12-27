@@ -122,3 +122,17 @@ test('an answer from the CMS is checked before the editor sees it', async t => {
   for (const [operation, body] of [['media-read', {}], ['media-file', { file: 'c'.repeat(64) + '.webp' }]])
     assert.deepEqual((await html(operation, body)).json, { error: { code: 'platform_unavailable' } });
 });
+
+test('a missing place record cannot hide the other places', () => {
+  const view = siteMediaView({ version, canPublish: false, places: { 'home-start': null, unknown: null, 'home-hero': { canUndo: true } } });
+  assert.deepEqual(view.places, { 'home-hero': { canUndo: true } });
+});
+
+test('a private picture must match its extension and fit the picture limit', async t => {
+  for (const [type, length] of [['video/mp4', 16], ['image/jpeg', 16], ['image/webp', 4 * 1024 * 1024 + 1]]) {
+    const call = await editor(t, undefined, { fetcher: async () => new Response(Buffer.alloc(length), { headers: { 'Content-Type': type } }) });
+    const result = await call('media-file', { file: 'a'.repeat(64) + '.webp' });
+    assert.equal(result.status, 503);
+    assert.deepEqual(result.json, { error: { code: 'platform_unavailable' } });
+  }
+});

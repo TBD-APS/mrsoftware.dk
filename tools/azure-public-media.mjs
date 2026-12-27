@@ -63,15 +63,21 @@ export function createPublicMedia({ container, clientId, identity = { endpoint: 
     validate: published,
   });
 
+  // A failed refresh must never extend permission to serve a withdrawn file.
+  async function current() {
+    const result = await read();
+    return result.stale ? null : result.document;
+  }
+
   return {
     /** What the owner has published, or null when there is nothing or it cannot be read. Then the site shows its own pictures. */
     async places() {
-      const { document } = await read();
+      const document = await current();
       return document && Object.keys(document.places).length ? document.places : null;
     },
-    /** One published file. A file the owner has taken down is gone at once, also for someone who kept its address. */
+    /** One published file. Serve only files referenced by at least one slot in the last successful refresh. */
     async file(name, { range, signal } = {}) {
-      const { document } = await read();
+      const document = await current();
       const type = mediaFileType(name);
       if (!type || !document?.files.has(name)) return new Response('Not found', { status: 404 });
       const [, from, to] = /^bytes=(\d{1,12})-(\d{0,12})$/.exec(type === 'video/mp4' && range ? range : '') ?? [];
@@ -87,7 +93,7 @@ export function createPublicMedia({ container, clientId, identity = { endpoint: 
         return response.status === 416 ? new Response(null, { status: 416, headers: total ? { 'Content-Range': total } : {} })
           : new Response(response.status === 404 ? 'Not found' : 'Website unavailable', { status: response.status === 404 ? 404 : 503 });
       }
-      const headers = new Headers({ 'Content-Type': type, 'Cache-Control': 'public, max-age=3600', ...(type === 'video/mp4' ? { 'Accept-Ranges': 'bytes' } : {}) });
+      const headers = new Headers({ 'Content-Type': type, 'Cache-Control': 'no-store', ...(type === 'video/mp4' ? { 'Accept-Ranges': 'bytes' } : {}) });
       for (const kept of ['content-length', 'content-range']) if (response.headers.has(kept)) headers.set(kept, response.headers.get(kept));
       return new Response(response.body, { status: response.status, headers });
     },

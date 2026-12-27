@@ -26,9 +26,10 @@ export function siteMediaView(result) {
   if (!versionPattern.test(result?.version ?? '') || typeof result.canPublish !== 'boolean' ||
       !result.places || typeof result.places !== 'object') return null;
   const known = {};
-  for (const [id, { draft, published, canUndo } = {}] of Object.entries(result.places)) {
+  for (const [id, place] of Object.entries(result.places)) {
     // A place this version of the site does not have is left alone and not shown.
-    if (!places.has(id)) continue;
+    if (!places.has(id) || !place || typeof place !== 'object' || Array.isArray(place)) continue;
+    const { draft, published, canUndo } = place;
     known[id] = { ...(isMedia(id, draft) ? { draft } : {}), ...(isMedia(id, published) ? { published } : {}), canUndo: canUndo === true };
   }
   return { version: result.version, canPublish: result.canPublish, places: known };

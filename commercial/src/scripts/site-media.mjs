@@ -173,7 +173,7 @@ function start() {
       choose.type = 'button';
       choose.addEventListener('click', () => file.click());
       const pick = element('div', '', 'cms-media-pick');
-      pick.append(file, choose, ...(film ? [element('small', 'MP4, højst 24 MB.')] : []), element('small', 'Du kan også trække filen hertil.', 'cms-media-drop'));
+      pick.append(file, choose, ...(film ? [element('small', 'MP4, højst 24 MB. Fjern lyd, placering og andre private oplysninger før upload.')] : []), element('small', 'Du kan også trække filen hertil.', 'cms-media-drop'));
       nodes.push(pick);
       if (present) {
         for (const [language, label] of [['da', 'Beskrivelse på dansk'], ['en', 'Beskrivelse på engelsk']]) {
@@ -241,6 +241,8 @@ function start() {
       if (!form.contains(document.activeElement)) status.focus({ preventScroll: true });
     }
     const take = file => file && run(film ? 'Gør filmen klar…' : 'Gør billedet klar…', async () => {
+      if (film && !confirm('Den originale MP4-fil gemmes med lyd og metadata. Har du fjernet lyd, placering og andre private oplysninger?'))
+        return ['Ingen film valgt.'];
       const chosen = await (film ? prepareFilm : preparePicture)(file, slot.ratio === '16:9' ? 2240 : 1280);
       const again = Boolean(texts(slot.id).da);
       edits.set(slot.id, { chosen, alt: texts(slot.id) });
@@ -279,15 +281,17 @@ function start() {
       const changed = unsaved(slot.id);
       if (changed && incomplete()) return;
       const taken = !changed && !held(slot.id).draft;
-      if (!confirm(taken ? `Fjern ${thing} fra mrsoftware.dk nu?` : `Udgiv ${thing} på mrsoftware.dk nu?`)) return;
+      if (!confirm(taken ? `Fjern ${thing} fra pladsen »${slot.title}«? Filen kan stadig vises andre steder. Hentede kopier kan ikke kaldes tilbage.` : `Udgiv ${thing} på mrsoftware.dk nu?`)) return;
       run(changed ? sending : 'Udgiver…', async () => {
         if (changed) await saveDraft();
         await change('publish');
-        return seen(taken ? `${Thing} er fjernet.` : 'Udgivet.');
+        return taken
+          ? [`Fjernelsen er gemt for »${slot.title}«. Siden opdateres normalt inden for 10 sekunder. Andre pladser påvirkes ikke.`, { link: newTab('Åbn siden', publicPage(slot.page)) }]
+          : seen('Udgivet.');
       });
     }
     function undo() {
-      if (!confirm(`Tag den seneste udgivelse af ${thing} tilbage på mrsoftware.dk nu?`)) return;
+      if (!confirm(`Gendan den forrige udgivelse på pladsen »${slot.title}«? Andre pladser og hentede kopier påvirkes ikke.`)) return;
       run('Tager udgivelsen tilbage…', async () => { await change('undo'); return seen('Pladsen viser det samme som før.'); });
     }
     function remove() {
