@@ -40,7 +40,7 @@ test('a published picture takes its place in every language, with the owner\'s w
   const get = await site(t, storage);
   for (const [path, alt] of [['/da/', 'alt="hero på dansk"'], ['/', 'alt="hero in English"'], ['/sv/', 'alt="hero in English" lang="en"']]) {
     const html = await (await get(path)).text();
-    assert.match(html, new RegExp(`<picture><source media="\\(max-width: 39rem\\)" srcset="/media/${storage.name('hero-small')}"><img src="/media/${storage.name('hero')}" width="1600" height="900" ${alt} fetchpriority="high"></picture>`), path);
+    assert.match(html, new RegExp(`<picture><source media="\\(max-width: 47.5rem\\)" srcset="/media/${storage.name('hero-small')}"><img class="minimum-own" src="/media/${storage.name('hero')}" width="1600" height="900" ${alt} fetchpriority="high"></picture>`), path);
     assert.doesNotMatch(html, /fetchpriority="high"[\s\S]*fetchpriority="high"/);
     assert.match(html, new RegExp(`<img class="minimum-media" src="/media/${storage.name('start')}"`));
     // The places nobody has filled stay out of the page.
