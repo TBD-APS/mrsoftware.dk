@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkServed, SERVED_CSS, SERVED_SCRIPT } from '../tools/delight.mjs';
+import { checkServed, SERVED_CSS, SERVED_MOTION, SERVED_SCRIPT } from '../tools/delight.mjs';
 import { publicSources } from '../tools/build-locales.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -11,16 +11,20 @@ const text = relative => readFile(new URL(relative, root), 'utf8');
 
 test('the site serves exact copies of the vendored delight package', async () => {
   const served = await checkServed();
-  assert.deepEqual([...served.keys()], [SERVED_CSS, SERVED_SCRIPT]);
+  assert.deepEqual([...served.keys()], [SERVED_CSS, SERVED_SCRIPT, SERVED_MOTION]);
   assert.match(served.get(SERVED_CSS).toString(), /data-mr-delight~="spotlight"/);
   assert.match(served.get(SERVED_SCRIPT).toString(), /export function installDelight/);
+  // A new file that index.js imports must be served too, or the whole module fails to load.
+  const imports = [...served.keys()].filter(file => file.endsWith('.js')).flatMap(file =>
+    [...served.get(file).toString().matchAll(/\bfrom '\.\/([^']+)'/g)].map(match => 'js/delight/' + match[1]));
+  for (const file of imports) assert.ok(served.has(file), file);
 });
 
-for (const corruption of ['archive', 'register', 'served', 'dependency', 'source']) {
+for (const corruption of ['archive', 'register', 'served', 'served motion', 'dependency', 'source']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-delight-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/delight/', root), join(copy, 'vendor/delight'), { recursive: true });
-    for (const file of ['boney-packages.json', 'package.json', 'package-lock.json', SERVED_CSS, SERVED_SCRIPT]) {
+    for (const file of ['boney-packages.json', 'package.json', 'package-lock.json', SERVED_CSS, SERVED_SCRIPT, SERVED_MOTION]) {
       await mkdir(join(copy, file, '..'), { recursive: true });
       await cp(new URL(file, root), join(copy, file));
     }
@@ -39,6 +43,7 @@ for (const corruption of ['archive', 'register', 'served', 'dependency', 'source
     }
     if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function installDelight() {}\n');
+    if (corruption === 'served motion') await writeFile(join(copy, SERVED_MOTION), 'export function installMotion() {}\n');
     await assert.rejects(checkServed(copy));
   });
 }
@@ -47,6 +52,7 @@ test('writing the served copies twice changes nothing', async () => {
   const served = await checkServed();
   assert.equal(served.get(SERVED_CSS).toString(), await text(SERVED_CSS));
   assert.equal(served.get(SERVED_SCRIPT).toString(), await text(SERVED_SCRIPT));
+  assert.equal(served.get(SERVED_MOTION).toString(), await text(SERVED_MOTION));
 });
 
 test('the light follows the mouse on the product cards that open a page, and only on those', async () => {

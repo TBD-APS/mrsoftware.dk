@@ -56,6 +56,7 @@ const publicTypes = new Set([
 const minimumAssets = [
   'assets/fonts', 'assets/images/brand/mr-mark.svg', 'assets/images/brand/favicon.svg',
   'assets/images/home/rasmus.jpg', 'assets/images/home/mahad.jpg',
+  'assets/images/stories/shipment/ready.webp', 'assets/images/stories/shipment/ready-mobile.webp',
   'assets/images/stories/shipment/ramp.webp', 'assets/images/stories/shipment/ramp-mobile.webp',
   'assets/images/stories/shipment/transit.webp', 'assets/images/stories/shipment/transit-mobile.webp',
   'assets/images/stories/shipment/received.webp', 'assets/images/stories/shipment/received-mobile.webp',
@@ -65,6 +66,8 @@ const minimumAssets = [
   'js/agent-tools.js', 'js/webmcp/index.js',
   // Every page's consent banner, which loads our ad tags only after the visitor allows it.
   'js/consent.js',
+  // Every page's motion: the served copy of @mr-software/delight, which stores and sends nothing.
+  'js/motion.js', 'js/delight/index.js', 'js/delight/motion.js', 'css/delight.css',
   // The contact page's form.
   'js/contact.js',
 ];
