@@ -6,6 +6,7 @@ import { publicLocales } from '../tools/azure-locales.mjs';
 import { agentProductIds, renderAzureHomepage, renderAzureHomepagePreview } from '../tools/azure-minimum-pages.mjs';
 import { renderAzureProductPage } from '../tools/azure-product-pages.mjs';
 import { bundleLayoutPreview } from '../tools/package-azure-platform-cms.mjs';
+import { disableOrderMapPreview } from '../tools/azure-order-map.mjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 const snapshot = JSON.parse(await read('tools/azure-homepage-content.json'));
@@ -97,4 +98,11 @@ test('Shippy preview includes the example map without an active link or selectab
   const published = renderAzureProductPage('da', 'shippy', snapshot);
   assert.match(published, /<fieldset class="mappy-order">/);
   assert.match(published, /href="\/css\/mappy-order.css"/);
+});
+
+test('a changed order map template must not silently enable private preview controls', () => {
+  const fieldset = '<fieldset class="mappy-order">';
+  assert.equal(disableOrderMapPreview(fieldset + '<input></fieldset>'), '<fieldset class="mappy-order" disabled><input></fieldset>');
+  for (const altered of ['<fieldset  class="mappy-order">', '<fieldset id="map" class="mappy-order">', '<div class="mappy-order">', fieldset + '<fieldset>'])
+    assert.throws(() => disableOrderMapPreview(altered), /Expected exactly one public order map fieldset/);
 });
