@@ -22,17 +22,17 @@
     {
       "ecosystem": "npm",
       "id": "@mr-software/delight",
-      "version": "0.2.0",
-      "file": "vendor/delight/mr-software-delight-0.2.0.tgz",
-      "integrity": "sha512-/clC5Nkzc18szChR1tWuRpvuf89YPCbVf4y+kw8B0XqQE7b38n5BY5l/HVFxt9up6/WPgVLZfeGAndL+bcVWfg==",
+      "version": "0.5.0",
+      "file": "vendor/delight/mr-software-delight-0.5.0.tgz",
+      "integrity": "sha512-tolZxObaSbNZnS5nqOBI21sZs67taOLrMZQpYeOXiblRPqQWzudRrqx644SR7RxA+xVqbdG/UfOvLn2FEZKJyQ==",
       "source": {
         "repository": "https://github.com/TBD-APS/boney",
-        "commit": "e2687e477b14ad975e841be0b862d88ebc06c4d2",
-        "treeSha256": "b736556ea2f5f71f62f7a901b953c958508a60b3354e2cee00cc35e25665e732",
+        "commit": "063450250651ecae2d08859c2539cbd2b81c33b1",
+        "treeSha256": "5642c63c2852c056e1912a3329902c0e7022d48edec99b3076cd95aa5f7c53d1",
         "dirty": false,
         "releaseEligible": true
       },
-      "sourceManifestIntegrity": "sha512-hm7YsYrjpkxWnw+YsavgqbFyMdAkimkOIDuEJ+33EUms6aV8W5tTPhgRXmY1g9g9bzZNM2r+pSgHIeVkAlPUNA=="
+      "sourceManifestIntegrity": "sha512-kgv8JkvJ7PKwZCvytb8vYYUzkkTcykSRXyXlklED9gEi1puE+4Cq2+7aTKMDMseAnRF7QNjB5ChU81FffUmzcg=="
     },
     {
       "ecosystem": "npm",
