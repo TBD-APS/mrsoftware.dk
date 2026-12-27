@@ -115,7 +115,7 @@ test('both public routes serve the published CMS revision, with bounded fallback
   const markdown = await fetch(base + '/da/', {headers: {Accept: 'text/markdown'}});
   assert.equal(markdown.headers.get(homeRevisionHeader), revision);
   assert.equal(markdown.headers.get('content-type'), 'text/markdown; charset=utf-8');
-  assert.equal(markdown.headers.get('vary'), 'Accept');
+  assert.equal(markdown.headers.get('vary'), 'Accept, Accept-Encoding');
   assert.match(await markdown.text(), /Ny dansk forside/);
   current = 'outage';
   now = 9;
