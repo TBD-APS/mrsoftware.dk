@@ -164,7 +164,7 @@ export const motionSteps = {
 
 // Every page loads js/consent.js, which loads the ad tags only after Allow, and js/motion.js, which moves parts of the
 // page and stores and sends nothing. The front pages also load js/agent-tools.js,
-// and the contact pages js/contact.js, which sends the form to Saley. Review this text, in every language, when a page
+// the order example is local to the page, and the contact pages load js/contact.js, which sends the form to Saley. Review this text, in every language, when a page
 // loads another script or one of these does anything else.
 export const privacyCopy = {
   en: {
@@ -179,6 +179,7 @@ export const privacyCopy = {
     site: 'The public website', siteText: [
       `${company}, Denmark, VAT DK46743091, is the controller for the public pages. Write to ${mail}.`,
       'Every page loads one small script that asks whether you allow our ad tags and remembers your answer in your browser. The answer is not sent to us or to anyone else. Every page also loads one small script that moves parts of the page gently as you scroll. It stores nothing and sends nothing. The front page also loads one small script. It lets an AI assistant in your own browser, if you use one, read the products and contact details that the page shows. It stores nothing and sends nothing to us or to anyone else. The contact page also loads one small script, which sends the form. No page loads any other script unless you allow the ad tags. AI agents can also read the same products and contact details from two machine addresses on the site, /mcp and /a2a. They answer from the page text and keep nothing that an agent sends. If you allowed cookies on an earlier version of the site, they can still be in your browser, and you can delete them there. Microsoft Azure hosts the site in Sweden and may keep a technical connection log, such as the address requested and the time. We do not use that log to recognise a returning visitor, and we do not sell it.',
+      'The homepage includes an interactive sample order. Changes to the example stay in the page and disappear when you reload it.',
       'If you email us or send the form, we use the name, email address, company, product and message to answer you. The legal basis is Article 6(1)(b) of the General Data Protection Regulation when the message is part of answering your enquiry, and Article 6(1)(f) when we keep it long enough to follow up. We keep it while the enquiry is open and delete it when we no longer need it for that purpose. You can ask for deletion at the address above.',
     ],
     form: 'The contact form', formText: [
@@ -219,6 +220,7 @@ export const privacyCopy = {
     site: 'Det offentlige website', siteText: [
       `${company}, Danmark, momsnr. DK46743091, er dataansvarlig for de offentlige sider. Skriv til ${mail}.`,
       'Alle sider indlæser et lille script, der spørger, om du tillader vores annoncetags, og husker dit svar i din browser. Svaret sendes ikke til os eller andre. Alle sider indlæser også et lille script, der lader dele af siden bevæge sig roligt, når du ruller. Det gemmer ingenting og sender ingenting. Forsiden indlæser også et lille script. Det lader en AI-assistent i din egen browser, hvis du bruger en, læse de produkter og kontaktoplysninger, som siden viser. Det gemmer ingenting og sender ingenting til os eller andre. Kontaktsiden indlæser også et lille script, som sender formularen. Ingen sider indlæser andre scripts, medmindre du tillader annoncetags. AI-agenter kan også læse de samme produkter og kontaktoplysninger fra to maskineadresser på websitet, /mcp og /a2a. De svarer ud fra sidens tekst og gemmer intet af det, en agent sender. Hvis du tillod cookies på en tidligere udgave af websitet, kan de stadig ligge i din browser, og du kan slette dem der. Microsoft Azure hoster websitet i Sverige og kan gemme en teknisk forbindelseslog, eksempelvis med den adresse, der blev anmodet om, og tidspunktet. Vi bruger ikke loggen til at genkende tilbagevendende besøgende, og vi sælger den ikke.',
+      'Forsiden har en interaktiv eksempelordre. Dine ændringer i eksemplet bliver på siden og forsvinder, når du genindlæser den.',
       'Hvis du sender os en e-mail eller formularen, bruger vi navn, e-mailadresse, virksomhed, produkt og besked til at svare dig. Retsgrundlaget er databeskyttelsesforordningens artikel 6, stk. 1, litra b, når beskeden indgår i besvarelsen af din henvendelse, og artikel 6, stk. 1, litra f, når vi opbevarer den længe nok til at følge op. Vi opbevarer den, mens henvendelsen er åben, og sletter den, når vi ikke længere har brug for den til det formål. Du kan bede om sletning på adressen ovenfor.',
     ],
     form: 'Kontaktformularen', formText: [
@@ -262,6 +264,7 @@ privacyCopy.sv = {
   site: 'Den offentliga webbplatsen', siteText: [
     `${company}, Danmark, momsnr. DK46743091, är personuppgiftsansvarig för de offentliga sidorna. Skriv till ${mail}.`,
     'Varje sida laddar ett litet skript som frågar om du tillåter våra annonstaggar och kommer ihåg ditt svar i webbläsaren. Svaret skickas inte till oss eller till någon annan. Varje sida laddar också ett litet skript som låter delar av sidan röra sig lugnt när du rullar. Det sparar ingenting och skickar ingenting. Startsidan laddar också ett litet skript. Det låter en AI-assistent i din egen webbläsare, om du använder en, läsa de produkter och kontaktuppgifter som sidan visar. Det sparar ingenting och skickar ingenting till oss eller till någon annan. Kontaktsidan laddar också ett litet skript, som skickar formuläret. Ingen sida laddar något annat skript om du inte tillåter annonstaggarna. AI-agenter kan också läsa samma produkter och kontaktuppgifter från två maskinadresser på webbplatsen, /mcp och /a2a. De svarar utifrån sidans text och sparar ingenting som en agent skickar. Om du tillät cookies på en tidigare version av webbplatsen kan de fortfarande finnas i webbläsaren, och du kan radera dem där. Microsoft Azure är värd för webbplatsen i Sverige och kan spara en teknisk anslutningslogg, till exempel den begärda adressen och tiden. Vi använder inte loggen för att känna igen en återkommande besökare, och vi säljer den inte.',
+    'På startsidan finns en interaktiv exempelorder. Dina ändringar stannar på sidan och försvinner när du laddar om den.',
     'Om du mejlar oss eller skickar formuläret använder vi namn, e-postadress, företag, produkt och meddelande för att svara dig. Den rättsliga grunden är artikel 6.1 b i dataskyddsförordningen när meddelandet ingår i att besvara din förfrågan, och artikel 6.1 f när vi sparar det tillräckligt länge för att följa upp. Vi sparar det medan förfrågan är öppen och raderar det när vi inte längre behöver det för det ändamålet. Du kan be om radering på adressen ovan.',
   ],
   form: 'Kontaktformuläret', formText: [
@@ -303,6 +306,7 @@ privacyCopy.nb = {
   site: 'Det offentlige nettstedet', siteText: [
     `${company}, Danmark, mva. DK46743091, er behandlingsansvarlig for de offentlige sidene. Skriv til ${mail}.`,
     'Hver side laster et lite skript som spør om du tillater annonsetaggene våre og husker svaret ditt i nettleseren. Svaret sendes ikke til oss eller til noen andre. Hver side laster også et lite skript som lar deler av siden bevege seg rolig når du ruller. Det lagrer ingenting og sender ingenting. Forsiden laster også et lite skript. Det lar en AI-assistent i din egen nettleser, hvis du bruker en, lese produktene og kontaktopplysningene som siden viser. Det lagrer ingenting og sender ingenting til oss eller til noen andre. Kontaktsiden laster også et lite skript, som sender skjemaet. Ingen side laster noe annet skript med mindre du tillater annonsetaggene. AI-agenter kan også lese de samme produktene og kontaktopplysningene fra to maskinadresser på nettstedet, /mcp og /a2a. De svarer ut fra sidens tekst og lagrer ingenting som en agent sender. Hvis du tillot informasjonskapsler på en tidligere versjon av nettstedet, kan de fortsatt ligge i nettleseren, og du kan slette dem der. Microsoft Azure er vert for nettstedet i Sverige og kan lagre en teknisk tilkoblingslogg, for eksempel adressen som ble forespurt og tidspunktet. Vi bruker ikke loggen til å gjenkjenne en tilbakevendende besøkende, og vi selger den ikke.',
+    'Forsiden har en interaktiv eksempelordre. Endringene dine blir på siden og forsvinner når du laster den på nytt.',
     'Hvis du sender oss e-post eller skjemaet, bruker vi navn, e-postadresse, selskap, produkt og melding til å svare deg. Rettsgrunnlaget er personvernforordningens artikkel 6 nr. 1 bokstav b når meldingen inngår i å besvare henvendelsen din, og artikkel 6 nr. 1 bokstav f når vi tar vare på den lenge nok til å følge opp. Vi tar vare på den mens henvendelsen er åpen og sletter den når vi ikke lenger trenger den til det formålet. Du kan be om sletting på adressen ovenfor.',
   ],
   form: 'Kontaktskjemaet', formText: [
@@ -344,6 +348,7 @@ privacyCopy.de = {
   site: 'Die öffentliche Website', siteText: [
     `${company}, Dänemark, USt-IdNr. DK46743091, ist Verantwortlicher für die öffentlichen Seiten. Schreiben Sie an ${mail}.`,
     'Jede Seite lädt ein kleines Skript, das fragt, ob Sie unsere Anzeigen-Tags zulassen, und Ihre Antwort im Browser speichert. Die Antwort wird weder an uns noch an jemand anderen gesendet. Jede Seite lädt außerdem ein kleines Skript, das Teile der Seite beim Scrollen ruhig bewegt. Es speichert nichts und sendet nichts. Die Startseite lädt außerdem ein kleines Skript. Es lässt einen KI-Assistenten in Ihrem eigenen Browser, falls Sie einen verwenden, die Produkte und Kontaktdaten lesen, die die Seite zeigt. Es speichert nichts und sendet nichts an uns oder an jemand anderen. Die Kontaktseite lädt außerdem ein kleines Skript, das das Formular sendet. Keine Seite lädt ein anderes Skript, außer Sie lassen die Anzeigen-Tags zu. KI-Agenten können dieselben Produkte und Kontaktdaten auch von zwei Maschinenadressen der Website lesen, /mcp und /a2a. Sie antworten aus dem Seitentext und behalten nichts, was ein Agent sendet. Wenn Sie Cookies auf einer früheren Version der Website zugelassen haben, können sie noch in Ihrem Browser liegen, und Sie können sie dort löschen. Microsoft Azure hostet die Website in Schweden und kann ein technisches Verbindungsprotokoll führen, etwa die angeforderte Adresse und die Uhrzeit. Wir verwenden dieses Protokoll nicht, um wiederkehrende Besucher zu erkennen, und wir verkaufen es nicht.',
+    'Die Startseite enthält einen interaktiven Beispielauftrag. Änderungen bleiben auf der Seite und verschwinden beim Neuladen.',
     'Wenn Sie uns eine E-Mail schreiben oder das Formular senden, verwenden wir Name, E-Mail-Adresse, Unternehmen, Produkt und Nachricht, um Ihnen zu antworten. Rechtsgrundlage ist Artikel 6 Absatz 1 Buchstabe b der Datenschutz-Grundverordnung, wenn die Nachricht Teil der Beantwortung Ihrer Anfrage ist, und Artikel 6 Absatz 1 Buchstabe f, wenn wir sie lange genug aufbewahren, um nachzufassen. Wir bewahren sie auf, solange die Anfrage offen ist, und löschen sie, wenn wir sie für diesen Zweck nicht mehr brauchen. Sie können die Löschung unter der oben genannten Adresse verlangen.',
   ],
   form: 'Das Kontaktformular', formText: [
@@ -385,6 +390,7 @@ privacyCopy.fi = {
   site: 'Julkinen sivusto', siteText: [
     `${company}, Tanska, ALV-nro DK46743091, on julkisten sivujen rekisterinpitäjä. Kirjoita osoitteeseen ${mail}.`,
     'Jokainen sivu lataa pienen skriptin, joka kysyy, sallitko mainostunnisteemme, ja muistaa vastauksesi selaimessasi. Vastausta ei lähetetä meille eikä kenellekään muulle. Jokainen sivu lataa myös pienen skriptin, joka liikuttaa sivun osia rauhallisesti, kun vierität sivua. Se ei tallenna eikä lähetä mitään. Etusivu lataa myös pienen skriptin. Se antaa oman selaimesi tekoälyavustajan, jos käytät sellaista, lukea tuotteet ja yhteystiedot, jotka sivu näyttää. Se ei tallenna mitään eikä lähetä mitään meille eikä kenellekään muulle. Yhteydenottosivu lataa myös pienen skriptin, joka lähettää lomakkeen. Mikään sivu ei lataa muuta skriptiä, ellet salli mainostunnisteita. Tekoälyagentit voivat lukea samat tuotteet ja yhteystiedot myös sivuston kahdesta koneosoitteesta, /mcp ja /a2a. Ne vastaavat sivun tekstin perusteella eivätkä säilytä mitään, mitä agentti lähettää. Jos sallit evästeet sivuston aiemmassa versiossa, ne voivat yhä olla selaimessasi, ja voit poistaa ne sieltä. Microsoft Azure isännöi sivustoa Ruotsissa ja voi pitää teknistä yhteyslokia, kuten pyydettyä osoitetta ja aikaa. Emme käytä lokia palaavan kävijän tunnistamiseen, emmekä myy sitä.',
+    'Etusivulla on vuorovaikutteinen esimerkkitilaus. Muutokset pysyvät sivulla ja häviävät, kun lataat sen uudelleen.',
     'Jos lähetät meille sähköpostia tai lomakkeen, käytämme nimeä, sähköpostiosoitetta, yritystä, tuotetta ja viestiä vastataksemme sinulle. Oikeusperuste on yleisen tietosuoja-asetuksen 6 artiklan 1 kohdan b alakohta, kun viesti liittyy kyselyysi vastaamiseen, ja 6 artiklan 1 kohdan f alakohta, kun säilytämme sitä tarpeeksi kauan seurantaa varten. Säilytämme sitä, kun kysely on avoin, ja poistamme sen, kun emme enää tarvitse sitä tähän tarkoitukseen. Voit pyytää poistoa yllä olevasta osoitteesta.',
   ],
   form: 'Yhteydenottolomake', formText: [
@@ -426,6 +432,7 @@ privacyCopy.nl = {
   site: 'De openbare website', siteText: [
     `${company}, Denemarken, btw DK46743091, is de verwerkingsverantwoordelijke voor de openbare pagina’s. Schrijf naar ${mail}.`,
     'Elke pagina laadt een klein script dat vraagt of je onze advertentietags toestaat en je antwoord in je browser onthoudt. Het antwoord wordt niet naar ons of naar iemand anders gestuurd. Elke pagina laadt ook een klein script dat delen van de pagina rustig laat bewegen terwijl je scrolt. Het slaat niets op en stuurt niets. De startpagina laadt ook een klein script. Dat laat een AI-assistent in je eigen browser, als je er een gebruikt, de producten en contactgegevens lezen die de pagina toont. Het slaat niets op en stuurt niets naar ons of naar iemand anders. De contactpagina laadt ook een klein script, dat het formulier verstuurt. Geen enkele pagina laadt een ander script, tenzij je de advertentietags toestaat. AI-agenten kunnen dezelfde producten en contactgegevens ook lezen via twee machineadressen op de site, /mcp en /a2a. Ze antwoorden vanuit de paginatekst en bewaren niets wat een agent stuurt. Als je cookies op een eerdere versie van de site hebt toegestaan, kunnen die nog in je browser staan, en je kunt ze daar wissen. Microsoft Azure host de site in Zweden en kan een technisch verbindingslogboek bijhouden, zoals het gevraagde adres en het tijdstip. We gebruiken dat logboek niet om een terugkerende bezoeker te herkennen, en we verkopen het niet.',
+    'De startpagina bevat een interactieve voorbeeldorder. Wijzigingen blijven op de pagina en verdwijnen als u de pagina opnieuw laadt.',
     'Als je ons mailt of het formulier verstuurt, gebruiken we de naam, het e-mailadres, het bedrijf, het product en het bericht om je te antwoorden. De rechtsgrond is artikel 6, lid 1, onder b, van de Algemene Verordening Gegevensbescherming wanneer het bericht deel uitmaakt van het beantwoorden van je vraag, en artikel 6, lid 1, onder f, wanneer we het lang genoeg bewaren om op te volgen. We bewaren het zolang de vraag openstaat en wissen het wanneer we het niet meer nodig hebben voor dat doel. Je kunt om wissing vragen op het adres hierboven.',
   ],
   form: 'Het contactformulier', formText: [
@@ -456,3 +463,413 @@ privacyCopy.nl = {
 };
 
 export { localeNames };
+
+// Fixed labels for the illustrative order. The CMS still owns the public headline and product copy.
+export const shipmentExample = {
+  da: {
+    em: "til sidste kasse.",
+    sector: "Software til handel og logistik",
+    previous: "Forrige billede",
+    next: "Næste billede",
+    close: "Luk",
+    demo: "Eksempel",
+    ordered: "Bestilt",
+    received: "Modtaget",
+    missing: "Mangler",
+    done: "Alle 24 kasser er fremme",
+    count: "Prøv optællingen",
+    more: "En kasse mere",
+    less: "En kasse mindre",
+    choose: "Hvilken opgave vil I løse?",
+    scenes: [
+      "Varerne pakkes",
+      "Klar til afgang",
+      "Under transport",
+      "Varen er fremme"
+    ],
+    objects: [
+      "Spændet",
+      "Kaffekasserne",
+      "Scanneren",
+      "Lasterampen",
+      "Containeren",
+      "Næste forsendelse",
+      "Kassen",
+      "Den røde strop"
+    ],
+    notes: [
+      "Lageret har plukket 24 kasser kaffe på plads B-04. Stroppen holder dem samlet.",
+      "Indkøberen valgte tilbud A. Med fragten regnet med er avancen 18 %.",
+      "Varenummeret stemmer med pluklisten. Alle 24 kasser er klar.",
+      "Chaufføren har hentet pallen ved port 3. Fragtbrevet ligger på ordren.",
+      "På terminalen er ordren delt i to leveringer. Kunden og speditøren kan følge begge.",
+      "Første bil kører med 16 kasser. De sidste 8 følger efter.",
+      "Butikken tæller kasserne. Hovedkontoret kan følge op, hvis der mangler noget.",
+      "Butikken har modtaget de første 16 kasser. De sidste 8 er på vej."
+    ],
+    choices: [
+      "Tilbud A",
+      "Tilbud B",
+      "Før pluk",
+      "Efter pluk",
+      "Første bil",
+      "Næste bil"
+    ],
+    stats: [
+      "Køb / fragt / salg pr. kasse (DKK)",
+      "Avance",
+      "Plads",
+      "På lager",
+      "Kasser",
+      "Første levering"
+    ]
+  },
+  en: {
+    em: "to the last box.",
+    sector: "Software for trade and logistics",
+    previous: "Previous image",
+    next: "Next image",
+    close: "Close",
+    demo: "Example",
+    ordered: "Ordered",
+    received: "Received",
+    missing: "Missing",
+    done: "All 24 boxes have arrived",
+    count: "Try counting",
+    more: "One more box",
+    less: "One fewer box",
+    choose: "What do you need to do?",
+    scenes: [
+      "Packing the goods",
+      "Ready to ship",
+      "In transit",
+      "Delivery received"
+    ],
+    objects: [
+      "Buckle",
+      "Coffee boxes",
+      "Scanner",
+      "Loading dock",
+      "Container",
+      "Next shipment",
+      "Box",
+      "Red strap"
+    ],
+    notes: [
+      "The warehouse picked 24 boxes of coffee from B-04. The strap holds them together.",
+      "The buyer chose offer A. Including freight, the margin is 18%.",
+      "The item number matches the picking list. All 24 boxes are ready.",
+      "The driver picked up the pallet at bay 3. The waybill is on the order.",
+      "The terminal split the order in two. The customer and forwarder can track both deliveries.",
+      "The first truck carries 16 boxes. The remaining 8 follow separately.",
+      "The store counts the boxes. Head office can follow up on any shortfall.",
+      "The store received the first 16 boxes. The last 8 are on their way."
+    ],
+    choices: [
+      "Offer A",
+      "Offer B",
+      "Before picking",
+      "After picking",
+      "First truck",
+      "Next truck"
+    ],
+    stats: [
+      "Cost / freight / sale per box (DKK)",
+      "Margin",
+      "Location",
+      "In stock",
+      "Boxes",
+      "First delivery"
+    ]
+  },
+  sv: {
+    em: "till sista låda.",
+    sector: "Programvara för handel och logistik",
+    previous: "Föregående bild",
+    next: "Nästa bild",
+    close: "Stäng",
+    demo: "Exempel",
+    ordered: "Beställt",
+    received: "Mottaget",
+    missing: "Saknas",
+    done: "Alla 24 lådor har kommit fram",
+    count: "Prova att räkna",
+    more: "En låda till",
+    less: "En låda mindre",
+    choose: "Vad vill ni göra?",
+    scenes: [
+      "Varorna packas",
+      "Klart för avfärd",
+      "Under transport",
+      "Varan är framme"
+    ],
+    objects: [
+      "Spännet",
+      "Kaffelådorna",
+      "Skannern",
+      "Lastkajen",
+      "Containern",
+      "Nästa sändning",
+      "Lådan",
+      "Det röda bandet"
+    ],
+    notes: [
+      "Lagret har plockat 24 lådor kaffe på plats B-04. Bandet håller ihop dem.",
+      "Inköparen valde offert A. Med frakt blir marginalen 18 %.",
+      "Artikelnumret stämmer med plocklistan. Alla 24 lådor är klara.",
+      "Chauffören har hämtat pallen vid port 3. Fraktsedeln finns på ordern.",
+      "På terminalen har ordern delats upp i två leveranser. Kunden och speditören kan följa båda.",
+      "Den första bilen kör med 16 lådor. De sista 8 kommer senare.",
+      "Butiken räknar lådorna. Huvudkontoret kan följa upp om något saknas.",
+      "Butiken har fått de första 16 lådorna. De sista 8 är på väg."
+    ],
+    choices: [
+      "Offert A",
+      "Offert B",
+      "Före plock",
+      "Efter plock",
+      "Första bilen",
+      "Nästa bil"
+    ],
+    stats: [
+      "Inköp / frakt / försäljning per låda (DKK)",
+      "Marginal",
+      "Plats",
+      "I lager",
+      "Lådor",
+      "Första leverans"
+    ]
+  },
+  nb: {
+    em: "til siste kasse.",
+    sector: "Programvare for handel og logistikk",
+    previous: "Forrige bilde",
+    next: "Neste bilde",
+    close: "Lukk",
+    demo: "Eksempel",
+    ordered: "Bestilt",
+    received: "Mottatt",
+    missing: "Mangler",
+    done: "Alle 24 kassene er fremme",
+    count: "Prøv å telle",
+    more: "Én kasse til",
+    less: "Én kasse mindre",
+    choose: "Hva vil dere gjøre?",
+    scenes: [
+      "Varene pakkes",
+      "Klar til avgang",
+      "Under transport",
+      "Varen er fremme"
+    ],
+    objects: [
+      "Spennen",
+      "Kaffekassene",
+      "Skanneren",
+      "Lasterampen",
+      "Containeren",
+      "Neste sending",
+      "Kassen",
+      "Den røde stroppen"
+    ],
+    notes: [
+      "Lageret har plukket 24 kasser kaffe på plass B-04. Stroppen holder dem sammen.",
+      "Innkjøperen valgte tilbud A. Med frakt er marginen 18 %.",
+      "Varenummeret stemmer med plukklisten. Alle 24 kassene er klare.",
+      "Sjåføren har hentet pallen ved port 3. Fraktbrevet ligger på ordren.",
+      "På terminalen er ordren delt i to leveranser. Kunden og speditøren kan følge begge.",
+      "Første bil har 16 kasser. De siste 8 kommer senere.",
+      "Butikken teller kassene. Hovedkontoret kan følge opp dersom noe mangler.",
+      "Butikken har mottatt de første 16 kassene. De siste 8 er på vei."
+    ],
+    choices: [
+      "Tilbud A",
+      "Tilbud B",
+      "Før plukk",
+      "Etter plukk",
+      "Første bil",
+      "Neste bil"
+    ],
+    stats: [
+      "Innkjøp / frakt / salg per kasse (DKK)",
+      "Margin",
+      "Plass",
+      "På lager",
+      "Kasser",
+      "Første levering"
+    ]
+  },
+  de: {
+    em: "bis zum letzten Karton.",
+    sector: "Software für Handel und Logistik",
+    previous: "Vorheriges Bild",
+    next: "Nächstes Bild",
+    close: "Schließen",
+    demo: "Beispiel",
+    ordered: "Bestellt",
+    received: "Erhalten",
+    missing: "Fehlend",
+    done: "Alle 24 Kartons sind da",
+    count: "Zählen testen",
+    more: "Ein Karton mehr",
+    less: "Ein Karton weniger",
+    choose: "Was möchten Sie erledigen?",
+    scenes: [
+      "Packen der Ware",
+      "Versandbereit",
+      "Unterwegs",
+      "Ware eingetroffen"
+    ],
+    objects: [
+      "Schnalle",
+      "Kaffeekartons",
+      "Scanner",
+      "Laderampe",
+      "Container",
+      "Nächste Sendung",
+      "Karton",
+      "Roter Gurt"
+    ],
+    notes: [
+      "Das Lager hat 24 Kartons Kaffee aus Fach B-04 geholt. Der Gurt hält sie zusammen.",
+      "Der Einkauf hat Angebot A gewählt. Die Marge inklusive Fracht beträgt 18 %.",
+      "Die Artikelnummer stimmt mit der Pickliste überein. Alle 24 Kartons sind bereit.",
+      "Der Fahrer hat die Palette an Tor 3 abgeholt. Der Frachtbrief liegt beim Auftrag.",
+      "Am Terminal wurde der Auftrag auf zwei Lieferungen aufgeteilt. Kunde und Spediteur können beide verfolgen.",
+      "Der erste Lkw bringt 16 Kartons. Die letzten 8 folgen später.",
+      "Die Filiale zählt die Kartons. Die Zentrale kann fehlende Ware nachverfolgen.",
+      "Die ersten 16 Kartons sind eingetroffen. Die letzten 8 sind unterwegs."
+    ],
+    choices: [
+      "Angebot A",
+      "Angebot B",
+      "Vor Entnahme",
+      "Nach Entnahme",
+      "Erster Lkw",
+      "Zweiter Lkw"
+    ],
+    stats: [
+      "Einkauf / Fracht / Verkauf je Karton (DKK)",
+      "Marge",
+      "Lagerplatz",
+      "Bestand",
+      "Kartons",
+      "Erste Lieferung"
+    ]
+  },
+  fi: {
+    em: "viimeiseen laatikkoon.",
+    sector: "Ohjelmistoja kauppaan ja logistiikkaan",
+    previous: "Edellinen kuva",
+    next: "Seuraava kuva",
+    close: "Sulje",
+    demo: "Esimerkki",
+    ordered: "Tilattu",
+    received: "Vastaanotettu",
+    missing: "Puuttuu",
+    done: "Kaikki 24 laatikkoa ovat perillä",
+    count: "Kokeile laskentaa",
+    more: "Yksi laatikko lisää",
+    less: "Yksi laatikko vähemmän",
+    choose: "Mitä haluatte tehdä?",
+    scenes: [
+      "Tavarat pakataan",
+      "Valmiina lähtöön",
+      "Matkalla",
+      "Tavara on perillä"
+    ],
+    objects: [
+      "Solki",
+      "Kahvilaatikot",
+      "Lukija",
+      "Lastauslaituri",
+      "Kontti",
+      "Seuraava lähetys",
+      "Laatikko",
+      "Punainen hihna"
+    ],
+    notes: [
+      "Varasto on kerännyt 24 laatikkoa kahvia paikalta B-04. Hihna pitää ne yhdessä.",
+      "Ostaja valitsi tarjouksen A. Kate on 18 % rahti mukaan lukien.",
+      "Tuotenumero vastaa keräilylistaa. Kaikki 24 laatikkoa ovat valmiina.",
+      "Kuljettaja nouti lavan portilta 3. Rahtikirja on tilauksella.",
+      "Terminaalissa tilaus jaettiin kahteen toimitukseen. Asiakas ja huolitsija voivat seurata molempia.",
+      "Ensimmäinen auto kuljettaa 16 laatikkoa. Loput 8 tulevat myöhemmin.",
+      "Myymälä laskee laatikot. Pääkonttori voi selvittää mahdolliset puutteet.",
+      "Myymälä sai ensimmäiset 16 laatikkoa. Loput 8 ovat matkalla."
+    ],
+    choices: [
+      "Tarjous A",
+      "Tarjous B",
+      "Ennen keräilyä",
+      "Keräilyn jälkeen",
+      "Ensimmäinen auto",
+      "Toinen auto"
+    ],
+    stats: [
+      "Osto / rahti / myynti per laatikko (DKK)",
+      "Kate",
+      "Paikka",
+      "Varastossa",
+      "Laatikot",
+      "Ensimmäinen toimitus"
+    ]
+  },
+  nl: {
+    em: "tot de laatste doos.",
+    sector: "Software voor handel en logistiek",
+    previous: "Vorige afbeelding",
+    next: "Volgende afbeelding",
+    close: "Sluiten",
+    demo: "Voorbeeld",
+    ordered: "Besteld",
+    received: "Ontvangen",
+    missing: "Ontbrekend",
+    done: "Alle 24 dozen zijn binnen",
+    count: "Probeer te tellen",
+    more: "Eén doos meer",
+    less: "Eén doos minder",
+    choose: "Wat wilt u doen?",
+    scenes: [
+      "De goederen inpakken",
+      "Klaar voor vertrek",
+      "Onderweg",
+      "Goederen ontvangen"
+    ],
+    objects: [
+      "Gesp",
+      "Dozen koffie",
+      "Scanner",
+      "Laadperron",
+      "Container",
+      "Volgende zending",
+      "Doos",
+      "Rode band"
+    ],
+    notes: [
+      "Het magazijn heeft 24 dozen koffie gepakt op locatie B-04. De band houdt ze bij elkaar.",
+      "De inkoper koos offerte A. Inclusief vracht is de marge 18%.",
+      "Het artikelnummer komt overeen met de picklijst. Alle 24 dozen staan klaar.",
+      "De chauffeur heeft de pallet bij poort 3 opgehaald. De vrachtbrief staat bij de order.",
+      "Op de terminal is de order in twee leveringen gesplitst. De klant en expediteur kunnen beide volgen.",
+      "De eerste wagen vervoert 16 dozen. De laatste 8 volgen later.",
+      "De winkel telt de dozen. Het hoofdkantoor kan ontbrekende goederen opvolgen.",
+      "De winkel heeft de eerste 16 dozen ontvangen. De laatste 8 zijn onderweg."
+    ],
+    choices: [
+      "Offerte A",
+      "Offerte B",
+      "Voor het picken",
+      "Na het picken",
+      "Eerste wagen",
+      "Tweede wagen"
+    ],
+    stats: [
+      "Inkoop / vracht / verkoop per doos (DKK)",
+      "Marge",
+      "Locatie",
+      "Voorraad",
+      "Dozen",
+      "Eerste levering"
+    ]
+  }
+};

@@ -10,7 +10,7 @@ const portrait = (id, name) => image('home', id, 'Holdet: ' + name, '4:5',
 
 export const mediaSlots = Object.freeze([
   image('home', 'home-hero', 'Øverst på forsiden', '16:9',
-    'Kassen med den vinrøde strop på læsserampen, mens et menneske arbejder med den.', 'Vi er der, hvor arbejdet sker.'),
+    'Kassen med den vinrøde strop bliver givet videre ved modtagelsen.', 'Vi er der, hvor arbejdet sker.'),
   image('home', 'home-tradey', 'Kortet Tradey', '4:3',
     'Vareprøver og leverandørtilbud på et bord. Den vinrøde strop ligger klar.', 'Her begynder varens rejse.'),
   image('home', 'home-producey', 'Kortet Producey', '4:3',
@@ -27,6 +27,8 @@ export const mediaSlots = Object.freeze([
     'Kassen med den vinrøde strop på læsserampen, mens et menneske arbejder med den.', 'Modtagelsen bliver registreret.'),
   image('home', 'home-arrived', 'Varen er fremme', '16:9',
     'Kassen bliver givet fra den ene til den anden.', 'Aftalen er holdt.'),
+  film('home', 'home-demo', 'Demo', 45,
+    'Roady fra ordre til modtagelse. Skift mellem skærmen og hænderne på varen.', 'Se det virke, før du skriver til os.'),
   image('home', 'home-proof', 'Kundecase: Workslip', '16:9',
     'En sag på skærmen i Workslip med opdigtede navne.', 'Beviset: sådan ser en sag ud, når den kan findes igen.'),
   portrait('home-rasmus', 'Rasmus'),
@@ -34,8 +36,6 @@ export const mediaSlots = Object.freeze([
   portrait('home-william', 'William'),
   image('home', 'home-start', 'Sådan kommer I i gang', '16:9',
     'En af os ved et bord hos en kunde, med papir og kaffe.', 'Det første skridt er en snak.'),
-  film('home', 'home-demo', 'Demo', 45,
-    'Roady fra ordre til modtagelse. Skift mellem skærmen og hænderne på varen.', 'Se det virke, før du skriver til os.'),
 
   image('tradey', 'tradey-hero', 'Øverst på siden', '16:9',
     'En indkøber med vareprøver og tilbud foran sig.', 'Vi kender jeres bord.'),
@@ -111,7 +111,8 @@ export const isMedia = (id, media) => {
 // The classes of the pictures the front page already had, so a published one takes their place and their motion.
 const journeyLook = { picture: 'minimum-follow-picture', image: 'minimum-journey-image' };
 const looks = {
-  'home-hero': { first: true }, 'home-proof': { image: 'minimum-proof-image' },
+  // The top of the front page turns into its phone layout sooner than the other pages.
+  'home-hero': { first: true, phone: '47.5rem', image: 'minimum-own' }, 'home-proof': { image: 'minimum-proof-image' },
   'home-rasmus': {}, 'home-mahad': {}, 'home-william': {},
   'home-ready': journeyLook, 'home-underway': journeyLook, 'home-ramp': journeyLook, 'home-arrived': journeyLook,
 };
@@ -128,7 +129,7 @@ export function mediaElement(id, { picture, small, film, alt }, { locale = 'da',
   if (film) {
     return `<video${named} ${size} poster="${address(picture.file)}" aria-label="${text}"${lang} controls muted playsinline preload="none"><source src="${address(film)}" type="video/mp4"></video>`;
   }
-  return `<picture${look.picture ? ` class="${look.picture}"` : ''}>${small ? `<source media="(max-width: 39rem)" srcset="${address(small.file)}">` : ''
+  return `<picture${look.picture ? ` class="${look.picture}"` : ''}>${small ? `<source media="(max-width: ${look.phone ?? '39rem'})" srcset="${address(small.file)}">` : ''
     }<img${named} src="${address(picture.file)}" ${size} alt="${text}"${lang} ${look.first ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}></picture>`;
 }
 

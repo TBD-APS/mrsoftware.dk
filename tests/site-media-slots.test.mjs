@@ -46,6 +46,12 @@ test('the private preview covers the four parcel pictures and keeps the editor s
   const scenes = [...html.matchAll(/<img class="minimum-journey-image" data-media-slot="([^"]+)" src="[^"]*\/([^"/]+)\.webp"/g)]
     .map(match => [match[1], match[2]]);
   assert.deepEqual(scenes, [['home-ready', 'ready'], ['home-underway', 'transit'], ['home-ramp', 'ramp'], ['home-arrived', 'received']]);
+  // The current homepage uses the received photograph for the hero and the final scene.
+  assert.match(html, /data-media-slot="home-hero" src="[^"]*\/received\.webp"[^>]*fetchpriority="high"/);
+  assert.match(html, /data-media-slot="home-arrived" src="[^"]*\/received\.webp"[^>]*loading="lazy"/);
+  assert.ok(html.indexOf('data-media-slot="home-demo"') < html.indexOf('data-media-slot="home-proof"'));
+  assert.match(html, /href="\/private\/css\/homepage\.css"/);
+  assert.doesNotMatch(html, /data-example=/);
   assert.equal(mediaSlots.length, 27);
   assert.equal(filledPlaces(html).length, 8);
   assert.match(html, /id="minimum-motion" type="checkbox" checked disabled/);

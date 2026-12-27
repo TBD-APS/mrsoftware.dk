@@ -45,18 +45,31 @@ for (const page_ of Object.keys(mediaPages)) {
     const slots = mediaSlots.filter(slot => slot.page === page_);
     const pictures = page.locator('img[src^="/media/"]');
     await expect(pictures).toHaveCount(slots.filter(slot => slot.kind === 'image').length);
+    const shape = async place => {
+      const box = await place.evaluate(node => {
+        const { width, height } = node.getBoundingClientRect(), card = node.closest('.minimum-product-card');
+        return { ratio: width / height, card: Boolean(card), fits: Math.round(width) <= (card ?? node.closest('section, li')).clientWidth };
+      });
+      expect(box.ratio).toBeCloseTo(box.card ? 4 / 3 : 16 / 9, 1);
+      expect(box.fits).toBe(true);
+    };
     for (const image of await pictures.all()) {
+      const alt = await image.getAttribute('alt');
+      // The front page shows one product at a time.
+      const product = await image.evaluate(node => node.closest('.minimum-product-card')?.id);
+      if (product) await page.locator(`.shipment-choices button[aria-controls="${product}"]`).click();
       await image.scrollIntoViewIfNeeded();
-      await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth), { message: await image.getAttribute('alt') }).toBeTruthy();
+      await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth), { message: alt }).toBeTruthy();
       // A phone gets the narrow file.
-      expect(await image.evaluate(node => node.naturalWidth), await image.getAttribute('alt')).toBe(isMobile ? 900 : 2240);
+      expect(await image.evaluate(node => node.naturalWidth), alt).toBe(isMobile ? 900 : 2240);
+      if (await image.evaluate(node => node.matches('.minimum-media'))) await shape(image);
     }
-    for (const box of await page.locator('.minimum-media').evaluateAll(nodes => nodes.map(node => {
-      const { width, height } = node.getBoundingClientRect();
-      return { name: node.alt ?? node.getAttribute('aria-label'), ratio: width / height, card: Boolean(node.closest('.minimum-product-card')), right: Math.round(width) <= node.parentElement.closest('section, li').clientWidth };
-    }))) {
-      expect(box.ratio, box.name).toBeCloseTo(box.card ? 4 / 3 : 16 / 9, 1);
-      expect(box.right, box.name).toBe(true);
+    for (const film of await page.locator('video').all()) await shape(film);
+    if (page_ === 'home') {
+      // The one who had no portrait stands like the other two.
+      const names = await page.locator('#holdet li').evaluateAll(people => people.map(person =>
+        person.querySelector('strong').getBoundingClientRect().top >= person.querySelector('img').getBoundingClientRect().bottom));
+      expect(names).toEqual([true, true, true]);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(failed).toEqual([]);
@@ -80,8 +93,26 @@ test('a film waits for the visitor, then plays without sound', async ({ page }) 
 
 test('a card still opens its product when the visitor clicks its picture', async ({ page }) => {
   await page.goto(origin + '/da/');
+  await page.locator('.shipment-choices button[aria-controls="shippy"]').click();
   const card = page.locator('#shippy');
   await card.scrollIntoViewIfNeeded();
   await card.locator('img').click({ position: { x: 40, y: 40 }, force: true });
   await expect(page).toHaveURL(origin + '/da/products/shippy/');
+});
+
+test('the top of the front page changes between the owner\'s own pictures, without the points made for ours', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(origin + '/da/');
+  await page.locator('[data-consent="necessary"]').click();
+  const hero = page.locator('#hero'), shown = hero.locator('picture img'), next = hero.locator('.shipment-switch button').last();
+  for (const [frame, slot] of [['received', 'home-hero'], ['ready', 'home-ready'], ['ramp', 'home-ramp'], ['transit', 'home-underway'], ['received', 'home-hero']]) {
+    await expect(hero).toHaveAttribute('data-frame', frame);
+    await expect(shown).toHaveAttribute('alt', slot + ' på dansk');
+    await expect(shown).toHaveAttribute('src', /^\/media\//);
+    await expect(hero.locator('.shipment-points')).toBeHidden();
+    await next.click();
+  }
+  expect(errors).toEqual([]);
 });
