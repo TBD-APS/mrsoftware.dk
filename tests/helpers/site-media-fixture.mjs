@@ -35,7 +35,7 @@ export function siteMediaStorage(list, extra = {}, { filmSize = 64, now = Date.n
       calls.token += 1;
       if (failing.has('token') || headers['X-IDENTITY-HEADER'] !== 'fixture' || url.searchParams.get('resource') !== 'https://storage.azure.com/')
         return new Response(null, { status: 400 });
-      return Response.json({ access_token: 'fixture-token', expires_on: String(Math.floor(now() / 1000) + 3600) });
+      return Response.json({ access_token: 'fixture-token', ...(failing.has('expiry') ? {} : { expires_on: String(Math.floor(now() / 1000) + 3600) }) });
     }
     if (headers.Authorization !== 'Bearer fixture-token' || !headers['x-ms-version'] || !url.href.startsWith(container + '/')) return new Response(null, { status: 403 });
     const name = url.pathname.slice('/website-cms-media/'.length);
@@ -56,6 +56,6 @@ export function siteMediaStorage(list, extra = {}, { filmSize = 64, now = Date.n
   return {
     settings: { container, clientId: '88888888-8888-4888-8888-888888888801', identity: { endpoint: 'http://identity.test/token', header: 'fixture' }, fetcher },
     name: nameOf, bytes: label => contents.get(labels.get(label)), count: () => ({ ...calls }),
-    publish(next) { current = next; }, fail(what) { failing.add(what); },
+    publish(next) { current = next; }, fail(what) { failing.add(what); }, recover() { failing.clear(); },
   };
 }

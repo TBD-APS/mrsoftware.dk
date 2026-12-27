@@ -84,7 +84,7 @@ test('a film comes in parts, so a player can start and jump in it', async t => {
   const film = '/media/' + storage.name('roady-film', 'mp4');
   assert.match(html, new RegExp(`<video class="minimum-media" width="1600" height="900" poster="/media/${storage.name('roady')}" aria-label="roady på dansk" controls muted playsinline preload="none"><source src="${film}" type="video/mp4"></video>`));
   const whole = storage.bytes('roady-film'), part = 4 * 1024 * 1024;
-  for (const [range, from, to] of [['bytes=0-', 0, part], ['bytes=0-1', 0, 2], [`bytes=${2 * part}-`, 2 * part, whole.length]]) {
+  for (const [range, from, to] of [['bytes=0-', 0, part], ['bytes=0-0', 0, 1], ['bytes=0-1', 0, 2], [`bytes=${2 * part}-`, 2 * part, whole.length]]) {
     const answer = await get(film, { headers: { Range: range } });
     assert.equal(answer.status, 206, range);
     assert.equal(answer.headers.get('content-range'), `bytes ${from}-${to - 1}/${whole.length}`);
@@ -108,8 +108,8 @@ test('a visitor who leaves in the middle of a film does not disturb the site', a
   assert.equal((await get('/da/')).status, 200);
 });
 
-test('without an answer from the container the site shows the pictures in the image', async t => {
-  for (const fail of [storage => storage.fail('list'), storage => storage.fail('token'), storage => storage.publish('{'), storage => storage.publish({ schemaVersion: 'site-media-v2' })]) {
+test('without a usable answer from the container the site shows its own bundled pictures', async t => {
+  for (const fail of [storage => storage.fail('list'), storage => storage.fail('token'), storage => storage.publish('{'), storage => storage.publish(JSON.stringify(publishedList({ 'home-hero': picture('hero') })) + ' '.repeat(256 * 1024)), storage => storage.publish({ schemaVersion: 'site-media-v2' })]) {
     const storage = siteMediaStorage(publishedList({ 'home-hero': picture('hero') }));
     fail(storage);
     const get = await site(t, storage);
@@ -134,6 +134,18 @@ test('the site asks with its own identity, keeps the token and reads the list at
   now += 60 * 60_000;
   await get('/da/');
   assert.deepEqual(storage.count(), { token: 2, list: 3 });
+});
+
+test('a token without a readable expiry is not kept', async t => {
+  let now = 1_000_000;
+  const storage = siteMediaStorage(publishedList({ 'home-hero': picture('hero') }), {}, { now: () => now });
+  const get = await site(t, storage, { now: () => now });
+  storage.fail('expiry');
+  assert.equal(await (await get('/da/')).text(), await bundled('da'));
+  storage.recover();
+  now += 11_000;
+  assert.match(await (await get('/da/')).text(), new RegExp(storage.name('hero')));
+  assert.equal(storage.count().token, 2);
 });
 
 test('only the container\'s own keyless address and the site\'s identity are accepted', () => {

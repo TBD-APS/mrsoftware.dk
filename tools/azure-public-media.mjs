@@ -20,9 +20,9 @@ function identityToken(clientId, { endpoint, header, fetcher, now }) {
     const response = await fetcher(url, { headers: { 'X-IDENTITY-HEADER': header }, redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error('The site identity did not get a storage token.');
     const body = await response.json();
-    token = body.access_token;
-    expires = Number(body.expires_on) * 1000;
-    if (typeof token !== 'string' || !Number.isFinite(expires)) throw new Error('The site identity got an unreadable token.');
+    const until = Number(body.expires_on) * 1000;
+    if (typeof body.access_token !== 'string' || !Number.isFinite(until)) throw new Error('The site identity got an unreadable token.');
+    [token, expires] = [body.access_token, until];
   };
   return async () => {
     if (now() > expires - 5 * 60_000) await (flight ??= load().finally(() => { flight = undefined; }));
@@ -52,8 +52,13 @@ export function createPublicMedia({ container, clientId, identity = { endpoint: 
     async fetchPublished({ signal }) {
       const response = await get('published.json', { signal });
       if (!response.ok) { await response.body?.cancel(); return { status: response.status }; }
-      if (Number(response.headers.get('content-length')) > listLimit) throw new Error('The list of published media is too long.');
-      return { status: 200, body: await response.json() };
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        if ((size += chunk.byteLength) > listLimit) throw new Error('The list of published media is too long.');
+        chunks.push(chunk);
+      }
+      return { status: 200, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
     },
     validate: published,
   });
