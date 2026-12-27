@@ -54,3 +54,15 @@ Workslip is not a stop. It is the proof: a customer who can find a case again.
 - There is a short description in Danish and English for people who cannot see it.
 - Nothing readable in it is wrong or private: labels, screens, number plates.
 - It still works when a phone crops it to 4:3.
+
+## How it gets on the site
+
+Open "Billeder og film" in the private CMS (`https://cms.mrsoftware.dk`) and choose
+a place. Pick the file, write what one sees in Danish and English, and publish. A
+draft shows on the page in the CMS only. A published one can be taken back.
+
+- A picture is made smaller and loses the camera's notes before it leaves your
+  computer. Use JPG, PNG or WebP. Chrome cannot read an iPhone's HEIC file.
+- A film is an MP4 of at most 24 MB. One that says where it was taken is refused.
+- Fill the four product cards on the front page at the same time. One card with a
+  picture beside three without looks unfinished.

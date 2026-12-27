@@ -92,18 +92,20 @@ const mediaTypes = { webp: 'image/webp', jpg: 'image/jpeg', mp4: 'video/mp4' };
 export const mediaFileType = name => mediaTypes[/^[a-f0-9]{64}\.(webp|jpg|mp4)$/.exec(name ?? '')?.[1]];
 export const mediaFiles = ({ picture, small, film }) => [picture.file, small?.file, film].filter(Boolean);
 export const mediaTextLength = 240;
+// What the CMS takes in one upload.
+export const mediaUploadLimits = Object.freeze({ 'image/webp': 4 * 1024 * 1024, 'image/jpeg': 4 * 1024 * 1024, 'video/mp4': 24 * 1024 * 1024 });
 
 const only = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => keys.includes(key));
 const isPicture = value => only(value, ['file', 'width', 'height']) && /^image\//.test(mediaFileType(value.file)) &&
   [value.width, value.height].every(size => Number.isInteger(size) && size >= 16 && size <= 4096);
-const isText = value => typeof value === 'string' && value.trim() !== '' && value.length <= mediaTextLength &&
+export const isMediaText = value => typeof value === 'string' && value.trim() !== '' && value.length <= mediaTextLength &&
   !/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value);
 export const isMedia = (id, media) => {
   const slot = mediaSlots.find(item => item.id === id);
   return Boolean(slot) && only(media, ['picture', 'small', 'film', 'alt']) && isPicture(media.picture) &&
     (media.small === undefined || isPicture(media.small)) &&
     (slot.kind === 'video' ? mediaFileType(media.film) === 'video/mp4' : media.film === undefined) &&
-    only(media.alt, ['da', 'en']) && isText(media.alt.da) && isText(media.alt.en);
+    only(media.alt, ['da', 'en']) && isMediaText(media.alt.da) && isMediaText(media.alt.en);
 };
 
 // The classes of the pictures the front page already had, so a published one takes their place and their motion.
