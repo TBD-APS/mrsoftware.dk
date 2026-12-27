@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { createAzurePublicOrigin, minimumContentSecurityPolicy, prefersMarkdown } from '../tools/azure-public-origin.mjs';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { createAzurePublicOrigin, minimumContentSecurityPolicy, preferredEncoding, prefersMarkdown } from '../tools/azure-public-origin.mjs';
 import { completeAzureHomepageContent, renderAzureHomepage, renderAzureHomepagePreview, renderAzureHomepageMarkdown, renderAzureMinimumPages, validateAzureHomepageContent } from '../tools/azure-minimum-pages.mjs';
 import { localeFromPath, localeHome, localeNames, localeUrl, publicLocales, stripLocalePrefix } from '../tools/azure-locales.mjs';
 import { copy } from '../tools/azure-site-copy.mjs';
@@ -169,7 +170,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.doesNotMatch(html, unfinishedMedia);
     assert.doesNotMatch(html, /<\/li>\\n/);
     // The HTML page varies on Accept and names its Markdown copy.
-    assert.equal(page.headers.get('vary'), 'Accept');
+    assert.equal(page.headers.get('vary'), 'Accept, Accept-Encoding');
     assert.equal(page.headers.get('link'), `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
       + ', </.well-known/api-catalog>; rel="api-catalog", </.well-known/ai-catalog.json>; rel="ai-catalog"');
     const browser = await get(path, { headers: { Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' } });
@@ -178,7 +179,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
       const agent = await get(path, { headers: { Accept: accept } });
       assert.equal(agent.status, 200, accept);
       assert.equal(agent.headers.get('content-type'), 'text/markdown; charset=utf-8', accept);
-      assert.equal(agent.headers.get('vary'), 'Accept', accept);
+      assert.equal(agent.headers.get('vary'), 'Accept, Accept-Encoding', accept);
       assert.equal(agent.headers.get('link'), null, accept);
       const markdown = await agent.text();
       assert.equal(markdown, await (await get(path + 'index.md')).text(), accept);
@@ -703,7 +704,7 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
       // The card links to the page and keeps its old anchor.
       assert.match(home, new RegExp(`<li id="${id}"[^>]*>[\\s\\S]*?<h3><a href="${path}">`));
       const html = await get(path);
-      assert.equal(html.headers.vary, 'Accept');
+      assert.equal(html.headers.vary, 'Accept, Accept-Encoding');
       assert.ok(html.headers.link.startsWith(`<${path}index.md>; rel="alternate"; type="text/markdown"`));
       assert.match(html.body, new RegExp('<html lang="' + locale + '"'));
       assert.equal(html.body.match(/<h1>/g).length, 1);
@@ -751,4 +752,103 @@ test('a published homepage text reaches the product pages, and an outage serves 
   const bundled = await get('/da/products/tradey/');
   assert.deepEqual([bundled.status, bundled.headers['x-mr-home-revision']], [200, undefined]);
   assert.doesNotMatch(bundled.body, /Ny pristekst/);
+});
+
+test('the client chooses the encoding: Brotli first, gzip next, and never one it refused', () => {
+  for (const [header, encoding] of [
+    ['gzip, deflate, br, zstd', 'br'], ['br', 'br'], ['BR', 'br'], ['*', 'br'], ['gzip;q=0.8, br;q=0.8', 'br'],
+    ['gzip', 'gzip'], ['gzip, deflate', 'gzip'], ['br;q=0.5, gzip;q=0.9', 'gzip'], ['br;q=0, gzip', 'gzip'], ['br;q=0, *', 'gzip'],
+    [undefined, undefined], ['', undefined], ['identity', undefined], ['deflate, zstd', undefined],
+    ['br;q=0', undefined], ['br;q=0, gzip;q=0', undefined], ['*;q=0', undefined], ['identity, gzip;q=0.5', undefined], ['br;q=x', undefined],
+  ]) assert.equal(preferredEncoding(header), encoding, String(header));
+});
+
+test('text is sent compressed to a client that accepts it, and everything else stays as it is', async t => {
+  const temp = await mkdtemp(join(tmpdir(), 'public-azure-compressed-'));
+  t.after(() => rm(temp, { recursive: true, force: true }));
+  const bundle = join(temp, 'bundle');
+  await packageAzurePublic(bundle, undefined, { profile: 'minimum' });
+  // Both SVG files of the site are too short to compress, so this one stands in for a longer drawing.
+  await writeFile(join(bundle, 'assets/drawing.svg'), '<svg xmlns="http://www.w3.org/2000/svg">' + '<path d="M0 0h1v1z"/>'.repeat(100) + '</svg>');
+  const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  // Plain HTTP: fetch() adds its own Accept-Encoding and unpacks the answer.
+  const open = (path, encoding, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
+    request('http://127.0.0.1:' + server.address().port + path, { method,
+      headers: { Host: 'mrsoftware.dk', ...(encoding === undefined ? {} : { 'Accept-Encoding': encoding }), ...headers } }, res => {
+      const chunks = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, bytes: Buffer.concat(chunks) }));
+    }).on('error', reject).end(body);
+  });
+  const withoutDate = ({ date, ...headers }) => headers;
+  const texts = [
+    ['/', 'text/html; charset=utf-8'], ['/da/', 'text/html; charset=utf-8'], ['/da/index.md', 'text/markdown; charset=utf-8'],
+    ['/da/products/tradey/', 'text/html; charset=utf-8'], ['/privacy-policy/', 'text/html; charset=utf-8'],
+    ['/css/site.css', 'text/css; charset=utf-8'], ['/js/consent.js', 'text/javascript; charset=utf-8'],
+    ['/assets/drawing.svg', 'image/svg+xml'], ['/sitemap.xml', 'application/xml; charset=utf-8'],
+    ['/.well-known/agent-card.json', 'application/json'], ['/.well-known/ai-catalog.json', 'application/ai-catalog+json'],
+    ['/.well-known/agent-skills/mr-software/SKILL.md', 'text/markdown; charset=utf-8'],
+  ];
+  const negotiated = /^\/(?:da\/)?(?:index\.md|products\/tradey\/)?$/;
+  for (const [path, type] of texts) {
+    const plain = await open(path);
+    assert.equal(plain.status, 200, path);
+    assert.equal(plain.headers['content-type'], type, path);
+    assert.equal(plain.headers['content-encoding'], undefined, path);
+    assert.ok(plain.bytes.length >= 1024, path + ' is long enough to compress');
+    for (const [accept, encoding, unpack] of [
+      ['gzip, deflate, br, zstd', 'br', brotliDecompressSync], ['gzip', 'gzip', gunzipSync], ['br;q=0, gzip', 'gzip', gunzipSync],
+      ['br;q=0, gzip;q=0', undefined, bytes => bytes], ['identity', undefined, bytes => bytes],
+    ]) {
+      const label = path + ' ' + accept;
+      // Twice: the second answer comes from the kept copy.
+      for (const answer of [await open(path, accept), await open(path, accept)]) {
+        assert.equal(answer.status, 200, label);
+        assert.equal(answer.headers['content-encoding'], encoding, label);
+        assert.deepEqual(unpack(answer.bytes), plain.bytes, label);
+        if (encoding) assert.ok(answer.bytes.length < plain.bytes.length / 1.5, label);
+        assert.equal(answer.headers['content-length'], String(answer.bytes.length), label);
+        // Only the encoding and the length differ: the security headers, the caching rules and the index rule are the same.
+        assert.deepEqual({ ...withoutDate(answer.headers), 'content-encoding': undefined, 'content-length': undefined },
+          { ...withoutDate(plain.headers), 'content-encoding': undefined, 'content-length': undefined }, label);
+        const head = await open(path, accept, { method: 'HEAD' });
+        assert.equal(head.status, 200, label);
+        assert.equal(head.bytes.length, 0, label);
+        assert.deepEqual(withoutDate(head.headers), withoutDate(answer.headers), label);
+      }
+    }
+    // A cache must keep one copy per encoding, also when it saw the uncompressed answer first.
+    assert.equal(plain.headers.vary, negotiated.test(path) ? 'Accept, Accept-Encoding' : 'Accept-Encoding', path);
+    assert.equal(plain.headers['content-length'], String(plain.bytes.length), path);
+    assert.equal(plain.headers['content-security-policy'], minimumContentSecurityPolicy, path);
+  }
+  // Pictures and fonts are compressed already, and a short answer gains nothing.
+  const font = (await readdir(join(bundle, 'assets/fonts'))).find(name => name.endsWith('.woff2'));
+  for (const path of ['/assets/images/stories/shipment/ready.webp', '/assets/images/home/rasmus.jpg', '/assets/fonts/' + font, '/assets/images/brand/mr-mark.svg', '/health', '/robots.txt', '/css/brand-tokens.css']) {
+    const answer = await open(path, 'gzip, br');
+    assert.equal(answer.status, 200, path);
+    assert.equal(answer.headers['content-encoding'], undefined, path);
+    assert.equal(answer.headers.vary, undefined, path);
+    assert.equal(answer.headers['content-length'], String(answer.bytes.length), path);
+    if (/^\/(?:assets|css)\//.test(path)) assert.deepEqual(answer.bytes, await readFile(join(bundle, path)), path);
+    assert.deepEqual(withoutDate((await open(path, 'gzip, br', { method: 'HEAD' })).headers), withoutDate(answer.headers), path);
+  }
+  // The page for an unknown address is text too. A redirect has no body.
+  const missing = await open('/unknown/', 'br', { headers: { Accept: 'text/html' } });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers['content-encoding'], 'br');
+  assert.match(brotliDecompressSync(missing.bytes).toString(), /<h1>Page not found<\/h1>/);
+  const moved = await open('/da/demos/shippy/', 'br');
+  assert.deepEqual([moved.status, moved.headers['content-encoding'], moved.headers['content-length']], [301, undefined, '0']);
+  // The agent endpoints answer as before.
+  const mcp = await open('/mcp', 'br', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_products","arguments":{}}}' });
+  assert.equal(mcp.status, 200);
+  assert.ok(mcp.bytes.length > 1024);
+  assert.equal(mcp.headers['content-encoding'], undefined);
+  assert.equal(JSON.parse(mcp.bytes).id, 1);
+  assert.equal((await open('/mcp', 'br', { method: 'OPTIONS' })).headers['content-length'], undefined);
 });
