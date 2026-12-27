@@ -114,7 +114,7 @@ for (const [locale, path, labels] of [
       // Let every script finish loading first, so a script added later would show here and in the request list.
       await page.waitForLoadState('networkidle');
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
-        .toEqual(['/js/consent.js', '/js/motion.js', '/js/agent-tools.js']);
+        .toEqual(['/js/consent.js', '/js/motion.js', '/js/homepage.js', '/js/agent-tools.js']);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();

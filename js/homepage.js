@@ -194,7 +194,7 @@ function deliveryRoute(motion) {
   return paint;
 }
 
-export function installShipment(hero) {
+function installShipment(hero) {
   // Sticky scenes overlap. Native lazy loading can skip the clipped photos
   // until the scroll reveal has already begun. Fetch them as the story nears.
   const story = document.querySelector('.minimum-follow');
@@ -217,3 +217,8 @@ export function installShipment(hero) {
   toggle.addEventListener('change', refresh);
   reduce.addEventListener('change', refresh);
 }
+
+// A deferred module finishes laying out the product section before the browser
+// restores the scroll position or follows a link into the story below it.
+const hero = document.querySelector('#hero[data-example]');
+if (hero) installShipment(hero);

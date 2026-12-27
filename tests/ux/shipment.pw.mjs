@@ -106,3 +106,14 @@ test('the first picture, four product links and contact survive without the enha
   await expect(page.locator('.minimum-product-card:visible h3 a')).toHaveCount(4);
   await expect(page.locator('#contact .button').first()).toHaveAttribute('href', '/da/contact/');
 });
+
+test('the product picker is in place before the browser restores the story position', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      window.pickerReady = Boolean(document.querySelector('.journey-picker[data-product] .shipment-choices'));
+    });
+  });
+  await page.goto(origin + '/#undervejs');
+  expect(await page.evaluate(() => window.pickerReady)).toBe(true);
+  await expect(page.locator('#undervejs h2')).toBeInViewport();
+});

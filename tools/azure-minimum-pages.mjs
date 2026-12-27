@@ -594,7 +594,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
 ${nav ? `  <link rel="stylesheet" href="${asset('/css/homepage.css')}">` : ''}
 ${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
   <script type="module" src="/js/motion.js"></script>
-${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
+${nav ? '  <script type="module" src="/js/homepage.js"></script>\n' : ''}${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
   <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}">${nav ? '<span class="journey-brand">Software</span>' : ''}</a>

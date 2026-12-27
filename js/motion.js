@@ -14,7 +14,3 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
   if (document.readyState === 'complete') start();
   else addEventListener('load', start, { once: true });
 }
-
-// The order and its controls work independently of motion preferences.
-const shipment = document.querySelector('#hero[data-example]');
-if (shipment) import('./homepage.js').then(module => module.installShipment(shipment));
