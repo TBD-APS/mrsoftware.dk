@@ -4,6 +4,7 @@ import {
   agentProductIds, breadcrumbs, escapeMarkdown, escapeText, organizationId, origin, page, productNames, publicHomeFile,
   completeAzureHomepageContent, whatsappButton, whatsappLink, whatsappNumber,
 } from './azure-minimum-pages.mjs';
+import { orderMap, orderMarkdown } from './azure-order-map.mjs';
 import { copy } from './azure-site-copy.mjs';
 
 import { localeHome, localeNames, publicLocales } from './azure-locales.mjs';
@@ -552,6 +553,7 @@ export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number 
     </section>
     <div class="page-body">
     ${section(`${t.what} ${name}?`, paragraph(text.what))}
+    ${id === 'shippy' ? orderMap(locale, enquiry(locale, id)) : ''}
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
     `<div class="card" data-mr-delight="reveal"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
@@ -582,6 +584,7 @@ export function renderAzureProductMarkdown(locale, id, snapshot, { whatsapp: num
     `# ${name}: ${escapeMarkdown(text.tagline)}`, escapeMarkdown(modules.products[id]),
     list(productBullets[id][locale].map(escapeMarkdown)),
     `## ${t.what} ${name}?`, escapeMarkdown(text.what),
+    ...(id === 'shippy' ? [orderMarkdown(locale, origin + enquiry(locale, id))] : []),
     `## ${t.who}`, escapeMarkdown(text.who),
     `## ${t.features}`, list(text.features.map(([title, body]) => `${escapeMarkdown(title)}: ${escapeMarkdown(body)}`)),
     `## ${t.start}`, escapeMarkdown(text.start), `[${t.cta} ${name}](${origin}${enquiry(locale, id)})`,
