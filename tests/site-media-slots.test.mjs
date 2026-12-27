@@ -66,6 +66,7 @@ test('a product preview has no working link, form or script', () => {
 
 test('every image that renders these pages carries the list', async () => {
   for (const file of ['Dockerfile.azure-public', 'Dockerfile.azure-platform-cms', 'Dockerfile.azure-platform-cms-room']) {
+    if (file !== 'Dockerfile.azure-public') assert.match(await read(file), /^COPY .*cms\/site-media-gateway\.mjs.* cms\/$/m, file);
     assert.match(await read(file), /^COPY .*cms\/site-media-slots\.mjs.* cms\/$/m, file);
   }
   assert.match(await read('Dockerfile.azure-public.dockerignore'), /^!cms\/site-media-slots\.mjs$/m);

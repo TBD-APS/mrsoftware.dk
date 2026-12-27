@@ -10,7 +10,7 @@ export const settings = { PLATFORM_CMS_ENABLED: 'true', PLATFORM_CMS_AUTHY_CLIEN
   PLATFORM_CMS_ORGANIZATION_ID: target.organizationId, PLATFORM_CMS_INSTALLATION_ID: target.installationId,
   PLATFORM_CMS_CATALOGUE_VERSION: catalogueVersion };
 
-export function platformFixture(specs, {canPublish = false} = {}) {
+export function platformFixture(specs, {canPublish = false, media} = {}) {
   const calls = [];
   let draft;
   let revision = null, publishedRevision = null, version = null;
@@ -18,6 +18,8 @@ export function platformFixture(specs, {canPublish = false} = {}) {
   let status = 200;
   return { calls, replaceDraft(content, next) { draft = content; revision = version = next; }, switch(target) { site = target; }, status(value) { status = value; }, fetcher: async (url, request) => {
     const operation = url.pathname.split('/').at(-1);
+    // Without a store for them, the CMS does not know these calls (Platform's services/cms, SiteMedia.cs).
+    if (operation.startsWith('site-media-')) return media ? media.answer(operation, request) : Response.json({ error: { code: 'unknown_operation' } }, { status: 404 });
     const input = JSON.parse(request.body);
     calls.push({ operation, input, url: url.href, redirect: request.redirect, authorization: request.headers.Authorization });
     if (status !== 200) return Response.json({ error: { code: 'forbidden' } }, { status });

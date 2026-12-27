@@ -109,7 +109,8 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     return handleCms(request, env);
   }
 
-  return observeHttp(createServer({ headersTimeout: 10_000, requestTimeout: 20_000 }, async (req, res) => {
+  // The website editor takes a film of up to 24 MB, which is slow on a phone.
+  return observeHttp(createServer({ headersTimeout: 10_000, requestTimeout: room ? 20_000 : 150_000 }, async (req, res) => {
     let result;
     try {
       if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {

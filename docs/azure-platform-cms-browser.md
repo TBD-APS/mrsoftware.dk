@@ -250,6 +250,30 @@ names, and other pages are not yet editable in this layout. Expanding that
 scope needs additional versioned catalogue fields and an independently
 reviewed activation; do not silently change the live catalogue.
 
+## Pictures and films
+
+"Billeder og film" lists every place in `cms/site-media-slots.mjs`. When the CMS
+behind it has a store for files (`site_media` in Platformy's
+`infra/cms-rebuild-host`), the owner can also fill a place, save a draft, publish
+it and take it back. Without a store the CMS answers `unknown_operation`, and the
+list stays a list. There is no switch in this image.
+
+- The browser calls `media-read`, `-upload`, `-save`, `-publish`, `-undo` and
+  `-file` under `/api/cms/platform/`. `cms/site-media-gateway.mjs` checks each
+  call and each answer; Platform's `site-media-*` operations do the work and
+  decide who the owner is.
+- `media-upload` is the only call that is not JSON. It carries one WebP or JPEG of
+  at most 4 MB, or one MP4 of at most 24 MB, and passes it on as it arrives.
+- The editor draws every picture again, at most 2240 pixels wide with a 900 pixel
+  copy for phones. That also removes the camera's notes. A film keeps its bytes,
+  and its first frame becomes the picture that stands there until it plays.
+- A draft has no address. The editor shows it from memory, so the page allows
+  `blob:` pictures and films.
+
+Release in this order: the CMS image with the store, this editor, the public site
+with `published_media`, and last `site_media.publish`. Before the last step the
+owner can save drafts, and nothing can be published that the site does not show.
+
 ## The Room's content modules
 
 The Room's editor (see the Room private text browser transport above) builds, below the text fields, the content modules of the front

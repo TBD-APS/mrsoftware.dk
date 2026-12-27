@@ -191,7 +191,7 @@ test('owner publishes the exact bilingual preview, including an unsaved change, 
     await page.getByRole('button', { name: 'Redigér i preview' }).click();
     await page.getByRole('button', {name: /^Intro · Overskrift:/}).click();
     await page.locator('#cms-visual-field').getByRole('textbox').fill('Forside klar til udgivelse');
-    await expect(page.getByText('Den offentlige side ændres ikke.')).toBeVisible();
+    await expect(page.getByText('Den offentlige side ændres først, når du udgiver.')).toBeVisible();
     await expect(page.getByText('Udgiv den viste kladde på mrsoftware.dk på begge sprog.')).toBeVisible();
     const publish = page.getByRole('button', {name: 'Udgiv nu'});
     page.once('dialog', dialog => dialog.dismiss());

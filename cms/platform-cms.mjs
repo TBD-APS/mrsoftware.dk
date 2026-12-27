@@ -4,6 +4,8 @@ import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
 import { isRoomAsset, roomModulesVersion, validRoomBlocks } from './room-browser/room-contract.js';
 import { homepageFields } from './azure-homepage-fields.mjs';
+import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
+import { mediaUploadLimits } from './site-media-slots.mjs';
 
 export const pilotPage = '/backoffice/cms/platform/';
 const privateOrigin = 'https://backoffice.mrsoftware.dk';
@@ -115,12 +117,13 @@ export function translationInput(body, { pairs, limit }) {
 }
 
 async function sendOperation(fetcher, backendOrigin, operation, input, token, signal,
-  { timeout = 6000, admitted = admittedCodes } = {}) {
+  { timeout = 6000, admitted = admittedCodes, upload } = {}) {
   const deadline = AbortSignal.timeout(timeout);
   const response = await fetcher(new URL('/api/cms/v2/' + operation, backendOrigin), {
     method: 'POST', redirect: 'manual', signal: AbortSignal.any([signal, deadline]),
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(input),
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': upload?.type ?? 'application/json', Accept: 'application/json' },
+    // A film passes through as it arrives. Only the CMS holds it whole.
+    ...(upload ? { body: upload.body, duplex: 'half' } : { body: JSON.stringify(input) }),
   });
   if (response.status === 401) throw new CmsProblem('sign_in_required', 401);
   if (response.status === 403) throw new CmsProblem('forbidden', 403);
@@ -249,14 +252,14 @@ export function readRoomModulesPublished(fetcher, backendOrigin, signal) {
 const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
 
 // Only a picture or clip of an approved type leaves here, with the headers a player needs and no others.
-async function roomMedia(fetcher, url, init, signal) {
+async function roomMedia(fetcher, url, init, signal, { types = mediaTypes, limit = mediaLimit } = {}) {
   let response;
   try {
     response = await fetcher(url, { ...init, redirect: 'manual',
       signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]) });
   } catch { throw mediaUnavailable(); }
   const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  const sent = [200, 206].includes(response.status) && !response.redirected && mediaTypes.includes(type);
+  const sent = [200, 206].includes(response.status) && !response.redirected && types.includes(type);
   if (!sent && response.status !== 416) {
     await response.body?.cancel().catch(() => {});
     if (response.status === 401) throw new CmsProblem('sign_in_required', 401);
@@ -264,7 +267,7 @@ async function roomMedia(fetcher, url, init, signal) {
     if (response.status === 404) throw new CmsProblem('not_found', 404);
     throw mediaUnavailable();
   }
-  const bytes = sent ? await readLimited(response, mediaLimit) : new Uint8Array();
+  const bytes = sent ? await readLimited(response, limit) : new Uint8Array();
   if (!bytes) throw mediaUnavailable();
   if (!sent) await response.body?.cancel().catch(() => {});
   const kept = new Headers({ 'Content-Length': String(bytes.byteLength), 'Cache-Control': 'private, no-store',
@@ -350,6 +353,26 @@ export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(
   return projected ? projectJson(projected, 200) : notPublished();
 }
 
+// The website's pictures and films. They belong to the site and not to one of its documents, so no document is read first.
+// The CMS may have to start before it answers, and a film takes its time on a slow line.
+async function siteMedia(operation, request, { fetcher, backendOrigin, token, type }) {
+  const target = siteMediaOperation(operation);
+  const call = (input, options) => sendOperation(fetcher, backendOrigin, target, input, token, request.signal,
+    { timeout: 20_000, admitted: siteMediaCodes, ...options });
+  const answer = body => (body ? json(body) : error('platform_unavailable', 503));
+  if (operation === 'media-upload') {
+    if (Number(request.headers.get('Content-Length')) > mediaUploadLimits[type]) return error('file_too_large', 413);
+    if (!request.body) return error('unsupported_file', 400);
+    return answer(siteMediaUploaded(await call(null, { timeout: 90_000, upload: { type, body: request.body } }), type));
+  }
+  const input = siteMediaInput(operation, await readJson(request, { oversizeStatus: 413 }));
+  if (!input) return error('invalid_request', 400);
+  if (operation !== 'media-file') return answer(siteMediaView(await call(input)));
+  return roomMedia(fetcher, new URL('/api/cms/v2/' + target, backendOrigin), { method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: Object.keys(mediaUploadLimits).join(', ') },
+    body: JSON.stringify(input) }, request.signal, { types: Object.keys(mediaUploadLimits), limit: mediaUploadLimits['video/mp4'] });
+}
+
 export function withPlatformCms(next, options = {}) {
   return withScopedCms(next, websiteBrowser, options);
 }
@@ -393,9 +416,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
     if (signIn) return scopedSignIn.handleAuthRoute(request, url, url.pathname, env, authy);
     if ((page && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST'))
       return error('method_not_allowed', 405);
+    const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    const upload = browser === websiteBrowser && url.pathname === browser.api + 'media-upload' && Object.hasOwn(mediaUploadLimits, type);
     if (api && (url.search || request.headers.get('Origin') !== origin ||
-      request.headers.get('X-Requested-With') !== 'MRSoftware' ||
-      request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json'))
+      request.headers.get('X-Requested-With') !== 'MRSoftware' || (type !== 'application/json' && !upload)))
       return error('forbidden', 403);
 
     const token = readCookie(request, browser.cookies.session);
@@ -408,13 +432,15 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         const privateHeaders = new Headers(headers);
         privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
-          // The Room editor shows a draft's pictures from memory, because a draft picture has no address of its own.
-          (browser === roomBrowser ? "img-src 'self' blob:; media-src blob:; " : "img-src 'self'; ") +
+          // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
+          "img-src 'self' blob:; media-src blob:; " +
           (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
       const operation = url.pathname.slice(browser.api.length);
+      if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
+        return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
