@@ -18,11 +18,11 @@ const azureSettings = { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBacken
 const page = '/backoffice/cms/platform/';
 const cookie = '__Host-mr-platform-cms=cms-fixture-token';
 
-async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher, fingerprint = createHash('sha256').update(privateBackend).digest('hex')) {
+async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher, fingerprint = createHash('sha256').update(privateBackend).digest('hex'), layoutPreview = false) {
   const temp = await mkdtemp(join(tmpdir(), 'cms-origin-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const files = {
-    'backoffice/cms/platform/index.html': '<link rel="stylesheet" href="/_astro/editor.css"><script type="module" src="/_astro/editor.js"></script><h1>Privat CMS</h1>',
+    'backoffice/cms/platform/index.html': '<link rel="stylesheet" href="/_astro/editor.css"><script type="module" src="/_astro/editor.js"></script><h1>Privat CMS</h1>' + (layoutPreview ? '<div data-layout-preview="unpackaged" data-media-preview="unpackaged"></div>' : ''),
     '_astro/editor.js': 'import "./shared.js";',
     '_astro/shared.js': 'export const present = true;',
     '_astro/editor.css': '@font-face{src:url(/assets/fonts/geist.woff2)}',
@@ -78,6 +78,26 @@ test('the origin packages only CMS dependencies and serves no other page or othe
   assert.match(pageResult.headers['cache-control'], /no-store/);
   assert.equal((await send('/api/cms/room-published')).status, 404);
   assert.equal(api.calls.length, 0);
+});
+
+test('the origin accepts the packaged Shippy preview map style but no unrelated stylesheet', async t => {
+  const { send, bundle, api } = await fixture(t, undefined, undefined, undefined, undefined, true);
+  const manifestPath = join(bundle, 'assets.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const style = 'homepage-preview/css/mappy-order.css';
+  assert.ok(manifest.includes(style));
+  const editor = await send(page, { headers: { Cookie: cookie } });
+  assert.equal(editor.status, 200);
+  assert.match(editor.data, /data-page-shippy=/);
+  const response = await send(page + 'assets/' + style);
+  assert.equal(response.status, 200);
+  assert.match(response.headers['content-type'], /^text\/css/);
+  assert.equal(response.headers['cache-control'], 'private, no-store');
+  assert.match(response.data, /\.mappy-order/);
+  assert.equal((await send(page + 'assets/' + style, { headers: { Host: 'mrsoftware.dk' } })).status, 404);
+  assert.equal(api.calls.length, 0);
+  await writeFile(manifestPath, JSON.stringify([...manifest, 'homepage-preview/css/unrelated.css']));
+  await assert.rejects(createAzurePlatformCmsOrigin(bundle, {}), /Invalid Platform CMS bundle/);
 });
 
 test('protected responses send one authoritative value for each privacy header', async t => {
