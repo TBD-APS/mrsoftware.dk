@@ -125,7 +125,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
   }
   // The only scripts are the consent banner, the motion, the contact form, the front page's agent tools and the packages they import.
   assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'contact.js', 'delight', 'delight/index.js', 'delight/motion.js',
-    'motion.js', 'webmcp', 'webmcp/index.js']);
+    'homepage.js', 'motion.js', 'shipment-hero.js', 'shipment-route.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -253,7 +253,8 @@ test('minimum public website has only supported routes, without auth, CMS or the
     "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk");
   const imports = {
     '/js/agent-tools.js': ['./webmcp/index.js'], '/js/webmcp/index.js': [],
-    '/js/motion.js': ['./delight/index.js'], '/js/delight/index.js': ['./motion.js'], '/js/delight/motion.js': [],
+    '/js/homepage.js': ['./shipment-hero.js', './shipment-route.js'], '/js/shipment-hero.js': [], '/js/shipment-route.js': [],
+    '/js/motion.js': ['./delight/index.js', './homepage.js'], '/js/delight/index.js': ['./motion.js'], '/js/delight/motion.js': [],
   };
   for (const path of Object.keys(imports)) {
     const script = await get(path);

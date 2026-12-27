@@ -63,6 +63,8 @@ const minimumAssets = [
   'assets/images/stories/workslip/sagsdetaljer.webp',
   'css/brand-tokens.css', 'css/site.css', 'css/homepage-design-v05.css', 'css/azure-minimum.css',
   // The front page's read-only agent tools and the served copy of @mr-software/webmcp they import.
+  'css/homepage.css', 'js/homepage.js', 'js/shipment-hero.js', 'js/shipment-route.js',
+  'assets/images/stories/shipment/parcel.webp', 'assets/hero/editorial/workslip-wide.6c8cadfa56e8.webp',
   'js/agent-tools.js', 'js/webmcp/index.js',
   // Every page's consent banner, which loads our ad tags only after the visitor allows it.
   'js/consent.js',
