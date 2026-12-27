@@ -41,9 +41,10 @@ async function watch(page) {
   });
   return { external, errors };
 }
-// What the container is told before it starts: ads allowed, statistics not, and LinkedIn's click reports off.
+// What the container is told before it starts: ads allowed, statistics not, no details about the visitor, and
+// LinkedIn's click reports off.
 const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value });
-const started = [['consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' }], 'gtm.js'];
+const started = [['consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' }], ['set', 'user_data', {}], 'gtm.js'];
 const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => entry.event ?? [...entry]) ?? null);
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
@@ -133,7 +134,7 @@ for (const [locale, path, labels] of [
     expect(await queue(page)).toBeNull();
     expect(await dataLayer(page)).toBeNull();
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
-    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-4']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-5']);
     expect(external).toEqual([]);
 
     // Opening the settings and allowing again returns focus to the footer.
@@ -146,8 +147,8 @@ for (const [locale, path, labels] of [
 }
 
 // Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
-// only, and the third not about the contact form.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3'];
+// only, the third not about the contact form, and the fourth said that only Meta hears about it.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4'];
 async function answeredBefore(page, name, value) {
   await page.addInitScript(([key, answer]) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -243,7 +244,7 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   // Storage only reads, so the page stays with the pixel switched off instead of starting again.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-4', 'allow');
+      localStorage.setItem('mr-software-consent-5', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
@@ -290,7 +291,7 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-4', 'allow');
+      localStorage.setItem('mr-software-consent-5', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
@@ -314,7 +315,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-4', 'allow');
+      localStorage.setItem('mr-software-consent-5', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };

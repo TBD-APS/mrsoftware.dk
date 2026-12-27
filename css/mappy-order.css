@@ -1,0 +1,86 @@
+/* Mappy public transport theme. All controls are native, with no script or motion. */
+.mappy-order {
+  --mo-water: #0a1626;
+  --mo-land: #203449;
+  --mo-outline: #425d76;
+  --mo-text: #f4f8ff;
+  --mo-muted: #b7c9dc;
+  --mo-panel: #111f31;
+  --mo-focus: #90eedd;
+  background:var(--mo-panel);
+  color:var(--mo-text);
+  container-type:inline-size;
+  min-inline-size:0;
+  position:relative;
+  border:0;
+  padding:0;
+  margin:var(--s2,1rem) 0;
+  border-radius:var(--radius,12px);
+  overflow:hidden;
+}
+.mappy-order * {box-sizing:border-box}
+.mappy-order legend {position:absolute;inset:1.15rem auto auto 1.25rem;font-size:.95rem;line-height:1.4;font-weight:650;padding:0;z-index:1}
+.mappy-order .mo-gridbox {display:grid;grid-template-columns: minmax(18rem,32%) 1fr}
+.mappy-order .mo-choices {padding:3.3rem .6rem .65rem;display:grid;gap:.22rem}
+.mappy-order .mo-sea {--mo-mode:#5ae8c5}
+.mappy-order .mo-rail {--mo-mode:#c7a6ff}
+.mappy-order .mo-road {--mo-mode:#ffbb74}
+.mappy-order .mo-choice {
+  display:flex;
+  cursor:pointer;
+  position:relative;
+  gap:.85rem;
+  padding:.85rem .65rem;
+  align-items:center;
+  border:1px solid transparent;
+  border-radius:var(--radius,8px);
+  font-size:.9rem;
+  line-height:1.4;
+  color:var(--mo-text);
+}
+.mappy-order .mo-choice:hover {background:var(--mo-land)}
+.mappy-order .mo-choice:has(:checked) {background:var(--mo-land);border-color:var(--mo-mode)}
+.mappy-order .mo-choice:has(:focus-visible) {outline:3px solid var(--mo-text);outline-offset:1px}
+.mappy-order .mo-choice input {position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.mappy-order .mo-choice svg {flex:none;width:1.4rem;height:1.4rem;color:var(--mo-mode)}
+.mappy-order .mo-info {display:flex;align-items:baseline;gap:.16rem .45rem;flex-wrap:wrap;flex:1}
+.mappy-order .mo-info strong {font-weight:620;font-size:1rem}
+.mappy-order .mo-info time {margin-left:auto;font-size:.8rem;color:var(--mo-muted);font-variant-numeric:tabular-nums}
+.mappy-order .mo-info span {width:100%;color:var(--mo-muted)}
+.mappy-order .mo-choice:has(:checked) .mo-info span {color:var(--mo-text)}
+.mappy-order .mo-atlas {background:var(--mo-water);display:grid;align-items:center;position:relative}
+.mappy-order .mo-atlas small {position:absolute;bottom:.4rem;right:.8rem;font-size:.68rem;color:var(--mo-muted)}
+.mappy-order .mo-map {display:block;width:100%;height:auto;max-width:none;overflow:hidden}
+.mappy-order .mo-land {fill:var(--mo-land);stroke:var(--mo-outline)}
+.mappy-order .mo-grid {stroke:var(--mo-outline);opacity:.28;fill:none}
+.mappy-order .mo-lines {fill:none;stroke:var(--mo-focus);stroke-width:4;stroke-linecap:round}
+.mappy-order:has([value="1"]:checked) .mo-leg,
+.mappy-order:has([value="2"]:checked) :is(.mo-leg-2,.mo-leg-3),
+.mappy-order:has([value="3"]:checked) .mo-leg-3 {stroke:var(--mo-muted);stroke-dasharray:6 11;stroke-width:3}
+.mappy-order .mo-pin {color:var(--mo-mode)}
+.mappy-order .mo-dot {fill:currentColor;stroke:var(--mo-water);stroke-width:4}
+.mappy-order .mo-disc {fill:var(--mo-water);stroke:currentColor;stroke-width:3}
+.mappy-order .mo-marker {display:none}
+.mappy-order .mo-pin text {font-size:21px;font-weight:650;paint-order:stroke;stroke-width:7;stroke:var(--mo-water);stroke-linejoin:round;fill:var(--mo-text)}
+.mappy-order:has([value="1"]:checked) .mo-pin-0 .mo-marker,
+.mappy-order:has([value="2"]:checked) .mo-pin-1 .mo-marker,
+.mappy-order:has([value="3"]:checked) .mo-pin-2 .mo-marker,
+.mappy-order:has([value="4"]:checked) .mo-pin-3 .mo-marker {display:inline}
+@container (max-width:48rem) {
+  .mappy-order .mo-gridbox {grid-template-columns:1fr;padding-top:3.35rem}
+  .mappy-order .mo-atlas {grid-row:1;padding-bottom:1.15rem}
+  .mappy-order .mo-choices {padding:.6rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mappy-order .mo-info {display:grid;gap:.18rem}
+  .mappy-order .mo-info time {margin:0}
+  .mappy-order .mo-choice {padding:.65rem;gap:.5rem;align-items:start;overflow-wrap:anywhere}
+  .mappy-order .mo-pin text {font-size:27px}
+}
+@container (max-width:28rem) {
+  .mappy-order .mo-choice svg {display:none}
+  .mappy-order .mo-pin text {font-size:32px}
+  .mappy-order .mo-choice {padding:.55rem .45rem;font-size:.8rem}
+  .mappy-order .mo-choice:has(:checked) {box-shadow:inset 0 0 0 1px var(--mo-mode)}
+}
+@media (forced-colors:active) {
+  .mappy-order .mo-choice:has(:checked) {outline:2px solid Highlight}
+}
