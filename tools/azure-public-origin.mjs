@@ -1,3 +1,5 @@
+import { createParcelProxy } from './parcel-proxy.mjs';
+import { offerTracking, parcelPath, trackingPage, trackingPath, trackingPolicy } from './azure-parcel.mjs';
 import { createPublicHomeReader, homeRevisionHeader, PublicHomeUnavailable } from './azure-home-publication.mjs';
 import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
@@ -144,10 +146,11 @@ const minimumSitemap = publicLocales.flatMap(locale => {
 }).map(path => '<url><loc>' + origin + path + '</loc></url>').join('');
 const minimumSitemapXml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + minimumSitemap + '</urlset>\n';
 
-export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, env = process.env } = {}) {
+export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPublic = false, revision, homepage, parcelFetcher, env = process.env } = {}) {
   if (!['candidate', 'minimum'].includes(profile)) throw new Error('Unknown public origin profile.');
   if (revision !== undefined && !/^[0-9a-f]{40}$/.test(revision)) throw new Error('Invalid public image revision.');
   const minimum = profile === 'minimum';
+  const parcels = minimum ? createParcelProxy({env, fetcher:parcelFetcher}) : null;
   const root = resolve(bundle) + sep;
   // Reuse public 404, asset and media behavior, never a private sign-in or fixture.
   const publicAssets = createDashboardHandler({ files: {}, verifyAccess: async () => false });
@@ -189,7 +192,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   }
 
   return observeAppInsights(observeHttp(createServer(async (req, res) => {
-    let result, forAgents = false, moved = false, endpoint;
+    let result, tracking = false, forAgents = false, moved = false, endpoint;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
@@ -211,7 +214,17 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const content = minimum ? contentPage.exec(url.pathname) : null;
       const former = minimum && !content && !contentPage.test(url.pathname + '/') ? formerPageTarget(publicPath) : null;
       moved = minimum && wwwHost.test(req.headers.host ?? '');
-      if (moved) result = new Response(null, { status: 308, headers: { Location: origin + req.url } });
+      const canonical = /^mrsoftware\.dk(?::443)?$/i.test(req.headers.host ?? '');
+      tracking = minimum && (url.pathname === parcelPath || url.pathname === trackingPath(locale));
+      if (tracking) {
+        moved = false;
+        if (!parcels || !canonical || req.url !== url.pathname) result = notFound();
+        else if (url.pathname === parcelPath) {
+          result = await parcels({ method: req.method, headers: req.headers, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
+        } else if (['GET', 'HEAD'].includes(req.method)) result = trackingPage(locale);
+        else result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      else if (moved) result = new Response(null, { status: 308, headers: { Location: origin + req.url } });
       else if (blocked) result = notFound();
       else if (endpoint) {
         result = await endpoint({ method: req.method, headers: req.headers, url, body: req.method === 'POST' ? await requestBody(req) : Buffer.alloc(0) });
@@ -251,6 +264,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
           }})
           : await asset(new Request(new URL(path + (markdown ? 'index.md' : ''), origin)));
         if (result.ok) {
+          if (parcels && canonical && product === 'shippy') result = await offerTracking(result, locale, markdown);
           result.headers.set('Vary', 'Accept');
           if (!markdown) result.headers.set('Link', markdownLink(path));
         }
@@ -268,7 +282,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         result = minimum ? await asset(request) : publicWebsiteEntry(request) ?? await publicAssets(request, { ASSETS: { fetch: asset } });
       }
       // People get a page with a way back; pictures and API calls keep the short answer.
-      if (minimum && result.status === 404 && req.headers.accept?.includes('text/html')) {
+      if (minimum && !tracking && result.status === 404 && req.headers.accept?.includes('text/html')) {
         result = new Response(await readFile(resolve(root, '.' + localePrefix, '404.html')), { status: 404, headers: { 'Content-Type': mime['.html'] } });
       }
     } catch (error) {
@@ -277,7 +291,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     const headers = Object.fromEntries(result.headers);
     let body = Buffer.from(await result.arrayBuffer());
     // The agent endpoints answer in short JSON made for one question, so they are sent as they are.
-    if (!endpoint && [200, 404].includes(result.status) && body.length >= minimumCompressedBytes && compressibleType.test(headers['content-type'])) {
+    if (!tracking && !endpoint && [200, 404].includes(result.status) && body.length >= minimumCompressedBytes && compressibleType.test(headers['content-type'])) {
       headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
       const encoding = preferredEncoding(req.headers['accept-encoding']);
       if (encoding) {
@@ -292,10 +306,11 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
       // The minimum site's policy wins over any policy a response brought with it.
-      ...(minimum ? { 'content-security-policy': minimumContentSecurityPolicy } : {}),
+      ...(minimum ? { 'content-security-policy': tracking ? trackingPolicy : minimumContentSecurityPolicy } : {}),
+      ...(tracking ? { 'referrer-policy': 'no-referrer', 'cache-control': 'private, no-store', 'x-frame-options': 'DENY' } : {}),
       // The www redirect carries no index rule of its own; the page it leads to does.
       // Markdown copies and agent files stay out of search results; the HTML page is the one to index.
-      ...(!moved && (!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown'))
+      ...(!moved && (tracking || !indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown'))
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
     res.end(req.method === 'HEAD' ? undefined : body);

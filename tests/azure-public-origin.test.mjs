@@ -123,9 +123,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
   for (const dir of ['backoffice', 'dashboard', 'commercial', 'demo']) {
     await assert.rejects(access(join(bundle, dir)), { code: 'ENOENT' });
   }
-  // The only scripts are the consent banner, the motion, the contact form, the front page's agent tools and the packages they import.
+  // Only public scripts. The isolated parcel page uses the local Mappy export.
   assert.deepEqual((await readdir(join(bundle, 'js'), { recursive: true })).sort(), ['agent-tools.js', 'consent.js', 'contact.js', 'delight', 'delight/index.js', 'delight/motion.js',
-    'homepage.js', 'motion.js', 'shipment-hero.js', 'shipment-route.js', 'webmcp', 'webmcp/index.js']);
+    'homepage.js', 'mappy', 'mappy/checkpoints.js', 'mappy/earth.js', 'motion.js', 'parcel.js', 'shipment-hero.js', 'shipment-route.js', 'webmcp', 'webmcp/index.js']);
   const revision = 'a'.repeat(40);
   const server = createAzurePublicOrigin(bundle, { profile: 'minimum', indexPublic: true, revision });
   server.listen(0, '127.0.0.1');
@@ -141,6 +141,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
     }).on('error', reject).end();
   });
+  assert.equal((await raw('/tracking/v1/parcel','mrsoftware.dk')).status,404);
+  assert.equal((await raw('/da/products/shippy/track/','mrsoftware.dk')).status,404);
+  assert.ok(!(await raw('/da/products/shippy/','mrsoftware.dk')).body.includes('/shippy/track/'));
   assert.deepEqual(await (await get('/health')).json(), {
     status: 'ok', site: 'mrsoftware', mode: 'azure-public-minimum', revision,
   });
