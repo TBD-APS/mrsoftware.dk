@@ -8,10 +8,12 @@ import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-prod
 import {
   localeFromPath, localeHome, localePrefix as prefixOf, prefixedLocales, publicLocales, stripLocalePrefix,
 } from './azure-locales.mjs';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
 import { createDashboardHandler } from '../dashboard/handler.mjs';
 import { securityHeaders } from '../security-headers.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
@@ -95,6 +97,41 @@ export function prefersMarkdown(accept = '') {
   }
   return markdown > 0 && markdown >= html;
 }
+// Text is worth compressing. Pictures, films, fonts and Office files are compressed already.
+const compressibleType = /^(?:text\/|image\/svg\+xml|application\/(?:[\w.-]+\+)?(?:json|xml)(?:;|$))/;
+// Compressing a shorter answer saves a few hundred bytes and no waiting.
+const minimumCompressedBytes = 1024;
+const compressors = {
+  // Quality 5 is within 15% of the best one, 11, and takes 2 ms instead of 76 for the largest style sheet.
+  br: body => brotliCompressSync(body, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5, [zlib.BROTLI_PARAM_SIZE_HINT]: body.length } }),
+  gzip: body => gzipSync(body),
+};
+// The encoding the client likes best, Brotli first when it likes both the same; undefined sends the text as it is.
+export function preferredEncoding(acceptEncoding = '') {
+  const weights = new Map(acceptEncoding.toLowerCase().split(',').map(part => {
+    const [name, ...params] = part.split(';').map(value => value.trim());
+    return [name, Number(params.find(param => param.startsWith('q='))?.slice(2) ?? 1)];
+  }));
+  const weight = name => weights.get(name) ?? weights.get('*') ?? 0;
+  const best = weight('br') >= weight('gzip') ? 'br' : 'gzip';
+  return weight(best) > 0 && weight(best) >= (weights.get('identity') ?? 0) ? best : undefined;
+}
+// Each text is compressed once and kept under its own digest, so a newly published text can never get an old copy.
+// The site has about 125 texts; the limit only stops old published texts from piling up.
+const maxCompressedCopies = 500;
+function createCompressor() {
+  const copies = new Map();
+  return (body, encoding) => {
+    const key = encoding + createHash('sha256').update(body).digest('base64');
+    let copy = copies.get(key);
+    if (!copy) {
+      copy = compressors[encoding](body);
+      if (copies.size >= maxCompressedCopies) copies.delete(copies.keys().next().value);
+      copies.set(key, copy);
+    }
+    return copy;
+  };
+}
 // The HTML front page names its Markdown copy, so an agent can find it without negotiating, and the two catalogs
 // of what agents can use: the RFC 9727 API catalog and the AI Catalog.
 const markdownLink = path => `<${path}index.md>; rel="alternate"; type="text/markdown", <${path}index.md>; rel="describedby"; type="text/markdown"`
@@ -129,6 +166,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   const mcp = createMcpHandler({ read: catalogue, productIds: agentProductIds });
   const a2a = createA2aHandler({ read: catalogue });
   const agentEndpoints = { '/mcp': mcp, '/a2a': a2a };
+  const compress = createCompressor();
   async function asset(request) {
     const pathname = new URL(request.url).pathname;
     const relative = decodeURIComponent(pathname).replace(/^\/+/, '');
@@ -143,8 +181,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       if (!file.isFile()) return notFound();
       const type = mime[extname(filename).toLowerCase()];
       if (!type) return notFound();
-      const bytes = request.method === 'HEAD' ? null : await readFile(filename);
-      return new Response(bytes, { headers: { 'Content-Type': type, 'Content-Length': String(file.size) } });
+      return new Response(await readFile(filename), { headers: { 'Content-Type': type } });
     } catch (error) {
       if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return notFound();
       throw error;
@@ -152,7 +189,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   }
 
   return observeAppInsights(observeHttp(createServer(async (req, res) => {
-    let result, forAgents = false, moved = false;
+    let result, forAgents = false, moved = false, endpoint;
     // Index only the canonical domain after the explicit production switch; the Azure alias remains noindex.
     const indexable = minimum && indexPublic && /^mrsoftware\.dk(?::[0-9]{1,5})?$/i.test(req.headers.host ?? '');
     try {
@@ -166,7 +203,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const localePrefix = prefixOf(locale);
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const agentFile = minimum ? agentFiles.get(url.pathname) : undefined;
-      const endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
+      endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
       forAgents = Boolean(agentFile || endpoint);
       const blocked = !agentFile && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
@@ -181,9 +218,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       }
       else if (!['GET', 'HEAD'].includes(req.method)) result = new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
       else if (agentFile) {
-        // HEAD answers from the headers alone, like asset(): the file is only read for GET.
-        const bytes = req.method === 'HEAD' ? null : await readFile(resolve(root, agentFile[0]));
-        result = new Response(bytes, { headers: {
+        result = new Response(await readFile(resolve(root, agentFile[0])), { headers: {
           'Content-Type': agentFile[1], 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*',
         } });
       }
@@ -214,7 +249,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
             : markdown ? published.markdown : published.html, {headers: {
             'Content-Type': mime[markdown ? '.md' : '.html'], [homeRevisionHeader]: published.revision,
           }})
-          : await asset(new Request(new URL(path + (markdown ? 'index.md' : ''), origin), {method: req.method}));
+          : await asset(new Request(new URL(path + (markdown ? 'index.md' : ''), origin)));
         if (result.ok) {
           result.headers.set('Vary', 'Accept');
           if (!markdown) result.headers.set('Link', markdownLink(path));
@@ -227,7 +262,9 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         const target = new URL(localePrefix + former, origin);
         result = new Response(null, { status: 301, headers: { Location: target.pathname + url.search + target.hash } });
       } else {
-        const request = new Request(url, { method: req.method, headers: req.headers });
+        // HEAD is answered as GET, and the body is left out at the end, so both say the same. Range is for GET only.
+        const request = new Request(url, { headers: req.headers });
+        if (req.method === 'HEAD') request.headers.delete('Range');
         result = minimum ? await asset(request) : publicWebsiteEntry(request) ?? await publicAssets(request, { ASSETS: { fetch: asset } });
       }
       // People get a page with a way back; pictures and API calls keep the short answer.
@@ -238,7 +275,19 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       result = new Response(error instanceof URIError ? 'Bad request' : 'Website unavailable', { status: error instanceof URIError ? 400 : 500 });
     }
     const headers = Object.fromEntries(result.headers);
+    let body = Buffer.from(await result.arrayBuffer());
+    // The agent endpoints answer in short JSON made for one question, so they are sent as they are.
+    if (!endpoint && [200, 404].includes(result.status) && body.length >= minimumCompressedBytes && compressibleType.test(headers['content-type'])) {
+      headers.vary = [headers.vary, 'Accept-Encoding'].filter(Boolean).join(', ');
+      const encoding = preferredEncoding(req.headers['accept-encoding']);
+      if (encoding) {
+        body = compress(body, encoding);
+        headers['content-encoding'] = encoding;
+      }
+    }
+    // The length is that of the bytes sent. A 204 has no body and may not name a length.
     delete headers['content-length'];
+    if (result.status !== 204) headers['content-length'] = String(body.length);
     res.writeHead(result.status, {
       ...Object.fromEntries(new Headers(securityHeaders)),
       'cache-control': 'no-store', ...headers,
@@ -249,7 +298,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       ...(!moved && (!indexable || forAgents || result.status >= 400 || req.url === '/health' || headers['content-type']?.startsWith('text/markdown'))
         ? { 'x-robots-tag': 'noindex, nofollow' } : {}),
     });
-    res.end(req.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
+    res.end(req.method === 'HEAD' ? undefined : body);
   }), env), env);
 }
 
