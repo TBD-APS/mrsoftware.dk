@@ -8,12 +8,12 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 
 for (const [locale, path, labels] of [
-  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products', nav: 'Main navigation', pause: 'Pause motion', features: 'What can it do?', hero: 'Get orders, stock and delivery under control' }],
-  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter', nav: 'Hovednavigation', pause: 'Sæt bevægelse på pause', features: 'Hvad kan det?', hero: 'Få styr på ordrer, lager og levering' }],
-  ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?', hero: 'Programvara för order, lager och leverans' }],
-  ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?', hero: 'Software für Aufträge, Lager und Lieferung' }],
+  ['en', '/', { products: 'Products', team: 'The team', contact: 'Contact', all: 'All products', nav: 'Main navigation', pause: 'Pause motion', features: 'What can it do?', hero: 'From the first offer to the last box.' }],
+  ['da', '/da/', { products: 'Produkter', team: 'Holdet', contact: 'Kontakt', all: 'Alle produkter', nav: 'Hovednavigation', pause: 'Sæt bevægelse på pause', features: 'Hvad kan det?', hero: 'Fra første tilbud til sidste kasse.' }],
+  ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?', hero: 'Från första offert till sista låda.' }],
+  ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?', hero: 'Vom ersten Angebot bis zum letzten Karton.' }],
 ]) {
-  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent, motion and agent-tools scripts`, async ({ page, isMobile }) => {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks and local modules`, async ({ page, isMobile }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
     const bundle = join(temp, 'bundle');
     let server;
@@ -31,11 +31,11 @@ for (const [locale, path, labels] of [
       expect(response.status()).toBe(200);
       await expect(page.locator('#hero img')).toBeVisible();
       await expect(page.getByRole('heading', { name: labels.hero })).toBeVisible();
-      await expect(page.locator('#hero .minimum-bullets li')).toHaveCount(3);
-      // The text stands on a solid panel, so it is readable on any picture.
-      await expect(page.locator('#hero .minimum-hero-copy')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(page.locator('#products .journey-picker > div .minimum-bullets li')).toHaveCount(3);
+      // A persistent shade protects the title over every image.
+      await expect(page.locator('#hero h1')).toHaveCSS('color', 'rgb(255, 255, 255)');
       const heroBox = await page.locator('#hero.minimum-hero-stage').boundingBox();
-      const copyBox = await page.locator('#hero .minimum-hero-copy').boundingBox();
+      const copyBox = await page.locator('#hero h1').boundingBox();
       const artBox = await page.locator('#hero img').boundingBox();
       const motionBox = await page.locator('.minimum-motion').boundingBox();
       const consentBox = await page.locator('.minimum-consent').boundingBox();
@@ -69,7 +69,7 @@ for (const [locale, path, labels] of [
       await expect(page.locator('#start')).toBeVisible();
       // Every picture in the page's content is a real one that loads.
       const pictures = page.locator('main img');
-      await expect(pictures).toHaveCount(8);
+      await expect(pictures).toHaveCount(9);
       for (const picture of await pictures.all()) {
         // Two pictures drift slowly, so do not wait for them to stand still.
         await picture.evaluate(image => image.scrollIntoView());
@@ -90,7 +90,7 @@ for (const [locale, path, labels] of [
       }
       await expect(page.locator('.minimum-flow')).toBeVisible();
       if (!isMobile) {
-        const card = page.locator('.minimum-products li').first();
+        const card = page.locator('.minimum-product-card:visible').first();
         await card.hover();
         await expect.poll(() => card.evaluate(element => getComputedStyle(element).translate)).toBe('0px -2px');
       }
@@ -114,7 +114,7 @@ for (const [locale, path, labels] of [
       // Let every script finish loading first, so a script added later would show here and in the request list.
       await page.waitForLoadState('networkidle');
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
-        .toEqual(['/js/consent.js', '/js/motion.js', '/js/agent-tools.js']);
+        .toEqual(['/js/consent.js', '/js/motion.js', '/js/homepage.js', '/js/agent-tools.js']);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -193,7 +193,7 @@ test('Azure homepage keeps cards and team photos still when the visitor asks for
     const origin = 'http://127.0.0.1:' + server.address().port;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(origin + '/da/');
-    const card = page.locator('.minimum-products li').first();
+    const card = page.locator('.minimum-product-card:visible').first();
     const photo = page.locator('.minimum-team img').first();
     await card.hover();
     await photo.hover();

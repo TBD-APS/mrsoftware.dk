@@ -3,8 +3,8 @@
   "locales": {
     "en": {
       "hero": {
-        "title": "Get orders, stock and delivery under control",
-        "intro": "Start with the work you want under control."
+        "title": "From the first offer to the last box.",
+        "intro": "Check your margin before you buy, locate stock and follow up on deliveries."
       },
       "products": {
         "title": "Products",
@@ -38,8 +38,8 @@
     },
     "da": {
       "hero": {
-        "title": "Få styr på ordrer, lager og levering",
-        "intro": "Start med det arbejde, I vil have styr på."
+        "title": "Fra første tilbud til sidste kasse.",
+        "intro": "Se avancen før køb, find varerne på lageret, og følg op på leveringen."
       },
       "products": {
         "title": "Produkter",
@@ -73,8 +73,8 @@
     },
     "sv": {
       "hero": {
-        "title": "Programvara för order, lager och leverans",
-        "intro": "Samma manuella steg återkommer i inköp, lager, logistik och leverans. Börja med en produkt. Ni behöver inte hela paketet."
+        "title": "Från första offert till sista låda.",
+        "intro": "Se marginalen före köp, hitta varorna på lagret och följ leveransen."
       },
       "products": {
         "title": "Produkter",
@@ -108,8 +108,8 @@
     },
     "nb": {
       "hero": {
-        "title": "Programvare for ordre, lager og levering",
-        "intro": "De samme manuelle trinnene går igjen i innkjøp, lager, logistikk og levering. Start med ett produkt. Dere trenger ikke hele pakken."
+        "title": "Fra første tilbud til siste kasse.",
+        "intro": "Se marginen før kjøp, finn varene på lageret og følg opp leveransen."
       },
       "products": {
         "title": "Produkter",
@@ -143,8 +143,8 @@
     },
     "de": {
       "hero": {
-        "title": "Software für Aufträge, Lager und Lieferung",
-        "intro": "Dieselben manuellen Schritte wiederholen sich in Einkauf, Lager, Logistik und Lieferung. Starten Sie mit einem Produkt. Sie brauchen nicht das ganze Paket."
+        "title": "Vom ersten Angebot bis zum letzten Karton.",
+        "intro": "Prüfen Sie die Marge vor dem Kauf, finden Sie die Ware im Lager und verfolgen Sie die Lieferung."
       },
       "products": {
         "title": "Produkte",
@@ -178,8 +178,8 @@
     },
     "fi": {
       "hero": {
-        "title": "Ohjelmisto tilauksille, varastolle ja toimitukselle",
-        "intro": "Samat manuaaliset vaiheet toistuvat ostoissa, varastossa, logistiikassa ja toimituksessa. Aloita yhdellä tuotteella. Et tarvitse koko pakettia."
+        "title": "Ensimmäisestä tarjouksesta viimeiseen laatikkoon.",
+        "intro": "Tarkista kate ennen ostoa, löydä tuotteet varastosta ja seuraa toimitusta."
       },
       "products": {
         "title": "Tuotteet",
@@ -213,8 +213,8 @@
     },
     "nl": {
       "hero": {
-        "title": "Software voor orders, voorraad en levering",
-        "intro": "Dezelfde handmatige stappen keren terug in inkoop, voorraad, logistiek en levering. Begin met één product. Je hebt niet het hele pakket nodig."
+        "title": "Van de eerste offerte tot de laatste doos.",
+        "intro": "Bekijk de marge vóór de aankoop, vind de goederen in het magazijn en volg de levering."
       },
       "products": {
         "title": "Producten",
