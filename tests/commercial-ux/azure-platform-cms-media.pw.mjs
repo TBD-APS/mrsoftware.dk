@@ -124,12 +124,13 @@ test('changing or reselecting a page clears the marked row, preview and place UR
   await panel.locator('[data-page="home"]').click();
   await expect(rows.and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
   await expect(actual.locator('[data-media-shown]')).toHaveCount(0);
-  await expect(page).toHaveURL(editor);
+  // Preserve the main CMS document deep link; only the media fragment is cleared.
+  await expect(page).toHaveURL(editor + '?document=home-page');
   await rows.and(page.locator('[data-slot="home-ready"]')).click();
   await expect(page).toHaveURL(/#media-home-ready$/);
   await panel.locator('[data-page="roady"]').click();
   await expect(rows.and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
   await expect(actual.locator('[data-media-slot="roady-film"]')).toBeVisible();
   await expect(actual.locator('[data-media-shown]')).toHaveCount(0);
-  await expect(page).toHaveURL(editor);
+  await expect(page).toHaveURL(editor + '?document=home-page');
 });
