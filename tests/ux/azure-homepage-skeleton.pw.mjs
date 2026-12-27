@@ -13,7 +13,7 @@ for (const [locale, path, labels] of [
   ['sv', '/sv/', { products: 'Produkter', team: 'Teamet', contact: 'Kontakt', all: 'Alla produkter', nav: 'Huvudnavigering', pause: 'Pausa rörelse', features: 'Vad kan det göra?', hero: 'Programvara för order, lager och leverans' }],
   ['de', '/de/', { products: 'Produkte', team: 'Das Team', contact: 'Kontakt', all: 'Alle Produkte', nav: 'Hauptnavigation', pause: 'Bewegung pausieren', features: 'Was kann es?', hero: 'Software für Aufträge, Lager und Lieferung' }],
 ]) {
-  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent and agent-tools scripts`, async ({ page, isMobile }) => {
+  test(`Azure homepage skeleton: ${locale} navigation, proof and bookmarks with only the consent, motion and agent-tools scripts`, async ({ page, isMobile }) => {
     const temp = await mkdtemp(join(tmpdir(), 'public-home-browser-'));
     const bundle = join(temp, 'bundle');
     let server;
@@ -69,22 +69,15 @@ for (const [locale, path, labels] of [
       await expect(page.locator('#start')).toBeVisible();
       // Every picture in the page's content is a real one that loads.
       const pictures = page.locator('main img');
-      await expect(pictures).toHaveCount(6);
+      await expect(pictures).toHaveCount(8);
       for (const picture of await pictures.all()) {
         // Two pictures drift slowly, so do not wait for them to stand still.
         await picture.evaluate(image => image.scrollIntoView());
         await expect.poll(() => picture.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
       }
-      // The two journey pictures have the same shape. They stand side by side, or under each other on a phone.
-      const [transit, received] = await page.locator('.minimum-journey-image').evaluateAll(images => images.map(image => {
-        const { x, y, width, height } = image.getBoundingClientRect();
-        return { x, y, width, height, file: image.currentSrc.split('/').pop() };
-      }));
-      expect([transit.file, received.file]).toEqual(isMobile ? ['transit-mobile.webp', 'received-mobile.webp'] : ['transit.webp', 'received.webp']);
-      expect(Math.abs(transit.width - received.width)).toBeLessThan(1);
-      expect(Math.abs(transit.height - received.height)).toBeLessThan(1);
-      if (isMobile) expect(received.y).toBeGreaterThan(transit.y + transit.height);
-      else expect(Math.abs(transit.y - received.y)).toBeLessThan(1);
+      // The parcel's four pictures, from packed to handed over.
+      expect(await page.locator('.minimum-journey-image').evaluateAll(images => images.map(image => image.currentSrc.split('/').pop())))
+        .toEqual(['ready', 'transit', 'ramp', 'received'].map(name => name + (isMobile ? '-mobile.webp' : '.webp')));
       // The bullets in a product card stand under each other, so their text never overlaps.
       const size = page.viewportSize();
       for (const width of isMobile ? [size.width] : [768, 1024, size.width]) {
@@ -121,7 +114,7 @@ for (const [locale, path, labels] of [
       // Let every script finish loading first, so a script added later would show here and in the request list.
       await page.waitForLoadState('networkidle');
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
-        .toEqual(['/js/consent.js', '/js/agent-tools.js']);
+        .toEqual(['/js/consent.js', '/js/motion.js', '/js/agent-tools.js']);
       expect(external).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
@@ -136,7 +129,7 @@ for (const [locale, path, labels] of [
       await expect(page.locator('.minimum-product h2').first()).toHaveText(/ Tradey\?$/);
       await expect(page.locator('.minimum-flow')).toBeVisible();
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
-        .toEqual(['/js/consent.js']);
+        .toEqual(['/js/consent.js', '/js/motion.js']);
       await page.waitForLoadState('networkidle');
       expect(external).toEqual([]);
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);

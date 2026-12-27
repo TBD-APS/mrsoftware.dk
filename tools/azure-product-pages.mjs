@@ -532,9 +532,9 @@ const productBullets = {
 export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber } = {}) {
   const { t, text, modules, name } = read(locale, id, snapshot);
   const url = origin + address(locale, id);
-  const section = (heading, body) => `<section>\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
+  const section = (heading, body) => `<section data-mr-delight="stagger">\n      <h2>${heading}</h2>\n      ${body}\n    </section>`;
   const paragraph = value => `<p>${escapeText(value)}</p>`;
-  const form = `<a class="button button-primary" data-kind="nav" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
+  const form = `<a class="button button-primary" data-kind="nav" data-mr-delight="press" href="${enquiry(locale, id)}">${t.cta} ${name}</a>`;
   // Both buttons name the product, so we know what the question is about: the form chooses it, WhatsApp suggests a text.
   const whatsapp = whatsappLink(number, t.message(name));
   const contactActions = whatsapp
@@ -554,7 +554,7 @@ export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number 
     ${section(`${t.what} ${name}?`, paragraph(text.what))}
     ${section(t.who, paragraph(text.who))}
     ${section(t.features, `<div class="grid">${text.features.map(([title, body]) =>
-    `<div class="card"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
+    `<div class="card" data-mr-delight="reveal"><h3>${escapeText(title)}</h3>${paragraph(body)}</div>`).join('\n      ')}</div>`)}
     ${section(t.start, paragraph(text.start) + `\n      ${contactActions}`)}
     ${section(t.price, paragraph(modules.pricing.intro))}
     ${section(t.others, `<ul>${agentProductIds.filter(other => other !== id).map(other =>

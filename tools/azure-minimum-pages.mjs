@@ -6,7 +6,7 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, receivedAlt, teamCopy, transitAlt,
+  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, readyAlt, receivedAlt, teamCopy, transitAlt,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
@@ -271,12 +271,12 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const editable = (tag, module, key, attrs = '') =>
     `<${tag}${attrs} data-home-field="${module}.${key}" data-cms-id="${homeFieldIds.get(module + '.' + key)}">${field(module, key)}</${tag}>`;
   const section = (module, styles, body, aliases = []) =>
-    `<section id="${module}" class="${styles}" data-home-module="${module}" aria-labelledby="home-${module}-title">
+    `<section id="${module}" class="${styles}" data-home-module="${module}" data-mr-delight="stagger" aria-labelledby="home-${module}-title">
       ${aliases.map(id => `<span id="${id}" class="minimum-anchor" aria-hidden="true"></span>`).join('')}
       ${editable('h2', module, 'title', ` id="home-${module}-title"`)}
       ${body}
     </section>`;
-  const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav"${navigationHref(href, preview)}`);
+  const action = (module, href) => editable('a', module, 'cta', ` class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(href, preview)}`);
   // The form comes first; the address stays for people, and for the agent tools, that prefer email.
   const email = subject => `<p data-email>${copy[locale].orEmail} <a${navigationHref('mailto:' + contact + (subject ? '?subject=' + encodeURIComponent(subject) : ''), preview)}>${contact}</a></p>`;
   const form = action('contact', local + 'contact/');
@@ -295,7 +295,7 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
-  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card">
+  const cards = productIds.map(id => `<li id="${id}" class="minimum-product-card" data-mr-delight="spotlight reveal">
       <h3><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></h3>
       <strong class="minimum-card-title">${escapeText(story.productTitles[id])}</strong>
       ${editable('p', 'products', id)}
@@ -303,13 +303,20 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const proof = ['before', 'after'].map(key =>
     `<div>${editable('h3', 'proof', key + 'Label')}${editable('p', 'proof', key)}</div>`).join('');
   const people = team.people.map(([name, role, photo]) => `<li>${photo
-    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}">`
+    ? `<img src="${asset(photo)}" width="768" height="1024" alt="${name}" loading="lazy" decoding="async">`
     : ''}<strong>${name}</strong><span>${role}</span></li>`).join('');
   // A phone gets the narrower file. The pictures are below the first screen, so they load when the visitor gets near.
-  const journeyPicture = (name, alt) => `<picture>
-          <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
-          <img class="minimum-journey-image" src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
-        </picture>`;
+  const journeyPicture = (name, alt) => `<picture class="minimum-follow-picture">
+            <source media="(max-width: 39rem)" srcset="${asset(`/assets/images/stories/shipment/${name}-mobile.webp`)}">
+            <img class="minimum-journey-image" src="${asset(`/assets/images/stories/shipment/${name}.webp`)}" width="2240" height="1260" alt="${alt}" loading="lazy" decoding="async">
+          </picture>`;
+  // Follow the parcel: the same carton with the red strap, from packed to handed over. css/azure-minimum.css pins the
+  // four pictures and lets the scroll change them. Without that they stand beside each other, with the same words.
+  const steps = [['ready', readyAlt], ['transit', transitAlt], ['ramp', heroAlt]].map(([name, alt], index) =>
+    `<li class="minimum-follow-scene">
+          ${journeyPicture(name, alt[locale])}
+          <p class="minimum-follow-line">${escapeText(story.underwayBullets[index])}</p>
+        </li>`).join('\n        ');
   return { nav, main: `<main id="main">
     <section id="hero" class="minimum-hero minimum-hero-stage" data-home-module="hero" aria-labelledby="home-hero-title">
       <div class="minimum-hero-copy">
@@ -317,8 +324,8 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
         ${editable('p', 'hero', 'intro')}
         ${bullets(story.heroBullets)}
         <p class="minimum-hero-actions">
-          <a class="button button-primary" data-kind="nav"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
-          <a class="button" data-kind="nav" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
+          <a class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
+          <a class="button" data-kind="nav" data-mr-delight="press" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
         </p>
       </div>
       <picture>
@@ -328,25 +335,30 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
     </section>
     ${section('products', 'minimum-products', `<ul>${cards}</ul>`, ['solutions', 'produkter'])}
     <div class="minimum-journeys">
+      <div class="minimum-follow">
       <section id="undervejs" class="minimum-journey" aria-labelledby="home-undervejs-title">
-        ${journeyPicture('transit', transitAlt[locale])}
         <h2 id="home-undervejs-title">${escapeText(story.underwayTitle)}</h2>
-        ${bullets(story.underwayBullets)}
+        <ol class="minimum-follow-steps">
+        ${steps}
+        </ol>
       </section>
-      <section id="fremme" class="minimum-journey" aria-labelledby="home-fremme-title">
-        ${journeyPicture('received', receivedAlt[locale])}
-        <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
-        ${bullets(story.arrivedBullets)}
+      <section id="fremme" class="minimum-journey minimum-follow-scene" aria-labelledby="home-fremme-title">
+          ${journeyPicture('received', receivedAlt[locale])}
+        <div class="minimum-follow-end">
+          <h2 id="home-fremme-title">${escapeText(story.arrivedTitle)}</h2>
+          ${bullets(story.arrivedBullets)}
+        </div>
       </section>
+      </div>
     </div>
     ${section('proof', 'minimum-contact', `${editable('p', 'proof', 'kicker', ' class="minimum-eyebrow"')}
       <img class="minimum-proof-image" src="${asset('/assets/images/stories/workslip/sagsdetaljer.webp')}" width="1398" height="764" alt="${proofAlt[locale]}" loading="lazy" decoding="async">
       <div class="minimum-proof">${proof}</div>`, ['results'])}
-    <section id="holdet" class="minimum-team" aria-labelledby="home-team-title">
+    <section id="holdet" class="minimum-team" data-mr-delight="stagger" aria-labelledby="home-team-title">
       <h2 id="home-team-title">${team.title}</h2>
       <ul>${people}</ul>
     </section>
-    <section id="start" class="minimum-journey" aria-labelledby="home-start-title">
+    <section id="start" class="minimum-journey" data-mr-delight="stagger" aria-labelledby="home-start-title">
       <h2 id="home-start-title">${escapeText(story.startTitle)}</h2>
       ${bullets(story.startBullets)}
     </section>
@@ -489,24 +501,24 @@ function minimumPrivacy(locale, whatsapp) {
         ${[...t.points, ...(whatsapp ? [t.whatsappPoint] : [])].map(text => `<li>${text}</li>`).join('\n        ')}
       </ul>
     </div>
-    <section>
+    <section data-mr-delight="reveal">
       <h2>${t.site}</h2>
       ${[...t.siteText, ...(whatsapp ? [t.whatsappText] : [])].map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
-    <section id="form">
+    <section id="form" data-mr-delight="reveal">
       <h2>${t.form}</h2>
       ${t.formText.map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
-    <section id="cookies">
+    <section id="cookies" data-mr-delight="reveal">
       <h2>${t.cookies}</h2>
       ${t.cookiesText.map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
     ${saley}
 
-    <section>
+    <section data-mr-delight="reveal">
       <h2>${t.rights}</h2>
       <p>${t.rightsText}</p>
     </section>
@@ -560,6 +572,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
   <link rel="stylesheet" href="${asset('/css/homepage-design-v05.css')}">
   <link rel="stylesheet" href="${asset('/css/azure-minimum.css')}">
 ${preview ? '' : `  <script type="module" src="/js/consent.js"></script>
+  <script type="module" src="/js/motion.js"></script>
 ${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>

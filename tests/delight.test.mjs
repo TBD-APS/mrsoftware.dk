@@ -20,7 +20,7 @@ test('the site serves exact copies of the vendored delight package', async () =>
   for (const file of imports) assert.ok(served.has(file), file);
 });
 
-for (const corruption of ['archive', 'register', 'served', 'dependency', 'source']) {
+for (const corruption of ['archive', 'register', 'served', 'served motion', 'dependency', 'source']) {
   test('rejects a changed package or served copy: ' + corruption, async t => {
     const copy = await mkdtemp(join(tmpdir(), 'website-delight-')); t.after(() => rm(copy, { recursive: true, force: true }));
     await cp(new URL('vendor/delight/', root), join(copy, 'vendor/delight'), { recursive: true });
@@ -43,6 +43,7 @@ for (const corruption of ['archive', 'register', 'served', 'dependency', 'source
     }
     if (corruption === 'register') { item.version = '9.9.9'; await writeFile(path, JSON.stringify(register)); }
     if (corruption === 'served') await writeFile(join(copy, SERVED_SCRIPT), 'export function installDelight() {}\n');
+    if (corruption === 'served motion') await writeFile(join(copy, SERVED_MOTION), 'export function installMotion() {}\n');
     await assert.rejects(checkServed(copy));
   });
 }

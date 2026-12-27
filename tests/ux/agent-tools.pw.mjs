@@ -90,10 +90,10 @@ test('agent tools: a browser without WebMCP shows the same page with no error', 
   expect(problems).toEqual([]);
 });
 
-test('agent tools: pages other than the front pages load only the consent script', async ({ page }) => {
+test('agent tools: pages other than the front pages load only the consent and motion scripts', async ({ page }) => {
   for (const [path, status] of [['/privacy-policy/', 200], ['/da/privacy-policy/', 200], ['/sikkerhed-og-dataprivatliv/', 200], ['/products/tradey/', 200], ['/unknown/', 404]]) {
     expect((await page.goto(origin + path)).status(), path).toBe(status);
     expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), path)
-      .toEqual(['/js/consent.js']);
+      .toEqual(['/js/consent.js', '/js/motion.js']);
   }
 });

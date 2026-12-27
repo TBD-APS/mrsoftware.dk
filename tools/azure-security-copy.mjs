@@ -218,7 +218,7 @@ export function securityMain(locale, homeLabel) {
       <a href="#privacy">${t.privacy}</a>
     </nav>
 
-    <section id="security">
+    <section id="security" data-mr-delight="reveal">
       <h2>${t.security}</h2>
       <p>${t.securityLead}</p>
       ${cards(t.cards)}
@@ -227,14 +227,14 @@ export function securityMain(locale, homeLabel) {
       <div class="note ok">${t.note}</div>
     </section>
 
-    <section id="privacy">
+    <section id="privacy" data-mr-delight="reveal">
       <h2>${t.privacy}</h2>
       <p>${t.privacyLead}</p>
       ${cards(t.privacyCards)}
       <p>${t.gdpr}</p>
     </section>
 
-    <section>
+    <section data-mr-delight="reveal">
       <h2>${t.fit}</h2>
       <p>${t.fitText}</p>
       <p>${t.fitCta}</p>
