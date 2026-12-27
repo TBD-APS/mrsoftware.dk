@@ -7,7 +7,7 @@ import { renderAzureProductPage } from './azure-product-pages.mjs';
 import { filledPlaces } from '../cms/site-media-slots.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
-const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
+const previewAsset = /^(?:css\/(?:site|homepage-design-v05|azure-minimum|brand-tokens)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ready|ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
 const previewName = 'homepage-preview/';
 const page = '/backoffice/cms/platform/';
 const assetBase = page + 'assets/';

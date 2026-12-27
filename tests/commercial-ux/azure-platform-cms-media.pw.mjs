@@ -94,3 +94,21 @@ test('a link to one place opens on that place, also after a reload', async ({ cm
     if (page.viewportSize().width > 880) await expect(row).toBeInViewport();
   }
 });
+
+
+test('each parcel picture in the private preview can be selected without moving away', async ({ cms: { page } }) => {
+  await page.goto(editor + '#media-home-ready');
+  const actual = page.frameLocator('#cms-media-frame');
+  const rows = page.locator('#cms-media-list button');
+  const scenes = ['home-ready', 'home-underway', 'home-ramp', 'home-arrived'];
+  await expect(actual.locator('#minimum-motion')).toBeChecked();
+  await expect(actual.locator('#minimum-motion')).toBeDisabled();
+  await expect(actual.locator('.minimum-journey-image')).toHaveCount(scenes.length);
+  for (const id of scenes) {
+    await rows.and(page.locator(`[data-slot="${id}"]`)).click();
+    const picture = actual.locator(`[data-media-slot="${id}"]`);
+    await expect(picture).toHaveAttribute('data-media-shown', '');
+    await expect(picture).toBeInViewport();
+    await expect(page).toHaveURL(new RegExp(`#media-${id}$`));
+  }
+});

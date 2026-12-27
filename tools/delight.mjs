@@ -8,6 +8,8 @@ import { vendoredPackage } from './vendored-package.mjs';
 const id = '@mr-software/delight';
 export const SERVED_CSS = 'css/delight.css';
 export const SERVED_SCRIPT = 'js/delight/index.js';
+// index.js imports this file, so both are served from the same folder.
+export const SERVED_MOTION = 'js/delight/motion.js';
 const header = version => `/* Served copy of ${id} ${version}: src/delight.css, from vendor/delight.
    Written by \`node tools/delight.mjs --write\`. tests/delight.test.mjs keeps it equal to the
    vendored archive, so do not edit it here. The site's own colours are in css/site.css. */
@@ -22,6 +24,7 @@ export function servedFiles({ version, files }) {
   return new Map([
     [SERVED_CSS, Buffer.concat([Buffer.from(header(version)), part('delight.css')])],
     [SERVED_SCRIPT, part('index.js')],
+    [SERVED_MOTION, part('motion.js')],
   ]);
 }
 

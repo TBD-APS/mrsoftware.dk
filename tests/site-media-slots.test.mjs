@@ -40,6 +40,17 @@ test('a place counts as filled only when its picture is there', () => {
   assert.ok(filledPlaces(html).includes('home-hero'));
 });
 
+test('the private preview covers the four parcel pictures and keeps the editor still', () => {
+  const html = preview('home');
+  const scenes = [...html.matchAll(/<img class="minimum-journey-image" data-media-slot="([^"]+)" src="[^"]*\/([^"/]+)\.webp"/g)]
+    .map(match => [match[1], match[2]]);
+  assert.deepEqual(scenes, [['home-ready', 'ready'], ['home-underway', 'transit'], ['home-ramp', 'ramp'], ['home-arrived', 'received']]);
+  assert.equal(mediaSlots.length, 27);
+  assert.equal(filledPlaces(html).length, 8);
+  assert.match(html, /id="minimum-motion" type="checkbox" checked disabled/);
+  assert.doesNotMatch(html, /<script|<form|<a\b[^>]*\shref=/i);
+});
+
 test('a visitor never sees an empty place or a mark from the CMS', () => {
   for (const locale of publicLocales) {
     for (const html of [renderAzureHomepage(locale, snapshot), ...agentProductIds.map(id => renderAzureProductPage(locale, id, snapshot))]) {

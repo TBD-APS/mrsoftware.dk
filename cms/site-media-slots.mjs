@@ -19,8 +19,12 @@ export const mediaSlots = Object.freeze([
     'Kassen på en palle ved siden af en speditør med papirerne i hånden.', 'Kunde og speditør ser det samme.'),
   image('home', 'home-roady', 'Kortet Roady', '4:3',
     'Kassen bliver båret ind ad bagdøren til en butik.', 'Varen når frem.'),
+  image('home', 'home-ready', 'Varen gøres klar', '16:9',
+    'Kassen står pakket med den vinrøde strop, klar til at blive sendt afsted.', 'Ordren er klar til at gå afsted.'),
   image('home', 'home-underway', 'Se varen undervejs', '16:9',
     'Kassen på havnen eller terminalen, på vej fra den ene til den næste.', 'Du mister den ikke af syne.'),
+  image('home', 'home-ramp', 'Modtagelsen registreres', '16:9',
+    'Kassen med den vinrøde strop på læsserampen, mens et menneske arbejder med den.', 'Modtagelsen bliver registreret.'),
   image('home', 'home-arrived', 'Varen er fremme', '16:9',
     'Kassen bliver givet fra den ene til den anden.', 'Aftalen er holdt.'),
   image('home', 'home-proof', 'Kundecase: Workslip', '16:9',
@@ -85,7 +89,8 @@ export const filledPlaces = html =>
   [...html.matchAll(/ data-media-slot="([a-z-]+)"(?! data-media-empty)/g)].map(match => match[1]);
 
 // The strap that ties the pictures together also marks the places that wait for one.
-export const mediaPlaceStyle = `.media-place{box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:.35rem;width:100%;min-width:0;max-width:60rem;margin-block-end:1rem;padding:1rem 2.5rem 1rem 1rem;border:1px solid #000;background:#fff;color:#000;font-size:.875rem;line-height:1.35}
+export const mediaPlaceStyle = `body.minimum-site *{animation:none!important;transition:none!important}
+.media-place{box-sizing:border-box;position:relative;display:flex;flex-direction:column;gap:.35rem;width:100%;min-width:0;max-width:60rem;margin-block-end:1rem;padding:1rem 2.5rem 1rem 1rem;border:1px solid #000;background:#fff;color:#000;font-size:.875rem;line-height:1.35}
 .media-place::after{content:"";position:absolute;inset-block:0;inset-inline-end:1rem;width:.6rem;background:#8a1c2c}
 .media-place small{font-size:.75rem}
 .minimum-team .media-place{height:22rem;margin:0}
