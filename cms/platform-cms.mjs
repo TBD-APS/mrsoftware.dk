@@ -2,7 +2,7 @@ import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '..
 import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
-import { isRoomAsset, roomModulesVersion, validRoomBlocks } from './room-browser/room-contract.js';
+import { isRoomAsset, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaUploadLimits } from './site-media-slots.mjs';
@@ -237,16 +237,30 @@ function projectRoomPublished(body) {
 
 
 export function projectRoomModules(body) {
-  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3'].indexOf(body?.schemaVersion) + 1;
+  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4'].indexOf(body?.schemaVersion) + 1;
   // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
-  if (!version || !exactKeys(body, ['schemaVersion', 'installationId', 'document', 'revision', 'blocks']) ||
+  const keys = ['schemaVersion', 'installationId', 'document', 'revision', 'blocks'];
+  if (version === 4) keys.push('labels');
+  if (!version || !exactKeys(body, keys) || version === 4 && !validRoomLabels(body.labels) ||
       body.installationId !== roomInstallationId || body.document !== roomBrowser.document || !uuid(body.revision) ||
       !validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) > version) return null;
   return body;
 }
 
-export function readRoomModulesPublished(fetcher, backendOrigin, signal) {
-  return readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, projectRoomModules, modulesProjectionLimit);
+export async function readRoomModulesPublished(fetcher, backendOrigin, signal, accept) {
+  // A cached v3 shop rejects the entire layout on an unknown schema. Validate the complete
+  // public revision first, then omit only the labels unless the reader opts in to v4.
+  const supportsLabels = accept?.split(',').some(type => type.trim().toLowerCase() === 'application/vnd.shoppy.room-modules.v4+json');
+  const response = await readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, body => {
+    const layout = projectRoomModules(body);
+    if (!supportsLabels && layout?.schemaVersion === 'room-modules-v4') {
+      const { installationId, document, revision, blocks } = layout;
+      return { schemaVersion: 'room-modules-v3', installationId, document, revision, blocks };
+    }
+    return layout;
+  }, modulesProjectionLimit);
+  response.headers.append('Vary', 'Accept');
+  return response;
 }
 
 const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
@@ -496,10 +510,15 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         }
         if (operation === 'room-modules-draft') {
           if (!validRoomBlocks(body.blocks)) return error('invalid_content', 400);
+          if (Object.hasOwn(body, 'labels')) {
+            if (!validRoomLabels(body.labels)) return error('invalid_content', 400);
+            input.labels = body.labels;
+          }
           input.blocks = body.blocks;
         }
         if (operation === 'room-modules-publish' || operation === 'room-modules-rollback') {
           if (!uuid(body.revision) || body.confirmed !== true) return error('invalid_request', 400);
+          if (body.includesLabels === true) input.includesLabels = true;
           input.revision = body.revision;
           input.confirmed = true;
         }

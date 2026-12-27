@@ -488,7 +488,7 @@ test('owner creates image sections, reorders the gallery by keyboard and reopens
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
-async function visualEditor(page, canEdit = true, extra = []) {
+async function visualEditor(page, canEdit = true, extra = [], withLabels = false) {
   const ids = ['a', 'b'].map(char => 'ast_' + char.repeat(64));
   const lead = {id: 'cms_a6d8pmjn', label: 'Indledning', kind: 'plain', maxLength: 240,
     defaults: {da: {text: 'Lidt plads'}, en: {text: 'A little room'}}};
@@ -499,12 +499,12 @@ async function visualEditor(page, canEdit = true, extra = []) {
   const steps = {id: randomUUID(), kind: 'steps', page: 'product',
     da: {items: [{heading: 'Ét', text: 'Start'}, {heading: 'To', text: 'Stop'}]},
     en: {items: [{heading: 'One', text: 'Start'}, {heading: 'Two', text: 'Stop'}]}};
-  let state = {version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
+  let state = {supportsLabels: withLabels, version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
   const writes = [];
   await page.route('**/api/cms/room/*', route => {
     const operation = route.request().url().split('/').at(-1);
     const input = route.request().postDataJSON();
-    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: false,
+    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit,
       record: {catalogueVersion, fields: [fixtureField, lead], version: randomUUID()}}});
     if (operation === 'room-media-list') return route.fulfill({json: {assets: ids.map(assetId => ({assetId, type: 'image/svg+xml'}))}});
     if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
@@ -515,7 +515,12 @@ async function visualEditor(page, canEdit = true, extra = []) {
     if (operation === 'room-modules-draft') {
       expect(input.expectedVersion).toBe(state.version);
       expect(validRoomBlocks(input.blocks)).toBe(true);
-      state = {...state, version: randomUUID(), draft: {revision: randomUUID(), blocks: input.blocks}};
+      state = {...state, version: randomUUID(), draft: {revision: randomUUID(), blocks: input.blocks, labels: input.labels}};
+      return route.fulfill({json: state});
+    }
+    if (withLabels && operation === 'room-modules-publish') {
+      expect(input.revision).toBe(state.draft.revision);
+      state = {...state, version: randomUUID(), publishedRevision: input.revision, canRollback: true};
       return route.fulfill({json: state});
     }
     return route.fulfill({status: 403});
@@ -689,4 +694,104 @@ test('Room visual editing preserves the insertion point and the section when cha
     await expect(page.locator('body:is([data-shop], [data-language], [data-width])')).toHaveCount(0);
     expect(writes).toEqual([]);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+for (const width of [390, 1440]) test(`Room visual link labels share a private draft and an explicit review at ${width}px`, async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  try {
+    await page.setViewportSize({width, height: 860});
+    await page.goto(url + '#butik/home/da');
+    const menu = page.getByRole('textbox', {name:'Menu · Produkter', exact:true});
+    const contact = page.getByRole('textbox', {name:'Sidefod · Kontakt', exact:true});
+    const save = page.locator('[data-module-save]');
+    const publish = page.locator('[data-module-publish]');
+    await expect(menu).toHaveValue('Produkter');
+    await expect(page.locator('.shop-links .shop-text:visible')).toHaveCount(5);
+    await menu.fill('Fortryd');
+    await menu.press('Escape');
+    await expect(menu).toHaveValue('Produkter');
+    await expect(save).toBeDisabled();
+    await menu.fill('Alle varer');
+    await page.getByLabel('Vælg side').selectOption('product');
+    await expect(menu).toHaveValue('Alle varer');
+    await contact.fill('<b>');
+    await save.click();
+    await expect(page.locator('[data-module-status]')).toContainText('Sidefod · Kontakt');
+    expect(writes).toEqual([]);
+    await contact.fill('Skriv til os');
+    await page.getByLabel('Vælg side').selectOption('links');
+    await expect(page.locator('#cms-draft')).toBeHidden();
+    await expect(page.locator('[data-module-preview]')).toBeHidden();
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(page).toHaveURL(url + '#butik/links/en');
+    await expect(menu).toHaveValue('Products');
+    await expect(contact).toHaveValue('Contact');
+    await contact.fill('Write to us');
+    await expect(publish).toBeDisabled();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await save.click();
+    await expect(page.locator('[data-module-status]')).toContainText('Butikken er uændret');
+    expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
+    const {blocks, labels} = writes[0].input;
+    expect(blocks.map(item => item.kind)).toEqual(['imageText', 'faq', 'steps']);
+    expect(labels.da).toEqual({menuProducts:'Alle varer', menuUniverse:'Univers', footerProducts:'Blenderen',
+      footerArticles:'Artikler og gode idéer', footerContact:'Skriv til os'});
+    expect(labels.en.footerContact).toBe('Write to us');
+    await page.reload();
+    await expect(contact).toHaveValue('Write to us');
+    await publish.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Alle varer');
+    await expect(dialog).toContainText('Write to us');
+    await dialog.getByText('Annuller').click();
+    expect(writes).toHaveLength(1);
+    await publish.click();
+    await dialog.getByRole('button', {name:'Bekræft', exact:true}).click();
+    await expect(page.locator('[data-module-status]')).toContainText('udgivet');
+    expect(writes[1].input).toMatchObject({confirmed:true, includesLabels:true});
+    await page.goBack();
+    await expect(contact).toHaveValue('Skriv til os');
+  } finally { server.close(); }
+});
+
+test('Room visual link labels survive a stale draft and never appear on an unsupported installation', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  try {
+    await page.route('**/api/cms/room/room-modules-draft', route => route.fulfill({status:409, json:{error:{code:'stale_version'}}}));
+    await page.goto(url + '#butik/links/da');
+    const link = page.getByRole('textbox', {name:'Menu · Univers', exact:true});
+    await link.fill('Gode idéer');
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('nyere version');
+    await expect(link).toBeEnabled();
+    await expect(link).toHaveValue('Gode idéer');
+    await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{version:null,draft:null}}));
+    await page.reload();
+    await expect(page.locator('#room-modules')).toBeVisible();
+    await expect(link).toHaveCount(0);
+    expect(writes).toEqual([]);
+  } finally { server.close(); }
+});
+
+test('Room section-only edits keep the old projection and the field list shares the visual draft', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  try {
+    await page.goto(url + '#butik/home/da');
+    await page.locator('[data-module-preview]').getByRole('textbox', {name:'Overskrift'}).fill('En ny dag');
+    await page.locator('[data-links-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('Butikken er uændret');
+    expect(writes[0].input).not.toHaveProperty('labels');
+    await page.getByRole('link', {name:'Tilbage til felterne'}).click();
+    const fields = page.locator('[data-link-fields]');
+    await fields.locator('summary').click();
+    await fields.getByRole('group', {name:'English'}).getByLabel('Sidefod · Kontakt').fill('Talk to us');
+    await page.getByRole('link', {name:'Redigér på siden'}).click();
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    const contact = page.getByRole('textbox', {name:'Sidefod · Kontakt', exact:true});
+    await expect(contact).toHaveValue('Talk to us');
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('Sektioner og links er gemt');
+    expect(writes[1].input.labels.en.footerContact).toBe('Talk to us');
+    expect(writes[1].input.blocks[0].da.heading).toBe('En ny dag');
+  } finally { server.close(); }
 });

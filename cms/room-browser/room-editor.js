@@ -386,7 +386,8 @@ function boot() {
     status.scrollIntoView({ block: 'nearest' });
   }
 
-  const call = (operation, body) => roomCmsRequest(operation, body);
+  const call = (operation, body) => roomCmsRequest(operation, body, fetch,
+    operation.startsWith('room-modules-') ? { timeout: 30_000 } : {});
 
   function currentValues() {
     return Object.fromEntries(texts.map(text => [text.id, Object.fromEntries(languages.map(([locale]) => {

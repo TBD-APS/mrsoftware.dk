@@ -416,3 +416,19 @@ test('private candidate review broker binds read, record and correction without 
   const disabled=setup(roomAuthy,{review:()=>Response.json({error:{code:'unknown_operation'}},{status:404})});
   assert.equal((await disabled.handler(post('locale-review-read',common),env)).status,404);
 });
+
+test('only the five bilingual labels reach the Room draft and publication is a separate confirmation', async () => {
+  const {handler, calls} = setup(roomAuthy, { permissions:['read','edit','publish'] });
+  const da = {menuProducts:'Varer', menuUniverse:'Idéer', footerProducts:'Blendere', footerArticles:'Læs mere', footerContact:'Kontakt os'};
+  const en = {menuProducts:'Shop', menuUniverse:'Ideas', footerProducts:'Blenders', footerArticles:'Read more', footerContact:'Contact us'};
+  const labels = {da, en};
+  const draft = {context, document:'page-room-home', expectedVersion:null, blocks:[], labels};
+  for (const bad of [null, {da}, {...labels, sv:en}, {da, en:{...en, href:'/checkout'}}, {da, en:{...en, footerContact:'<b>'}}])
+    assert.equal((await handler(post('room-modules-draft', {...draft, labels:bad}), env)).status, 400);
+  assert.equal(calls.some(call => call.operation === 'room-modules-draft'), false);
+  assert.equal((await handler(post('room-modules-draft', draft), env)).status, 200);
+  assert.deepEqual(calls.at(-1), {operation:'room-modules-draft', input:{expectedVersion:null, blocks:[], labels}});
+  const release = {expectedVersion:fixtureRevision, revision:fixtureRevision, confirmed:true, includesLabels:true};
+  assert.equal((await handler(post('room-modules-publish', {context, document:draft.document, ...release}), env)).status, 200);
+  assert.deepEqual(calls.at(-1), {operation:'room-modules-publish', input:release});
+});
