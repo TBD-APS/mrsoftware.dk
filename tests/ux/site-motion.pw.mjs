@@ -49,15 +49,18 @@ test('Homepage cases match the active title and open the story in the current la
     await expect(next).toBeVisible();
     expect(carouselRequests).toEqual(['/js/story-carousel.js', '/css/home-story-carousel.css']);
     await expect(previous).toBeDisabled();
-    const firstTitle = await title.innerText();
-    expect(firstTitle.trim()).not.toBe('');
+    const firstTitle = (await title.innerText()).trim();
+    expect(firstTitle).not.toBe('');
     const seen = new Set([firstTitle]);
+    let current = firstTitle;
     for (let step = 0; step < 3; step += 1) {
       await next.press('Enter');
-      const name = await title.innerText();
-      expect(name.trim()).not.toBe('');
+      await expect(title).not.toHaveText(current);
+      const name = (await title.innerText()).trim();
+      expect(name).not.toBe('');
       expect(seen.has(name)).toBe(false);
       seen.add(name);
+      current = name;
       await expect(gallery.getByRole('status')).toHaveText(name);
       await expect(title).toHaveCSS('animation-name', 'none');
     }

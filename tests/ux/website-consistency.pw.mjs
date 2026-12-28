@@ -15,7 +15,11 @@ for (const language of ['en', 'da']) {
       await expect(page.locator('#foundation h2')).toBeVisible();
       await expect(page.locator('#who h2')).toBeVisible();
       await expect(page.locator('.site-footer [data-link-list-from="use-cases"] a').filter({ hasText: /^Roady$/ })).toHaveAttribute('href', '/' + prefix + 'products/roady/');
-      if (language === 'da') await expect(page.locator('#main-nav a[href$="#solutions"]').first()).toBeVisible();
+      if (language === 'da') {
+        const products = page.locator('#main-nav a[href$="#solutions"]').first();
+        await expect(products).toHaveAttribute('href', /#solutions$/);
+        await expect(products).not.toHaveText('');
+      }
       for (const path of ['products/tradey/', 'demo/']) {
         await page.goto(base + path);
         await expect(page.locator('h1')).toBeVisible();
