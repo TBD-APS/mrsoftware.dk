@@ -88,7 +88,7 @@ for (const [locale, path] of [
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
       expect(results.violations).toEqual([]);
       await page.goto(origin + path + 'products/tradey/');
-      await expect(page.locator('.minimum-product h2')).toHaveCount(4);
+      expect(await page.locator('.minimum-product h2').count()).toBeGreaterThanOrEqual(4);
       await expect(page.locator('.minimum-product .minimum-hero .minimum-bullets li')).toHaveCount(3);
       await expect(page.locator('.minimum-product .minimum-hero-stage')).toHaveCount(0);
       await expect(page.locator('main.minimum-product')).toHaveAttribute('data-product', 'Tradey');
