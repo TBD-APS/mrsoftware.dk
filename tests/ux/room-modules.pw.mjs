@@ -698,6 +698,9 @@ test('owner drags a section to its new place and Escape leaves it alone', async 
     };
     expect(await names()).toEqual(before);
     await grab();
+    // Another finger that is cancelled does not let go of the section.
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 9999})));
+    await expect(sections.last()).toHaveAttribute('data-dragging', 'true');
     await page.keyboard.press('Escape');
     await release();
     await expect(page.locator('[data-drop-before], [data-drop-after], [data-dragging], .shop-drop-note')).toHaveCount(0);

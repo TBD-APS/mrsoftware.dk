@@ -132,7 +132,8 @@ function dragSection(slot, name, start, drop) {
     end();
     if (moved) drop(to, y);
   };
-  const cancel = event => { if (event.type === 'pointercancel' || event.key === 'Escape') end(); };
+  // A second finger can be cancelled on its own, for example when it scrolls the page.
+  const cancel = event => { if (event.type === 'pointercancel' ? event.pointerId === start.pointerId : event.key === 'Escape') end(); };
   const listeners = {pointermove: move, pointerup: release, pointercancel: cancel, keydown: cancel};
   function end() {
     cancelAnimationFrame(frame);
