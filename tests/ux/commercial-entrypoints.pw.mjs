@@ -40,8 +40,9 @@ test('company and product entrypoints use the managed catalogue and reach exact 
       await expect(slot.getByRole('heading')).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       const link = slot.getByRole('link', { name: new RegExp('^' + label) });
+      await expect(link).toBeVisible();
       const box = await link.boundingBox();
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
       // One click from the company/product page. Redirects carry no private data.
       await link.click();
       expect(visits.at(-1)).toBe(destination);
