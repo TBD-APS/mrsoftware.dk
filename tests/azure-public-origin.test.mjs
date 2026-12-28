@@ -414,7 +414,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     assert.match(html, /_fbp/, path);
     assert.match(html, /DK46743091/, path);
     assert.match(html, /dt@datatilsynet\.dk/, path);
-    assert.match(html, /consent\.js|Cookie settings|Cookie-indstillinger/, path);
+    assert.match(html, /Cookie settings|Cookie-indstillinger/, path);
     // Tags, website forms, Cloudflare hosting and the closed WhatsApp desk belong to the former website.
     assert.doesNotMatch(html, /GTM-|Reddit|Cloudflare|foodtrader|WhatsApp|form on the site|formular på websitet/i, path);
     assert.equal(html.match(/<section id="saley-email">/g)?.length, 1, path);
@@ -710,7 +710,11 @@ test('product pages answer in HTML and Markdown, in both languages, with the hom
       assert.ok(htmlHeadings.every(heading => heading.trim()), path);
       assert.ok(markdownHeadings.every(heading => heading.trim()), path);
       assert.match(html.body, /class="minimum-flow"/);
-      // The bullets lead straight to the explanation, with no empty picture stop in between.
+      // The bullets lead straight to the first explanation heading, with no empty picture stop in between.
+      const bulletsEnd = html.body.indexOf('</ul>', html.body.indexOf('class="minimum-bullets"'));
+      const firstHeading = html.body.indexOf('<h2>');
+      assert.ok(bulletsEnd > 0 && firstHeading > bulletsEnd, path);
+      assert.doesNotMatch(html.body.slice(bulletsEnd, firstHeading), /media-place|data-media-empty/);
       assert.ok(htmlHeadings[0].toLowerCase().includes(id), path);
       for (const body of [html.body, markdown.body]) assert.doesNotMatch(body, unfinishedMedia);
       for (const text of [locales[locale].products[id], locales[locale].pricing.intro]) {
