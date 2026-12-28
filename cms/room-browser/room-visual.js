@@ -80,6 +80,118 @@ export function visualText(target, source, label) {
   return input;
 }
 
+// The view's own bar covers the top of the window while the page scrolls.
+const topEdge = () => Math.max(0, document.getElementById('room-view').getBoundingClientRect().bottom);
+
+// Follows the pointer and marks where the section will land. Escape, a cancelled touch or a repaint leaves the order alone.
+function dragSection(slot, name, start, drop) {
+  const slots = [...slot.parentElement.querySelectorAll('.shop-section')];
+  const others = slots.filter(other => other !== slot);
+  const from = slots.indexOf(slot);
+  // The line can be outside the window beside a tall section, so the place also follows the pointer in words.
+  const note = document.createElement('div');
+  note.className = 'shop-drop-note';
+  note.lang = 'da';
+  note.setAttribute('aria-hidden', 'true');
+  let to = from, y = start.clientY, dragging = false, frame;
+  const mark = () => {
+    to = others.filter(other => {
+      const box = other.getBoundingClientRect();
+      return box.top + box.height / 2 < y;
+    }).length;
+    others.forEach((other, index) => {
+      other.toggleAttribute('data-drop-before', to !== from && index === to);
+      other.toggleAttribute('data-drop-after', to !== from && to === others.length && index === to - 1);
+    });
+    note.textContent = name + ' · plads ' + (to + 1) + ' af ' + slots.length;
+    note.style.left = Math.max(8, Math.min(start.clientX + 24, innerWidth - note.offsetWidth - 8)) + 'px';
+    note.style.top = Math.max(topEdge() + 8, y - 60) + 'px';
+  };
+  // Sections can be taller than the screen, so the page scrolls while the pointer is near an edge.
+  const follow = () => {
+    if (!slot.isConnected) return end();
+    const above = Math.max(0, topEdge() + 60 - y), below = Math.max(0, y - innerHeight + 90);
+    if (above || below) window.scrollBy(0, Math.min(18, below / 5) - Math.min(18, above / 5));
+    mark();
+    frame = requestAnimationFrame(follow);
+  };
+  const move = event => {
+    if (event.pointerId !== start.pointerId) return;
+    y = event.clientY;
+    if (dragging || Math.abs(y - start.clientY) < 5) return;
+    dragging = true;
+    slot.dataset.dragging = 'true';
+    document.body.append(note);
+    follow();
+  };
+  const release = event => {
+    if (event.pointerId !== start.pointerId) return;
+    y = event.clientY;
+    if (dragging) mark();
+    const moved = dragging && to !== from && slot.isConnected;
+    end();
+    if (moved) drop(to, y);
+  };
+  const cancel = event => { if (event.type === 'pointercancel' || event.key === 'Escape') end(); };
+  const listeners = {pointermove: move, pointerup: release, pointercancel: cancel, keydown: cancel};
+  function end() {
+    cancelAnimationFrame(frame);
+    for (const [name, run] of Object.entries(listeners)) window.removeEventListener(name, run);
+    delete slot.dataset.dragging;
+    note.remove();
+    for (const other of others) {
+      other.removeAttribute('data-drop-before');
+      other.removeAttribute('data-drop-after');
+    }
+  }
+  for (const [name, run] of Object.entries(listeners)) window.addEventListener(name, run);
+}
+
+// Scrolls so the bar of a moved section stands at the height where its owner left it, and always in view.
+export function showSectionBar(bar, top) {
+  const wanted = Math.max(topEdge() + 8, Math.min(top, innerHeight - 160));
+  window.scrollBy(0, bar.getBoundingClientRect().top - wanted);
+}
+
+// Puts a bar above a section in the private shop view, so its owner can move it where they see it.
+// A mouse drags the whole bar. A finger drags the grip only, so the page still scrolls from the rest of the bar.
+export function visualSection(section, {index, count, name, allowed, move}) {
+  const slot = document.createElement('div');
+  slot.className = 'shop-section';
+  slot.setAttribute('role', 'group');
+  const place = document.createElement('span');
+  place.textContent = (index + 1) + ' af ' + count + ' · ' + name;
+  slot.setAttribute('aria-label', place.textContent);
+  const bar = document.createElement('div');
+  bar.className = 'shop-move';
+  bar.lang = 'da';
+  bar.title = 'Træk for at flytte sektionen';
+  const grip = document.createElement('span');
+  grip.className = 'shop-grip';
+  grip.setAttribute('aria-hidden', 'true');
+  bar.append(grip, place);
+  for (const [text, step] of [['Op', -1], ['Ned', 1]]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'quiet';
+    button.textContent = text;
+    button.dataset.step = step;
+    button.dataset.edge = String(index + step < 0 || index + step >= count);
+    button.setAttribute('aria-label', 'Flyt sektion ' + (index + 1) + ' ' + text.toLowerCase());
+    button.addEventListener('click', () => { if (allowed()) move(index + step, bar.getBoundingClientRect().top, step); });
+    bar.append(button);
+  }
+  bar.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !allowed() || event.target.closest('button') ||
+        event.pointerType !== 'mouse' && event.target !== grip) return;
+    event.preventDefault();
+    bar.setPointerCapture(event.pointerId);
+    dragSection(slot, name, event, (to, y) => { if (allowed()) move(to, y - bar.offsetHeight / 2); });
+  });
+  slot.append(bar, section);
+  return slot;
+}
+
 // These are the storefront's existing five editable labels, in display order.
 // The links themselves stay in Shoppy. Saving an unrelated section must not pin the defaults.
 const defaults = {

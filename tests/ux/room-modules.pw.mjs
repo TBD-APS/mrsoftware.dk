@@ -613,6 +613,140 @@ test('Room visual editor swaps approved pictures, keeps descriptions and respect
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
+// Two sections on the front page with the product page's sections between them, and a campaign bar.
+const movableSections = () => [
+  {id: randomUUID(), kind: 'announcement', da: {heading: 'Åbent hus', body: ''}, en: {heading: 'Open house', body: ''}},
+  {id: randomUUID(), kind: 'callout', da: {heading: 'Godt at vide', body: 'Koppen er på 400 ml.'},
+    en: {heading: 'Good to know', body: 'The cup holds 400 ml.'}},
+];
+
+test('owner moves a section on the page and only that page changes its order', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, movableSections());
+  try {
+    await page.goto(url + '#butik/home/da');
+    const canvas = page.locator('[data-module-preview]');
+    const sections = canvas.locator('.shop-section');
+    const status = page.locator('[data-module-status]');
+    const save = page.locator('[data-module-save]');
+    await expect(sections).toHaveCount(2);
+    await expect(sections.first()).toHaveAccessibleName('1 af 2 · Billede og tekst');
+    // The campaign bar is always on top in the shop, so it has nowhere to go.
+    await expect(canvas.locator('.room-content-announcement')).toBeVisible();
+    await expect(canvas.locator('.shop-section .room-content-announcement')).toHaveCount(0);
+    await expect(canvas.getByRole('button', {name: 'Flyt sektion 1 op'})).toBeDisabled();
+    await expect(canvas.getByRole('button', {name: 'Flyt sektion 2 ned'})).toBeDisabled();
+    await canvas.getByRole('textbox', {name: 'Tekst'}).last().fill('Koppen kan komme i opvaskeren.');
+
+    await canvas.getByRole('button', {name: 'Flyt sektion 2 op'}).click();
+    await expect(sections.first()).toHaveAccessibleName('1 af 2 · Fremhævet boks');
+    await expect(sections.first().getByRole('textbox', {name: 'Tekst'})).toHaveValue('Koppen kan komme i opvaskeren.');
+    await expect(canvas.getByRole('button', {name: 'Flyt sektion 1 ned'})).toBeFocused();
+    await expect(status).toHaveText('Fremhævet boks er flyttet til plads 1 af 2. Sektionerne er ikke gemt endnu.');
+    expect(writes).toEqual([]);
+
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(sections.first().getByRole('textbox', {name: 'Overskrift'})).toHaveValue('Good to know');
+    await save.click();
+    await expect(status).toContainText('Butikken er uændret');
+    expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
+    // The product page's two sections keep their places between them.
+    expect(writes[0].input.blocks.map(block => block.kind)).toEqual(['callout', 'faq', 'steps', 'announcement', 'imageText']);
+    await page.reload();
+    await expect(sections.first()).toHaveAccessibleName('1 af 2 · Fremhævet boks');
+    await expect(save).toBeDisabled();
+
+    await page.getByLabel('Vælg side').selectOption('product');
+    await expect(sections.first()).toHaveAccessibleName('1 af 2 · Spørgsmål og svar');
+    await canvas.getByRole('button', {name: 'Flyt sektion 1 ned'}).press('Enter');
+    await expect(canvas.locator('.shop-section > .room-content-steps')).toHaveCount(1);
+    await expect(sections.last()).toHaveAccessibleName('2 af 2 · Spørgsmål og svar');
+    await expect(save).toBeEnabled();
+    await canvas.getByRole('button', {name: 'Flyt sektion 2 op'}).press('Enter');
+    // Back where it was, so there is nothing to save.
+    await expect(save).toBeDisabled();
+    await expect(status).toHaveText('Spørgsmål og svar er flyttet til plads 1 af 2.');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('owner drags a section to its new place and Escape leaves it alone', async ({page, hasTouch}) => {
+  const {server, url, writes} = await visualEditor(page, true, movableSections());
+  try {
+    await page.goto(url + '#butik/home/da');
+    const sections = page.locator('[data-module-preview] .shop-section');
+    const names = () => sections.evaluateAll(all => all.map(section => section.getAttribute('aria-label').split(' · ')[1]));
+    const before = ['Billede og tekst', 'Fremhævet boks'], after = ['Fremhævet boks', 'Billede og tekst'];
+    const touch = hasTouch && await page.context().newCDPSession(page);
+    const finger = (type, point) => touch.send('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
+    const press = async point => { if (touch) await finger('touchStart', point); else { await page.mouse.move(point.x, point.y); await page.mouse.down(); } };
+    const move = async point => { if (touch) await finger('touchMove', point); else await page.mouse.move(point.x, point.y, {steps: 4}); };
+    const release = () => touch ? finger('touchEnd') : page.mouse.up();
+    const center = async locator => {
+      const box = await locator.boundingBox();
+      return {x: box.x + box.width / 2, y: box.y + box.height / 2};
+    };
+    const grab = async () => {
+      await sections.last().locator('.shop-move').evaluate(bar => bar.scrollIntoView({block: 'center'}));
+      const from = await center(sections.last().locator('.shop-grip'));
+      await press(from);
+      // Dragged past the picture section, which can be taller than a phone: the page scrolls along.
+      await move({x: from.x, y: from.y - 40});
+      await move({x: from.x, y: 60});
+      await expect(sections.first()).toHaveAttribute('data-drop-before', '');
+      await expect(sections.last()).toHaveAttribute('data-dragging', 'true');
+      await expect(page.locator('.shop-drop-note')).toHaveText('Fremhævet boks · plads 1 af 2');
+    };
+    expect(await names()).toEqual(before);
+    await grab();
+    await page.keyboard.press('Escape');
+    await release();
+    await expect(page.locator('[data-drop-before], [data-drop-after], [data-dragging], .shop-drop-note')).toHaveCount(0);
+    expect(await names()).toEqual(before);
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+
+    // Another page opens while a section is held, so there is no place left to drop it.
+    await grab();
+    await page.evaluate(() => { location.hash = 'butik/product/da'; });
+    await expect(sections.first()).toHaveAccessibleName('1 af 2 · Spørgsmål og svar');
+    await release();
+    await expect(page.locator('.shop-drop-note')).toHaveCount(0);
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+    await page.evaluate(() => { location.hash = 'butik/home/da'; });
+    await expect.poll(names).toEqual(before);
+
+    await grab();
+    await release();
+    await expect.poll(names).toEqual(after);
+    await expect(page.locator('[data-module-status]')).toContainText('plads 1 af 2');
+    await expect(page.locator('.shop-drop-note')).toHaveCount(0);
+    // The moved section is in view, clear of the bar that stays at the top.
+    const bar = await sections.first().locator('.shop-move').boundingBox();
+    const top = await page.locator('#room-view').boundingBox();
+    expect(bar.y).toBeGreaterThanOrEqual(top.y + top.height);
+    expect(bar.y + bar.height).toBeLessThan(page.viewportSize().height);
+    expect(writes).toEqual([]);
+
+    if (touch) {
+      // A finger on the text of the bar scrolls the page and moves nothing.
+      const text = await center(sections.last().locator('.shop-move > span').last());
+      await press(text);
+      await move({x: text.x, y: text.y - 30});
+      await expect(page.locator('[data-dragging]')).toHaveCount(0);
+      await release();
+      expect(await names()).toEqual(after);
+    }
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('a section that is alone on its page has nothing to move', async ({page}) => {
+  const {server, url} = await visualEditor(page);
+  try {
+    await page.goto(url + '#butik/home/da');
+    await expect(page.locator('[data-module-preview] .room-content-imageText')).toBeVisible();
+    await expect(page.locator('.shop-move')).toHaveCount(0);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
 test('a visual editing address grants no edit or publish capability', async ({page}) => {
   const {server, url, writes} = await visualEditor(page, false);
   try {
