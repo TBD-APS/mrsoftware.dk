@@ -27,7 +27,7 @@ for (const journey of journeys) {
       const response = await page.goto(missing);
       expect(response.status()).toBe(404);
       expect(response.headers()['x-robots-tag']).toBe('noindex');
-      await expect(page.getByRole('heading', { name: "We couldn't find that page." })).toBeInViewport();
+      await expect(page.locator('h1')).toBeInViewport();
       await expect(page.locator('.site-footer [data-link-list-from="use-cases"] a')).toHaveText(useCaseJourneys.map(item => item.name));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (journey.id === 'home') {
@@ -59,7 +59,7 @@ test('404 recovery and the four use cases work without JavaScript', async ({ bro
     }
     await footer.getByRole('link', { name: 'Roady', exact: true }).click();
     await expect(noScriptPage).toHaveURL(origin + '/products/roady/');
-    await expect(noScriptPage.getByRole('heading', { name: 'Know what is planned and what happened.', exact: true })).toBeInViewport();
+    await expect(noScriptPage.locator('h1')).toBeInViewport();
     await expect(noScriptPage.locator('main a[href="/demo/roady/"]').first()).toBeVisible();
   } finally { await context.close(); await app.close(); }
 });

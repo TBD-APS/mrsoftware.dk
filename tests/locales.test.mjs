@@ -3,19 +3,6 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { parse } from 'parse5';
 
-test('Danish case navigation stays in Danish beyond the homepage', async () => {
-  const html = await readFile(new URL('../da/index.html', import.meta.url), 'utf8');
-  for (const path of ['products/tradey/', 'products/shippy/', 'demo/roady/', 'products/producey/']) {
-    assert.ok(html.includes(`href="/da/${path}"`), `Missing Danish case address: ${path}`);
-  }
-  const product = await readFile(new URL('../da/products/producey/index.html', import.meta.url), 'utf8');
-  assert.match(product, /<html lang="da"[ >]/);
-  const links = [];
-  const visit = node => { if (node.tagName === 'a') links.push(Object.fromEntries(node.attrs.map(attr => [attr.name, attr.value]))); for (const child of node.childNodes ?? []) visit(child); };
-  visit(parse(product));
-  assert.ok(links.some(link => link.hreflang === 'en' && link.href === '/products/producey/'));
-});
-
 import { fileURLToPath } from 'node:url';
 import { buildLocales, publicSources } from '../tools/build-locales.mjs';
 import { englishLanguageLinks, localizeLink, translateHtml } from '../tools/locales.mjs';

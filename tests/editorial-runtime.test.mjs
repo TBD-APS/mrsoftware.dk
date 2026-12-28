@@ -523,7 +523,8 @@ test('signed website CMS roles confirm exact revisions across the Worker API, MC
   const productHtml = await page('reader-b', productPath, { conditional: true });
   assert.equal(productHtml.headers.get('X-Cms-Page-Revision'), productDraft.revision);
   assert.match(await productHtml.text(), /id="stories-heading"[^>]*>Tid &amp; opgaver<\/h2>/u);
-  assert.match(await (await page('reader-a', '/')).text(), /id="stories-heading"[^>]*>Four working days, and the choices behind them\.<\/h2>/u);
+  assert.match(await (await page('reader-a', '/')).text(), /id="stories-heading"[^>]*>[^<]+<\/h2>/u);
+  assert.doesNotMatch(await (await page('reader-a', '/')).text(), /Tid &amp; opgaver/);
   assert.equal((await page('reader-a', '/stories/the-choices/')).headers.get('X-Cms-Page-Revision'), null);
   await commit(mcp, 'withdraw', {
     document: product, expectedVersion: productPublication.version, expectedPublishedRevision: productDraft.revision,

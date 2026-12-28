@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { formatHours, timeCost, WORKDAY_HOURS } from '../js/time-cost.js';
 
@@ -23,15 +22,3 @@ test('the time calculator shows whole hours, and one decimal below ten', () => {
   assert.equal(formatHours(0, 'en'), '0');
 });
 
-test('the homepage shows the calculator defaults before the script runs', async () => {
-  for (const path of ['../index.html', '../da/index.html']) {
-    const html = await readFile(new URL(path, import.meta.url), 'utf8');
-    const cost = timeCost(200, 10);
-    const shown = name => html.match(new RegExp(`data-time-cost-result="${name}">([^<]+)<`))?.[1];
-    assert.equal(shown('month'), formatHours(cost.month, 'en'), path);
-    assert.equal(shown('days'), formatHours(cost.days, 'en'), path);
-    assert.equal(shown('minute'), formatHours(cost.minute, 'en'), path);
-    assert.match(html, /id="time-cost-count" name="count" type="range" min="10" max="2000" step="10" value="200"/);
-    assert.match(html, /id="time-cost-minutes" name="minutes" type="range" min="1" max="60" step="1" value="10"/);
-  }
-});

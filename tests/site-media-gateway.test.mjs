@@ -29,7 +29,7 @@ async function editor(t, media, { fetcher, ownerSubject = fixtureOwner } = {}) {
   await once(server, 'listening');
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   const send = (path, body, headers = {}, method = 'POST') => new Promise((resolve, reject) => {
-    const call = request({ host: '127.0.0.1', port: server.address().port, path, method, headers: { Host: 'cms.mrsoftware.dk', Origin: origin,
+    const call = request({ host: '127.0.0.1', port: server.address().port, path, method, agent: false, headers: { Host: 'cms.mrsoftware.dk', Origin: origin,
       Cookie: '__Host-mr-platform-cms=cms-fixture-token', 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json', ...headers } }, async answer => {
       const parts = [];
       for await (const part of answer) parts.push(part);

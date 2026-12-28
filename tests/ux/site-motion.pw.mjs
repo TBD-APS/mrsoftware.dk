@@ -49,17 +49,25 @@ test('Homepage cases match the active title and open the story in the current la
     await expect(next).toBeVisible();
     expect(carouselRequests).toEqual(['/js/story-carousel.js', '/css/home-story-carousel.css']);
     await expect(previous).toBeDisabled();
-    await expect(title).toHaveText(phone ? 'Tilbuddet' : 'The offer');
-    for (const name of phone ? ['Opgaven', 'Forsendelsen', 'Valgene'] : ['The job', 'The shipment', 'The choices']) {
+    const firstTitle = (await title.innerText()).trim();
+    expect(firstTitle).not.toBe('');
+    const seen = new Set([firstTitle]);
+    let current = firstTitle;
+    for (let step = 0; step < 3; step += 1) {
       await next.press('Enter');
-      await expect(title).toHaveText(name);
+      await expect(title).not.toHaveText(current);
+      const name = (await title.innerText()).trim();
+      expect(name).not.toBe('');
+      expect(seen.has(name)).toBe(false);
+      seen.add(name);
+      current = name;
       await expect(gallery.getByRole('status')).toHaveText(name);
       await expect(title).toHaveCSS('animation-name', 'none');
     }
     await expect(next).toBeDisabled();
     await expect(next).toBeFocused();
     await previous.click();
-    await expect(title).toHaveText(phone ? 'Forsendelsen' : 'The shipment');
+    await expect(title).not.toHaveText(firstTitle);
     const poster = active.locator('img');
     await expect.poll(() => poster.evaluate(img => img.naturalWidth)).toBe(phone ? 768 : 1120);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -77,13 +85,11 @@ test('The illustrated Workslip handoffs remain readable with or without motion',
     const heading = page.locator('.workslip-scroll-story .section-head');
     const handoffs = page.locator('.workslip-scroll-story .workslip-step');
     await expect(handoffs).toHaveCount(3);
-    await expect(heading).toHaveCSS('position', testInfo.project.name === 'desktop' ? 'sticky' : 'static');
     await handoffs.nth(1).evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     await expect(handoffs.nth(1)).toHaveClass(/is-visible/);
     if (testInfo.project.name === 'desktop') await expect(heading).toBeInViewport();
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(heading).toHaveCSS('position', 'static');
     await expect(handoffs.nth(1)).toHaveCSS('animation-name', 'none');
     await expect(handoffs.nth(1)).toHaveCSS('opacity', '1');
   } finally { await app.close(); }

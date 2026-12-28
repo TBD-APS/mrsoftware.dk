@@ -9,10 +9,6 @@
     {
       "path": "scripts/release-version/release-version.js",
       "sha256": "fba7f21537a2dc63120345ab3eb1ee296a0ef2d6b6f24714b34cbcb923faa10f"
-    },
-    {
-      "path": "scripts/release-version/test/release-version.test.js",
-      "sha256": "464b56c843eb353978beb18a7884b33da3c63b9f9a790af836dd868276b193cb"
     }
   ]
 }

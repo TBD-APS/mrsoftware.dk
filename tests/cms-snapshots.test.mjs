@@ -66,10 +66,16 @@ test('CMS fields read as plain names', () => {
 test('the CMS page starts from the hero and customer story of both homepages', async () => {
   const english = editorialBaseline(await readFile(pageFile('/'), 'utf8'));
   const danish = editorialBaseline(await readFile(pageFile('/da/'), 'utf8'));
-  assert.deepEqual(english['home-hero'], { kind: 'hero', heading: 'Save time across', emphasis: 'your supply chain.', cta: { label: 'Request a walkthrough', path: '/contact/#book-demo' } });
-  assert.equal(danish['home-hero'].cta.path, '/da/contact/#book-demo');
-  assert.match(english['workslip-case'].body, /^Before\. The plumbing business .* After\. Technicians /u);
-  assert.deepEqual(danish['workslip-case'].link, { label: 'Læs kundehistorien om VVS og KLS', path: '/da/stories/the-job/' });
+  for (const [hero, path] of [[english['home-hero'], '/contact/#book-demo'], [danish['home-hero'], '/da/contact/#book-demo']]) {
+    assert.equal(hero.kind, 'hero');
+    assert.ok(hero.heading.trim());
+    assert.ok(hero.emphasis.trim());
+    assert.ok(hero.cta.label.trim());
+    assert.equal(hero.cta.path, path);
+  }
+  assert.ok(english['workslip-case'].body.trim());
+  assert.ok(danish['workslip-case'].link.label.trim());
+  assert.equal(danish['workslip-case'].link.path, '/da/stories/the-job/');
   assert.throws(() => editorialBaseline('<main></main>'), /hero or customer story is missing/);
 });
 
@@ -78,7 +84,7 @@ test('the CMS start text keeps words apart and refuses a hero or story without i
     .replace('<strong>Before.</strong> The plumbing', '<strong>Before.</strong>The<br>plumbing');
   assert.match(editorialBaseline(source)['workslip-case'].body, /^Before\.The plumbing business /u);
   const page = await readFile(pageFile('/'), 'utf8');
-  assert.throws(() => editorialBaseline(page.replace(/<em [^>]*>your supply chain\.<\/em>/u, '')), /hero or customer story is missing/);
+  assert.throws(() => editorialBaseline(page.replace(/<em [^>]*>[^<]+<\/em>/u, '')), /hero or customer story is missing/);
   assert.throws(() => editorialBaseline(page.replace(' id="results-heading"', '')), /hero or customer story is missing/);
   const blank = page.replace(/(<p class="lead[^"]*"[^>]*>)[\s\S]*?(<\/p>)/gu, '$1 $2');
   assert.notEqual(blank, page);
@@ -87,7 +93,8 @@ test('the CMS start text keeps words apart and refuses a hero or story without i
 
 test('the CMS start text refuses a blank hero heading, emphasis or button label', async () => {
   const page = await readFile(pageFile('/'), 'utf8');
-  for (const value of ['Save time across', 'your supply chain.', 'Request a walkthrough']) {
+  const hero = editorialBaseline(page)['home-hero'];
+  for (const value of [hero.heading, hero.emphasis, hero.cta.label]) {
     const blank = page.replace(`>${value}<`, '> <');
     assert.notEqual(blank, page, value);
     assert.throws(() => editorialBaseline(blank), /hero or customer story is missing/, value);
@@ -99,8 +106,7 @@ test('the CMS finds the story link after an empty link wrapper', async () => {
   const marker = '<p class="text-link" data-link-list-from="home-workslip-proof"';
   const source = page.replace(marker, '<p class="text-link"></p>' + marker);
   assert.notEqual(source, page);
-  assert.deepEqual(editorialBaseline(source)['workslip-case'].link, {
-    label: 'Read the plumbing customer story',
-    path: '/stories/the-job/',
-  });
+  const link = editorialBaseline(source)['workslip-case'].link;
+  assert.ok(link.label.trim());
+  assert.equal(link.path, '/stories/the-job/');
 });

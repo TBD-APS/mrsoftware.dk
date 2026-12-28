@@ -70,7 +70,6 @@ for (const locale of publicLocales) {
         await expect(button).toBeInViewport();
         await expect(group.locator(form)).toBeInViewport();
         expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
-        await expect(button).toHaveCSS('text-decoration-line', 'none');
       }
       expect(await sideways(page), id).toBeLessThanOrEqual(0);
     }

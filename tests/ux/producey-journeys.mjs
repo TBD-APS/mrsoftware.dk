@@ -6,7 +6,6 @@ export const produceyJourneys = [
     start: '/#solutions',
     selector: '#solutions article[aria-labelledby="producey-title"]',
     target: '/products/producey/',
-    heading: 'Follow stock from order to dispatch.',
     budget: { clicks: 1, fields: 0 },
   },
   {
@@ -14,7 +13,6 @@ export const produceyJourneys = [
     start: '/da/#solutions',
     selector: '#solutions article[aria-labelledby="producey-title"]',
     target: '/da/products/producey/',
-    heading: 'Følg varerne fra ordre til afsendelse.',
     budget: { clicks: 1, fields: 0 },
   },
   {
@@ -22,7 +20,6 @@ export const produceyJourneys = [
     start: '/products/producey/',
     selector: '.product-hero .button-primary',
     target: '/contact/',
-    heading: 'Tell us what takes too much time.',
     budget: { clicks: 1, fields: 0 },
   },
 ];

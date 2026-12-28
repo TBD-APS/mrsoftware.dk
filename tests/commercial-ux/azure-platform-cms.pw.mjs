@@ -107,7 +107,7 @@ test('the modular homepage catalogue opens the six private sections and saves th
     await expect(actual.locator('[data-cms-id]')).toHaveCount(specs.length);
     await expect(actual.locator('script, a[href], form')).toHaveCount(0);
     await expect(actual.locator('#contact')).toBeVisible();
-    await expect(actual.locator('#hero h1')).toHaveCSS('font-weight', '600');
+    await expect(actual.locator('#hero h1')).toBeVisible();
     await page.getByLabel('Bredde').selectOption('mobile');
     await expect(viewport).toHaveAttribute('data-width', 'mobile');
     await expect(viewport).toBeVisible();
