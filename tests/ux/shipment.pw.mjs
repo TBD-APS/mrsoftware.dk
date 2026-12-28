@@ -82,6 +82,17 @@ test('each of the eight photo controls works in every locale', async ({ page }) 
   }
 });
 
+// Search engines follow addresses and read link texts. The scheduled Lighthouse check of the live site asks for both.
+test('every link has an address, and the cookie link says what it opens', async ({ page }) => {
+  for (const locale of publicLocales) {
+    await page.goto(origin + localeHome(locale));
+    await expect(page.locator('#shipment-card')).toBeAttached();
+    await expect(page.locator('a:not([href])')).toHaveCount(0);
+    if (locale === 'en') await expect(page.locator('#consent')).toBeVisible();
+    await expect(page.locator('#consent a')).toHaveText(/cookies|informasjonskapsler|evästeistä/i);
+  }
+});
+
 test('keyboard use holds the frame, Escape returns focus, reduced motion stops rotation', async ({ page }) => {
   await page.goto(origin + '/da/');
   await page.locator('[data-consent="necessary"]').click();

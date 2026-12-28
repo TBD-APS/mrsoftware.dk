@@ -49,8 +49,8 @@ const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => ent
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
 for (const [locale, path, labels] of [
-  ['en', '/', { allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read more' }],
-  ['da', '/da/', { allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs mere' }],
+  ['en', '/', { allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read about cookies' }],
+  ['da', '/da/', { allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs om cookies' }],
 ]) {
   test(`consent: the ${locale} site sends nothing to Meta, LinkedIn or Google until Allow`, async ({ page }) => {
     const { external, errors } = await watch(page);

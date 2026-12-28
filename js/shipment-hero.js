@@ -41,7 +41,7 @@ export function shipmentHero(hero, copy, motion, order) {
     <aside id="shipment-card" aria-labelledby="sample-name" hidden>
       <button type="button" data-mr-button="plain">×</button>
       <small></small><strong id="sample-name"></strong>
-      <p></p><span data-tally></span><a></a>
+      <p></p><span data-tally></span><a href="#products"></a>
     </aside>`;
   picture.after(controls);
   const one = selector => controls.querySelector(selector);
