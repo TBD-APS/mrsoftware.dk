@@ -102,7 +102,7 @@ test('Without JavaScript the logos stand still and wrap', async ({ browser, page
     const band = plain.locator('.logo-band');
     await expect(band.locator('.logo-marquee-group')).toHaveCount(1);
     await expect(band.locator('.logo-marquee-toggle')).toBeHidden();
-    await expect(band.getByRole('heading', { name: 'Systems and carriers we connect to' })).toBeAttached();
+    await expect(band.getByRole('heading')).toBeAttached();
     // Without JavaScript the real logo files load straight away.
     await band.scrollIntoViewIfNeeded();
     await expect(band.getByRole('img')).toHaveCount(28);

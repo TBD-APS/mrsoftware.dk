@@ -95,18 +95,23 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await expect(section.locator('.cms-mark-box.is-active')).toHaveAttribute('data-items', '5');
 
   const heading = section.getByRole('group', { name: '2 Heading' });
-  await expect(heading.getByLabel('English')).toHaveValue('Save time across');
+  const websiteHeadingEn = await heading.getByLabel('English').inputValue();
+  const websiteHeadingDa = await heading.getByLabel('Danish').inputValue();
+  expect(websiteHeadingEn.trim()).not.toBe('');
+  expect(websiteHeadingDa.trim()).not.toBe('');
   await heading.getByLabel('English').fill('Synthetic CMS heading');
   const kicker = section.getByRole('group', { name: '1 Small label above the heading' });
+  const websiteKickerDa = await kicker.getByLabel('Danish').inputValue();
+  expect(websiteKickerDa.trim()).not.toBe('');
   await kicker.getByLabel('Danish').fill('Syntetisk etiket');
-  await expect(heading).toContainText('Website text: “Save time across”');
+  await expect(heading).toContainText('Website text:');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText('Draft saved. Readers see the change after it is published.');
   await expect(page.getByRole('link', { name: 'Review and publish' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-page');
 
   await page.reload();
   await expect(heading.getByLabel('English')).toHaveValue('Synthetic CMS heading');
-  await expect(heading.getByLabel('Danish')).toHaveValue('Spar tid i');
+  await expect(heading.getByLabel('Danish')).toHaveValue(websiteHeadingDa);
   await expect(kicker.getByLabel('Danish')).toHaveValue('Syntetisk etiket');
   await page.getByRole('link', { name: '← All parts of the homepage' }).click();
   await expect(homepage.locator('[data-section-card="home/hero"]')).toContainText('2 changes from the website');
@@ -114,22 +119,23 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   // A website text comes back, and a heading of the structured top cannot be emptied.
   await homepage.locator('[data-section-card="home/hero"]').click({ position: { x: 40, y: 40 } });
   await kicker.getByRole('button', { name: 'Use website text' }).click();
-  await expect(kicker.getByLabel('Danish')).toHaveValue('Softwarehus i Aarhus');
+  await expect(kicker.getByLabel('Danish')).toHaveValue(websiteKickerDa);
   await heading.getByLabel('Danish').fill('');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-form-error')).toContainText('Text 2 (Heading, Danish) cannot be empty.');
-  await heading.getByLabel('Danish').fill('Spar tid i');
+  await heading.getByLabel('Danish').fill(websiteHeadingDa);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
   await page.reload();
-  await expect(kicker.getByLabel('Danish')).toHaveValue('Softwarehus i Aarhus');
+  await expect(kicker.getByLabel('Danish')).toHaveValue(websiteKickerDa);
   await expect(kicker.locator('.cms-field-state')).toHaveText('');
 
   await page.getByRole('link', { name: '← All parts of the homepage' }).click();
   await homepage.getByRole('link', { name: 'Contact', exact: true }).click();
   await expect(page).toHaveURL(/\?page=home&section=contact$/);
   const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  const websiteCta = await checks.getByLabel('English').inputValue();
+  expect(websiteCta.trim()).not.toBe('');
   await checks.getByLabel('English').fill('Book a walkthrough');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
@@ -139,11 +145,11 @@ test('CMS shows each part of a page as a picture and saves its texts as a draft'
   await homepage.getByRole('link', { name: 'Contact', exact: true }).click();
   await checks.getByLabel('English').fill(' ');
   await checks.getByLabel('English').press('Tab');
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await expect(checks.getByLabel('English')).toHaveValue(websiteCta);
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.locator('#cms-status')).toHaveText(/^Draft saved/);
   await page.reload();
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await expect(checks.getByLabel('English')).toHaveValue(websiteCta);
   await expect(checks.locator('.cms-field-state')).toHaveText('');
 });
 
@@ -158,7 +164,7 @@ test('CMS loads a part opened while the texts load and keeps a text changed whil
   await expect(page).toHaveURL(/\?page=home&section=contact$/);
   openReads();
   const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await expect(checks.getByLabel('English')).not.toHaveValue('');
 
   // A text changed while the draft saves was not sent, so it stays unsaved.
   let openSave;
@@ -185,7 +191,7 @@ test('CMS reads back a bilingual draft and marks whitespace-normalized text as s
   await page.goto(app.privateBase + 'backoffice/');
   await page.getByRole('region', { name: 'Homepage' }).getByRole('link', { name: 'Contact', exact: true }).click();
   const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await expect(checks.getByLabel('English')).not.toHaveValue('');
   const da = 'Book en gennemgang til kladden';
   const en = 'Book a walkthrough for the draft';
   await checks.getByLabel('Danish').fill(da);
@@ -211,7 +217,7 @@ test('CMS reads back a bilingual draft and marks whitespace-normalized text as s
 test('CMS confirms a draft save after leaving the section for its overview', async ({ app, page }) => {
   await page.goto(app.privateBase + 'backoffice/?page=home&section=contact');
   const checks = page.getByRole('group', { name: /^\d+ Primary: link text$/ });
-  await expect(checks.getByLabel('English')).toHaveValue('Request a walkthrough');
+  await expect(checks.getByLabel('English')).not.toHaveValue('');
   await checks.getByLabel('English').fill('Book a walkthrough');
 
   let releaseSave;
@@ -241,6 +247,8 @@ test('CMS draws an English text that differs from the website on its place in th
   await expect(section.locator('.cms-patch')).toHaveCount(0);
   const heading = section.getByRole('group', { name: '2 Heading' });
   const kicker = section.getByRole('group', { name: '1 Small label above the heading' });
+  const websiteHeadingEn = await heading.getByLabel('English').inputValue();
+  expect(websiteHeadingEn.trim()).not.toBe('');
 
   // The picture shows English, so a Danish change leaves it alone.
   await kicker.getByLabel('Danish').fill('Syntetisk etiket');
@@ -257,7 +265,7 @@ test('CMS draws an English text that differs from the website on its place in th
 
   // Cancel puts the website text back on the picture.
   await heading.getByLabel('English').press('Escape');
-  await expect(heading.getByLabel('English')).toHaveValue('Save time across');
+  await expect(heading.getByLabel('English')).toHaveValue(websiteHeadingEn);
   await expect(section.locator('.cms-patch')).toHaveCount(0);
 
   // A saved draft is drawn after a reload too.

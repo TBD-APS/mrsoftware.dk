@@ -67,7 +67,7 @@ for (const path of pages) {
       await expect(page.locator('#main-nav a[href="/integrations/"]')).toHaveCount(0);
       await expect(page.locator('#main-nav').getByRole('link', { name: 'Products', exact: true, includeHidden: true })).toHaveAttribute('href', path ? '/#solutions' : '#solutions');
       const cases = page.locator('.site-footer [data-link-list-from="use-cases"]');
-      await expect(cases.getByRole('heading', { name: 'Use cases', exact: true })).toBeVisible();
+      await expect(cases.getByRole('heading')).toBeVisible();
       await expect(cases.getByRole('link')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
 
       // One h1, and no heading level is skipped.

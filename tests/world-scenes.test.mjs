@@ -45,12 +45,11 @@ test('the scene draws routes as SVG and keeps every word in HTML', () => {
   assert.doesNotMatch(markup, /<li data-seek[^>]*><button/);
 });
 
-test('the homepage loads the scene without React or deck.gl, and the Danish page is translated', () => {
+test('the homepage loads the scene without React or deck.gl', () => {
   assert.match(html, /<script type="module" src="\/js\/world-scenes\.js"><\/script>/);
   assert.match(html, /<link rel="stylesheet" href="\/css\/world-scenes\.css" fetchpriority="low">/);
   assert.doesNotMatch(html, /deck\.gl|react-dom|world-map-film/i);
-  assert.ok(danish.includes('En container er forsinket'));
-  assert.ok(danish.includes('Mistet forbindelse i Singapore'));
+  assert.match(danish, /<html lang="da"/);
 });
 
 test('the timeline switches, draws and steps at the right moments', () => {

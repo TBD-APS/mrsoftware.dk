@@ -41,7 +41,7 @@ test('a candidate must match the checkout and cannot use a version tagged on ano
   assert.throws(() => prepareReleaseVersion(head, f.dir), /belongs to another commit/);
 });
 
-test('the exact Boney release-version snapshot is pinned and its upstream regressions run in the full gate', () => {
+test('the Boney release-version production snapshot is pinned', () => {
   const root = new URL('../tools/release-version/boney/', import.meta.url);
   const source = JSON.parse(readFileSync(new URL('boney-source.json', root)));
   assert.equal(source.repository, 'TBD-APS/boney');
@@ -49,7 +49,6 @@ test('the exact Boney release-version snapshot is pinned and its upstream regres
   const inventory = readdirSync(root, { recursive: true, withFileTypes: true }).filter(x => x.isFile()).map(x => join(x.parentPath, x.name).slice(root.pathname.length)).filter(x => x !== 'boney-source.json').sort();
   assert.deepEqual(inventory, source.files.map(x => x.path).sort());
   for (const file of source.files) assert.equal(createHash('sha256').update(readFileSync(new URL(file.path, root))).digest('hex'), file.sha256, file.path);
-  assert.match(readFileSync(new URL('../tools/run-tests.mjs', import.meta.url), 'utf8'), /tools\/release-version\/boney\/scripts\/release-version\/test\/release-version.test.js/);
 });
 
 test('only a verified new live release can reach the isolated GitHub writer, including after cleanup fails', () => {

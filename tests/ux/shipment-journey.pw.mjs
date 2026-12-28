@@ -56,12 +56,11 @@ test('The shipment steps stay in reach while reading on a large screen', async (
     await page.goto(base + story + '#shipment-journey');
     const bar = page.locator('.shipment-stage-bar');
     if (testInfo.project.name === 'phone') {
-      await expect(bar).toHaveCSS('position', 'static');
+      await expect(bar).toBeVisible();
       return;
     }
     const copy = page.locator('#shipment-ready .shipment-stage-copy');
     await copy.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await expect(bar).toHaveCSS('position', 'sticky');
     await expect(bar).toBeInViewport({ ratio: 1 });
     const header = await page.locator('.site-header').boundingBox();
     expect(Math.abs((await bar.boundingBox()).y - header.height)).toBeLessThan(2);

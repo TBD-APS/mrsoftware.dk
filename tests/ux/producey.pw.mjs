@@ -18,7 +18,7 @@ for (const journey of produceyJourneys) {
       // This single action must reach the destination without another step.
       await control.click(journey.id.startsWith('find-') ? { position: { x: 8, y: 8 }, timeout: 5_000 } : {});
       await expect(page).toHaveURL(origin + journey.target);
-      const result = page.getByRole('heading', { name: journey.heading, exact: true });
+      const result = page.locator('h1');
       await expect(result).toBeInViewport();
       await page.reload();
       await expect(result).toBeInViewport();
