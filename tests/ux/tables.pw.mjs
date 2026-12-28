@@ -28,9 +28,18 @@ for (const language of ['en', 'da']) {
         await expectHeaderRow(region.locator('table'));
       }
 
-      const widths = await regions.evaluateAll(nodes => nodes.map(node => node.querySelectorAll('thead th').length));
-      const landscape = regions.nth(widths.indexOf(Math.max(...widths)));
-      await expect(landscape.getByRole('columnheader')).toHaveCount(Math.max(...widths));
+      // Two tables share the most columns. The landscape is the one that actually overflows its region.
+      const landscapeIndex = await regions.evaluateAll(nodes => {
+        let best = 0;
+        for (let i = 1; i < nodes.length; i += 1) {
+          const overflow = nodes[i].scrollWidth - nodes[i].clientWidth;
+          const bestOverflow = nodes[best].scrollWidth - nodes[best].clientWidth;
+          if (overflow > bestOverflow || (overflow === bestOverflow && nodes[i].scrollWidth > nodes[best].scrollWidth)) best = i;
+        }
+        return best;
+      });
+      const landscape = regions.nth(landscapeIndex);
+      await expect(landscape.getByRole('columnheader')).toHaveCount(4);
 
       if (testInfo.project.name === 'phone') {
         // Wider than the phone: the region scrolls rather than the page.

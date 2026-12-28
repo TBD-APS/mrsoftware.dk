@@ -418,6 +418,7 @@ test('editor changes text and uploads new media on the homepage preview before s
   await expect(preview.locator('#hero-film')).toHaveAttribute('src', /\/api\/cms\/v1\/media\/home-hero\/video\//);
   expect((await cms.read()).draft).toBeNull();
   await page.getByLabel('Sprog', { exact: true }).selectOption('en');
+  await expect(preview.locator('html')).toHaveAttribute('data-preview-locale', 'en');
   await expect(heading).not.toHaveText('');
   await heading.fill('A new view for field teams');
   await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
@@ -638,6 +639,7 @@ test('named homepage text fields share inline and MCP drafts', async ({ page, cm
   await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await contactHeading.fill('Fortæl os, hvor det går i stå');
   await page.getByLabel('Sprog', { exact: true }).selectOption('en');
+  await expect(page.frameLocator('#preview-frame').locator('html')).toHaveAttribute('data-preview-locale', 'en');
   await expect(contactHeading).not.toHaveText('');
   await expect(contactHeading).toHaveAttribute('contenteditable', 'plaintext-only');
   await contactHeading.fill('Tell us where work stops');
@@ -752,6 +754,7 @@ test('editor compares the MCP draft in Danish and English and the publisher conf
   await page.getByText('Se ændrede felter', { exact: true }).click();
   await expect(page.locator('#editorial-diff')).toContainText(copy.da.heading);
   await page.getByRole('button', { name: 'English' }).click();
+  await expect(proposed.getByRole('heading', { level: 3 })).not.toContainText(copy.da.heading);
   await expect(proposed.getByRole('heading', { level: 3 })).not.toHaveText('');
   await expect(page.getByText('Samme indhold i dette sprog.')).toBeVisible();
   await page.getByRole('button', { name: 'Dansk' }).click();
