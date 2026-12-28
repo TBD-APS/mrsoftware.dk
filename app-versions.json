@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-27T06:16:00Z",
+  "checkedAt": "2026-12-28T06:43:56Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
@@ -12,8 +12,8 @@
     },
     "boney": {
       "status": "released",
-      "version": "1.9.4",
-      "publishedAt": "2026-12-25T13:08:02Z"
+      "version": "1.9.5",
+      "publishedAt": "2026-12-27T14:36:14Z"
     },
     "donor-trust-network": {
       "status": "unreleased"
@@ -280,6 +280,22 @@
       }
     ],
     "boney": [
+      {
+        "version": "1.9.5",
+        "publishedAt": "2026-12-27T14:36:14Z",
+        "notes": {
+          "da": [
+            "Redaktører har fået flere moduler til butikkens sider i CMS’et.",
+            "Fejl i butikkens tidsplan og i links i rullende bannere er rettet.",
+            "Der er nu en offentligt tilgængelig eksempelordre til Mappy."
+          ],
+          "en": [
+            "Editors have more CMS modules for storefront pages.",
+            "Fixed issues with the storefront schedule and links in scrolling banners.",
+            "A sample order for Mappy is now publicly available."
+          ]
+        }
+      },
       {
         "version": "1.9.4",
         "publishedAt": "2026-12-25T13:08:02Z",
