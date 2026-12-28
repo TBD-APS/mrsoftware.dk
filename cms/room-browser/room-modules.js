@@ -1,4 +1,4 @@
-import { mountLinkLabels, sameLabels, visualText } from './room-visual.js';
+import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { isRoomImage, roomBlockLimit, validRoomBlock, validRoomLabels } from './room-contract.js';
 
@@ -326,13 +326,38 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       add.dataset.kind === 'announcement' && blocks.some(block => block.kind === 'announcement');
     for (const input of canvas.querySelectorAll('.shop-text, .shop-picture'))
       input.disabled = busy || !editable || input.matches('.shop-picture') && !pictureCount();
+    for (const step of canvas.querySelectorAll('.shop-move button')) step.disabled = busy || !editable || step.dataset.edge === 'true';
     for (const element of list.querySelectorAll('input, textarea, select, button')) {
       element.disabled = busy || !editable || element.dataset.edge === 'true';
     }
   }
 
+  // The shop shows the campaign bar above everything else, so only the sections under it can change places.
+  const movable = () => view ? blocks.filter(block => block.kind !== 'announcement' && (block.page ?? 'home') === view.page) : [];
+  // Both pages share one layout. The other page's sections keep their places in it.
+  function moveSection(block, to, top, step) {
+    const peers = movable();
+    const places = peers.map(peer => blocks.indexOf(peer));
+    const next = peers.filter(peer => peer !== block).toSpliced(to, 0, block);
+    places.forEach((place, index) => { blocks[place] = next[index]; });
+    fields();
+    paint();
+    status.textContent = types[block.kind] + ' er flyttet til plads ' + (to + 1) + ' af ' + peers.length + '.' +
+      (dirty() ? ' Sektionerne er ikke gemt endnu.' : '');
+    const bar = canvas.querySelectorAll('.shop-move')[to];
+    // The bar stays under the pointer, so a second press moves the same section again.
+    showSectionBar(bar, top);
+    if (step) (bar.querySelector('[data-step="' + step + '"]:enabled') ?? bar.querySelector('button:enabled')).focus({preventScroll: true});
+  }
+
   function paint() {
     const locale = localeInput.value;
+    const peers = movable();
+    const show = (block, shown) => canvas.append(peers.length > 1 && peers.includes(block) ? visualSection(shown, {
+      index: peers.indexOf(block), count: peers.length, name: types[block.kind],
+      allowed: () => canEdit && !busy && !readOnlyReason,
+      move: (to, top, step) => moveSection(block, to, top, step),
+    }) : shown);
     if (!links) {
       const unavailable = 'Menu og sidefod er ikke tilgængelige endnu. Vælg forsiden eller produktsiden.';
       if (view?.page === 'links') status.textContent = unavailable;
@@ -363,7 +388,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       if (block.images || lists[block.kind] || block.kind === 'announcement') {
         const shown = showSection(block, locale);
         shown.dataset.previewOf = block.id;
-        canvas.append(shown);
+        show(block, shown);
         continue;
       }
       const copy = block[locale];
@@ -382,7 +407,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
           row.append(showText('h3', item, 'heading'), showText('p', item, 'text', ''));
           items.append(row);
         }
-        canvas.append(items);
+        show(block, items);
         continue;
       }
       if (block.kind === 'faq') {
@@ -399,7 +424,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
           section.append(previewLink);
         }
       }
-      canvas.append(section);
+      show(block, section);
     }
     controls();
   }
