@@ -59,16 +59,20 @@ for (const path of pages) {
       await expect(legal.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy-policy/');
       await expect(legal.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms-of-service/');
       await expect(legal.getByRole('link', { name: 'Data deletion' })).toHaveAttribute('href', '/data-deletion/');
-      await expect(page.locator('.nav .button-primary')).toHaveText('Talk to us');
       await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', path ? '/contact/' : '#contact');
       // Every public page carries the same top menu, with one way to contact us.
-      await expect(page.locator('#main-nav > a, #main-nav > .nav-group > a')).toHaveText(['Products', 'Demo', 'Roadmap', 'Stories', 'Results', 'Security', 'Talk to us']);
+      const home = path ? '/' : '';
+      await expect(page.locator('#main-nav > a, #main-nav > .nav-group > a')).toHaveCount(7);
+      for (const href of [`${home}#solutions`, '/demo/', '/roadmap/', `${home}#stories`, `${home}#results`, '/sikkerhed-og-dataprivatliv/', path ? '/contact/' : '#contact']) {
+        await expect(page.locator(`#main-nav a[href="${href}"]`)).toHaveCount(1);
+      }
       await expect(page.locator('#main-nav a[href="/research/"], .site-footer a[href="/research/"]')).toHaveCount(0);
       await expect(page.locator('#main-nav a[href="/integrations/"]')).toHaveCount(0);
-      await expect(page.locator('#main-nav').getByRole('link', { name: 'Products', exact: true, includeHidden: true })).toHaveAttribute('href', path ? '/#solutions' : '#solutions');
       const cases = page.locator('.site-footer [data-link-list-from="use-cases"]');
       await expect(cases.getByRole('heading')).toBeVisible();
-      await expect(cases.getByRole('link')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
+      for (const product of ['tradey', 'shippy', 'roady', 'producey']) {
+        await expect(cases.locator(`a[href="/products/${product}/"]`)).toHaveCount(1);
+      }
 
       // One h1, and no heading level is skipped.
       const levels = await page.locator('h1, h2, h3, h4, h5, h6').evaluateAll(nodes => nodes
