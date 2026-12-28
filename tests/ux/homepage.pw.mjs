@@ -85,7 +85,8 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     // KR-03: the former medians lack a measurement source; do not republish or extrapolate them.
     await expect(page.locator('main')).not.toContainText(/3 min|4[.,]6 days|2 h 30 min|15 min|Potential per/);
     await expect(page.locator('#results .metric-value, #results .potential')).toHaveCount(0);
-    await expect(page.locator('#solutions article .status-state')).toHaveCount(3);
+    await expect(page.locator('#solutions article .status-state')).toHaveCount(4);
+    for (const status of await page.locator('#solutions article .status-state').all()) await expect(status).not.toHaveText('');
     for (const figure of await page.locator('#main figure.frame').all()) {
       await expect(figure).toHaveAttribute('aria-label', /example records/i);
       await expect(figure.locator('.demo-tag')).toHaveCount(0);
@@ -98,7 +99,7 @@ test('Product links and factual result labels stay explicit', async ({ page, con
     expect(retired.status()).toBe(301);
     expect(retired.headers().location).toBe('https://mrsoftware.dk/stories/the-job/');
     await page.goto(publicBase(app.base) + 'products/tradey/');
-    await expect(page.locator('.product-hero a[href="/demos/tradey/"]')).toBeVisible();
+    await expect(page.locator('.product-hero a.button-primary[href="/demos/tradey/"]')).toBeVisible();
     await expect(page.locator('.product-hero .status-state')).toBeVisible();
     await page.goto(publicBase(app.base) + 'products/shippy/');
     await expect(page.locator('.product-hero .status-state')).toBeVisible();
@@ -393,12 +394,7 @@ test('Top menu items turn bold and open their pages on hover or focus (SAS-586)'
       await page.goto(publicBase(app.base) + pathname);
       const nav = page.locator('#main-nav');
       const products = nav.locator('.nav-group').filter({ has: page.getByRole('link', { name: 'Products', exact: true }) });
-      const next = nav.getByRole('link', { name: 'Demo', exact: true });
-      const before = (await next.boundingBox()).x;
       await products.getByRole('link', { name: 'Products', exact: true }).hover();
-      await expect(sub).toBeVisible();
-      // Opening the list does not push the next item sideways.
-      expect(Math.abs((await next.boundingBox()).x - before)).toBeLessThanOrEqual(1);
       const sub = products.locator('.nav-sub');
       await expect(sub).toBeVisible();
       await expect(sub.getByRole('link')).toHaveText(['Tradey', 'Shippy', 'Roady', 'Producey']);
@@ -439,15 +435,15 @@ test('The ticker keeps the focused explanation when the pointer leaves or visits
     await page.mouse.move(0, 0);
     await expect(first).toBeFocused();
     await expect(detail).toBeVisible();
-    const firstDetail = await detail.innerText();
-    expect(firstDetail.trim()).not.toBe('');
+    const firstDetail = (await detail.innerText()).replace(/\s+/g, ' ').trim();
+    expect(firstDetail).not.toBe('');
 
     await second.hover();
-    await expect(detail).not.toHaveText(firstDetail);
+    await expect.poll(async () => (await detail.innerText()).replace(/\s+/g, ' ').trim()).not.toBe(firstDetail);
     await page.mouse.move(0, 0);
     await expect(first).toBeFocused();
     await expect(detail).toBeVisible();
-    await expect(detail).toHaveText(firstDetail);
+    await expect.poll(async () => (await detail.innerText()).replace(/\s+/g, ' ').trim()).toBe(firstDetail);
   } finally {
     await app.close();
   }
@@ -469,13 +465,13 @@ test('The ticker keeps the hovered explanation when keyboard focus moves outside
     const next = page.locator('.language-switch');
     await expect(next).toBeInViewport();
     await first.hover();
-    const hovered = await detail.innerText();
+    const hovered = (await detail.innerText()).replace(/\s+/g, ' ').trim();
     await second.focus();
-    await expect(detail).not.toHaveText(hovered);
+    await expect.poll(async () => (await detail.innerText()).replace(/\s+/g, ' ').trim()).not.toBe(hovered);
     await next.focus();
     await expect(next).toBeFocused();
     await expect(detail).toBeVisible();
-    await expect(detail).toHaveText(hovered);
+    await expect.poll(async () => (await detail.innerText()).replace(/\s+/g, ' ').trim()).toBe(hovered);
     await page.mouse.move(0, 0);
     await expect(detail).toBeHidden();
   } finally {

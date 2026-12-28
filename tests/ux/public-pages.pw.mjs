@@ -61,10 +61,9 @@ for (const path of pages) {
       await expect(legal.getByRole('link', { name: 'Data deletion' })).toHaveAttribute('href', '/data-deletion/');
       await expect(page.locator('.nav .button-primary')).toHaveAttribute('href', path ? '/contact/' : '#contact');
       // Every public page carries the same top menu, with one way to contact us.
-      const home = path ? '/' : '';
       await expect(page.locator('#main-nav > a, #main-nav > .nav-group > a')).toHaveCount(7);
-      for (const href of [`${home}#solutions`, '/demo/', '/roadmap/', `${home}#stories`, `${home}#results`, '/sikkerhed-og-dataprivatliv/', path ? '/contact/' : '#contact']) {
-        await expect(page.locator(`#main-nav a[href="${href}"]`)).toHaveCount(1);
+      for (const href of [path ? '/#solutions' : '#solutions', '/demo/', '/roadmap/', path ? '/stories/' : '#stories', path ? '/#results' : '#results', '/sikkerhed-og-dataprivatliv/', path ? '/contact/' : '#contact']) {
+        await expect(page.locator(`#main-nav > a[href="${href}"], #main-nav > .nav-group > a[href="${href}"]`)).toHaveCount(1);
       }
       await expect(page.locator('#main-nav a[href="/research/"], .site-footer a[href="/research/"]')).toHaveCount(0);
       await expect(page.locator('#main-nav a[href="/integrations/"]')).toHaveCount(0);
