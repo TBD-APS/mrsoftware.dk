@@ -84,7 +84,7 @@ test('only a complete change to a place on the site reaches the CMS', async t =>
 
 test('the CMS\'s own refusals reach the owner, and nothing else it says', async t => {
   const cms = siteMediaBackend(), call = await editor(t, cms);
-  for (const [code, status] of [['unsupported_file', 400], ['location_in_file', 400], ['file_too_large', 413]]) {
+  for (const [code, status] of [['unsupported_file', 400], ['film_not_approved', 400], ['location_in_file', 400], ['file_too_large', 413]]) {
     cms.refuse('site-media-upload', code, status);
     const answer = await call('media-upload', film, { 'Content-Type': 'video/mp4' });
     assert.deepEqual([answer.status, answer.json], [status, { error: { code } }]);

@@ -6,7 +6,7 @@ const operations = { 'media-read': 'site-media-read', 'media-save': 'site-media-
   'media-undo': 'site-media-undo', 'media-file': 'site-media-file', 'media-upload': 'site-media-upload' };
 export const siteMediaOperation = operation => (Object.hasOwn(operations, operation) ? operations[operation] : null);
 export const siteMediaCodes = new Map([['unknown_operation', 404], ['invalid_request', 400], ['unavailable_file', 400],
-  ['unsupported_file', 400], ['location_in_file', 400], ['file_too_large', 413], ['stale_version', 409], ['invalid_transition', 409]]);
+  ['unsupported_file', 400], ['film_not_approved', 400], ['location_in_file', 400], ['file_too_large', 413], ['stale_version', 409], ['invalid_transition', 409]]);
 
 const versionPattern = /^[a-f0-9]{64}$/;
 const places = new Set(mediaSlots.map(slot => slot.id));
