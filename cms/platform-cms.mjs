@@ -52,7 +52,7 @@ export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.inter
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
-const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview'];
+const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -271,6 +271,84 @@ export async function readRoomModulesPublished(fetcher, backendOrigin, signal, a
 }
 
 const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
+
+// Shoppy owns the buy box. Only this public product can supply the locked context around a private draft.
+// The two calls to the shop never carry the editor's session, request body, or any draft text.
+const roomShopApi = new URL('/api/shop/the-room/', roomShopOrigin);
+const productKey = key => typeof key === 'string' && hex.test(key);
+const productImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const positive = value => Number.isSafeInteger(value) && value > 0;
+const words = value => typeof value === 'string' ? value.trim() : '';
+
+function productSummary(shop) {
+  if (shop?.site !== 'the-room' || shop.currency !== 'DKK' || !Array.isArray(shop.catalogue)) return null;
+  const offers = shop.catalogue.filter(item => item?.sku === '100001');
+  if (offers.length !== 1) return null;
+  const {name, priceMinor, sale, available, productId, version, media, imageKey, mediaAlt} = offers[0];
+  if (!uuid(productId) || !positive(version) || !words(name) || !positive(priceMinor) ||
+      !Number.isSafeInteger(available) || available < 0) return null;
+  // Match Shoppy's unitNow. A multi-buy offer does not change the price of one blender.
+  const reduced = sale?.units === 1 && positive(sale.priceMinor) && positive(sale.beforeMinor) &&
+    sale.beforeMinor > sale.priceMinor && positive(sale.percentBp) && sale.percentBp <= 10_000 &&
+    sale.payQuantity === null && typeof sale.introductory === 'boolean' &&
+    typeof sale.endsOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sale.endsOn) &&
+    Number.isFinite(Date.parse(sale.endsOn)) && new Date(sale.endsOn).toISOString().startsWith(sale.endsOn);
+  const images = [];
+  if (Array.isArray(media) && media.length) {
+    for (const item of media.slice(0, 12)) {
+      if (!['image', 'video'].includes(item?.kind) || !productKey(item.key)) continue;
+      const key = item.kind === 'video' ? item.poster : item.key;
+      if (productKey(key)) images.push({key, alt: words(item.alt) || name, source: 'media'});
+    }
+  } else if (productKey(imageKey)) images.push({key: imageKey, alt: words(mediaAlt) || name, source: 'pictures'});
+  const product = shop.product?.sku === '100001' ? shop.product : null;
+  return {name, priceMinor: reduced ? sale.priceMinor : priceMinor, available, images,
+    canBuy: shop.payment === 'stripe' && shop.paymentMode === 'live',
+    description: words(product?.description), specifications: words(product?.specifications), deliveryNote: words(product?.deliveryNote)};
+}
+
+async function publicShopJson(fetcher, url, signal) {
+  const response = await fetcher(url, { method: 'GET', redirect: 'manual', credentials: 'omit',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), headers: { Accept: 'application/json' } });
+  if (response.status !== 200 || response.redirected ||
+      response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    await response.body?.cancel().catch(() => {});
+    throw mediaUnavailable();
+  }
+  return readJson(response, { limit: 1_048_576 });
+}
+
+// Keep Shoppy's related articles in their storefront order. The editor needs no links, authors or identifiers.
+function relatedArticles(feed, locale, productId) {
+  if (!Array.isArray(feed?.items)) return [];
+  const matches = item => Array.isArray(item.relatedProductIds) &&
+    item.relatedProductIds.some(id => words(id).toLowerCase() === productId.toLowerCase());
+  return feed.items.filter(item => item?.locale === locale && words(item.title) && Number.isFinite(Date.parse(item.publishedAt)))
+    .sort((a, b) => Number(matches(b)) - Number(matches(a)) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro),
+      ...(productKey(item.heroAssetId) ? {image: {key:item.heroAssetId, alt:words(item.heroAlt), source:'media'}} : {})}));
+}
+
+async function roomProductPreview(fetcher, body, signal) {
+  if (!exactKeys(body, ['context', 'document', 'locale']) || !['da', 'en'].includes(body.locale))
+    return error('invalid_request', 400);
+  const url = new URL('storefront', roomShopApi);
+  if (body.locale === 'en') url.searchParams.set('locale', 'en');
+  url.searchParams.set('productSku', '100001');
+  const shop = await publicShopJson(fetcher, url, signal).catch(() => null);
+  const summary = productSummary(shop);
+  if (!summary) throw mediaUnavailable();
+  const feed = await publicShopJson(fetcher, new URL('editorial', roomShopApi), signal).catch(() => null);
+  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === '100001').productId)});
+}
+
+async function roomProductPicture(fetcher, body, signal) {
+  if (!exactKeys(body, ['context', 'document', 'source', 'key']) ||
+      !['media', 'pictures'].includes(body.source) || !productKey(body.key)) return error('invalid_request', 400);
+  const url = new URL(body.source + '/' + body.key, roomShopApi);
+  return roomMedia(fetcher, url, { method: 'GET', credentials: 'omit', headers: { Accept: productImageTypes.join(', ') } },
+    signal, { types: productImageTypes, limit: 12 * 1024 * 1024 });
+}
 
 // Only a picture or clip of an approved type leaves here, with the headers a player needs and no others.
 async function roomMedia(fetcher, url, init, signal, { types = mediaTypes, limit = mediaLimit } = {}) {
@@ -500,6 +578,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!reads && !site.permissions.includes('edit')) return error('forbidden', 403);
         if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
           return error('forbidden', 403);
+        if (operation === 'room-product-preview') return await roomProductPreview(fetcher, body, request.signal);
+        if (operation === 'room-product-picture') return await roomProductPicture(fetcher, body, request.signal);
         if (operation === 'room-media-list') {
           const { assets } = await call(operation, {}) ?? {};
           return Array.isArray(assets) && assets.every(asset => isRoomAsset(asset?.assetId) && mediaTypes.includes(asset.type))

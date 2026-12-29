@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
 import { applyRoomTranslation, rememberRoomRelease, roomCmsRequest, roomDraftContent, roomDraftRevision, roomMediaRequest, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomCmsOrigin, roomInstallationId,
+  roomOwnerId, withRoomTextCms } from '../cms/platform-cms.mjs';
 
 const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
 const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -305,6 +306,95 @@ test('rollback offers the published revision before the current one', () => {
   assert.equal(roomRollbackTarget(again), older);
 });
 
+test('the private product preview reads only the selected public blender and forwards no session or draft', async () => {
+  const backendOrigin = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  const target = { applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
+  const context = {...target, catalogueVersion: catalogue};
+  const site = {target, catalogueVersion: catalogue, domains: ['theroom.mrsoftware.dk'], permissions: ['read']};
+  const env = {
+    BACKOFFICE_HOST: 'cms.theroom.mrsoftware.dk', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
+    ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
+    PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
+    PLATFORM_CMS_INSTALLATION_ID: roomInstallationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
+  };
+  const key = 'b'.repeat(64), poster = 'c'.repeat(64);
+  const offer = {sku: '100001', productId: '11111111-1111-4111-8111-111111111111', version: 1, name: 'Create Blender',
+    priceMinor: 50000, available: 2, media: [{kind: 'image', key, alt: 'Glass'}, {kind: 'video', key: 'd'.repeat(64), poster},
+      {kind: 'image', key: '../other'}],
+    sale: {units: 1, priceMinor: 40000, beforeMinor: 50000, percentBp: 2000, payQuantity: null, endsOn: '2027-01-31', introductory: false}};
+  const shop = {site: 'the-room', currency: 'DKK', catalogue: [{...offer, sku: 'other', name: 'Other'}, offer],
+    payment:'stripe', paymentMode:'live', product: {sku: offer.sku, description: 'Small blender.', specifications:'400 ml'}};
+  const article = {locale:'en', title:'Berry smoothie', intro:'Fresh berries', publishedAt:'2026-01-02'};
+  const calls = [];
+  let answer = () => Response.json(shop);
+  const handle = withRoomTextCms(() => assert.fail('Unexpected fallback'), {backendOrigin,
+    authy: {validate: async token => token === 'owner' ? {sub: roomOwnerId} : null, active: async () => true},
+    fetcher: (url, init) => {
+      if (url.href === backendOrigin + '/api/cms/v2/sites') return Response.json({sites: [site]});
+      calls.push({url: url.href, ...init});
+      if (url.pathname.endsWith('/editorial')) return Response.json({items:[article, {...article, locale:'da',
+        title:'Bær', heroAssetId:'../private'}, {...article, publishedAt:'2026-01-01', title:'Mint',
+        relatedProductIds:[offer.productId], heroAssetId:key, heroAlt:'Mint blender'}]});
+      return answer();
+    },
+  });
+  const read = (operation, input, session = 'owner') => handle(new Request(roomCmsOrigin + '/api/cms/room/' + operation, {
+    method: 'POST', headers: { Origin: roomCmsOrigin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
+      Cookie: '__Host-room-cms=' + session },
+    body: JSON.stringify({context, document: 'page-room-home', ...input}),
+  }), env);
+  const preview = 'room-product-preview', picture = 'room-product-picture';
+  assert.equal((await read(preview, {locale: 'da'}, 'another-owner')).status, 401);
+  assert.equal((await read(preview, {locale: 'da', context: {...context, installationId: 'another-shop'}})).status, 409);
+  assert.equal((await read(preview, {locale: 'da', sku: 'other'})).status, 400);
+  assert.equal((await read(preview, {locale: 'xx'})).status, 400);
+  assert.equal((await read(picture, {key, source: 'https://other.invalid'})).status, 400);
+  assert.equal((await read(picture, {key: '../admin', source: 'media'})).status, 400);
+  assert.equal(calls.length, 0);
+
+  const result = await read(preview, {locale: 'en'});
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(await result.json(), {name: offer.name, priceMinor: 40000, available: 2, description: 'Small blender.',
+    canBuy:true, specifications:'400 ml', deliveryNote:'', articles:[
+      {title:'Mint', intro:'Fresh berries', image:{key, alt:'Mint blender', source:'media'}},
+      {title:article.title, intro:article.intro}],
+    images: [{key, alt: 'Glass', source: 'media'}, {key: poster, alt: offer.name, source: 'media'}]});
+  const api = 'https://theroom.mrsoftware.dk/api/shop/the-room/';
+  assert.equal(calls[0].url, api + 'storefront?locale=en&productSku=100001');
+  answer = () => Response.json({...shop, product: {sku: 'other', description: 'Unrelated'},
+    catalogue: [{...offer, sale: {...offer.sale, units: 2}, imageKey: key, media: []}]});
+  assert.deepEqual(await (await read(preview, {locale: 'da'})).json(), {name: offer.name, priceMinor: 50000, available: 2,
+    canBuy:true, specifications:'', deliveryNote:'', articles:[{title:'Bær', intro:'Fresh berries'}],
+    description: '', images: [{key, alt: offer.name, source: 'pictures'}]});
+  assert.equal(calls[1].url, api + 'editorial');
+  assert.equal(calls[2].url, api + 'storefront?productSku=100001');
+  answer = () => Response.json({...shop, catalogue: [shop.catalogue[0]]});
+  assert.equal((await read(preview, {locale: 'da'})).status, 503);
+  answer = () => Response.json({...shop, extra: 'x'.repeat(1_048_576)});
+  assert.equal((await read(preview, {locale: 'da'})).status, 503);
+  answer = () => Response.redirect('https://other.invalid');
+  assert.equal((await read(preview, {locale: 'da'})).status, 503);
+  assert.equal((await read(picture, {key, source: 'media'})).status, 503);
+  answer = () => new Response('clip', {headers: {'Content-Type': 'video/mp4'}});
+  assert.equal((await read(picture, {key, source: 'media'})).status, 503);
+  answer = () => new Response('jpeg', {headers: {'Content-Type': 'image/jpeg', 'Set-Cookie': 'discard'}});
+  for (const source of ['media', 'pictures']) {
+    const file = await read(picture, {key, source});
+    assert.equal(calls.at(-1).url, api + source + '/' + key);
+    assert.equal(file.headers.get('set-cookie'), null);
+    assert.equal(file.headers.get('content-type'), 'image/jpeg');
+    assert.equal(await file.text(), 'jpeg');
+  }
+  for (const call of calls) {
+    assert.equal(call.method, 'GET');
+    assert.equal(call.redirect, 'manual');
+    assert.equal(call.credentials, 'omit');
+    assert.equal(call.body, undefined);
+    assert.deepEqual(Object.keys(call.headers), ['Accept']);
+  }
+});
+
 test('the packaged Room bundle is marked and is not the MR Software editor', async t => {
   const output = await mkdtemp(join(tmpdir(), 'room-bundle-'));
   t.after(() => rm(output, { recursive: true, force: true }));
@@ -314,7 +404,10 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['_astro/geist-variable.woff2', '_astro/newsreader.woff2', '_astro/room-contract.js', '_astro/room-editor.css', '_astro/room-editor.js', '_astro/room-modules.js', '_astro/room-visual.js', '_astro/section-templates.js']);
+  assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
+    'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'source-sans-3-variable.woff2',
+    'the-room-green-blender-jump-poster.webp', 'the-room-mango-pudding-poster.webp', 'the-room-tour-base.webp',
+    'the-room-tour-cup.webp', 'the-room-tour-ring.webp'].map(file => '_astro/' + file));
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
   assert.equal(createHash('sha256').update(await readFile(join(output, '_astro/section-templates.js'))).digest('hex'),
     '1dd12a56f0d882f716653be4a73c13e31c450059c51bd186b8f4ca69cfa12887');
