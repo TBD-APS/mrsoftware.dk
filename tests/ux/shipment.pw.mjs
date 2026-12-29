@@ -128,3 +128,29 @@ test('the product picker is in place before the browser restores the story posit
   expect(await page.evaluate(() => window.pickerReady)).toBe(true);
   await expect(page.locator('#undervejs h2')).toBeInViewport();
 });
+
+// The old /research/ address leads to /#products, so visitors and the live Lighthouse check land below the top.
+test('the page stays still when a link lands on a section further down', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.moved = 0;
+    new PerformanceObserver(list => {
+      for (const shift of list.getEntries()) if (!shift.hadRecentInput) window.moved += shift.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  // A slow script gives the browser time to paint the unfinished page first, if it is allowed to.
+  await page.route('**/js/homepage.js', async route => {
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  for (const [width, height] of [[1350, 940], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ['/#products', '/#roady', '/da/#demo', '/da/#contact']) {
+      await page.goto('about:blank');
+      await page.goto(origin + path);
+      await expect(page.locator('.shipment-receipt')).toBeAttached();
+      await page.evaluate(() => document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))));
+      // 0.1 is the limit for a good score in Google's Core Web Vitals.
+      expect(await page.evaluate(() => window.moved), width + ' ' + path).toBeLessThan(0.1);
+    }
+  }
+});

@@ -161,7 +161,7 @@ jobs:
           # The ad tags are not on the page; the banner loads them only after the visitor allows it.
           consent='<script type="module" src="/js/consent.js"></script>'
           motion='<script type="module" src="/js/motion.js"></script>'
-          homepage='<script type="module" src="/js/homepage.js"></script>'
+          homepage='<script type="module" blocking="render" src="/js/homepage.js"></script>'
           agent_tools='<script type="module" src="/js/agent-tools.js"></script>'
           for page in / /da/ /sv/ /nb/ /de/ /fi/ /nl/; do
             curl -fsS "$base$page" > "$RUNNER_TEMP/front.html"
@@ -173,7 +173,7 @@ jobs:
             test "$(grep -cF "$agent_tools" "$RUNNER_TEMP/front.html")" = 1
             # Check a file, not a pipe: grep -q stops at the first match, and the writer's broken pipe would hide it under pipefail.
             # The JSON-LD block is data the browser never runs; "<" is escaped inside it, so it ends at the first "<".
-            sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" src="/js/homepage[.]js"></script>||g' -e 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' -e 's|<script type="module" src="/js/motion[.]js"></script>||g' \
+            sed -e 's|<script type="application/ld+json">[^<]*</script>||g' -e 's|<script type="module" blocking="render" src="/js/homepage[.]js"></script>||g' -e 's|<script type="module" src="/js/agent-tools[.]js"></script>||g' -e 's|<script type="module" src="/js/consent[.]js"></script>||g' -e 's|<script type="module" src="/js/motion[.]js"></script>||g' \
               "$RUNNER_TEMP/front.html" > "$RUNNER_TEMP/front-rest.html"
             ! grep -Eq '<script|<noscript|<iframe|<form|demos[.]mrsoftware[.]dk|facebook[.](net|com)' "$RUNNER_TEMP/front-rest.html" || exit 1
             # The HTML page names its Markdown copy, and an agent that asks for Markdown gets it.

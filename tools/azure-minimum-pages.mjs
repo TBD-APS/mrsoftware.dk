@@ -58,6 +58,14 @@ export const breadcrumbs = (locale, name, url) => ({
     { '@type': 'ListItem', position: 2, name, item: url },
   ],
 });
+// The front page script folds the four products into one chooser and adds the order example. It holds the first paint,
+// so a link to a section further down lands on a page that stays still. The heading font and the script's own two
+// imports load early for the same reason. A browser that does not know blocking="render" paints first, then folds.
+const homepageScript = `  <link rel="preload" href="/assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="/js/shipment-hero.js">
+  <link rel="modulepreload" href="/js/shipment-route.js">
+  <script type="module" blocking="render" src="/js/homepage.js"></script>
+`;
 // "<" is escaped, so no text can close the script element.
 const structuredData = graph => `  <script type="application/ld+json">${
   JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')}</script>\n`;
@@ -597,7 +605,7 @@ ${structuredData(jsonLd)}`}  <meta name="theme-color" content="#ffffff">
 ${nav ? `  <link rel="stylesheet" href="${asset('/css/homepage.css')}">` : ''}
 ${preview ? `  <style>${mediaPlaceStyle}</style>\n` : `  <script type="module" src="/js/consent.js"></script>
   <script type="module" src="/js/motion.js"></script>
-${nav ? '  <script type="module" src="/js/homepage.js"></script>\n' : ''}${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
+${nav ? homepageScript : ''}${script ? `  <script type="module" src="/js/${script}"></script>\n` : ''}`}</head>
 <body class="minimum-site">
   <a class="skip-link"${navigationHref('#main', preview)}>${c.skip}</a>
   <header class="minimum-bar${nav ? ' minimum-bar-home' : ''}"><a aria-label="MR Software"${navigationHref(local, preview)}${slug || missing ? '' : ' aria-current="page"'}><img alt="" width="62" height="31" src="${asset('/assets/images/brand/mr-mark.svg')}">${nav ? '<span class="journey-brand">Software</span>' : ''}</a>

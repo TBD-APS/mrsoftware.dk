@@ -168,7 +168,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
     assert.doesNotMatch(html, /demos\.mrsoftware|<form|<video|<iframe|stripe|backoffice\.mrsoftware/i);
     // The only scripts are the consent banner, the motion, the order example and the front page's read-only agent tools. The JSON-LD block is data.
     assert.deepEqual([...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]),
-      ['<script type="application/ld+json">', '<script type="module" src="/js/consent.js">', '<script type="module" src="/js/motion.js">', '<script type="module" src="/js/homepage.js">', '<script type="module" src="/js/agent-tools.js">']);
+      ['<script type="application/ld+json">', '<script type="module" src="/js/consent.js">', '<script type="module" src="/js/motion.js">', '<script type="module" blocking="render" src="/js/homepage.js">', '<script type="module" src="/js/agent-tools.js">']);
     assert.equal(page.headers.get('content-security-policy'), minimumContentSecurityPolicy);
     assert.match(html, /Tradey[\s\S]+Producey[\s\S]+Shippy[\s\S]+Roady/);
     // Visitors see real pictures only: no empty frame, and no note to ourselves about a film to come.
@@ -443,7 +443,7 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     assert.ok(page.includes(`data-consent="necessary">${labels.necessary}</button>`), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '').replace('<script type="module" src="/js/motion.js"></script>', '')
       .replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
-      .replace(publicLocales.map(localeHome).includes(path) ? '<script type="module" src="/js/homepage.js"></script>' : '', '')
+      .replace(publicLocales.map(localeHome).includes(path) ? '<script type="module" blocking="render" src="/js/homepage.js"></script>' : '', '')
       .replace(publicLocales.map(localeHome).includes(path) ? '<script type="module" src="/js/agent-tools.js"></script>' : '', '');
     assert.doesNotMatch(html, /<script|<noscript|<form|<iframe|\b(?:src|srcset)="(?:https?:)?\/\/|facebook\.(?:net|com)|fbq/i, path);
   }
