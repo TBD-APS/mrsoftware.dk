@@ -277,7 +277,7 @@ owner can save drafts, and nothing can be published that the site does not show.
 ## The Room's content modules
 
 Open `/cms/#butik/product/da` or `/cms/#butik/product/en` to edit the blender page. **Gå til sektion** jumps past
-the locked product and demonstration. **Tilføj sektion** inserts a section on the selected page. Drag the bar or
+the locked product, videos and demonstration. **Tilføj sektion** inserts a section on the selected page. Drag the bar or
 use **Op** and **Ned** to change its position. The buttons inside a gallery, comparison, benefits, steps, trust
 or included section change its own items on both languages together. Image choices use the approved library
 described below. **Vis uden værktøjer** shows the draft order without the section controls. Saving a draft and
@@ -290,8 +290,11 @@ facts and buying controls are abbreviated, the films use stills, and checkout is
 leaves the editorial sections available. The shop must support the named blender route in Shoppy PR #756 to
 show published product sections there. The curated Mint page uses the same layout.
 
-The preview uses Source Sans 3 (see `cms/room-browser/source-sans-3-OFL.txt`) and The Room's tour parts and video
-posters from Shoppy b2a11a8. When those assets or the surrounding product layout change, compare the two widths
+The installed profile supplies video titles and posters. The videos appear between the buying controls and
+the demonstration. Editable sections follow the demonstration, with related articles last. An empty video
+list hides the group. Older installations without a profile keep the two bundled videos after the sections.
+The preview uses Source Sans 3 (see `cms/room-browser/source-sans-3-OFL.txt`) and The Room's tour parts
+from Shoppy b2a11a8. When those assets or the surrounding product layout change, compare the two widths
 in `tests/ux/room-modules.pw.mjs` with Shoppy's `tests/ux/room-sections.suite.ts`.
 
 ### Page overview and site profiles
