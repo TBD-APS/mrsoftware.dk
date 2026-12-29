@@ -420,6 +420,9 @@ test('the Room image build stays separate from the MR Software editor image', as
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);
   assert.doesNotMatch(workflow, /platform-cms-browser-\$\{\{ github\.sha \}\}/);
+  // Publishing takes only the newest main commit, so every merge to main builds an image. A pull request keeps its paths.
+  assert.match(workflow, /\n  push:\n    branches: \[main\]\n\npermissions:/);
+  assert.match(workflow, /\n  pull_request:\n    paths:\n/);
   // The owner publishes the checked Room artifact by hand; nothing publishes it on a push.
   const publish = await readFile(new URL('../.github/workflows/cms-room-browser-publish.yml', import.meta.url), 'utf8');
   assert.doesNotMatch(publish, /workflow_run|pull_request|push:/);

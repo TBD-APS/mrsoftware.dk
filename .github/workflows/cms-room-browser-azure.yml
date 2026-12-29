@@ -30,36 +30,10 @@ on:
       - '.npmrc'
       - 'vendor/**'
       - '.github/workflows/cms-room-browser-azure.yml'
+  # No path filter here: the publish workflow takes only the newest main commit, so every
+  # merge needs its own image, also one that does not touch the editor.
   push:
     branches: [main]
-    paths:
-      - 'Dockerfile.azure-platform-cms-room*'
-      - 'cms/room-browser/**'
-      - 'cms/platform-cms.mjs'
-      - 'cms/platform-cms-suggestion.mjs'
-      - 'cms/azure-homepage-fields.mjs'
-      - 'cms/site-media-gateway.mjs'
-      - 'cms/site-media-slots.mjs'
-      - 'tools/package-azure-platform-cms-room.mjs'
-      - 'tools/azure-platform-cms-origin.mjs'
-      - 'tools/azure-home-publication.mjs'
-      - 'tools/azure-minimum-pages.mjs'
-      - 'tools/azure-locales.mjs'
-      - 'tools/azure-site-copy.mjs'
-      - 'tools/azure-security-copy.mjs'
-      - 'tools/azure-homepage-content.json'
-      - 'tools/boney-telemetry.mjs'
-      - 'tools/cms-browser-release/**'
-      - '.github/workflows/cms-room-browser-publish.yml'
-      - 'commercial/server/identity.mjs'
-      - 'commercial/server/authy-session.mjs'
-      - 'commercial/server/validation.mjs'
-      - 'commercial/shared/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.npmrc'
-      - 'vendor/**'
-      - '.github/workflows/cms-room-browser-azure.yml'
 
 permissions:
   contents: read
