@@ -73,7 +73,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
     summary.textContent = 'Sideoverblik · ' + page.title;
     const rows = profile.pages.map(item => {
       const row = element('a');
-      row.href = '#butik/' + item.id + '/' + locale;
+      row.href = '#butik/' + encodeURIComponent(item.id) + (locale === 'en' ? '/en' : '/da');
       if (item === page) row.setAttribute('aria-current', 'page');
       const local = blocks.filter(b => b.kind !== 'announcement' && (b.page ?? 'home') === item.id);
       const count = local.filter(b => !b.slot).length;

@@ -126,7 +126,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     [['home', 'Forsiden'], ['product', 'Produktsiden']];
   const savedBlocks = () => template?.saved() ?? blocks;
   const blockLimit = () => profile ? siteBlockLimit : roomBlockLimit;
-  const available = kind => kind !== 'pictureGrid' || Boolean(profile);
+  const available = kind => (kind !== 'pictureGrid' || Boolean(profile)) &&
+    !(view?.page === 'product' && kind === 'cta') && !(fixed?.standalone && kind === 'announcement');
+  function filterChoices() {
+    for (const add of choices.children) add.hidden = !available(add.dataset.kind);
+  }
   const preset = id => presets.some(p => p.assetId === id);
   const chooseImage = (image, id) => {
     delete image.assetId;
@@ -145,14 +149,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   closeAdd.onclick = () => chooser.close();
   insert.onclick = () => {
     if (!editing() || !editable()) return;
-    for (const add of choices.children) add.hidden = !available(add.dataset.kind) ||
-      view.page === 'product' && add.dataset.kind === 'cta' || fixed?.standalone && add.dataset.kind === 'announcement';
     chooser.insertBefore(choices, closeAdd);
     chooser.insertBefore(mediaNote, closeAdd);
     chooser.showModal();
   };
   function restoreChoices() {
-    for (const add of choices.children) add.hidden = !available(add.dataset.kind);
     root.querySelector('.module-toolbar').before(choices, mediaNote);
   }
   chooser.addEventListener('close', restoreChoices);
@@ -485,10 +486,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     canvas.replaceChildren();
     if (view) {
       const campaign = blocks.find(block => block.kind === 'announcement');
-      if (fixed?.standalone) {
-        menu.hidden = true;
-        root.querySelector('#shop-footer').hidden = true;
-      } else {
+      menu.hidden = root.querySelector('#shop-footer').hidden = !links || Boolean(fixed?.standalone);
+      if (!fixed?.standalone) {
         if (fixed?.campaign) canvas.append(fixed.campaign);
         if (campaign && (!clean || !ended(campaign) && !fixed?.campaign)) {
           if (fixed?.campaign) canvas.append(node('p', 'Kampagnebaren nedenfor vises først, når butikkens kampagne er slut.'));
@@ -912,7 +911,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         profile = data.profile;
         template = templateState(profile, stored, canonical);
         presets = Object.keys(profile.presets).map(assetId => ({assetId, type:'image/webp'}));
-        for (const add of choices.children) add.hidden = !available(add.dataset.kind);
+        filterChoices();
       } else if (roomModulesVersion(stored) === 5) {
         readOnlyReason = 'Sidernes opsætning kunne ikke hentes. Genindlæs siden, før du redigerer.';
       }
@@ -943,7 +942,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       // A slow file list must not take the caret from a page editor. Photos already use the media cache.
       if (view && !blocks.some(block => block.videoAssetId)) {
         for (const block of blocks) {
-          if (block.kind === 'gallery') repeatTools.get(block).add.dataset.edge = String(block.images.length >= Math.min(6, pictureCount()));
+          const add = block.kind === 'gallery' && repeatTools.get(block)?.add;
+          if (add) add.dataset.edge = String(block.images.length >= Math.min(6, pictureCount()));
         }
         return controls();
       }
@@ -971,6 +971,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       clean = false;
       view = canEdit ? next : null;
       fixed = site ? site.viewFor(view) : view?.page === 'product' ? product(view.locale) : null;
+      filterChoices();
       if (view) localeInput.value = view.locale;
       links?.show(view);
       if (state) { fields(); paint(); }

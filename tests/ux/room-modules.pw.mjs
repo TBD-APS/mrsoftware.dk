@@ -1175,12 +1175,12 @@ test('site profile drives one editor for every page and stores only changed slot
   });
   const canvas=page.locator('[data-module-preview]');
   const change=async id=>{await page.locator('[data-shop-page]').selectOption(id);await expect(page.locator('body')).toHaveAttribute('data-shop',id);};
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
   try {
     await page.goto(url+'#butik/universe/da');
     await expect(canvas.locator('.site-articles article')).toHaveCount(5);
     await expect(canvas.locator('#shop-menu strong')).toHaveText('Eksempelbutik');
-    const errors=[];
-    page.on('pageerror',err=>errors.push(err.message));
     await expect(page.locator('#site-overview nav a')).toHaveCount(9);
     await expect(page.locator('#site-overview a[href="#butik/home/da"]')).toContainText('2 billedfelter');
     await expect(page.locator('#site-overview a[href="#butik/newsletter/da"]')).toContainText('Slået fra');
@@ -1208,6 +1208,15 @@ test('site profile drives one editor for every page and stores only changed slot
     await expect(canvas).toContainText('Indhold test-2');
     for (const id of ['club','about','newsletter','product','tour','products']){
       await change(id);
+      const standalone = id === 'about' || id === 'newsletter';
+      for (const region of ['#shop-menu', '#shop-footer']) await expect(page.locator(region)).toBeVisible({visible:!standalone});
+      if (id === 'newsletter' || id === 'product') {
+        await page.locator('[data-insert]').click();
+        const choices = page.locator('#shop-add');
+        await expect(choices.locator('[data-kind=cta]')).toBeVisible({visible:standalone});
+        await expect(choices.locator('[data-kind=announcement]')).toBeVisible({visible:!standalone});
+        await choices.locator('[data-close-add]').click();
+      }
       await expect(page.locator('#cms-draft')).toBeHidden();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
