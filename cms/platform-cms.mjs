@@ -684,11 +684,24 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           input.revision = body.revision;
           input.confirmed = true;
         }
-        // A stale tab must not publish a removed preset and invalidate the whole storefront.
-        // Re-check the saved server revision before publishing. The backend still enforces the version on writes.
-        if (input.includesV5 && ['room-modules-draft', 'room-modules-publish'].includes(operation)) {
-          const blocks = input.blocks ?? (await call('room-modules-read', {}))?.draft?.blocks;
-          if (!blocks) return error('stale_version', 409);
+        // The rollback revision names the current publication. Review the previous layout from
+        // the same version, then let Platformy compare the version and revision again on write.
+        if (input.includesV5) {
+          let blocks = input.blocks;
+          if (operation === 'room-modules-rollback') {
+            const review = await call('room-modules-read', {reviewRollback: true});
+            if (!uuid(input.expectedVersion) || review?.version !== input.expectedVersion ||
+                review.publishedRevision !== input.revision) return error('stale_version', 409);
+            if (review.previous === null) blocks = []; // Undo the first publication.
+            else {
+              if (!uuid(review.previous?.revision)) return error('stale_version', 409);
+              input.reviewedRevision = review.previous.revision;
+              blocks = review.previous.blocks;
+            }
+          } else if (operation === 'room-modules-publish') {
+            blocks = (await call('room-modules-read', {}))?.draft?.blocks;
+          }
+          if (!validRoomBlocks(blocks)) return error('stale_version', 409);
           if (roomModulesVersion(blocks) === 5) {
             const profile = await publicShopJson(fetcher, new URL('cms/site', roomShopApi), request.signal);
             if (!validSiteProfile(profile, 'the-room')) throw mediaUnavailable();

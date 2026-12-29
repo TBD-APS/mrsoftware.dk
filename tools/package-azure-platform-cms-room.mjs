@@ -35,14 +35,15 @@ export async function packageRoomCmsBrowser(source, output) {
     if (bytes.toString('ascii', 0, 4) !== (file.endsWith('.woff2') ? 'wOF2' : 'RIFF')) throw new Error('Invalid shop asset: ' + file);
     found.set('_astro/' + file, bytes);
   }
-  await mkdir(output);
-  await writeFile(resolve(output, 'source-sans-3-OFL.txt'), await readFile(resolve(source, 'source-sans-3-OFL.txt')));
-  await mkdir(resolve(output, '_astro'));
+  const licence = await readFile(resolve(source, 'source-sans-3-OFL.txt'));
   for (const file of ['newsreader.woff2', 'geist-variable.woff2']) {
     const font = await readFile(new URL('../assets/fonts/' + file, import.meta.url));
     if (font.subarray(0, 4).toString('ascii') !== 'wOF2') throw new Error('Invalid Room preview font: ' + file);
     found.set('_astro/' + file, font);
   }
+  await mkdir(output);
+  await writeFile(resolve(output, 'source-sans-3-OFL.txt'), licence);
+  await mkdir(resolve(output, '_astro'));
   for (const [name, content] of found) await writeFile(resolve(output, name), content);
   await writeFile(resolve(output, 'index.html'), html);
   await writeFile(resolve(output, 'assets.json'), JSON.stringify([...found.keys()].sort()) + '\n');

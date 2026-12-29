@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
@@ -443,6 +443,19 @@ test('private shop previews project only bound public data and forward no sessio
     assert.equal(call.body, undefined);
     assert.deepEqual(Object.keys(call.headers), ['Accept']);
   }
+});
+
+test('missing shop font licence leaves the Room output path available for a retry', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'room-retry-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  const copy = join(folder, 'source'), output = join(folder, 'bundle');
+  const licence = 'source-sans-3-OFL.txt';
+  await cp(source, copy, { recursive: true });
+  await rm(join(copy, licence));
+  await assert.rejects(packageRoomCmsBrowser(copy, output), { code: 'ENOENT' });
+  await cp(join(source, licence), join(copy, licence));
+  await packageRoomCmsBrowser(copy, output);
+  assert.deepEqual(await readFile(join(output, licence)), await readFile(join(source, licence)));
 });
 
 test('the packaged Room bundle is marked and is not the MR Software editor', async t => {

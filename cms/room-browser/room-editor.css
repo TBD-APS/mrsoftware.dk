@@ -355,7 +355,7 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .shop-cover { display: grid; place-items: center; aspect-ratio: 1; background: var(--room-surface); border-radius: 10px; overflow: hidden; }
 .shop-product img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
 .shop-thumbs { display: flex; gap: 8px; overflow: auto; margin-top: 12px; }
-.shop-thumbs:has(:only-child) { display: none; }
+.shop-thumbs:has(> button:only-child) { display: none; }
 [data-shop] .shop-thumbs button { flex: 0 0 80px; height: 80px; padding: 0; background: white; overflow: hidden; border: 1px solid var(--room-edge); }
 .shop-thumbs button[aria-pressed=true] { border: 2px solid var(--room-ink); }
 .shop-product h2 { font-size: clamp(2.75rem, 1.5rem + 3.4cqw, 4.75rem); line-height: 1.05; letter-spacing: -.025em; }
@@ -402,10 +402,12 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 [data-shop] #shop-add [data-module-media-note] { display: block; }
 [data-shop] [data-module-controls] > .actions:last-child { position: sticky; bottom: 0; z-index: 2; background: white; border-top: 1px solid var(--room-edge); padding: 10px 0; }
 [data-shop] [data-module-preview] :is(button,select,summary) { scroll-margin-block: 9rem 6rem; }
-@media (max-width: 640px) {
-  [data-shop] #room-view a { color: var(--room-action); }
+@container (max-width: 640px) {
   [data-shop] .shop-move { gap: 4px; font-size: .9rem; }
   [data-shop] .shop-move button { padding-inline: 8px; }
+}
+@media (max-width: 640px) {
+  [data-shop] #room-view a { color: var(--room-action); }
   [data-shop] [data-module-controls] > .actions:last-child { position: static; }
   [data-shop] #shop-add { padding: 16px; }
 }

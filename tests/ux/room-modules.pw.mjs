@@ -517,7 +517,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
     if (operation === 'room-modules-read') return route.fulfill({json: state});
     if (operation === 'room-product-preview') return route.fulfill({json: {name: 'Create Blender', priceMinor: 39900,
       available: 2, description: input.locale === 'da' ? 'Lille blender' : 'Small blender',
-      images: [{key:'a'.repeat(64), alt:'Mint', source:'media'}]}});
+      images: [{key:'a'.repeat(64), alt:'Mint', source:'media'}, {key:'b'.repeat(64), alt:'Berry', source:'media'}]}});
     if (operation === 'room-product-picture') return route.fulfill({contentType:'image/webp',
       body:await readFile(new URL('../../cms/room-browser/the-room-tour-base.webp', import.meta.url))});
     writes.push({operation, input});
@@ -1025,6 +1025,14 @@ test('the product canvas keeps the shop around editable rows and inserts a bilin
     const canvas = page.locator('[data-module-preview]');
     await expect(canvas.locator('.shop-product h2')).toHaveText('Create Blender');
     await expect(canvas.locator('.shop-cover img')).toHaveAttribute('alt', 'Mint');
+    const thumbs = canvas.locator('.shop-thumbs');
+    await expect(thumbs).toBeVisible();
+    await thumbs.getByRole('button', {name: 'Berry'}).click();
+    await expect(canvas.locator('.shop-cover img')).toHaveAttribute('alt', 'Berry');
+    await page.getByLabel('Vælg bredde').selectOption('phone');
+    await expect(canvas.locator('.shop-move').first()).toHaveCSS('gap', '4px');
+    await page.getByLabel('Vælg bredde').selectOption('wide');
+    expect(writes).toHaveLength(0);
     await expect(canvas.locator('.shop-fixed :is(textarea,input,.shop-move)')).toHaveCount(0);
     await expect(canvas.locator('.shop-fixed:has(.shop-film) + .shop-section')).toContainText('Spørgsmål og svar');
     await expect(canvas.locator('.shop-section + .shop-fixed h2')).toHaveText('Se blenderen i brug');
