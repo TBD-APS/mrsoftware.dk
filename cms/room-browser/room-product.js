@@ -145,6 +145,9 @@ export function productContext(context, call, loadMedia) {
       articles.append(element('h2', da ? 'Artikler og gode idéer' : 'Articles and ideas'), grid);
       articles.hidden = false;
     }).catch(() => { loading.textContent = 'Varen kunne ikke hentes. Du kan stadig redigere sektionerne.'; });
-    return {before: [product, demonstration(da)], after: [videos(locale, profile, image), articles].filter(Boolean)};
+    const clips = videos(locale, profile, image);
+    return profile
+      ? {before: [product, clips, demonstration(da)].filter(Boolean), after: [articles]}
+      : {before: [product, demonstration(da)], after: [clips, articles]};
   };
 }

@@ -1271,10 +1271,13 @@ test('site profile drives one editor for every page and stores only changed slot
     await page.reload();
     await expect(canvas.getByRole('button',{name:'Tilføj billedfelt'})).toBeVisible();
     await expect(canvas.locator('.room-content-pictureGrid li')).toHaveCount(0);
+    await change('product');
+    await page.locator('[data-insert]').click();
+    await page.locator('#shop-add [data-kind=faq]').click();
+    await expect(canvas.locator('.shop-product, .shop-clips, .shop-film, .room-content-faq, .shop-articles'))
+      .toHaveClass(['shop-product', 'shop-clips', 'shop-film', /room-content-faq/, 'shop-articles']);
     profile.productVideos = [];
     await page.reload();
-    await expect(canvas.getByRole('button',{name:'Tilføj billedfelt'})).toBeVisible();
-    await change('product');
     await expect(canvas.locator('.shop-articles')).toBeVisible();
     await expect(canvas.locator('.shop-clips')).toHaveCount(0);
     expect(errors).toEqual([]);
