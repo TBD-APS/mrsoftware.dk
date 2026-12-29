@@ -53,6 +53,14 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bott
   display: block; font: italic 400 1.065em/1.03 var(--serif);
   letter-spacing: -.05em; margin-top: .06em;
 }
+/* js/homepage.js wraps each letter while the headline writes itself: faint, then a flash of our red, then as it stands. */
+.journey-letter { animation: journey-letter .85s ease-out calc(var(--letter) * 35ms) backwards; }
+@keyframes journey-letter {
+  0% { opacity: 0; color: color-mix(in srgb, var(--paper) 55%, var(--night)); }
+  29% { color: color-mix(in srgb, var(--paper) 55%, var(--night)); }
+  38% { color: color-mix(in srgb, var(--accent) 55%, var(--paper)); }
+  59% { opacity: 1; }
+}
 #hero:lang(fi) h1, #hero:lang(de) h1, #hero:lang(nl) h1, #hero:lang(en) h1 { font-size: clamp(2.25rem, 4.65vw, 5.2rem); }
 #hero .minimum-hero-copy > p { color: inherit; margin-block: 0; }
 #hero [data-home-field="hero.intro"] { max-width: 41ch; font: 400 clamp(1rem, 1.32vw, 1.28rem)/1.5 var(--sans); }
