@@ -118,8 +118,55 @@ test('the page is whole when the motion package cannot be fetched', async ({ pag
   await page.goto(origin + '/da/');
   await refused;
   await expect(page.locator('[data-mr-reveal]')).toHaveCount(0);
+  await expect(page.locator('.journey-letter')).toHaveCount(0);
   const faint = items => items.filter(item => !item.closest('.minimum-follow') && +getComputedStyle(item).opacity < 1).length;
   expect(await page.locator('main *').evaluateAll(faint)).toBe(0);
   // The parcel story is CSS only, so it still runs to its last stop.
   expect((await at(page, 1)).picture).toBe('received');
+});
+
+test('the headline writes itself letter by letter and ends as it was written', async ({ page }) => {
+  // Hold the letters halfway from the moment they are made. The page's other scripts can take longer than the letters.
+  await page.addInitScript(() => new MutationObserver((changes, observer) => {
+    if (!document.querySelector('.journey-letter')) return;
+    observer.disconnect();
+    window.held = document.querySelector('#hero h1').getAnimations({ subtree: true });
+    for (const letter of held) { letter.pause(); letter.currentTime = 600; }
+  }).observe(document, { childList: true, subtree: true }));
+  for (const locale of publicLocales) {
+    const html = await (await page.request.get(origin + localeHome(locale))).text();
+    const written = html.match(/<h1 id="home-hero-title"[^>]*>(.*?)<\/h1>/s)[1];
+    await page.goto(origin + localeHome(locale), { waitUntil: 'load' });
+    const title = page.locator('#hero h1');
+    const text = await title.textContent();
+    const during = await title.evaluate(node => ({
+      letters: [...node.querySelectorAll('.journey-letter')].map(letter => +getComputedStyle(letter).opacity),
+      name: node.ariaLabel, box: node.getBoundingClientRect().toJSON(),
+    }));
+    expect(during.letters, locale).toHaveLength(text.replace(/\s/g, '').length);
+    expect(during.letters[0], locale).toBe(1);
+    expect(during.letters.at(-1), locale).toBe(0);
+    expect(during.name, locale).toBe(text);
+    await page.evaluate(() => { for (const letter of held) letter.finish(); });
+    await expect(page.locator('.journey-letter'), locale).toHaveCount(0);
+    expect(await title.innerHTML(), locale).toBe(written);
+    await expect(title).not.toHaveAttribute('aria-label');
+    // Nothing moves when the letters become the headline again.
+    const after = await title.evaluate(node => node.getBoundingClientRect().toJSON());
+    expect(Math.abs(after.width - during.box.width), locale).toBeLessThan(1);
+    expect(Math.abs(after.height - during.box.height), locale).toBeLessThan(1);
+  }
+});
+
+test('Pause motion and reduced motion show the whole headline at once', async ({ page }) => {
+  await page.goto(origin + '/da/');
+  await page.locator('.minimum-motion-toggle').check();
+  await expect(page.locator('.journey-letter')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => new MutationObserver(() => {
+    if (document.querySelector('.journey-letter')) window.lettersSeen = true;
+  }).observe(document, { childList: true, subtree: true }));
+  await page.reload({ waitUntil: 'networkidle' });
+  expect(await page.evaluate(() => window.lettersSeen)).toBeUndefined();
+  await expect(page.locator('#hero h1')).toBeVisible();
 });

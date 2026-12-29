@@ -194,6 +194,35 @@ function deliveryRoute(motion) {
   return paint;
 }
 
+// The headline writes itself, one letter after another. This module holds the first paint, so the finished headline
+// never flashes first. css/homepage.css moves the letters, and the page gets its own headline back after the last one.
+function letterReveal(title) {
+  const whole = [...title.childNodes];
+  const copy = title.cloneNode(true);
+  const texts = document.createTreeWalker(copy, NodeFilter.SHOW_TEXT);
+  const lines = [];
+  while (texts.nextNode()) lines.push(texts.currentNode);
+  let last, count = 0;
+  for (const line of lines) {
+    line.replaceWith(...[...line.data].map(character => {
+      if (!character.trim()) return character;
+      last = element('span', character, 'journey-letter');
+      last.style.setProperty('--letter', count++);
+      return last;
+    }));
+  }
+  if (!last) return;
+  // A screen reader hears the sentence, not the letters.
+  title.ariaLabel = title.textContent;
+  title.replaceChildren(...copy.childNodes);
+  const finish = () => {
+    title.replaceChildren(...whole);
+    title.ariaLabel = null;
+  };
+  last.addEventListener('animationend', finish, { once: true });
+  return finish;
+}
+
 function installShipment(hero) {
   // Sticky scenes overlap. Native lazy loading can skip the clipped photos
   // until the scroll reveal has already begun. Fetch them as the story nears.
@@ -213,7 +242,12 @@ function installShipment(hero) {
   receipt(copy, order, updateProduct);
   const refreshHero = shipmentHero(hero, copy, motion, order);
   const draw = deliveryRoute(motion);
-  const refresh = () => { refreshHero(); draw(); };
+  const showTitle = motion() ? letterReveal(hero.querySelector('h1')) : null;
+  const refresh = () => {
+    if (!motion()) showTitle?.();
+    refreshHero();
+    draw();
+  };
   toggle.addEventListener('change', refresh);
   reduce.addEventListener('change', refresh);
 }
