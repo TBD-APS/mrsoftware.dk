@@ -13,6 +13,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
+  ['/cms/assets/_astro/site-preview.js', ['site-preview.js', 'text/javascript']],
   ['/cms/assets/_astro/room-product.js', ['room-product.js', 'text/javascript']],
   ['/cms/assets/_astro/source-sans-3-variable.woff2', ['source-sans-3-variable.woff2', 'font/woff2']],
   ...['mango-pudding-poster', 'green-blender-jump-poster', 'tour-base', 'tour-cup', 'tour-ring'].map(name =>
@@ -1136,4 +1137,108 @@ test('visual item tools preserve icons, the two sides of a comparison and includ
     expect(included.items).toEqual(blocks[4].items.toReversed());
     expect(await canvas.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('site profile drives one editor for every page and stores only changed slots', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  const card = (preset, title) => ({image:{preset, alt:{da:title, en:title}},
+    da:{heading:title, body:'Tekst'}, en:{heading:title+' EN', body:'Text'}});
+  const grid = {id:randomUUID(), page:'home', slot:'gallery', kind:'pictureGrid',
+    da:{heading:'',body:''}, en:{heading:'',body:''}, items:[card('one','Første'), card('two','Andet')]};
+  const item = {id:randomUUID(), page:'tour', slot:'scene-1', kind:'story',
+    da:{heading:'Første trin', body:'Start her'}, en:{heading:'First step', body:'Begin here'}};
+  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],
+    theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'},
+    presets:{one:true,two:true}, defaults:[grid,item],
+    pages:Object.entries({home:['hero','grid','latest'], products:['catalogue'], product:['product'],
+      universe:['articles'], article:['article'], club:['membership'], tour:['scenes'], about:['seller'],newsletter:['signup']})
+      .map(([id,parts])=>({id,title:'Vis '+id,sections:[...parts,'modules'],standalone:['about','newsletter'].includes(id)}))};
+  const articles=[1,2,3,4,5].map(i=>({title:'Opskrift '+i,slug:'test-'+i,intro:'Oversigt',locale:'da'}));
+  await page.route('**/api/cms/room/*',async route=>{
+    const op=route.request().url().split('/').at(-1);
+    if(op==='room-site-preview') return route.fulfill({json:{profile,articles,
+      products:{da:[{name:'Produkt',priceMinor:8000,featured:true,image:{source:'media',key:'a'.repeat(64),alt:'Foto'}}],en:[]},promotion:{da:'Vinterkampagne',en:'Winter sale'}}});
+    if(op==='room-product-picture') {
+      expect(Object.keys(route.request().postDataJSON()).sort()).toEqual(['context','document','key','source']);
+    }
+    if(op==='room-site-picture')return route.fulfill({contentType:'image/webp',
+      body:await readFile(new URL('../../cms/room-browser/the-room-tour-base.webp',import.meta.url))});
+    if(op==='room-article-preview')return route.fulfill({json:{paragraphs:[{text:'Indhold '+route.request().postDataJSON().slug, items:[]}]}});
+    if(op==='room-modules-read')return route.fulfill({json:{supportsLabels:true,supportsV5:true,
+      version:null,draft:{revision:randomUUID(),blocks:writes.at(-1)?.input.blocks??[]}}});
+    if(op==='room-modules-draft'){
+      const input=route.request().postDataJSON();
+      writes.push({input,operation:op});
+      return route.fulfill({json:{supportsLabels:true,supportsV5:true,version:randomUUID(),draft:{revision:randomUUID(),blocks:input.blocks}}});
+    }
+    return route.fallback();
+  });
+  const canvas=page.locator('[data-module-preview]');
+  const change=async id=>{await page.locator('[data-shop-page]').selectOption(id);await expect(page.locator('body')).toHaveAttribute('data-shop',id);};
+  try {
+    await page.goto(url+'#butik/universe/da');
+    await expect(canvas.locator('.site-articles article')).toHaveCount(5);
+    await expect(canvas.locator('#shop-menu strong')).toHaveText('Eksempelbutik');
+    const errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    await expect(page.locator('#site-overview nav a')).toHaveCount(9);
+    await expect(page.locator('#site-overview a[href="#butik/home/da"]')).toContainText('2 billedfelter');
+    await expect(page.locator('#site-overview a[href="#butik/newsletter/da"]')).toContainText('Slået fra');
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+    await change('home');
+    await expect(canvas.locator('.site-latest article')).toHaveCount(4);
+    await expect(canvas.locator('.site-campaign + #shop-menu + .site-hero')).toBeVisible();
+    await expect(canvas.locator('.room-content-pictureGrid img').first()).toHaveAttribute('alt','Første');
+    await canvas.getByRole('button',{name:'Flyt billedfelt 2 op'}).click();
+    await canvas.locator('.room-content-pictureGrid li').first().locator('h4 textarea').fill('Nyt først');
+    await canvas.getByRole('button',{name:'Fjern billedfelt 2'}).click();
+    await canvas.getByRole('button',{name:'Tilføj billedfelt'}).click();
+    const last=canvas.locator('.room-content-pictureGrid li').last();
+    await last.locator('h4 textarea').fill('Nyt kort');
+    await last.locator('.shop-picture').click();
+    await page.locator('[data-picture-options] button').last().click();
+    await page.locator('#shop-picture input[lang=da]').fill('Et billede');
+    await page.locator('#shop-picture input[lang=en]').fill('A picture');
+    await page.locator('[data-picture-use]').click();
+    await page.locator('[data-shop-language]').selectOption('en');
+    await last.locator('h4 textarea').fill('New card');
+    await page.locator('[data-shop-language]').selectOption('da');
+    await change('article');
+    await canvas.getByRole('combobox',{name:'Vis artikel'}).selectOption('test-2');
+    await expect(canvas).toContainText('Indhold test-2');
+    for (const id of ['club','about','newsletter','product','tour','products']){
+      await change(id);
+      await expect(page.locator('#cms-draft')).toBeHidden();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.locator('[data-insert]').click();
+    await page.locator('#shop-add [data-kind=story]').click();
+    for(const lang of ['da','en']){
+      await page.locator('[data-shop-language]').selectOption(lang);
+      await canvas.locator('.room-content-story h3 textarea').fill('Liste '+lang);
+      await canvas.locator('.room-content-story p textarea').fill('Intro '+lang);
+    }
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-save]')).toBeDisabled();
+    expect(writes).toHaveLength(1);
+    const input=writes[0].input;
+    expect(input.includesV5).toBe(true);
+    expect(validRoomBlocks(input.blocks)).toBe(true);
+    expect(input.blocks.map(b=>b.page??'home')).toEqual(['home','products']);
+    expect(input.blocks[0].items.map(i=>i.da.heading)).toEqual(['Nyt først','Nyt kort']);
+    expect(input.blocks[0].items[1].image.preset).toBe('two');
+    await page.reload();
+    await expect(canvas.locator('.room-content-story h3 textarea')).toHaveValue('Liste en');
+    await change('home');
+    await expect(last.locator('h4 textarea')).toHaveValue('New card');
+    await canvas.getByRole('button',{name:'Fjern billedfelt 2'}).click();
+    await canvas.getByRole('button',{name:'Fjern billedfelt 1'}).click();
+    await page.locator('[data-module-save]').click();
+    await expect.poll(()=>writes.length).toBe(2);
+    expect(writes[1].input.blocks.find(block=>block.slot==='gallery').items).toEqual([]);
+    await page.reload();
+    await expect(canvas.getByRole('button',{name:'Tilføj billedfelt'})).toBeVisible();
+    await expect(canvas.locator('.room-content-pictureGrid li')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

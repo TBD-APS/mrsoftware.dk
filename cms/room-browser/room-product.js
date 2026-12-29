@@ -108,21 +108,23 @@ export function productContext(context, call, loadMedia) {
       .then(blob => URL.createObjectURL(blob)).catch(error => { pictures.delete(id); throw error; }));
     return pictures.get(id);
   }
-  return locale => {
+  return (locale, profile) => {
+    const sku = profile?.featuredSku ?? '100001';
     const da = locale === 'da';
-    const product = fixed('Produkt, køb og levering · 100001');
+    const product = fixed('Produkt, køb og levering · ' + sku);
     const link = element('a', 'Åbn produktsiden ↗');
     link.lang = 'da';
-    link.href = 'https://theroom.mrsoftware.dk/' + (da ? 'produkter' : 'en/products') + '/create-blender-100001';
+    link.href = 'https://theroom.mrsoftware.dk/' + (da ? 'produkter' : 'en/products') + '/' +
+      (profile ? encodeURIComponent(sku.toLowerCase()) : 'create-blender-100001');
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     product.firstChild.append(link);
-    const loading = element('p', 'Henter varen fra The Room…');
+    const loading = element('p', 'Henter varen fra ' + (profile?.brand ?? 'The Room') + '…');
     loading.lang = 'da';
     product.append(loading);
     const articles = fixed('Relaterede artikler');
     articles.hidden = true;
-    call('room-product-preview', {...request, locale}).then(offer => {
+    call('room-product-preview', {...request, locale, ...(profile ? {useProfile:true} : {})}).then(offer => {
       loading.replaceWith(buybox(offer, da, load));
       if (!offer.articles?.length) return;
       const grid = element('div');

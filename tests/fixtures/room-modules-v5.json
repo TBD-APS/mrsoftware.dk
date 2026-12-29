@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "room-modules-v5",
+  "installationId": "0cf85498-bd8b-5a2e-8d7a-41f971d13909",
+  "document": "page-room-home",
+  "revision": "99999999-9999-4999-8999-999999999999",
+  "blocks": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "kind": "pictureGrid",
+      "page": "article",
+      "da": { "heading": "Flere ideer", "body": "" },
+      "en": { "heading": "More ideas", "body": "" },
+      "items": [
+        {
+          "da": { "heading": "Bær", "body": "Brug dine yndlingsbær." },
+          "en": { "heading": "Berries", "body": "Use your favourite berries." },
+          "image": { "preset": "fresh", "alt": { "da": "Blender med jordbær", "en": "Blender with strawberries" } }
+        },
+        {
+          "da": { "heading": "Farver", "body": "" },
+          "en": { "heading": "Colours", "body": "" },
+          "image": {
+            "assetId": "ast_eaa4a94ea300e0d2c775968cbe42f0b5b51ceafdeb73d64e9efddf6d4e880865",
+            "alt": { "da": "Sort prøve", "en": "Black sample" }
+          }
+        }
+      ]
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "kind": "pictureGrid",
+      "page": "home",
+      "slot": "gallery",
+      "da": { "heading": "", "body": "" },
+      "en": { "heading": "", "body": "" },
+      "items": []
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "kind": "story",
+      "page": "tour",
+      "slot": "scene-1",
+      "da": { "heading": "Blenderen", "body": "Se, hvordan den virker." },
+      "en": { "heading": "The blender", "body": "See how it works." }
+    }
+  ],
+  "labels": {
+    "da": { "menuProducts": "Produkter", "menuUniverse": "Inspiration", "footerProducts": "Alle varer", "footerArticles": "Artikler", "footerContact": "Skriv til os" },
+    "en": { "menuProducts": "Products", "menuUniverse": "Inspiration", "footerProducts": "All products", "footerArticles": "Articles", "footerContact": "Contact us" }
+  }
+}

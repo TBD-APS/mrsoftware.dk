@@ -13,7 +13,8 @@ export function mountVisualView(change, resizeSections) {
     resizeSections(width.value);
   }
   function show() {
-    const route = /^#butik\/(home|product|links)\/(da|en)$/.exec(location.hash);
+    const match = /^#butik\/([a-z]+)\/(da|en)$/.exec(location.hash);
+    const route = match && Array.from(page.options).some(option => option.value === match[1]) ? match : null;
     bar.hidden = !route;
     entry.hidden = Boolean(route);
     if (!route) {
@@ -33,6 +34,7 @@ export function mountVisualView(change, resizeSections) {
     window.scrollTo(0, 0);
   }
   const go = () => { location.hash = 'butik/' + page.value + '/' + locale.value; };
+  page.addEventListener('profile-ready', show);
   page.addEventListener('change', go);
   locale.addEventListener('change', go);
   width.addEventListener('change', resize);

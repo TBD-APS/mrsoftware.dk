@@ -1,7 +1,11 @@
 // The rules for The Room's content modules. The editor checks a draft with them before it saves, and the
-// origin checks every draft and every published layout with them. They mirror room-modules-v3 in
-// TBD-APS/platformy (services/cms/contracts/room-modules-v3.json); the shop has its own reader.
+// origin checks every draft and every published layout with them. They mirror room-modules-v5 in
+// TBD-APS/platformy (services/cms/contracts/room-modules-v5.json); the shop has its own reader.
 export const roomBlockLimit = 16;
+export const siteBlockLimit = 48;
+export const pageTypes = ['home', 'product', 'products', 'universe', 'article', 'club', 'tour', 'about', 'newsletter'];
+export const siteKey = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(key);
+export const pictureId = image => image?.assetId ?? image?.preset;
 export const roomIcons = Object.freeze(['guarantee', 'shipping', 'returns', 'support', 'payment', 'donation']);
 
 const exact = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
@@ -21,7 +25,8 @@ export const validRoomLabels = labels => exact(labels, ['da', 'en']) && both(lab
   exact(copy, roomLabelKeys) && roomLabelKeys.every(key => validRoomLabel(copy[key])));
 
 export const isRoomAsset = id => typeof id === 'string' && /^ast_[a-f0-9]{64}$/.test(id);
-export const isRoomImage = image => exact(image, ['assetId', 'alt']) && isRoomAsset(image.assetId) &&
+export const isRoomImage = image => (exact(image, ['assetId', 'alt']) && isRoomAsset(image.assetId) ||
+  exact(image, ['preset', 'alt']) && siteKey(image.preset)) &&
   exact(image.alt, ['da', 'en']) && both(image.alt, text => plain(text, 240));
 
 const story = copy => exact(copy, ['heading', 'body']) && plain(copy.heading, 100) && plain(copy.body, 500, true);
@@ -48,13 +53,17 @@ const kinds = {
   cta: { version: 1, copy: button },
   imageText: { version: 2, copy: story, required: { images: value => many(value, 1, 1, isRoomImage) } },
   gallery: { version: 2, copy: story, required: { images: value => many(value, 2, 6, isRoomImage) &&
-    new Set(value.map(image => image.assetId)).size === value.length } },
+    new Set(value.map(pictureId)).size === value.length } },
   announcement: { version: 3, copy: section(500), optional: { endsAt: utc, action: link } },
   hero: { version: 3, copy: section(500), required: { images: value => many(value, 1, 1, isRoomImage) },
     optional: { videoAssetId: isRoomAsset, action: link } },
   trust: { version: 3, copy: section(500), required: { items: value => many(value, 2, 4, item =>
     exact(item, ['da', 'en', 'icon']) && roomIcons.includes(item.icon) && both(item, section(160))) } },
   comparison: { version: 3, copy: section(500), required: { columns: row, rows: value => many(value, 2, 8, row) } },
+  pictureGrid: { version: 5, copy: copy => exact(copy, ['heading', 'body']) &&
+    (copy.heading === '' || plain(copy.heading, 100)) && (copy.body === '' || plain(copy.body, 500, true)),
+    required: { items: value => many(value, 0, 12, item =>
+      exact(item, ['da', 'en', 'image']) && isRoomImage(item.image) && both(item, section(240))) } },
   included: { version: 3, copy: section(500), required: { items: value => many(value, 2, 12, item =>
     exact(item, ['da', 'en', 'image']) && isRoomImage(item.image) && both(item, section(240))) } },
 };
@@ -65,7 +74,8 @@ export function validRoomBlock(block) {
   const required = Object.entries(rule.required ?? {});
   const optional = Object.entries({ ...rule.optional,
     // The campaign bar is on every page, so it never names one.
-    ...(block.kind === 'announcement' ? {} : { page: value => value === 'home' || value === 'product' }),
+    ...(block.kind === 'announcement' ? {} : { page: value => pageTypes.includes(value) }),
+    ...(['story', 'pictureGrid'].includes(block.kind) ? { slot: siteKey } : {}),
   }).filter(([key]) => Object.hasOwn(block, key));
   return exact(block, ['id', 'kind', 'da', 'en', ...[...required, ...optional].map(([key]) => key)]) && uuid(block.id) &&
     both(block, rule.copy) && [...required, ...optional].every(([key, check]) => check(block[key])) &&
@@ -73,13 +83,51 @@ export function validRoomBlock(block) {
 }
 
 export function validRoomBlocks(blocks) {
-  return many(blocks, 0, roomBlockLimit, validRoomBlock) &&
+  if (!many(blocks, 0, siteBlockLimit, validRoomBlock)) return false;
+  const slots = blocks.filter(b => b.slot).map(b => (b.page ?? 'home') + '/' + b.slot);
+  return new Set(slots).size === slots.length &&
     blocks.filter(block => block.kind === 'announcement').length <= 1 &&
     new Set(blocks.map(block => block.id)).size === blocks.length;
 }
 
 /** The oldest version a reader must know to show these blocks. */
 export function roomModulesVersion(blocks) {
+  if (blocks.length > roomBlockLimit || blocks.some(b => b.slot || b.kind === 'pictureGrid' ||
+      (b.page && !['home', 'product'].includes(b.page)) ||
+      b.images?.some(image => image.preset) || b.items?.some(item => item.image?.preset))) return 5;
   if (blocks.length > 8 || blocks.some(block => Object.hasOwn(block, 'page'))) return 3;
   return Math.max(1, ...blocks.map(block => kinds[block.kind].version));
+}
+
+// A template describes existing components. Neither editors nor the public descriptor
+// choose code, CSS, origins or asset paths. The installation selects the site.
+const components = ['hero', 'offer', 'grid', 'latest', 'catalogue', 'product', 'articles', 'article',
+  'scenes', 'membership', 'intro', 'seller', 'signup', 'modules'];
+export function validSiteProfile(profile, site) {
+  const {version, brand, featuredSku, pages, presets, defaults, theme, locales} = profile ?? {};
+  if (version !== 1 || profile.site !== site || !plain(brand, 60) || !plain(featuredSku, 64) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(featuredSku) ||
+      !many(locales, 1, 2, code => code === 'da' || code === 'en') ||
+      !exact(theme, ['ink', 'muted', 'edge', 'action', 'mint', 'surface']) ||
+      !Object.values(theme).every(value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) ||
+      !presets || typeof presets !== 'object' || Array.isArray(presets) ||
+      !many(Object.keys(presets), 0, 64, siteKey) ||
+      (profile.heroImage !== undefined && !Object.hasOwn(presets, profile.heroImage)) ||
+      !many(pages, 1, pageTypes.length, page => pageTypes.includes(page?.id) && plain(page.title, 60) &&
+        many(page.sections, 1, components.length, name => components.includes(name)) &&
+        page.sections.at(-1) === 'modules' && new Set(page.sections).size === page.sections.length &&
+        (!page.locales || many(page.locales, 1, 2, lang => locales.includes(lang)))) ||
+      new Set(pages.map(page => page.id)).size !== pages.length || !validRoomBlocks(defaults)) return false;
+  return defaults.every(block => block.slot && pages.some(page => page.id === block.page) &&
+    (!block.items || block.items.every(item => Object.hasOwn(presets, item.image.preset))));
+}
+
+// Validate references against the installed profile, never a site or URL submitted in the draft.
+export function validSiteBlocks(profile, blocks) {
+  return validRoomBlocks(blocks) && blocks.every(block => {
+    const page = block.page ?? 'home';
+    if (block.kind !== 'announcement' && !profile.pages.some(p => p.id === page)) return false;
+    if (block.slot && !profile.defaults.some(d => d.page === page && d.slot === block.slot && d.kind === block.kind)) return false;
+    const valid = image => !image?.preset || Object.hasOwn(profile.presets, image.preset);
+    return (block.images ?? []).every(valid) && (block.items ?? []).every(item => valid(item.image));
+  });
 }
