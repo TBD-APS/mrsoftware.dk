@@ -317,15 +317,20 @@ async function publicShopJson(fetcher, url, signal) {
   return readJson(response, { limit: 1_048_576 });
 }
 
+function articleImage({heroAssetId, heroAlt}, site) {
+  const alt = words(heroAlt);
+  if (productKey(heroAssetId)) return {source:'media', key:heroAssetId, alt};
+  if (site && siteKey(heroAssetId) && Object.hasOwn(site.presets, heroAssetId)) return {preset:heroAssetId, alt};
+}
+
 // Keep Shoppy's related articles in their storefront order. The editor needs no links, authors or identifiers.
-function relatedArticles(feed, locale, productId) {
+function relatedArticles(feed, locale, productId, site) {
   if (!Array.isArray(feed?.items)) return [];
   const matches = item => Array.isArray(item.relatedProductIds) &&
     item.relatedProductIds.some(id => words(id).toLowerCase() === productId.toLowerCase());
   return feed.items.filter(item => item?.locale === locale && words(item.title) && Number.isFinite(Date.parse(item.publishedAt)))
     .sort((a, b) => Number(matches(b)) - Number(matches(a)) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-    .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro),
-      ...(productKey(item.heroAssetId) ? {image: {key:item.heroAssetId, alt:words(item.heroAlt), source:'media'}} : {})}));
+    .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro), image: articleImage(item, site)}));
 }
 
 // Fixed public reads only. The site binding above owns both the API origin and the
@@ -351,8 +356,7 @@ async function sitePreview(fetcher, body, signal) {
     Number.isFinite(Date.parse(card.publishedAt))).sort((a,b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
     .slice(0, 200).map(card => ({
       slug:card.slug, locale:card.locale, title:words(card.title), intro:words(card.intro),
-      image:productKey(card.heroAssetId) ? {source:'media', key:card.heroAssetId, alt:words(card.heroAlt)}
-        : Object.hasOwn(site.presets, card.heroAssetId) ? {preset:card.heroAssetId, alt:words(card.heroAlt)} : undefined,
+      image:articleImage(card, site),
     }));
   const banner = promos?.banner;
   const destination = banner?.options?.hrefEn || banner?.options?.href || '';
@@ -365,7 +369,7 @@ async function sitePreview(fetcher, body, signal) {
     } : null;
   const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
   return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
-    presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
+    productVideos:site.productVideos, presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
     pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
     products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
     newsletter:flags?.enabled === true, club:club?.enabled === true});
@@ -391,12 +395,9 @@ async function roomProductPreview(fetcher, body, signal) {
   if (!exactKeys(body, ['context', 'document', 'locale', ...(useProfile ? ['useProfile'] : [])]) || !['da', 'en'].includes(body.locale))
     return error('invalid_request', 400);
   // Existing editors still use their original bound SKU. Current editors select no SKU or host.
-  let sku = '100001';
-  if (useProfile) {
-    const site = await publicShopJson(fetcher, new URL('cms/site', roomShopApi), signal);
-    if (!validSiteProfile(site, 'the-room') || !site.locales.includes(body.locale)) throw mediaUnavailable();
-    sku = site.featuredSku;
-  }
+  const site = useProfile ? await publicShopJson(fetcher, new URL('cms/site', roomShopApi), signal) : null;
+  if (useProfile && (!validSiteProfile(site, 'the-room') || !site.locales.includes(body.locale))) throw mediaUnavailable();
+  const sku = site?.featuredSku ?? '100001';
   const url = new URL('storefront', roomShopApi);
   if (body.locale === 'en') url.searchParams.set('locale', 'en');
   url.searchParams.set('productSku', sku);
@@ -404,7 +405,7 @@ async function roomProductPreview(fetcher, body, signal) {
   const summary = productSummary(shop, sku, body.locale);
   if (!summary) throw mediaUnavailable();
   const feed = await publicShopJson(fetcher, new URL('editorial', roomShopApi), signal).catch(() => null);
-  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === sku).productId)});
+  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === sku).productId, site)});
 }
 
 async function roomProductPicture(fetcher, body, signal) {

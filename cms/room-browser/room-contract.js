@@ -112,6 +112,9 @@ export function validSiteProfile(profile, site) {
       !presets || typeof presets !== 'object' || Array.isArray(presets) ||
       !many(Object.keys(presets), 0, 64, siteKey) ||
       (profile.heroImage !== undefined && !Object.hasOwn(presets, profile.heroImage)) ||
+      (profile.productVideos !== undefined && !many(profile.productVideos, 0, 12, video =>
+        exact(video, ['preset', 'da', 'en']) && siteKey(video.preset) && Object.hasOwn(presets, video.preset) &&
+        both(video, title => plain(title, 160)))) ||
       !many(pages, 1, pageTypes.length, page => pageTypes.includes(page?.id) && plain(page.title, 60) &&
         many(page.sections, 1, components.length, name => components.includes(name)) &&
         page.sections.at(-1) === 'modules' && new Set(page.sections).size === page.sections.length &&

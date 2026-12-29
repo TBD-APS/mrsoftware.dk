@@ -324,7 +324,8 @@ test('private shop previews project only bound public data and forward no sessio
     sale: {units: 1, priceMinor: 40000, beforeMinor: 50000, percentBp: 2000, payQuantity: null, endsOn: '2027-01-31', introductory: false}};
   const shop = {site: 'the-room', currency: 'DKK', catalogue: [{...offer, sku: 'other', name: 'Other'}, offer],
     payment:'stripe', paymentMode:'live', product: {sku: offer.sku, language:'en', description: 'Small blender.', specifications:'400 ml'}};
-  const article = {locale:'en', title:'Berry smoothie', intro:'Fresh berries', publishedAt:'2026-01-02'};
+  const article = {locale:'en', slug:'juice', title:'Berry smoothie', intro:'Fresh berries', publishedAt:'2026-01-02',
+    heroAssetId:'fresh', heroAlt:'Strawberries'};
   const calls = [];
   let answer = () => Response.json(shop);
   const handle = withRoomTextCms(() => assert.fail('Unexpected fallback'), {backendOrigin,
@@ -333,7 +334,7 @@ test('private shop previews project only bound public data and forward no sessio
       if (url.href === backendOrigin + '/api/cms/v2/sites') return Response.json({sites: [site]});
       calls.push({url: url.href, ...init});
       if (url.pathname.endsWith('/editorial')) return Response.json({items:[article, {...article, locale:'da',
-        title:'Bær', heroAssetId:'../private'}, {...article, publishedAt:'2026-01-01', title:'Mint',
+        title:'Bær', heroAssetId:'not-installed'}, {...article, slug:'mint', publishedAt:'2026-01-01', title:'Mint',
         relatedProductIds:[offer.productId], heroAssetId:key, heroAlt:'Mint blender'}]});
       return answer(url);
     },
@@ -388,7 +389,8 @@ test('private shop previews project only bound public data and forward no sessio
   }
   const profile = {version:1, site:'the-room', brand:'Fixture', featuredSku:offer.sku, locales:['da','en'],
     theme:Object.fromEntries(['ink','muted','edge','action','mint','surface'].map(key => [key, '#112233'])),
-    presets:{fresh:'example.webp'}, pages:[{id:'home',title:'Forside',sections:['modules']}], defaults:[]};
+    presets:{fresh:'example.webp'}, productVideos:[{preset:'fresh', da:'Frisk juice', en:'Fresh juice'}],
+    pages:[{id:'home',title:'Forside',sections:['modules']}], defaults:[]};
   const overview = 'room-site-preview', preset = 'room-site-picture', articleRead = 'room-article-preview';
   assert.equal((await read(overview, {}, 'another-owner')).status, 401);
   assert.equal((await read(overview, {site:'another-shop'})).status, 400);
@@ -396,11 +398,16 @@ test('private shop previews project only bound public data and forward no sessio
   assert.equal((await read(articleRead, {slug:'elsewhere?x', locale:'en'})).status, 400);
   answer = url => Response.json(url.pathname.endsWith('/cms/site') ? {...profile, site:'elsewhere'} : shop);
   assert.equal((await read(overview, {})).status, 503);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ?
+    {...profile, productVideos:[{...profile.productVideos[0],preset:'not-installed'}]} : shop);
+  assert.equal((await read(overview, {})).status, 503);
+  assert.equal((await read(preview, {useProfile:true, locale:'en'})).status, 503);
   answer = url => Response.json(url.pathname.endsWith('/cms/site') ? profile : shop);
   const loaded = await read(overview, {});
   assert.equal(loaded.status, 200);
   const publicView = await loaded.json();
   assert.deepEqual(publicView.profile.presets, {fresh:true});
+  assert.deepEqual(publicView.profile.productVideos, profile.productVideos);
   assert.equal(publicView.profile.brand, profile.brand);
   assert.deepEqual(publicView.products.da.map(item => item.featured), [false, true]);
   assert.equal(publicView.products.da[1].productId, undefined);
@@ -415,7 +422,10 @@ test('private shop previews project only bound public data and forward no sessio
   const untranslated = await (await read(preview, {useProfile:true, locale:'en'})).json();
   assert.equal(untranslated.description, '');
   assert.equal(untranslated.specifications, '400 ml');
-  assert.deepEqual(publicView.articles, []);
+  assert.deepEqual(untranslated.articles[1].image, {preset:'fresh', alt:'Strawberries'});
+  assert.deepEqual(publicView.articles.find(card => card.locale === 'en' && card.slug === 'juice').image, untranslated.articles[1].image);
+  assert.equal(publicView.articles.find(card => card.locale === 'da').image, undefined);
+  assert.equal((await (await read(preview, {useProfile:true, locale:'da'})).json()).articles[0].image, undefined);
   answer = () => Response.json({article:{input:{slug:'juice',locale:'en',body:[{type:'heading2',text:'Mint',url:'/private'}]}}});
   assert.equal((await read(articleRead, {slug:'juice',locale:'da'})).status, 503);
   const item = await read(articleRead, {slug:'juice',locale:'en'});
@@ -700,6 +710,11 @@ test('v5 slot changes stay on their page, legacy shops keep compatible blocks an
     presets:{fresh:'example.webp'}, pages:['home','article','tour'].map(id=>({id,title:id,sections:['modules']})),
     defaults:[{...grid,items:article.items.slice(0,1)},scene]};
   assert.equal(validSiteProfile(profile,'example'),true);
+  assert.equal(validSiteProfile({...profile,productVideos:[]},'example'),true);
+  const clip = {preset:'fresh', da:'Frisk juice', en:'Fresh juice'};
+  for (const productVideos of [null, [null], [{...clip, preset:'missing'}], [{...clip, en:''}],
+    [{...clip, da:'<script>'}], [{...clip, href:'/untrusted'}], Array(13).fill(clip)])
+    assert.equal(validSiteProfile({...profile,productVideos},'example'),false);
   assert.equal(validSiteProfile(profile,'wrong'),false);
   assert.equal(validSiteProfile({...profile,theme:{...theme,ink:'url(test)'}},'example'),false);
   assert.equal(validSiteProfile({...profile,pages:[{id:'home',title:'x',sections:['script','modules']}]},'example'),false);

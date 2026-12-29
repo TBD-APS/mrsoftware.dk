@@ -1028,6 +1028,7 @@ test('the product canvas keeps the shop around editable rows and inserts a bilin
     await expect(canvas.locator('.shop-fixed :is(textarea,input,.shop-move)')).toHaveCount(0);
     await expect(canvas.locator('.shop-fixed:has(.shop-film) + .shop-section')).toContainText('Spørgsmål og svar');
     await expect(canvas.locator('.shop-section + .shop-fixed h2')).toHaveText('Se blenderen i brug');
+    await expect(canvas.locator('.shop-clips img')).toHaveCount(2);
     await page.getByLabel('Gå til sektion').selectOption({index:2});
     const steps = canvas.locator('.room-content-steps');
     await canvas.getByRole('button',{name:'Tilføj trin', exact:true}).click();
@@ -1149,7 +1150,8 @@ test('site profile drives one editor for every page and stores only changed slot
     da:{heading:'Første trin', body:'Start her'}, en:{heading:'First step', body:'Begin here'}};
   const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],
     theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'},
-    presets:{one:true,two:true}, defaults:[grid,item],
+    presets:{pesto:true,berries:true,one:true,two:true}, defaults:[grid,item],
+    productVideos:[{preset:'pesto',da:'Lav pesto',en:'Make pesto'}],
     pages:Object.entries({home:['hero','grid','latest'], products:['catalogue'], product:['product'],
       universe:['articles'], article:['article'], club:['membership'], tour:['scenes'], about:['seller'],newsletter:['signup']})
       .map(([id,parts])=>({id,title:'Vis '+id,sections:[...parts,'modules'],standalone:['about','newsletter'].includes(id)}))};
@@ -1161,6 +1163,10 @@ test('site profile drives one editor for every page and stores only changed slot
     if(op==='room-product-picture') {
       expect(Object.keys(route.request().postDataJSON()).sort()).toEqual(['context','document','key','source']);
     }
+    if(op==='room-product-preview' && route.request().postDataJSON().useProfile) return route.fulfill({json:{
+      name:'Eksempelvare',priceMinor:8000,available:2,images:[],
+      articles:[{title:'Opskrift',intro:'Bær',image:{preset:'berries',alt:'Jordbær'}}],
+    }});
     if(op==='room-site-picture')return route.fulfill({contentType:'image/webp',
       body:await readFile(new URL('../../cms/room-browser/the-room-tour-base.webp',import.meta.url))});
     if(op==='room-article-preview')return route.fulfill({json:{paragraphs:[{text:'Indhold '+route.request().postDataJSON().slug, items:[]}]}});
@@ -1210,6 +1216,15 @@ test('site profile drives one editor for every page and stores only changed slot
       await change(id);
       const standalone = id === 'about' || id === 'newsletter';
       for (const region of ['#shop-menu', '#shop-footer']) await expect(page.locator(region)).toBeVisible({visible:!standalone});
+      if (id === 'product') {
+        await expect(canvas.locator('.shop-product')).toContainText('Eksempelvare');
+        await expect(canvas.locator('.shop-clips h3')).toHaveText(['Lav pesto']);
+        await expect(canvas.locator('.shop-clips img')).toHaveAttribute('src', /^blob:/);
+        await expect(canvas.locator('.shop-articles img[alt="Jordbær"]')).toHaveAttribute('src', /^blob:/);
+        await expect(canvas.locator('.shop-clips :is(button,textarea,video,iframe)')).toHaveCount(0);
+        await page.locator('[data-shop-language]').selectOption('en');
+        await expect(canvas.locator('.shop-clips h3')).toHaveText(['Make pesto']);
+      }
       if (id === 'newsletter' || id === 'product') {
         await page.locator('[data-insert]').click();
         const choices = page.locator('#shop-add');
@@ -1248,6 +1263,12 @@ test('site profile drives one editor for every page and stores only changed slot
     await page.reload();
     await expect(canvas.getByRole('button',{name:'Tilføj billedfelt'})).toBeVisible();
     await expect(canvas.locator('.room-content-pictureGrid li')).toHaveCount(0);
+    profile.productVideos = [];
+    await page.reload();
+    await expect(canvas.getByRole('button',{name:'Tilføj billedfelt'})).toBeVisible();
+    await change('product');
+    await expect(canvas.locator('.shop-articles')).toBeVisible();
+    await expect(canvas.locator('.shop-clips')).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

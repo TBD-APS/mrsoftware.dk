@@ -48,7 +48,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
   for (const [name, value] of Object.entries(profile.theme)) document.body.style.setProperty('--room-' + name, value);
   const pictures = new Map();
   const image = (picture, alt) => {
-    if (picture.preset) return photo(picture.preset, alt);
+    if (picture.preset) return Object.hasOwn(profile.presets, picture.preset) ? photo(picture.preset, alt) : document.createDocumentFragment();
     const id = picture.source + picture.key;
     if (!pictures.has(id)) pictures.set(id, request(picture).then(blob => URL.createObjectURL(blob))
       .catch(() => { pictures.delete(id); return null; }));
@@ -171,7 +171,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
         stage.append(element('small', 'Film · Stillbillede'));
         before.push(() => { stage.append(hero); return stage; });
       } else if (name === 'product') {
-        const parts = product(locale, profile);
+        const parts = product(locale, profile, image);
         before.push(...parts.before);
         after.push(...parts.after);
       } else if (name === 'offer' || name === 'intro') {
