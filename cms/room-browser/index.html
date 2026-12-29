@@ -10,9 +10,10 @@
     <link rel="modulepreload" href="/cms/assets/_astro/room-modules.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-visual.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-product.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/site-preview.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
-  <body>
+  <body data-site="the-room">
     <a class="skip" href="#main">Spring til indhold</a>
     <header>
       <p>The Room</p>
@@ -25,6 +26,10 @@
         <select data-shop-language aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
         <select data-shop-width aria-label="Vælg bredde"><option value="wide">Computer</option><option value="phone">Mobil</option></select>
       </nav>
+      <details id="site-overview" hidden>
+        <summary>Sideoverblik</summary>
+        <nav aria-label="Alle sider"></nav>
+      </details>
       <div class="room-intro">
         <h1><span>Redigér forsiden</span><span class="shop-note">Privat kladde</span></h1>
         <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
@@ -86,7 +91,7 @@
       </details>
       <section id="room-modules" aria-labelledby="room-modules-title" hidden>
         <h2 id="room-modules-title">Indholdsmoduler</h2>
-        <p>Sæt op til 16 moduler ind på forsiden og produktsiden. Gemmer du en kladde, kan kun redaktøren se den.</p>
+        <p>Tilføj sektioner på butikkens sider. En gemt kladde er kun synlig i editoren.</p>
         <p class="shop-note">Sektioner · Begge sider og begge sprog</p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
@@ -135,7 +140,7 @@
         </dialog>
         <dialog id="shop-add" aria-labelledby="add-title">
           <h3 id="add-title">Tilføj sektion</h3>
-          <p>Tekst og billedbeskrivelser skal udfyldes på begge sprog. Kampagnebaren vises på begge sider.</p>
+          <p>Tekst og billedbeskrivelser skal udfyldes på begge sprog. Kampagnebaren er fælles for sider med butiksmenu.</p>
           <button type="button" class="quiet" data-close-add>Annuller</button>
         </dialog>
         <dialog id="shop-picture" aria-labelledby="picture-title">

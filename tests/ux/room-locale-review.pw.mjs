@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 const files = new Map([
   ['/cms/', ['index.html', 'text/html']],
-  ...['section-templates.js','room-editor.js','room-contract.js','room-modules.js','room-visual.js','room-product.js'].map(file=>['/cms/assets/_astro/'+file,[file,'text/javascript']]),
+  ...['section-templates.js','room-editor.js','room-contract.js','room-modules.js','room-visual.js','room-product.js','site-preview.js'].map(file=>['/cms/assets/_astro/'+file,[file,'text/javascript']]),
   ['/cms/assets/_astro/room-editor.css',['room-editor.css','text/css']],
 ]);
 const ids=['cms_2b3zvb6f','cms_a6d8pmjn'];

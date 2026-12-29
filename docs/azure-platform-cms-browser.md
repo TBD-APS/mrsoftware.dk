@@ -294,11 +294,26 @@ The preview uses Source Sans 3 (see `cms/room-browser/source-sans-3-OFL.txt`) an
 posters from Shoppy b2a11a8. When those assets or the surrounding product layout change, compare the two widths
 in `tests/ux/room-modules.pw.mjs` with Shoppy's `tests/ux/room-sections.suite.ts`.
 
-The Room's editor (see the Room private text browser transport above) builds, below the text fields, the content modules of the front
-page and the product page. The shop shows them only while the CMS has
-`room_modules_enabled` on, and without it the editor hides the whole part.
+### Page overview and site profiles
 
-The owner can add these five sections, besides the six text modules:
+The existing Room editor reads one installation profile from Shoppy when Platformy
+reports `supportsV5`. Open `#butik/home/da` and expand **Sideoverblik**. Each
+page uses the same component controls, language selector, draft and publication.
+The profile supplies titles, enabled pages, brand, featured SKU, colours, template
+defaults and public photo names. Existing deployments without that capability
+keep their front page and product controls. The module flag still applies.
+
+The store owns prices, availability, article bodies, account, forms and purchase
+flows. The preview places content around these fixed elements. The film and tour
+use stills. The article selector previews an example of a shared article template.
+Changing its additional sections affects every article in that language. The
+newsletter keeps its own enablement flag. There are no checkout or legal templates.
+
+The private broker reads only the installed store's public profile, catalogue,
+campaign, editorial and capability endpoints. It never forwards the owner session
+or draft to the store. A submitted preset is a key into the installed theme. The
+broker checks page, slot and picture references before saving or publishing v5.
+The owner can choose the following sections alongside the text and photo modules.
 
 | Module | Holds |
 | --- | --- |
@@ -307,33 +322,33 @@ The owner can add these five sections, besides the six text modules:
 | Tryghedsrække | Two to four promises, each with one of six icons. |
 | Sammenligning | Two named columns and two to eight rows. Write only what can be proved. |
 | Det følger med | Two to twelve parts, each with a picture. |
+| Billedfelter | Up to twelve movable pictures with bilingual alt text, headings and captions. |
 
-A layout holds 16 modules. Each one names its page, except the bar, which is on
-every page, and the compact button, which would do nothing on the product page.
-Buttons lead to the product or the range; the shop owns the addresses.
+A v5 layout holds up to 48 blocks across pages, subject to the backend size limit.
+Defaults are virtual. Only changed slots and added blocks are stored. An empty
+picture list explicitly clears its default. A slot stays on its page. Only the
+content inside repeatable sections and the added sections can be reordered.
+Menu and footer labels keep their existing bilingual format.
 
-`cms/room-browser/room-contract.js` holds the rules. The editor uses them before
-it saves, and the origin uses them on every draft and every published layout, so
-change them together with `room-modules-v3` in TBD-APS/platformy and the reader
-in TBD-APS/shoppy.
+Keep `cms/room-browser/room-contract.js`, the shared `room-modules-v5.json`
+example in Platformy and the Shoppy reader in sync. Update Shoppy and then the
+CMS browser and broker before enabling v5 in Platformy. Verify a private save,
+reopen it and compare both languages and sizes before the first publication.
+An older backend cannot reopen a stored v5 draft.
 
-The origin adds two public, anonymous reads for the shop:
-
-- `GET /api/cms/room-modules-published` answers with the published layout as
-  `room-modules-v1`, `v2` or `v3`, for the shop origin only. A layout that breaks
-  a rule, or holds a module newer than its version, is not forwarded.
+- `GET /api/cms/room-modules-published` validates the complete layout. The shop
+  opts in to v5 with `application/vnd.shoppy.room-modules.v5+json`. A v4 client
+  keeps its labels and receives up to 16 compatible blocks. Responses vary by
+  `Accept`. Invalid layouts are withheld.
 - `GET /cms-media/{assetId}` answers with a PNG, WebP or MP4 file that the
   published layout uses, at most 4 MB. It forwards one plain `Range` and returns
   `Content-Range`, because Safari plays a clip only in ranges. No cookie, token
   or other header from the visitor is sent on.
 
-Pictures and clips come from the approved bundle in the CMS (`Cms__RoomMediaRoot`).
-Without one, the banner and the contents module cannot be added, and the editor
-says so. The owner chooses among small
-previews of the approved files, and a chosen one shows at once. Files arrive as
-bytes over the signed-in API and never get an address of their own. This needs
-the CMS image whose `room-media-list` names each file's type and whose
-`room-media-preview` accepts a file without a draft revision; release that first.
+The media picker combines the site's WebP pictures with the approved CMS
+bundle (`Cms__RoomMediaRoot`). Only the approved bundle can provide an MP4.
+The private editor fetches previews through `room-site-picture` and
+`room-media-preview`. Device uploads and arbitrary remote URLs are unsupported.
 
 Release this image before `room_modules_enabled` is switched on.
 

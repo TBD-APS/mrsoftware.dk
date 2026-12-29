@@ -306,7 +306,7 @@ test('rollback offers the published revision before the current one', () => {
   assert.equal(roomRollbackTarget(again), older);
 });
 
-test('the private product preview reads only the selected public blender and forwards no session or draft', async () => {
+test('private shop previews project only bound public data and forward no session or draft', async () => {
   const backendOrigin = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const target = { applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
   const context = {...target, catalogueVersion: catalogue};
@@ -323,8 +323,9 @@ test('the private product preview reads only the selected public blender and for
       {kind: 'image', key: '../other'}],
     sale: {units: 1, priceMinor: 40000, beforeMinor: 50000, percentBp: 2000, payQuantity: null, endsOn: '2027-01-31', introductory: false}};
   const shop = {site: 'the-room', currency: 'DKK', catalogue: [{...offer, sku: 'other', name: 'Other'}, offer],
-    payment:'stripe', paymentMode:'live', product: {sku: offer.sku, description: 'Small blender.', specifications:'400 ml'}};
-  const article = {locale:'en', title:'Berry smoothie', intro:'Fresh berries', publishedAt:'2026-01-02'};
+    payment:'stripe', paymentMode:'live', product: {sku: offer.sku, language:'en', description: 'Small blender.', specifications:'400 ml'}};
+  const article = {locale:'en', slug:'juice', title:'Berry smoothie', intro:'Fresh berries', publishedAt:'2026-01-02',
+    heroAssetId:'fresh', heroAlt:'Strawberries'};
   const calls = [];
   let answer = () => Response.json(shop);
   const handle = withRoomTextCms(() => assert.fail('Unexpected fallback'), {backendOrigin,
@@ -333,9 +334,9 @@ test('the private product preview reads only the selected public blender and for
       if (url.href === backendOrigin + '/api/cms/v2/sites') return Response.json({sites: [site]});
       calls.push({url: url.href, ...init});
       if (url.pathname.endsWith('/editorial')) return Response.json({items:[article, {...article, locale:'da',
-        title:'Bær', heroAssetId:'../private'}, {...article, publishedAt:'2026-01-01', title:'Mint',
+        title:'Bær', heroAssetId:'not-installed'}, {...article, slug:'mint', publishedAt:'2026-01-01', title:'Mint',
         relatedProductIds:[offer.productId], heroAssetId:key, heroAlt:'Mint blender'}]});
-      return answer();
+      return answer(url);
     },
   });
   const read = (operation, input, session = 'owner') => handle(new Request(roomCmsOrigin + '/api/cms/room/' + operation, {
@@ -386,6 +387,55 @@ test('the private product preview reads only the selected public blender and for
     assert.equal(file.headers.get('content-type'), 'image/jpeg');
     assert.equal(await file.text(), 'jpeg');
   }
+  const profile = {version:1, site:'the-room', brand:'Fixture', featuredSku:offer.sku, locales:['da','en'],
+    theme:Object.fromEntries(['ink','muted','edge','action','mint','surface'].map(key => [key, '#112233'])),
+    presets:{fresh:'example.webp'}, productVideos:[{preset:'fresh', da:'Frisk juice', en:'Fresh juice'}],
+    pages:[{id:'home',title:'Forside',sections:['modules']}], defaults:[]};
+  const overview = 'room-site-preview', preset = 'room-site-picture', articleRead = 'room-article-preview';
+  assert.equal((await read(overview, {}, 'another-owner')).status, 401);
+  assert.equal((await read(overview, {site:'another-shop'})).status, 400);
+  assert.equal((await read(preset, {preset:'../admin'})).status, 400);
+  assert.equal((await read(articleRead, {slug:'elsewhere?x', locale:'en'})).status, 400);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ? {...profile, site:'elsewhere'} : shop);
+  assert.equal((await read(overview, {})).status, 503);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ?
+    {...profile, productVideos:[{...profile.productVideos[0],preset:'not-installed'}]} : shop);
+  assert.equal((await read(overview, {})).status, 503);
+  assert.equal((await read(preview, {useProfile:true, locale:'en'})).status, 503);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ? profile : shop);
+  const loaded = await read(overview, {});
+  assert.equal(loaded.status, 200);
+  const publicView = await loaded.json();
+  assert.deepEqual(publicView.profile.presets, {fresh:true});
+  assert.deepEqual(publicView.profile.productVideos, profile.productVideos);
+  assert.equal(publicView.profile.brand, profile.brand);
+  assert.deepEqual(publicView.products.da.map(item => item.featured), [false, true]);
+  assert.equal(publicView.products.da[1].productId, undefined);
+  assert.equal(publicView.newsletter, false);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ? {...profile, featuredSku:'other'} : shop);
+  const featured = await read(preview, {useProfile:true, locale:'en'});
+  assert.equal((await featured.json()).name, 'Other');
+  assert.equal(calls.at(-2).url, api + 'storefront?locale=en&productSku=other');
+  assert.equal((await read(preview, {useProfile:true, locale:'en', sku:offer.sku})).status, 400);
+  answer = url => Response.json(url.pathname.endsWith('/cms/site') ? profile :
+    {...shop,product:{sku:offer.sku,description:'Dansk salgstekst',specifications:'400 ml'}});
+  const untranslated = await (await read(preview, {useProfile:true, locale:'en'})).json();
+  assert.equal(untranslated.description, '');
+  assert.equal(untranslated.specifications, '400 ml');
+  assert.deepEqual(untranslated.articles[1].image, {preset:'fresh', alt:'Strawberries'});
+  assert.deepEqual(publicView.articles.find(card => card.locale === 'en' && card.slug === 'juice').image, untranslated.articles[1].image);
+  assert.equal(publicView.articles.find(card => card.locale === 'da').image, undefined);
+  assert.equal((await (await read(preview, {useProfile:true, locale:'da'})).json()).articles[0].image, undefined);
+  answer = () => Response.json({article:{input:{slug:'juice',locale:'en',body:[{type:'heading2',text:'Mint',url:'/private'}]}}});
+  assert.equal((await read(articleRead, {slug:'juice',locale:'da'})).status, 503);
+  const item = await read(articleRead, {slug:'juice',locale:'en'});
+  assert.deepEqual(await item.json(), {paragraphs:[{heading:true,text:'Mint',items:[]}]});
+  assert.equal(calls.at(-1).url, api + 'editorial/articles/juice?locale=en');
+  answer = () => new Response('image', {headers:{'Content-Type':'image/webp','Set-Cookie':'discard'}});
+  const file = await read(preset, {preset:'fresh'});
+  assert.equal(calls.at(-1).url, api + 'cms/images/fresh');
+  assert.equal(file.headers.get('set-cookie'), null);
+  assert.equal(await file.text(), 'image');
   for (const call of calls) {
     assert.equal(call.method, 'GET');
     assert.equal(call.redirect, 'manual');
@@ -418,7 +468,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
   assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
-    'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'source-sans-3-variable.woff2',
+    'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'site-preview.js', 'source-sans-3-variable.woff2',
     'the-room-green-blender-jump-poster.webp', 'the-room-mango-pudding-poster.webp', 'the-room-tour-base.webp',
     'the-room-tour-cup.webp', 'the-room-tour-ring.webp'].map(file => '_astro/' + file));
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
@@ -660,4 +710,46 @@ test('the v4 relay requires a complete bilingual set of link labels and the orig
       ...['', ' ', ' padded', '\u200b', 'X\u202e', 'X\nY', '<b>', 'X'.repeat(33)].map(menuProducts => ({da:{...da, menuProducts}, en}))]
       .map(labels => ({...layout, labels}))])
     assert.equal(projectRoomModules(bad), null);
+});
+
+test('v5 slot changes stay on their page, legacy shops keep compatible blocks and labels', async () => {
+  const {validSiteBlocks,validSiteProfile} = await import('../cms/room-browser/room-contract.js');
+  const {canonical} = await import('../cms/room-browser/room-modules.js');
+  const {templateState} = await import('../cms/room-browser/site-preview.js');
+  const v5 = JSON.parse(await readFile(new URL('./fixtures/room-modules-v5.json', import.meta.url), 'utf8'));
+  const [article, grid, scene] = v5.blocks;
+  const theme = {ink:'#123456', muted:'#111111',edge:'#999999',action:'#224466',mint:'#eeffee',surface:'#ffffff'};
+  const profile = {version:1, site:'example', brand:'Example', featuredSku:'ABC', locales:['da','en'],theme,
+    presets:{fresh:'example.webp'}, pages:['home','article','tour'].map(id=>({id,title:id,sections:['modules']})),
+    defaults:[{...grid,items:article.items.slice(0,1)},scene]};
+  assert.equal(validSiteProfile(profile,'example'),true);
+  assert.equal(validSiteProfile({...profile,productVideos:[]},'example'),true);
+  const clip = {preset:'fresh', da:'Frisk juice', en:'Fresh juice'};
+  for (const productVideos of [null, [null], [{...clip, preset:'missing'}], [{...clip, en:''}],
+    [{...clip, da:'<script>'}], [{...clip, href:'/untrusted'}], Array(13).fill(clip)])
+    assert.equal(validSiteProfile({...profile,productVideos},'example'),false);
+  assert.equal(validSiteProfile(profile,'wrong'),false);
+  assert.equal(validSiteProfile({...profile,theme:{...theme,ink:'url(test)'}},'example'),false);
+  assert.equal(validSiteProfile({...profile,pages:[{id:'home',title:'x',sections:['script','modules']}]},'example'),false);
+  assert.equal(validSiteBlocks(profile, v5.blocks),true);
+  assert.equal(validSiteBlocks(profile, [{...scene,slot:'missing'}]),false);
+  const stale = structuredClone(article);
+  stale.items[0].image.preset = 'missing';
+  assert.equal(validSiteBlocks(profile,[stale]),false);
+  const template = templateState(profile, [article, grid], canonical);
+  assert.deepEqual(template.saved(), [article, grid]);
+  assert.equal(template.blocks.length,3);
+  assert.deepEqual(projectRoomModules(v5),v5);
+  for (const block of [{...article,page:'checkout'},{...scene,slot:'../admin'},{...article,slot:'bad name'},
+    {...grid,items:[{...article.items[0],image:{preset:'../admin',alt:{da:'a',en:'b'}}}]},
+    {...grid,items:[{...article.items[0],image:{...article.items[0].image,assetId:article.items[1].image.assetId}}]}])
+    assert.equal(projectRoomModules({...v5,blocks:[block]}),null);
+  assert.equal(projectRoomModules({...v5,blocks:[grid,{...grid,id:article.id}]}),null);
+  assert.equal(projectRoomModules({...v5,schemaVersion:'room-modules-v4'}),null);
+  const withLegacy = {...v5,blocks:[...v5.blocks, contract.blocks.at(-1)]};
+  const media = n => 'application/vnd.shoppy.room-modules.v'+n+'+json';
+  const read = async accept => (await readRoomModulesPublished(async()=>Response.json(withLegacy),roomBackendOrigin,undefined,accept)).json();
+  assert.deepEqual(await read(media(5)+', '+media(4)+', application/json'),withLegacy);
+  assert.deepEqual(await read(media(5)+';q=0, '+media(4)), {...withLegacy,schemaVersion:'room-modules-v4',blocks:[contract.blocks.at(-1)]});
+  assert.deepEqual(await read('application/json'), {...contract,blocks:[contract.blocks.at(-1)]});
 });

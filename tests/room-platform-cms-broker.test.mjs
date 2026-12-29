@@ -432,3 +432,50 @@ test('only the five bilingual labels reach the Room draft and publication is a s
   assert.equal((await handler(post('room-modules-publish', {context, document:draft.document, ...release}), env)).status, 200);
   assert.deepEqual(calls.at(-1), {operation:'room-modules-publish', input:release});
 });
+
+test('rollback checks the previous Room layout against the installed profile before switching', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const layout = JSON.parse(await readFile(new URL('./fixtures/room-modules-v5.json', import.meta.url)));
+  const [article, grid, scene] = layout.blocks;
+  const profile = {version:1, site:'the-room', brand:'Example', featuredSku:'ABC', locales:['da','en'],
+    theme:{ink:'#123456',muted:'#111111',edge:'#999999',action:'#224466',mint:'#eeffee',surface:'#ffffff'},
+    presets:{fresh:'example.webp'}, pages:['home','article','tour'].map(id=>({id,title:id,sections:['modules']})),
+    defaults:[{...grid,items:structuredClone(article.items.slice(0,1))},scene]};
+  const body = {context, document:layout.document, confirmed:true, includesLabels:true, includesV5:true,
+    expectedVersion:fixtureRevision, revision:'88888888-8888-4888-8888-888888888888', reviewedRevision:fixtureRevision};
+  const review = {version:body.expectedVersion, publishedRevision:body.revision, previous:layout};
+  const writes = [];
+  const handler = withRoomTextCms(() => new Response(null, {status:404}), {authy:roomAuthy, backendOrigin,
+    fetcher:async (url, req) => {
+      const op = url.pathname.split('/').at(-1);
+      if (op === 'sites') return Response.json({sites:[{target, domains:['theroom.mrsoftware.dk'],
+        catalogueVersion:version, permissions:['read','edit','publish']}]});
+      if (op === 'site') {
+        assert.deepEqual(req.headers, {Accept:'application/json'});
+        return Response.json(profile);
+      }
+      if (op === 'room-modules-read') {
+        assert.deepEqual(JSON.parse(req.body), {reviewRollback:true});
+        return Response.json(review);
+      }
+      assert.equal(op, 'room-modules-rollback');
+      writes.push(JSON.parse(req.body));
+      return Response.json({ok:true});
+    }});
+  const undo = async (input = body) => (await handler(post('room-modules-rollback', input), env)).status;
+  article.items[0].image.preset = 'removed';
+  assert.equal(await undo(), 400);
+  article.items[0].image.preset = 'fresh';
+  assert.equal(await undo({...body, expectedVersion:body.revision}), 409);
+  assert.equal(await undo({...body, revision:fixtureRevision}), 409);
+  delete review.previous;
+  assert.equal(await undo(), 409);
+  assert.equal(writes.length, 0);
+  review.previous = layout;
+  assert.equal(await undo(), 200);
+  assert.equal(writes[0].reviewedRevision, layout.revision);
+  review.previous = null;
+  assert.equal(await undo(), 200);
+  assert.equal(await undo({...body, includesV5:false}), 200);
+  for (const write of writes.slice(1)) assert.equal(Object.hasOwn(write, 'reviewedRevision'), false);
+});

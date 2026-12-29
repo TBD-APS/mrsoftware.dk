@@ -2,7 +2,7 @@ import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '..
 import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
-import { isRoomAsset, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
+import { isRoomAsset, roomBlockLimit, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
@@ -52,7 +52,7 @@ export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.inter
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
-const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture'];
+const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture', 'room-site-preview', 'room-site-picture', 'room-article-preview'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
 export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -237,22 +237,21 @@ function projectRoomPublished(body) {
 
 
 export function projectRoomModules(body) {
-  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4'].indexOf(body?.schemaVersion) + 1;
+  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4', 'room-modules-v5'].indexOf(body?.schemaVersion) + 1;
   // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
   const keys = ['schemaVersion', 'installationId', 'document', 'revision', 'blocks'];
-  if (version === 4) keys.push('labels');
-  if (!version || !exactKeys(body, keys) || version === 4 && !validRoomLabels(body.labels) ||
+  if (version === 4 || version === 5 && Object.hasOwn(body, 'labels')) keys.push('labels');
+  if (!version || !exactKeys(body, keys) || keys.includes('labels') && !validRoomLabels(body.labels) ||
       body.installationId !== roomInstallationId || body.document !== roomBrowser.document || !uuid(body.revision) ||
       !validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) > version) return null;
   return body;
 }
 
 export async function readRoomModulesPublished(fetcher, backendOrigin, signal, accept) {
-  // A cached v3 shop rejects the entire layout on an unknown schema. Validate the complete
-  // public revision first, then omit only the labels unless the reader opts in to v4.
-  const supportsLabels = accept?.split(',').some(entry => {
+  // Validate the entire revision before projecting only what this reader can display.
+  const supports = version => accept?.split(',').some(entry => {
     const [type, ...parameters] = entry.toLowerCase().split(';').map(part => part.trim());
-    if (type !== 'application/vnd.shoppy.room-modules.v4+json') return false;
+    if (type !== 'application/vnd.shoppy.room-modules.v' + version + '+json') return false;
     if (!parameters.length) return true;
     // A positive HTTP quality weight opts in. Do not upgrade a refusal or a malformed range.
     const weight = parameters[0].match(/^q=(1(?:\.0{0,3})?|0\.[0-9]{1,3})$/);
@@ -260,11 +259,11 @@ export async function readRoomModulesPublished(fetcher, backendOrigin, signal, a
   });
   const response = await readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, body => {
     const layout = projectRoomModules(body);
-    if (!supportsLabels && layout?.schemaVersion === 'room-modules-v4') {
-      const { installationId, document, revision, blocks } = layout;
-      return { schemaVersion: 'room-modules-v3', installationId, document, revision, blocks };
-    }
-    return layout;
+    if (!layout || supports(5) || !['room-modules-v4', 'room-modules-v5'].includes(layout.schemaVersion)) return layout;
+    const {installationId, document, revision, labels} = layout;
+    const blocks = layout.blocks.filter(block => roomModulesVersion([block]) <= 3).slice(0, roomBlockLimit);
+    const legacy = {schemaVersion:'room-modules-v3', installationId, document, revision, blocks};
+    return labels && supports(4) ? {...legacy, schemaVersion:'room-modules-v4', labels} : legacy;
   }, modulesProjectionLimit);
   response.headers.append('Vary', 'Accept');
   return response;
@@ -280,9 +279,9 @@ const productImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const words = value => typeof value === 'string' ? value.trim() : '';
 
-function productSummary(shop) {
+function productSummary(shop, sku, locale = 'da') {
   if (shop?.site !== 'the-room' || shop.currency !== 'DKK' || !Array.isArray(shop.catalogue)) return null;
-  const offers = shop.catalogue.filter(item => item?.sku === '100001');
+  const offers = shop.catalogue.filter(item => item?.sku === sku);
   if (offers.length !== 1) return null;
   const {name, priceMinor, sale, available, productId, version, media, imageKey, mediaAlt} = offers[0];
   if (!uuid(productId) || !positive(version) || !words(name) || !positive(priceMinor) ||
@@ -301,10 +300,10 @@ function productSummary(shop) {
       if (productKey(key)) images.push({key, alt: words(item.alt) || name, source: 'media'});
     }
   } else if (productKey(imageKey)) images.push({key: imageKey, alt: words(mediaAlt) || name, source: 'pictures'});
-  const product = shop.product?.sku === '100001' ? shop.product : null;
+  const product = shop.product?.sku === sku ? shop.product : null;
   return {name, priceMinor: reduced ? sale.priceMinor : priceMinor, available, images,
     canBuy: shop.payment === 'stripe' && shop.paymentMode === 'live',
-    description: words(product?.description), specifications: words(product?.specifications), deliveryNote: words(product?.deliveryNote)};
+    description: locale === 'en' && product?.language !== 'en' ? '' : words(product?.description), specifications: words(product?.specifications), deliveryNote: words(product?.deliveryNote)};
 }
 
 async function publicShopJson(fetcher, url, signal) {
@@ -318,28 +317,95 @@ async function publicShopJson(fetcher, url, signal) {
   return readJson(response, { limit: 1_048_576 });
 }
 
+function articleImage({heroAssetId, heroAlt}, site) {
+  const alt = words(heroAlt);
+  if (productKey(heroAssetId)) return {source:'media', key:heroAssetId, alt};
+  if (site && siteKey(heroAssetId) && Object.hasOwn(site.presets, heroAssetId)) return {preset:heroAssetId, alt};
+}
+
 // Keep Shoppy's related articles in their storefront order. The editor needs no links, authors or identifiers.
-function relatedArticles(feed, locale, productId) {
+function relatedArticles(feed, locale, productId, site) {
   if (!Array.isArray(feed?.items)) return [];
   const matches = item => Array.isArray(item.relatedProductIds) &&
     item.relatedProductIds.some(id => words(id).toLowerCase() === productId.toLowerCase());
   return feed.items.filter(item => item?.locale === locale && words(item.title) && Number.isFinite(Date.parse(item.publishedAt)))
     .sort((a, b) => Number(matches(b)) - Number(matches(a)) || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
-    .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro),
-      ...(productKey(item.heroAssetId) ? {image: {key:item.heroAssetId, alt:words(item.heroAlt), source:'media'}} : {})}));
+    .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro), image: articleImage(item, site)}));
+}
+
+// Fixed public reads only. The site binding above owns both the API origin and the
+// installation. A private draft is never transmitted to the storefront.
+async function sitePreview(fetcher, body, signal) {
+  if (!exactKeys(body, ['context', 'document'])) return error('invalid_request', 400);
+  const get = path => publicShopJson(fetcher, new URL(path, roomShopApi), signal).catch(() => null);
+  const [site, feed, catalogue, english, promos, flags, club] = await Promise.all([
+    get('cms/site'), get('editorial'), get('storefront'), get('storefront?locale=en'), get('banner'),
+    get('/api/room-newsletter-enabled'), get('/api/room-club-enabled'),
+  ]);
+  if (!validSiteProfile(site, 'the-room')) throw mediaUnavailable();
+  const productsFor = shop => shop?.site === site.site && Array.isArray(shop.catalogue)
+    ? shop.catalogue.slice(0, 100).flatMap(item => {
+      if (!words(item?.sku)) return [];
+      const offer = productSummary({...shop, catalogue:[item]}, item.sku);
+      if (!offer) return [];
+      return [{featured:item.sku === site.featuredSku, name:offer.name, priceMinor:offer.priceMinor,
+        image:offer.images[0], canBuy:offer.canBuy && offer.available > 0}];
+    }) : [];
+  const articles = (Array.isArray(feed?.items) ? feed.items : []).filter(card =>
+    site.locales.includes(card?.locale) && articleSlug(card.slug) && words(card.title) &&
+    Number.isFinite(Date.parse(card.publishedAt))).sort((a,b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, 200).map(card => ({
+      slug:card.slug, locale:card.locale, title:words(card.title), intro:words(card.intro),
+      image:articleImage(card, site),
+    }));
+  const banner = promos?.banner;
+  const destination = banner?.options?.hrefEn || banner?.options?.href || '';
+  const fallback = /^\/(?:en\/products|produkter)\/[a-z0-9-]+\/?$/.test(destination) ? 'See product'
+    : /^\/(?:en\/products|produkter)\/?$/.test(destination) ? 'See all products' : '';
+  const promotion = banner?.options?.enabled === true && words(banner.text?.da) &&
+    (banner.endsAt === null || Date.parse(banner.endsAt) > Date.now()) ? {
+      da:words(banner.text.da), en:words(banner.text.en), endsAt:banner.endsAt,
+      link:banner.options.link ? {da:words(banner.options.link.da), en:words(banner.options.link.en) || fallback} : null,
+    } : null;
+  const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
+  return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
+    productVideos:site.productVideos, presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
+    pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
+    products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
+    newsletter:flags?.enabled === true, club:club?.enabled === true});
+}
+
+const articleSlug = value => typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+async function articlePreview(fetcher, body, signal) {
+  if (!exactKeys(body, ['context', 'document', 'slug', 'locale']) || !articleSlug(body.slug) ||
+      !['da', 'en'].includes(body.locale)) return error('invalid_request', 400);
+  const url = new URL('editorial/articles/' + body.slug, roomShopApi);
+  if (body.locale === 'en') url.searchParams.set('locale', body.locale);
+  const {article} = await publicShopJson(fetcher, url, signal);
+  const input = article?.input;
+  if (input?.slug !== body.slug || input.locale !== body.locale || !Array.isArray(input.body)) throw mediaUnavailable();
+  return json({paragraphs:input.body.slice(0,100).map(block => ({
+    heading:block?.type === 'heading2', text:words(block?.text) || words(block?.label) || words(block?.caption),
+    items:Array.isArray(block?.items) ? block.items.slice(0,100).map(words) : [],
+  }))});
 }
 
 async function roomProductPreview(fetcher, body, signal) {
-  if (!exactKeys(body, ['context', 'document', 'locale']) || !['da', 'en'].includes(body.locale))
+  const useProfile = body.useProfile === true;
+  if (!exactKeys(body, ['context', 'document', 'locale', ...(useProfile ? ['useProfile'] : [])]) || !['da', 'en'].includes(body.locale))
     return error('invalid_request', 400);
+  // Existing editors still use their original bound SKU. Current editors select no SKU or host.
+  const site = useProfile ? await publicShopJson(fetcher, new URL('cms/site', roomShopApi), signal) : null;
+  if (useProfile && (!validSiteProfile(site, 'the-room') || !site.locales.includes(body.locale))) throw mediaUnavailable();
+  const sku = site?.featuredSku ?? '100001';
   const url = new URL('storefront', roomShopApi);
   if (body.locale === 'en') url.searchParams.set('locale', 'en');
-  url.searchParams.set('productSku', '100001');
+  url.searchParams.set('productSku', sku);
   const shop = await publicShopJson(fetcher, url, signal).catch(() => null);
-  const summary = productSummary(shop);
+  const summary = productSummary(shop, sku, body.locale);
   if (!summary) throw mediaUnavailable();
   const feed = await publicShopJson(fetcher, new URL('editorial', roomShopApi), signal).catch(() => null);
-  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === '100001').productId)});
+  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === sku).productId, site)});
 }
 
 async function roomProductPicture(fetcher, body, signal) {
@@ -578,6 +644,13 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!reads && !site.permissions.includes('edit')) return error('forbidden', 403);
         if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
           return error('forbidden', 403);
+        if (operation === 'room-article-preview') return await articlePreview(fetcher, body, request.signal);
+        if (operation === 'room-site-preview') return await sitePreview(fetcher, body, request.signal);
+        if (operation === 'room-site-picture') {
+          if (!exactKeys(body, ['context', 'document', 'preset']) || !siteKey(body.preset)) return error('invalid_request', 400);
+          return await roomMedia(fetcher, new URL('cms/images/' + body.preset, roomShopApi),
+            {method:'GET', credentials:'omit', headers:{Accept:'image/webp'}}, request.signal, {types:['image/webp'], limit:mediaLimit});
+        }
         if (operation === 'room-product-preview') return await roomProductPreview(fetcher, body, request.signal);
         if (operation === 'room-product-picture') return await roomProductPicture(fetcher, body, request.signal);
         if (operation === 'room-media-list') {
@@ -595,9 +668,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!reads) {
           if (body.expectedVersion !== null && !uuid(body.expectedVersion)) return error('invalid_request', 400);
           input.expectedVersion = body.expectedVersion;
+          if (body.includesV5 === true) input.includesV5 = true;
         }
         if (operation === 'room-modules-draft') {
-          if (!validRoomBlocks(body.blocks)) return error('invalid_content', 400);
+          if (!validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) === 5 && !input.includesV5) return error('invalid_content', 400);
           if (Object.hasOwn(body, 'labels')) {
             if (!validRoomLabels(body.labels)) return error('invalid_content', 400);
             input.labels = body.labels;
@@ -609,6 +683,30 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (body.includesLabels === true) input.includesLabels = true;
           input.revision = body.revision;
           input.confirmed = true;
+        }
+        // The rollback revision names the current publication. Review the previous layout from
+        // the same version, then let Platformy compare the version and revision again on write.
+        if (input.includesV5) {
+          let blocks = input.blocks;
+          if (operation === 'room-modules-rollback') {
+            const review = await call('room-modules-read', {reviewRollback: true});
+            if (!uuid(input.expectedVersion) || review?.version !== input.expectedVersion ||
+                review.publishedRevision !== input.revision) return error('stale_version', 409);
+            if (review.previous === null) blocks = []; // Undo the first publication.
+            else {
+              if (!uuid(review.previous?.revision)) return error('stale_version', 409);
+              input.reviewedRevision = review.previous.revision;
+              blocks = review.previous.blocks;
+            }
+          } else if (operation === 'room-modules-publish') {
+            blocks = (await call('room-modules-read', {}))?.draft?.blocks;
+          }
+          if (!validRoomBlocks(blocks)) return error('stale_version', 409);
+          if (roomModulesVersion(blocks) === 5) {
+            const profile = await publicShopJson(fetcher, new URL('cms/site', roomShopApi), request.signal);
+            if (!validSiteProfile(profile, 'the-room')) throw mediaUnavailable();
+            if (!validSiteBlocks(profile, blocks)) return error('invalid_content', 400);
+          }
         }
         return json(await call(operation, input));
       }
