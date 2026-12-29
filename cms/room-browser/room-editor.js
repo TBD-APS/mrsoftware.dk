@@ -162,7 +162,8 @@ async function roomSessionFetch(path, init, fetcher = fetch) {
 
 // A draft picture comes back as bytes, so it never gets an address that could be shared or cached.
 export async function roomMediaRequest(body, fetcher = fetch) {
-  const response = await roomSessionFetch('/api/cms/room/room-media-preview', {
+  const path = body.source ? 'room-product-picture' : 'room-media-preview';
+  const response = await roomSessionFetch('/api/cms/room/' + path, {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware' }, body: JSON.stringify(body),
   }, fetcher);

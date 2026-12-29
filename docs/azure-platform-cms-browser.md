@@ -276,6 +276,24 @@ owner can save drafts, and nothing can be published that the site does not show.
 
 ## The Room's content modules
 
+Open `/cms/#butik/product/da` or `/cms/#butik/product/en` to edit the blender page. **Gå til sektion** jumps past
+the locked product and demonstration. **Tilføj sektion** inserts a section on the selected page. Drag the bar or
+use **Op** and **Ned** to change its position. The buttons inside a gallery, comparison, benefits, steps, trust
+or included section change its own items on both languages together. Image choices use the approved library
+described below. **Vis uden værktøjer** shows the draft order without the section controls. Saving a draft and
+publishing remain separate actions for the entire bilingual document.
+
+The private Room browser obtains a read-only summary for SKU 100001 and up to three related articles through
+`room-product-preview`. It reads pictures and video posters via `room-product-picture`. Both require the scoped
+Room owner session. The server calls only fixed public shop endpoints, without credentials or draft data. Product
+facts and buying controls are abbreviated, the films use stills, and checkout is inert. A failed shop read
+leaves the editorial sections available. The shop must support the named blender route in Shoppy PR #756 to
+show published product sections there. The curated Mint page uses the same layout.
+
+The preview uses Source Sans 3 (see `cms/room-browser/source-sans-3-OFL.txt`) and The Room's tour parts and video
+posters from Shoppy b2a11a8. When those assets or the surrounding product layout change, compare the two widths
+in `tests/ux/room-modules.pw.mjs` with Shoppy's `tests/ux/room-sections.suite.ts`.
+
 The Room's editor (see the Room private text browser transport above) builds, below the text fields, the content modules of the front
 page and the product page. The shop shows them only while the CMS has
 `room_modules_enabled` on, and without it the editor hides the whole part.

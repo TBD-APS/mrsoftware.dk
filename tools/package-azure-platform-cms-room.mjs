@@ -11,6 +11,7 @@ const assets = Object.freeze([
   ['/cms/assets/_astro/room-editor.js', 'room-editor.js', '_astro/room-editor.js'],
   ['/cms/assets/_astro/room-modules.js', 'room-modules.js', '_astro/room-modules.js'],
   ['/cms/assets/_astro/room-visual.js', 'room-visual.js', '_astro/room-visual.js'],
+  ['/cms/assets/_astro/room-product.js', 'room-product.js', '_astro/room-product.js'],
 ]);
 const refused = ['Udgiv forsiden', 'Redigér webstedet', '/backoffice/cms/platform/', '/api/cms/platform/', 'cms_jdkypb8x'];
 
@@ -26,7 +27,15 @@ export async function packageRoomCmsBrowser(source, output) {
     if (!body.trim() || refused.some(text => body.includes(text))) throw new Error('Unexpected Room CMS asset: ' + file);
     found.set(name, bytes);
   }
+  // Shoppy storefront assets, b2a11a8. Only these stills and the shop font belong to the private preview.
+  for (const file of ['source-sans-3-variable.woff2', 'the-room-mango-pudding-poster.webp',
+    'the-room-green-blender-jump-poster.webp', 'the-room-tour-base.webp', 'the-room-tour-cup.webp', 'the-room-tour-ring.webp']) {
+    const bytes = await readFile(resolve(source, file));
+    if (bytes.toString('ascii', 0, 4) !== (file.endsWith('.woff2') ? 'wOF2' : 'RIFF')) throw new Error('Invalid shop asset: ' + file);
+    found.set('_astro/' + file, bytes);
+  }
   await mkdir(output);
+  await writeFile(resolve(output, 'source-sans-3-OFL.txt'), await readFile(resolve(source, 'source-sans-3-OFL.txt')));
   await mkdir(resolve(output, '_astro'));
   for (const file of ['newsreader.woff2', 'geist-variable.woff2']) {
     const font = await readFile(new URL('../assets/fonts/' + file, import.meta.url));

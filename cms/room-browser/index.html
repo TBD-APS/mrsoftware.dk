@@ -9,6 +9,7 @@
     <link rel="modulepreload" href="/cms/assets/_astro/room-contract.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-modules.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-visual.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/room-product.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
   <body>
@@ -28,7 +29,7 @@
         <h1><span>Redigér forsiden</span><span class="shop-note">Privat kladde</span></h1>
         <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
       </div>
-      <p class="shop-note">Tryk på tekst eller billeder for at rette dem. Flyt en sektion med Op og Ned, eller træk i bjælken over den. Forsideteksten gemmes for sig. Kun Udgiv ændrer butikken.</p>
+      <p class="shop-note">Tryk på tekst og billeder for at rette dem. Flyt sektioner med grebet eller Op og Ned. Rækkefølgen gælder begge sprog. Kun Udgiv ændrer butikken.</p>
       <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
@@ -89,6 +90,12 @@
         <p class="shop-note">Sektioner · Begge sider og begge sprog</p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
+          <div class="shop-tools" hidden>
+            <button type="button" data-insert>Tilføj sektion</button>
+            <select data-jump aria-label="Gå til sektion"></select>
+            <button type="button" class="quiet" data-clean aria-pressed="false">Vis uden værktøjer</button>
+            <span data-count></span>
+          </div>
           <details data-link-fields hidden>
             <summary>Menu og sidefod</summary>
             <p>Her retter du linkteksterne i butikken. Linkene fører stadig til de samme sider.</p>
@@ -125,6 +132,11 @@
             <button class="quiet" value="cancel" autofocus>Annuller</button>
             <button value="confirm">Bekræft</button>
           </form>
+        </dialog>
+        <dialog id="shop-add" aria-labelledby="add-title">
+          <h3 id="add-title">Tilføj sektion</h3>
+          <p>Tekst og billedbeskrivelser skal udfyldes på begge sprog. Kampagnebaren vises på begge sider.</p>
+          <button type="button" class="quiet" data-close-add>Annuller</button>
         </dialog>
         <dialog id="shop-picture" aria-labelledby="picture-title">
           <h3 id="picture-title">Skift billede</h3>

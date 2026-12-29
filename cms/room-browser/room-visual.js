@@ -196,9 +196,9 @@ export function visualSection(section, {index, count, name, allowed, move}) {
 // These are the storefront's existing five editable labels, in display order.
 // The links themselves stay in Shoppy. Saving an unrelated section must not pin the defaults.
 const defaults = {
-  da: {menuProducts:'Produkter', menuUniverse:'Univers', footerProducts:'Blenderen',
+  da: {menuProducts:'Produkter', menuUniverse:'Inspiration', footerProducts:'Blenderen',
     footerArticles:'Artikler og gode idéer', footerContact:'Kontakt'},
-  en: {menuProducts:'Products', menuUniverse:'Universe', footerProducts:'Blender',
+  en: {menuProducts:'Products', menuUniverse:'Inspiration', footerProducts:'Blender',
     footerArticles:'Articles and ideas', footerContact:'Contact'},
 };
 const names = {menuProducts:'Menu · Produkter', menuUniverse:'Menu · Univers', footerProducts:'Sidefod · Produkter',
@@ -234,8 +234,9 @@ export function mountLinkLabels(root, saved, change, save) {
   }
 
   return {
-    show(view) {
+    show(view, clean = false) {
       menu.hidden = footer.hidden = !view;
+      quickSave.hidden = clean;
       const top = menu.querySelector('[data-link-row]');
       const bottom = footer.querySelector('[data-link-row]');
       top.replaceChildren();
@@ -244,7 +245,8 @@ export function mountLinkLabels(root, saved, change, save) {
       for (const {input, key, locale} of inputs) {
         if (locale !== view.locale) continue;
         const slot = document.createElement('div');
-        visualText(slot, input, names[key]);
+        if (clean) slot.textContent = input.value;
+        else visualText(slot, input, names[key]);
         (key.startsWith('menu') ? top : bottom).append(slot);
       }
     },

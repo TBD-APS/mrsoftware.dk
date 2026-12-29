@@ -13,6 +13,10 @@ const files = new Map([
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-product.js', ['room-product.js', 'text/javascript']],
+  ['/cms/assets/_astro/source-sans-3-variable.woff2', ['source-sans-3-variable.woff2', 'font/woff2']],
+  ...['mango-pudding-poster', 'green-blender-jump-poster', 'tour-base', 'tour-cup', 'tour-ring'].map(name =>
+    ['/cms/assets/_astro/the-room-' + name + '.webp', ['the-room-' + name + '.webp', 'image/webp']]),
 ]);
 const fonts = new Map([
   ['/cms/assets/_astro/newsreader.woff2', 'newsreader.woff2'],
@@ -501,7 +505,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
     en: {items: [{heading: 'One', text: 'Start'}, {heading: 'Two', text: 'Stop'}]}};
   let state = {supportsLabels: withLabels, version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
   const writes = [];
-  await page.route('**/api/cms/room/*', route => {
+  await page.route('**/api/cms/room/*', async route => {
     const operation = route.request().url().split('/').at(-1);
     const input = route.request().postDataJSON();
     if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit,
@@ -510,6 +514,11 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
     if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="25" cy="25" r="20"/></svg>'});
     if (operation === 'room-modules-read') return route.fulfill({json: state});
+    if (operation === 'room-product-preview') return route.fulfill({json: {name: 'Create Blender', priceMinor: 39900,
+      available: 2, description: input.locale === 'da' ? 'Lille blender' : 'Small blender',
+      images: [{key:'a'.repeat(64), alt:'Mint', source:'media'}]}});
+    if (operation === 'room-product-picture') return route.fulfill({contentType:'image/webp',
+      body:await readFile(new URL('../../cms/room-browser/the-room-tour-base.webp', import.meta.url))});
     writes.push({operation, input});
     if (operation === 'draft') return route.fulfill({json: {version: randomUUID(), revision: randomUUID()}});
     if (operation === 'room-modules-draft') {
@@ -696,7 +705,7 @@ test('owner drags a section to its new place and Escape leaves it alone', async 
       await expect(sections.last()).toHaveAttribute('data-dragging', 'true');
       await expect(page.locator('.shop-drop-note')).toHaveText('Fremhævet boks · plads 1 af 2');
     };
-    expect(await names()).toEqual(before);
+    await expect.poll(names).toEqual(before);
     await grab();
     // Another finger that is cancelled does not let go of the section.
     await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 9999})));
@@ -871,7 +880,7 @@ for (const width of [390, 1440]) test(`Room visual link labels share a private d
     expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
     const {blocks, labels} = writes[0].input;
     expect(blocks.map(item => item.kind)).toEqual(['imageText', 'faq', 'steps']);
-    expect(labels.da).toEqual({menuProducts:'Alle varer', menuUniverse:'Univers', footerProducts:'Blenderen',
+    expect(labels.da).toEqual({menuProducts:'Alle varer', menuUniverse:'Inspiration', footerProducts:'Blenderen',
       footerArticles:'Artikler og gode idéer', footerContact:'Skriv til os'});
     expect(labels.en.footerContact).toBe('Write to us');
     await page.reload();
@@ -953,7 +962,7 @@ test('Room link fields stay locked across language switches during a save', asyn
     await page.locator('[data-module-save]').click();
     await expect(link).toBeDisabled();
     await page.getByLabel('Vælg sprog').selectOption('en');
-    await expect(link).toHaveValue('Universe');
+    await expect(link).toHaveValue('Inspiration');
     await expect(link).toBeDisabled();
     release();
     await expect(link).toBeEnabled();
@@ -1006,4 +1015,125 @@ test('Room preserves the text and requires a reload after an inconsistent succes
       await page.reload();
     }
   } finally { server.close(); }
+});
+
+test('the product canvas keeps the shop around editable rows and inserts a bilingual image section', async ({page}) => {
+  const {server, url, writes, ids} = await visualEditor(page, true, [], true);
+  try {
+    await page.goto(url + '#butik/product/da');
+    const canvas = page.locator('[data-module-preview]');
+    await expect(canvas.locator('.shop-product h2')).toHaveText('Create Blender');
+    await expect(canvas.locator('.shop-cover img')).toHaveAttribute('alt', 'Mint');
+    await expect(canvas.locator('.shop-fixed :is(textarea,input,.shop-move)')).toHaveCount(0);
+    await expect(canvas.locator('.shop-fixed:has(.shop-film) + .shop-section')).toContainText('Spørgsmål og svar');
+    await expect(canvas.locator('.shop-section + .shop-fixed h2')).toHaveText('Se blenderen i brug');
+    await page.getByLabel('Gå til sektion').selectOption({index:2});
+    const steps = canvas.locator('.room-content-steps');
+    await canvas.getByRole('button',{name:'Tilføj trin', exact:true}).click();
+    await steps.getByRole('button',{name:'Flyt trin 2 op'}).click();
+    await steps.getByRole('button',{name:'Fjern trin 2'}).click();
+    await expect(steps.locator('h3 textarea').first()).toHaveValue('To');
+    await page.locator('[data-insert]').click();
+    const modal = page.getByRole('dialog');
+    await expect(modal.getByRole('button', {name:'Tilføj kompakt knap'})).toHaveCount(0);
+    await modal.getByRole('button',{name:'Tilføj billede og tekst'}).click();
+    const photo = canvas.locator('.room-content-imageText');
+    await photo.getByLabel('Overskrift').fill('Servering');
+    await photo.getByLabel('Tekst').fill('Brug et glas.');
+    await photo.getByRole('button',{name:'Skift billede'}).click();
+    await modal.getByRole('button',{name:'Billede 2'}).click();
+    await modal.getByLabel('Dansk').fill('Et glas');
+    await modal.getByLabel('English').fill('A glass');
+    await modal.getByRole('button',{name:'Brug billedet'}).click();
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('dansk og engelsk');
+    expect(writes).toEqual([]);
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await photo.getByLabel('Overskrift').fill('Serving');
+    await photo.getByLabel('Tekst').fill('Use a glass.');
+    await page.locator('[data-clean]').click();
+    await expect(canvas.locator('textarea,.shop-row,.shop-move,.shop-picture')).toHaveCount(0);
+    await expect(photo.locator('img')).toHaveAttribute('alt','A glass');
+    await expect(photo).toContainText('Serving');
+    await page.locator('[data-clean]').click();
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
+    const [home, faq, saved, image] = writes[0].input.blocks;
+    expect(home.page).toBeUndefined();
+    expect(faq.kind).toBe('faq');
+    expect(saved.da.items.map(item => item.heading)).toEqual(['To', 'Nyt trin']);
+    expect(saved.en.items.map(item => item.heading)).toEqual(['Two', 'New step']);
+    expect(image).toMatchObject({page:'product',kind:'imageText',da:{heading:'Servering'},en:{heading:'Serving'},
+      images:[{assetId:ids[1],alt:{da:'Et glas',en:'A glass'}}]});
+    await page.reload();
+    await expect(photo.locator('img')).toHaveAttribute('alt','A glass');
+    page.once('dialog', dialog => dialog.accept());
+    await canvas.getByRole('button',{name:'Fjern billede og tekst 3'}).click();
+    await expect(photo).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('the visual gallery moves whole pictures and keeps the minimum when the shop is unavailable', async ({page}) => {
+  const {server, url, writes, ids} = await visualEditor(page);
+  try {
+    await page.route('**/room-product-preview', route => route.fulfill({status:503}));
+    await page.goto(url + '#butik/product/da');
+    await expect(page.getByText('Varen kunne ikke hentes.',{exact:false})).toBeVisible();
+    await page.locator('[data-insert]').click();
+    await page.getByRole('button',{name:'Tilføj billedgalleri'}).click();
+    const gallery = page.locator('[data-module-preview] .room-content-gallery');
+    await gallery.getByLabel('Overskrift').fill('Tilbehør');
+    await gallery.getByLabel('Tekst').fill('To billeder.');
+    for (const [i, da, en] of [[0,'Kop','Cup'],[1,'Låg','Lid']]) {
+      await gallery.locator('.shop-picture').nth(i).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button',{name:'Billede ' + (i + 1)}).click();
+      await dialog.getByLabel('Dansk').fill(da);
+      await dialog.getByLabel('English').fill(en);
+      await dialog.getByRole('button',{name:'Brug billedet'}).click();
+    }
+    await expect(gallery.getByRole('button',{name:'Fjern billede 1'})).toBeDisabled();
+    await gallery.getByRole('button',{name:'Flyt billede 2 op'}).press('Enter');
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(gallery.locator('img').first()).toHaveAttribute('alt','Lid');
+    await gallery.getByLabel('Overskrift').fill('Accessories');
+    await gallery.getByLabel('Tekst').fill('Two pictures.');
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    expect(writes[0].input.blocks.at(-1).images.map(image => image.assetId)).toEqual(ids.toReversed());
+    expect(await gallery.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('visual item tools preserve icons, the two sides of a comparison and included pictures', async ({page}) => {
+  const {blocks} = JSON.parse(await readFile(new URL('../fixtures/room-modules-v3.json', import.meta.url), 'utf8'));
+  const {server, url, writes} = await visualEditor(page, true, blocks);
+  try {
+    await page.goto(url + '#butik/home/da');
+    const canvas = page.locator('[data-module-preview]');
+    const click = name => canvas.getByRole('button',{name, exact:true}).click();
+    await click('Tilføj løfte');
+    await click('Fjern løfte 3');
+    await canvas.locator('.room-content-trust li').last().getByLabel('Ikon').selectOption('support');
+    await click('Flyt løfte 2 op');
+    await page.getByLabel('Vælg side').selectOption('product');
+    await click('Tilføj række');
+    await click('Fjern række 3');
+    await click('Flyt række 1 ned');
+    await click('Tilføj del');
+    await click('Fjern del 3');
+    await click('Flyt del 2 op');
+    await page.getByLabel('Vælg sprog').selectOption('en');
+    await expect(canvas.locator('.room-content-comparison td textarea').first()).toHaveValue('Second feature');
+    await expect(canvas.locator('.room-content-included img').first()).toHaveAttribute('alt', blocks[4].items[1].image.alt.en);
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('gemt');
+    const [, , trust, comparison, included] = writes[0].input.blocks.slice(3);
+    expect(trust.items).toEqual([{...blocks[2].items[1],icon:'support'}, blocks[2].items[0]]);
+    expect(comparison.rows).toEqual(blocks[3].rows.toReversed());
+    expect(included.items).toEqual(blocks[4].items.toReversed());
+    expect(await canvas.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
