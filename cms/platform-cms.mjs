@@ -104,8 +104,9 @@ const roomBrowser = {
   },
   settings(env) {
     const config = platformCmsSettings(env);
-    const draftEditor = env.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID;
-    if (draftEditor !== undefined && (!uuid(draftEditor) || draftEditor === roomOwnerId)) return null;
+    // A bad optional designation must never grant editor access or lock the owner out.
+    const candidate = env.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID;
+    const draftEditor = uuid(candidate) && candidate !== roomOwnerId ? candidate : undefined;
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
         config.clientId !== roomCmsClient || config.clientId === websiteCmsClient ||
         config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||

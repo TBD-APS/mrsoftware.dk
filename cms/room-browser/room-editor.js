@@ -372,7 +372,7 @@ function boot() {
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
   let textBusy = false;
-  let view, context, record, texts = [], canEdit = false, canPublish = false, canReviewLocales = false, pendingDraft, pendingRelease;
+  let view, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
   function fail(code, fallback = 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.') {
     failure.hidden = false;
@@ -433,6 +433,7 @@ function boot() {
     for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
   }
 
+  let canReviewLocales = false;
   const localeReview=mountLocaleReview(document.getElementById('room-locale-review'), {
     allowed:()=>canReviewLocales, source:()=>canReviewLocales&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
       candidateIds.every(id=>texts.some(text=>text.id===id)) ? {context,version:record.version,revision:roomDraftRevision(record),texts,values:currentValues()} : null,
@@ -470,8 +471,8 @@ function boot() {
     context = info.context;
     record = info.record;
     canEdit = info.canEdit === true;
-    canPublish = info.canPublish === true;
     canReviewLocales = canEdit && info.canReviewLocales === true;
+    canPublish = info.canPublish === true;
     const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
     function enableView() {
       if (canEdit) mountVisualView(next => {

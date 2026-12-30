@@ -111,7 +111,9 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
   }
 
   // A valid sign-in for someone who may not use this page.
-  const noAccessPage = (clearCookies = []) => page(403, `No access to ${name}`, 'You are signed in, but this account cannot use this page. Ask an administrator for access.', { post: signOutPath, label: 'Sign out' }, clearCookies);
+  const noAccessPage = (clearCookies = [], authyServer) => page(403, `No access to ${name}`,
+    'You are signed in, but this account cannot use this page. Ask an administrator for access.',
+    { post: signOutPath, label: 'Sign out' }, clearCookies, authyServer);
 
   function signInRedirect(url) {
     const target = new URL(signInPath, url.origin);
@@ -162,7 +164,7 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
       response = await adapter.redeem({ grant_type: 'authorization_code', client_id: settings.clientId, code, redirect_uri: callbackUrl(url), code_verifier: pending.verifier });
     } catch { return unavailable(returnTo); }
     const grant = await readGrant(response, settings, adapter, allowIdentity);
-    if (grant === 'forbidden') return noAccessPage([clear(cookies.login)]);
+    if (grant === 'forbidden') return noAccessPage([clear(cookies.login)], adapter.server);
     if (grant === 'invalid') return page(400, 'Sign-in did not finish', 'The sign-in expired. Start it again.', signInAgain(returnTo), [clear(cookies.login)]);
     if (!grant) return unavailable(returnTo);
     return respond(303, { location: returnTo, cookies: [clear(cookies.login), ...sessionCookies(grant)] });

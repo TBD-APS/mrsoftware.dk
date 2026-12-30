@@ -132,9 +132,33 @@ test('Room distinguishes a signed-in but unauthorized account from Authy unavail
   }
 });
 
+test('a denied account can sign out through the configured Authy server', async () => {
+  const server = 'https://authy.example.test';
+  const { handler } = setup({ ...editorAuthy, server });
+  const denied = await callback(handler, env);
+  assert.equal(denied.status, 403);
+  assert.equal(denied.headers.get('Content-Security-Policy').split('; ').find(rule => rule.startsWith('form-action')),
+    "form-action 'self' " + server);
+  const signOut = await handler(new Request(roomCmsOrigin + '/auth/room-cms/sign-out',
+    { method: 'POST', headers: { Origin: roomCmsOrigin } }), env);
+  assert.equal(signOut.status, 303);
+  assert.equal(new URL(signOut.headers.get('Location')).origin, server);
+});
+
+test('an invalid optional editor setting denies the extra account while preserving owner access', async () => {
+  for (const rejected of ['', ' ', editorId.toUpperCase(), roomOwnerId, '00000000-0000-0000-0000-000000000000', editorId + ',' + fixtureOwner]) {
+    const settings = { ...env, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: rejected };
+    const owner = await setup(roomAuthy, { permissions: ['read', 'edit', 'publish'] }).handler(post('open', {}), settings);
+    assert.equal(owner.status, 200);
+    assert.equal((await owner.json()).canPublish, true);
+    const { handler, calls } = setup(editorAuthy);
+    assert.equal((await callback(handler, settings)).status, 403);
+    assert.equal((await handler(post('open', {}), settings)).status, 401);
+    assert.equal(calls.length, 0);
+  }
+});
+
 test('only the configured Room subject with current organization-wide staff access may edit', async () => {
-  for (const rejected of ['', editorId.toUpperCase(), roomOwnerId, '00000000-0000-0000-0000-000000000000', editorId + ',' + fixtureOwner])
-    assert.equal((await setup().handler(post('open', {}), { ...env, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: rejected })).status, 503);
   for (const identity of [{ ...editor, sub: fixtureOwner }, { ...editor, authy_kind: 'public' }, { sub: editorId },
     ...[{ ...editorRole, org: oldTarget.organizationId }, { ...editorRole, filial: fixtureOwner },
       { ...editorRole, role: 'dispatcher' }].map(role => ({ ...editor, authy_roles: [role] }))]) {
