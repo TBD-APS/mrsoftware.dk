@@ -437,7 +437,7 @@ test('Room origin frames the shop page and passes on only the shop answers it re
 
   answer = () => Response.json({ catalogue: [] }, { headers: { 'X-Shoppy-Shipping': 'shipmondo', 'X-Shoppy-Delivery-Rehearsal': 'maybe', 'Set-Cookie': 'a=b' } });
   for (const path of ['/api/shop/the-room/storefront', '/api/shop/the-room/storefront?locale=en', '/api/shop/the-room/storefront?locale=en&productSku=CREATE-C34063-MINT',
-    '/api/shop/the-room/editorial', '/api/shop/the-room/banner', '/api/room-club-enabled', '/api/room-newsletter-enabled', '/api/v1/shop/the-room/accounty']) {
+    '/api/shop/the-room/editorial', '/api/shop/the-room/banner', '/api/shop/the-room/group-buys', '/api/room-club-enabled', '/api/room-newsletter-enabled', '/api/v1/shop/the-room/accounty']) {
     asked.length = 0;
     const read = await send(path, { headers: { Authorization: 'Bearer secret' } });
     assert.deepEqual([read.status, read.body], [200, '{"catalogue":[]}'], path);
@@ -451,9 +451,11 @@ test('Room origin frames the shop page and passes on only the shop answers it re
   }
   asked.length = 0;
   for (const path of ['/api/shop/the-room/orders', '/api/shop/other/storefront', '/api/shop/the-room/storefront?locale=en&locale=en', '/api/shop/the-room/storefront?token=1',
-    '/api/shop/the-room/storefront?productSku=a%2Fb', '/api/room-club-enabled?x=1', '/api/shop/the-room/media/abc', '/api/shop/the-room/media/' + 'a'.repeat(64) + '?size=1', '/api/v1/shop/the-room/accounty/orders'])
+    '/api/shop/the-room/storefront?productSku=a%2Fb', '/api/room-club-enabled?x=1', '/api/shop/the-room/media/abc', '/api/shop/the-room/media/' + 'a'.repeat(64) + '?size=1', '/api/v1/shop/the-room/accounty/orders',
+    '/api/shop/the-room/group-buys/11111111-1111-4111-8111-111111111111', '/api/shop/the-room/group-buys/11111111-1111-4111-8111-111111111111/places',
+    '/api/shop/the-room/group-buys?token=1', '/api/shop/the-room/group-place'])
     assert.equal((await send(path)).status, 404, path);
-  assert.equal((await send('/api/shop/the-room/storefront', { method: 'POST' })).status, 405);
+  for (const path of ['storefront', 'group-buys']) assert.equal((await send('/api/shop/the-room/' + path, { method: 'POST' })).status, 405);
   assert.equal((await send('/api/shop/the-room/storefront', { cookie: '' })).status, 401);
   assert.equal((await send('/api/shop/the-room/storefront', { headers: { Host: 'cms.mrsoftware.dk' } })).status, 404);
   assert.deepEqual(asked, []);

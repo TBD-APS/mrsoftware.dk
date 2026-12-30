@@ -226,7 +226,8 @@ The page needs the same sign-in as the editor. It may be framed only by its own 
 and the editor still refuses to be framed. Its reads go to the CMS origin, which passes
 on only these public shop answers, only as `GET`, without cookies, session or draft:
 
-- `/api/shop/the-room/storefront` (with `locale` and `productSku`), `editorial` and `banner`
+- `/api/shop/the-room/storefront` (with `locale` and `productSku`), `editorial`, `banner` and
+  `group-buys` (the list of running rounds; never one round, a sign-up or a personal place)
 - `/api/room-club-enabled`, `/api/room-newsletter-enabled` and `/api/v1/shop/the-room/accounty`
 - `/api/shop/the-room/media/<key>`, `/api/shop/the-room/pictures/<key>` and `/api/shop/the-room/cms/images/<key>`
 

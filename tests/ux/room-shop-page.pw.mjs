@@ -24,6 +24,9 @@ const table = { id: '33333333-3333-4333-8333-333333333333', kind: 'story', page:
 const field = (id, label, da, en) => ({ id, label, kind: 'plain', maxLength: 100, defaults: { da: { text: da }, en: { text: en } } });
 const offer = { productId: 'c0ffee00-0000-4000-8000-000000000001', sku: '100001', name: 'CREATE Mini Blender Mint', priceMinor: 39900, version: 1,
   available: 9, media: [{ kind: 'image', key: 'a'.repeat(64), alt: 'Blender', mime: 'image/webp' }] };
+const round = { groupId: '44444444-4444-4444-8444-444444444444', productId: offer.productId, sku: offer.sku, title: offer.name, priceMinor: 29900,
+  minQuantity: 10, maxQuantity: null, lastDay: '2099-01-10T22:59:59Z', expectedOn: '2099-02-01T00:00:00Z', units: 4, state: 'open', canJoin: true, served: false,
+  restExpected: false, late: false, shopAsCheap: false };
 
 let bundle, origin, shopDown = false;
 const shopRequests = [];
@@ -44,6 +47,7 @@ test.beforeAll(async () => {
       if (shopDown) throw new TypeError('down');
       if (pathname.includes('/media/') || pathname.includes('/images/')) return new Response(photo, { headers: { 'Content-Type': 'image/webp' } });
       if (pathname.endsWith('/storefront')) return Response.json({ site: 'the-room', currency: 'DKK', payment: 'stripe', paymentMode: 'live', catalogue: [offer] });
+      if (pathname.endsWith('/group-buys')) return Response.json({ rounds: [round] });
       return Response.json({}, { status: 404 });
     },
   });
@@ -224,6 +228,13 @@ test('the page follows the chosen page, language and width, and hides every tool
   await expect(shop.getByRole('heading', { level: 1, name: offer.name })).toBeVisible();
   await expect(shop.getByRole('heading', { name: table.da.heading })).toBeVisible();
   await expect(shop.getByRole('heading', { name: story.da.heading })).toHaveCount(0);
+
+  // What the shop itself adds to the page is there too, and leads nowhere from here.
+  const group = shop.locator('.room-group-line').getByRole('link');
+  await expect(group).toBeVisible();
+  await group.click();
+  await expect(page.locator('.shop-stage-note')).toHaveText('Links, køb og tilmelding er slået fra her.');
+  await expect(shop.getByRole('heading', { level: 1, name: offer.name })).toBeVisible();
 
   await shop.getByRole('button', { name: 'Køb nu' }).first().click();
   await expect(page.locator('.shop-stage-note')).toHaveText('Links, køb og tilmelding er slået fra her.');

@@ -364,7 +364,7 @@ const publicShopJson = async (...args) => (await publicShop(...args)).body;
 // signed up for or changed through here.
 const shopReads = new Map([
   ['/api/shop/the-room/storefront', { locale: /^en$/, productSku: /^[A-Za-z0-9._-]{1,64}$/ }],
-  ...['/api/shop/the-room/editorial', '/api/shop/the-room/banner', '/api/room-club-enabled', '/api/room-newsletter-enabled',
+  ...['/api/shop/the-room/editorial', '/api/shop/the-room/banner', '/api/shop/the-room/group-buys', '/api/room-club-enabled', '/api/room-newsletter-enabled',
     '/api/v1/shop/the-room/accounty'].map(path => [path, {}]),
 ]);
 const shopFile = /^\/api\/shop\/the-room\/(?:(media|pictures)\/([a-f0-9]{64})|cms\/images\/([a-z][a-z0-9-]{0,47}))$/;
