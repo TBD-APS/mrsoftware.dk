@@ -1,4 +1,46 @@
-import { validSiteProfile } from './room-contract.js';
+import { roomDraftPreviewAllowed, roomDraftPreviewOrigin, validSiteProfile } from './room-contract.js';
+
+// The two home text overrides are independent: an absent input is not an edit to empty text.
+export function roomPreviewTextFields(readField) {
+  const fields = {};
+  for (const [key, id] of [['headline', 'cms_2b3zvb6f'], ['lead', 'cms_a6d8pmjn']]) {
+    const value = readField(id);
+    if (typeof value === 'string') fields[key] = value;
+  }
+  return fields;
+}
+
+export function roomDraftPreviewUrl(configuredOrigin, page, locale, slug = '') {
+  if (!roomDraftPreviewAllowed(configuredOrigin)) return null;
+  // An article without a selected published slug cannot be rendered by the preview protocol.
+  if (page === 'article' && (typeof slug !== 'string' || slug.length > 80 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) return null;
+  return new URL('/?cms-preview#' + page + '/' + locale + (slug ? '/' + slug : ''), roomDraftPreviewOrigin);
+}
+
+// Give a cold storefront time to send room-ready, then a separate bounded render window.
+// A duplicate ready signal never extends the deadline or sends a second unsaved snapshot.
+export function roomPreviewHandshake({send, rendered, failed, schedule = setTimeout, cancel = clearTimeout}) {
+  let phase = 'initial', timeout;
+  const close = () => { if (timeout !== undefined) cancel(timeout); timeout = undefined; phase = 'closed'; };
+  const fail = () => { if (phase === 'closed') return; close(); failed(); };
+  const arm = (next, limit) => {
+    if (timeout !== undefined) cancel(timeout);
+    phase = next;
+    timeout = schedule(() => { if (phase === next) fail(); }, limit);
+  };
+  return {
+    start() { if (phase === 'initial') arm('ready', 30000); },
+    receive(message) {
+      if (phase === 'initial' || phase === 'closed') return;
+      if (message === 'room-invalid') return fail();
+      if (message === 'room-ready' && phase === 'ready') {
+        arm('rendered', 15000);
+        try { send(); } catch { fail(); }
+      } else if (message === 'room-rendered' && phase === 'rendered') { close(); rendered(); }
+    },
+    close,
+  };
+}
 
 const element = (tag, text, name) => Object.assign(document.createElement(tag), {
   textContent:text ?? '', className:name ?? '',
@@ -99,6 +141,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
     const money = value => new Intl.NumberFormat(da ? 'da-DK' : 'en-DK', {style:'currency',currency:'DKK'}).format(value / 100);
     const products = data.products[locale];
     const recent = articles.filter(card => card.locale === locale);
+    let articlePicker;
     const selected = products.find(offer => offer.featured);
     const fixed = name => {
       const box = element('section', '', 'shop-fixed site-' + name);
@@ -127,7 +170,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
       const box = fixed('article');
       box.firstChild.textContent = 'Artikel fra Shoppy · Sektionerne nedenfor vises på alle artikler';
       if (!recent.length) return box;
-      const picker = element('select');
+      const picker = articlePicker = element('select');
       picker.setAttribute('aria-label', 'Vis artikel');
       picker.append(...recent.map(card => new Option(card.title, card.slug)));
       const content = element('div');
@@ -208,7 +251,14 @@ export function mountSite(data, expected, {call, request, photo, product}) {
         before.push(box);
       }
     }
-    return {before, after, campaign, standalone:page.standalone, daOnly:page.locales?.length === 1};
+    const available = !(nameUnavailable(page.id)) && !(page.locales && !page.locales.includes(locale));
+    function nameUnavailable(id) {
+      return (id === 'newsletter' && !newsletter) || (id === 'club' && !club) || (id === 'article' && !recent.length);
+    }
+    const preview = available && roomDraftPreviewAllowed(profile.shopOrigin) ? () => {
+      return roomDraftPreviewUrl(profile.shopOrigin, page.id, locale, page.id === 'article' ? articlePicker?.value : '');
+    } : null;
+    return {before, after, campaign, preview, standalone:page.standalone, daOnly:page.locales?.length === 1};
   }
   return {viewFor, restore, outline, pageFor};
 }

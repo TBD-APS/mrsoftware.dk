@@ -2,7 +2,7 @@ import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '..
 import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
-import { isRoomAsset, roomBlockLimit, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
+import { isRoomAsset, roomBlockLimit, roomDraftFrameSource, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
@@ -648,7 +648,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (browser === roomBrowser ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env)) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 

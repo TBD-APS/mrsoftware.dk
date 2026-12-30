@@ -3,6 +3,11 @@
 // TBD-APS/platformy (services/cms/contracts/room-modules-v5.json); the shop has its own reader.
 export const roomBlockLimit = 16;
 export const siteBlockLimit = 48;
+// Unsaved drafts may only cross to the canonical shop preview, never a configurable public origin.
+export const roomDraftPreviewOrigin = 'https://hernordic.com';
+export const roomDraftPreviewAllowed = origin => origin === roomDraftPreviewOrigin;
+export const roomDraftFrameSource = origin => roomDraftPreviewAllowed(origin) ? roomDraftPreviewOrigin : "'none'";
+export const roomDraftPreviewPeer = (event, frameWindow) => Boolean(frameWindow) && roomDraftPreviewAllowed(event?.origin) && event.source === frameWindow;
 export const pageTypes = ['home', 'product', 'products', 'universe', 'article', 'club', 'tour', 'about', 'newsletter'];
 export const siteKey = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(key);
 export const pictureId = image => image?.assetId ?? image?.preset;

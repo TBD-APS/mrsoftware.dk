@@ -1,8 +1,8 @@
 import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
-import { mountSite, templateState, fingerprint } from './site-preview.js';
-import { isRoomImage, pictureId, roomBlockLimit, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
+import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
+import { isRoomImage, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -426,7 +426,53 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (step) (bar.querySelector('[data-step="' + step + '"]:enabled') ?? bar.querySelector('button:enabled')).focus({preventScroll: true});
   }
 
+  let closePreview;
+  function showShop(url, locale) {
+    // Never open a preview or transmit a draft to a configurable/legacy origin, even if a template supplied a URL.
+    if (url.origin !== roomDraftPreviewOrigin) {
+      const refused = node('p', 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.');
+      refused.setAttribute('role', 'status');
+      canvas.append(refused);
+      return;
+    }
+    const frame = node('iframe');
+    frame.title = 'Butik med kladde';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    frame.referrerPolicy = 'no-referrer';
+    const progress = node('p', 'Henter butikken…');
+    progress.setAttribute('role', 'status');
+    const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
+    const handshake = roomPreviewHandshake({
+      send() {
+        const labels = links?.values();
+        frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
+          ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
+      },
+      rendered() { close(); progress.remove(); },
+      failed() {
+        close();
+        progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
+        frame.remove();
+      },
+    });
+    function receive(event) {
+      if (roomDraftPreviewPeer(event, frame.contentWindow)) handshake.receive(event.data);
+    }
+    function close() {
+      handshake.close();
+      window.removeEventListener('message', receive);
+    }
+    closePreview = close;
+    window.addEventListener('message', receive);
+    frame.src = url.href;
+    canvas.append(progress, frame);
+    handshake.start();
+  }
+
   function paint() {
+    closePreview?.();
+    const shop = clean && fixed?.preview?.();
+    root.toggleAttribute('data-shop-frame', Boolean(shop));
     const locale = localeInput.value;
     const peers = movable();
     const page = site?.pageFor(view?.page);
@@ -484,6 +530,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     canvas.dataset.width = widthInput.value;
     menuHome.after(menu);
     canvas.replaceChildren();
+    if (shop) {
+      menu.hidden = root.querySelector('#shop-footer').hidden = jump.hidden = true;
+      showShop(shop, locale);
+      return;
+    }
     if (view) {
       const campaign = blocks.find(block => block.kind === 'announcement');
       menu.hidden = root.querySelector('#shop-footer').hidden = !links || Boolean(fixed?.standalone);
