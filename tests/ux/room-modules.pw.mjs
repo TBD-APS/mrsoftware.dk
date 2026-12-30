@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { validRoomBlocks } from '../../cms/room-browser/room-contract.js';
+import { roomShopOrigin } from '../../cms/platform-cms.mjs';
 
 const files = new Map([
   ['/cms/assets/_astro/section-templates.js', ['section-templates.js', 'text/javascript']],
@@ -516,7 +517,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="25" cy="25" r="20"/></svg>'});
     if (operation === 'room-modules-read') return route.fulfill({json: state});
     if (operation === 'room-product-preview') return route.fulfill({json: {name: 'Create Blender', priceMinor: 39900,
-      available: 2, description: input.locale === 'da' ? 'Lille blender' : 'Small blender',
+      available: 2, description: input.locale === 'da' ? 'Lille blender' : 'Small blender', shopOrigin: roomShopOrigin(),
       images: [{key:'a'.repeat(64), alt:'Mint', source:'media'}, {key:'b'.repeat(64), alt:'Berry', source:'media'}]}});
     if (operation === 'room-product-picture') return route.fulfill({contentType:'image/webp',
       body:await readFile(new URL('../../cms/room-browser/the-room-tour-base.webp', import.meta.url))});
@@ -1156,7 +1157,7 @@ test('site profile drives one editor for every page and stores only changed slot
     da:{heading:'',body:''}, en:{heading:'',body:''}, items:[card('one','Første'), card('two','Andet')]};
   const item = {id:randomUUID(), page:'tour', slot:'scene-1', kind:'story',
     da:{heading:'Første trin', body:'Start her'}, en:{heading:'First step', body:'Begin here'}};
-  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],
+  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],shopOrigin: roomShopOrigin(),
     theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'},
     presets:{pesto:true,berries:true,one:true,two:true}, defaults:[grid,item],
     productVideos:[{preset:'pesto',da:'Lav pesto',en:'Make pesto'}],
@@ -1172,7 +1173,7 @@ test('site profile drives one editor for every page and stores only changed slot
       expect(Object.keys(route.request().postDataJSON()).sort()).toEqual(['context','document','key','source']);
     }
     if(op==='room-product-preview' && route.request().postDataJSON().useProfile) return route.fulfill({json:{
-      name:'Eksempelvare',priceMinor:8000,available:2,images:[],
+      name:'Eksempelvare',priceMinor:8000,available:2,images:[], shopOrigin: roomShopOrigin(),
       articles:[{title:'Opskrift',intro:'Bær',image:{preset:'berries',alt:'Jordbær'}}],
     }});
     if(op==='room-site-picture')return route.fulfill({contentType:'image/webp',
@@ -1226,6 +1227,7 @@ test('site profile drives one editor for every page and stores only changed slot
       for (const region of ['#shop-menu', '#shop-footer']) await expect(page.locator(region)).toBeVisible({visible:!standalone});
       if (id === 'product') {
         await expect(canvas.locator('.shop-product')).toContainText('Eksempelvare');
+        await expect(canvas.getByRole('link', {name:'Åbn produktsiden ↗'})).toHaveAttribute('href', roomShopOrigin() + '/produkter/a1');
         await expect(canvas.locator('.shop-clips h3')).toHaveText(['Lav pesto']);
         await expect(canvas.locator('.shop-clips img')).toHaveAttribute('src', /^blob:/);
         await expect(canvas.locator('.shop-articles img[alt="Jordbær"]')).toHaveAttribute('src', /^blob:/);

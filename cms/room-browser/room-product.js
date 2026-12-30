@@ -119,8 +119,16 @@ export function productContext(context, call, loadMedia) {
     const product = fixed('Produkt, køb og levering · ' + sku);
     const link = element('a', 'Åbn produktsiden ↗');
     link.lang = 'da';
-    link.href = 'https://theroom.mrsoftware.dk/' + (da ? 'produkter' : 'en/products') + '/' +
-      (profile ? encodeURIComponent(sku.toLowerCase()) : 'create-blender-100001');
+    const productHref = origin => {
+      try {
+        const base = new URL(origin);
+        if (base.protocol !== 'https:' || base.origin !== origin) return '';
+      } catch { return ''; }
+      return origin + '/' + (da ? 'produkter' : 'en/products') + '/' +
+        (profile ? encodeURIComponent(sku.toLowerCase()) : 'create-blender-100001');
+    };
+    const href = productHref(profile?.shopOrigin);
+    if (href) link.href = href;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     product.firstChild.append(link);
@@ -130,6 +138,10 @@ export function productContext(context, call, loadMedia) {
     const articles = fixed('Relaterede artikler');
     articles.hidden = true;
     call('room-product-preview', {...request, locale, ...(profile ? {useProfile:true} : {})}).then(offer => {
+      if (!link.getAttribute('href')) {
+        const next = productHref(offer.shopOrigin);
+        if (next) link.href = next;
+      }
       loading.replaceWith(buybox(offer, da, load));
       if (!offer.articles?.length) return;
       const grid = element('div');
