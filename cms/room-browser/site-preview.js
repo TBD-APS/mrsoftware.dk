@@ -208,7 +208,15 @@ export function mountSite(data, expected, {call, request, photo, product}) {
         before.push(box);
       }
     }
-    return {before, after, campaign, standalone:page.standalone, daOnly:page.locales?.length === 1};
+    const available = !(nameUnavailable(page.id)) && !(page.locales && !page.locales.includes(locale));
+    function nameUnavailable(id) {
+      return (id === 'newsletter' && !newsletter) || (id === 'club' && !club) || (id === 'article' && !recent.length);
+    }
+    const preview = available && profile.shopOrigin ? () => {
+      const slug = page.id === 'article' ? before.find(section => section.querySelector?.('select')).querySelector('select').value : '';
+      return new URL('/?cms-preview#' + page.id + '/' + locale + (slug ? '/' + slug : ''), profile.shopOrigin);
+    } : null;
+    return {before, after, campaign, preview, standalone:page.standalone, daOnly:page.locales?.length === 1};
   }
   return {viewFor, restore, outline, pageFor};
 }

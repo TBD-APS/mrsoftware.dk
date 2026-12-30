@@ -426,7 +426,44 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (step) (bar.querySelector('[data-step="' + step + '"]:enabled') ?? bar.querySelector('button:enabled')).focus({preventScroll: true});
   }
 
+  let closePreview;
+  function showShop(url, locale) {
+    const frame = node('iframe');
+    frame.title = 'Butik med kladde';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    frame.referrerPolicy = 'no-referrer';
+    const progress = node('p', 'Henter butikken…');
+    progress.setAttribute('role', 'status');
+    const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value ?? '';
+    const timeout = setTimeout(failed, 15000);
+    function failed() {
+      closePreview();
+      progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
+      frame.remove();
+    }
+    function receive(event) {
+      if (event.origin !== url.origin || event.source !== frame.contentWindow) return;
+      if (event.data === 'room-ready') {
+        event.source.postMessage({type:'room-draft', blocks:canonical(savedBlocks()), labels:links?.values(),
+          headline:field('cms_2b3zvb6f'), lead:field('cms_a6d8pmjn')}, url.origin);
+      } else if (event.data === 'room-rendered') {
+        closePreview();
+        progress.remove();
+      } else if (event.data === 'room-invalid') failed();
+    }
+    closePreview = () => {
+      clearTimeout(timeout);
+      window.removeEventListener('message', receive);
+    };
+    window.addEventListener('message', receive);
+    frame.src = url.href;
+    canvas.append(progress, frame);
+  }
+
   function paint() {
+    closePreview?.();
+    const shop = clean && fixed?.preview?.();
+    root.toggleAttribute('data-shop-frame', Boolean(shop));
     const locale = localeInput.value;
     const peers = movable();
     const page = site?.pageFor(view?.page);
@@ -484,6 +521,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     canvas.dataset.width = widthInput.value;
     menuHome.after(menu);
     canvas.replaceChildren();
+    if (shop) {
+      menu.hidden = root.querySelector('#shop-footer').hidden = jump.hidden = true;
+      showShop(shop, locale);
+      return;
+    }
     if (view) {
       const campaign = blocks.find(block => block.kind === 'announcement');
       menu.hidden = root.querySelector('#shop-footer').hidden = !links || Boolean(fixed?.standalone);

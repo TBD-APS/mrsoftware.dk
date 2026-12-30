@@ -648,7 +648,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (browser === roomBrowser ? "frame-src " + roomShopOrigin(env) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 

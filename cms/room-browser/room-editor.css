@@ -484,3 +484,6 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   .site-scenes { grid-template-columns:minmax(0,1fr); }
   .site-scenes > img { max-height:32svh; }
 }
+
+body:has([data-shop-frame]) #cms-preview { display:none; }
+[data-shop-frame] [data-module-preview] iframe { width:100%; height:80dvh; border:0; }

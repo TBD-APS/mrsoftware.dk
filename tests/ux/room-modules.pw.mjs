@@ -32,7 +32,7 @@ async function serve() {
   const server = createServer(async (req, res) => {
     const file = files.get(req.url);
     if (file) {
-      res.writeHead(200, { 'content-type': file[1], 'content-security-policy': "default-src 'self'; img-src 'self' blob:; media-src blob:; form-action 'none'" });
+      res.writeHead(200, { 'content-type': file[1], 'content-security-policy': "default-src 'self'; img-src 'self' blob:; media-src blob:; frame-src " + roomShopOrigin() + "; form-action 'none'" });
       res.end(await readFile(new URL('../../cms/room-browser/' + file[0], import.meta.url)));
     } else if (fonts.has(req.url)) {
       res.writeHead(200, {'content-type':'font/woff2'});
@@ -1220,6 +1220,19 @@ test('site profile drives one editor for every page and stores only changed slot
     await page.locator('[data-shop-language]').selectOption('da');
     await change('article');
     await canvas.getByRole('combobox',{name:'Vis artikel'}).selectOption('test-2');
+    await expect(canvas).toContainText('Indhold test-2');
+    await page.route(roomShopOrigin() + '/?cms-preview*', route => route.fulfill({contentType:'text/html', body:`
+      <body><script>
+        onmessage = event => {
+          document.body.textContent = event.data.blocks[0].kind;
+          parent.postMessage('room-rendered',event.origin);
+        };
+        parent.postMessage('room-ready','*');
+      </script></body>`}));
+    await page.locator('[data-clean]').click();
+    await expect(canvas.locator('iframe')).toHaveAttribute('src',roomShopOrigin()+'/?cms-preview#article/da/test-2');
+    await expect(canvas.frameLocator('iframe').locator('body')).toHaveText('pictureGrid');
+    await page.locator('[data-clean]').click();
     await expect(canvas).toContainText('Indhold test-2');
     for (const id of ['club','about','newsletter','product','tour','products']){
       await change(id);
