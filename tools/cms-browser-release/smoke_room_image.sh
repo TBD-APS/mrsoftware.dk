@@ -11,11 +11,6 @@ docker run --rm --network none --entrypoint sh "$image" -ec '
     exit 1
   fi
   test -r /srv/cms-browser/assets.json
-  # The shop page the editor frames. Every file it names must be in the image.
-  grep -q "data-room-preview=\"v1\"" /srv/cms-browser/preview.html
-  for file in $(grep -o "/cms/assets/preview/[A-Za-z0-9._-]*" /srv/cms-browser/preview.html); do
-    test -r "/srv/cms-browser/preview/${file##*/}"
-  done
   writable=$(find /srv/cms-browser /app -writable -print -quit)
   if [ -n "$writable" ]; then
     printf "CMS image path is writable by the runtime user: %s\n" "$writable" >&2
@@ -57,7 +52,4 @@ const guest = await request('/cms/', { headers: { Host: 'cms.hernordic.com' } })
 assert.equal(guest.status, 404, 'the Room editor must fail closed without Azure configuration');
 assert.equal(guest.headers.get('cache-control'), 'private, no-store');
 await guest.arrayBuffer();
-const preview = await request('/cms/preview/', { headers: { Host: 'cms.hernordic.com' } });
-assert.equal(preview.status, 404, 'the Room shop page must fail closed without Azure configuration');
-await preview.arrayBuffer();
 NODE

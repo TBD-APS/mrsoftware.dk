@@ -501,16 +501,25 @@ function boot() {
       section: message => modules.live.section(message),
       close: () => modules.live.close(),
     };
+    const real = document.getElementById('room-real-edit');
+    let realEdit = false;
     function look(next) {
       view = next;
-      live = Boolean(shop?.open(view));
+      const supports = !!view && ['home','product'].includes(view.page) && canEdit;
+      if (!supports) realEdit = false;
+      real.hidden = !supports;
+      real.textContent = realEdit ? 'Forenklet editor' : 'Redigér på rigtig side';
+      real.setAttribute('aria-pressed',String(realEdit));
+      live = Boolean(shop?.open(realEdit ? view : null));
       if (view) activate(view.locale);
       paint();
       modules.setView(view, live);
     }
+    real.addEventListener('click',()=>{realEdit=!realEdit;look(view);});
     if (canEdit) shop = mountShopFrame({ on,
-      read: path => roomSessionFetch(path, { method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) }),
       gone: () => {
+        realEdit=false;
+        real.disabled=true;
         simple.textContent = 'Butikkens egen side kan ikke vises lige nu. Her er en forenklet visning, hvor du kan rette det samme.';
         simple.hidden = false;
         look(view);

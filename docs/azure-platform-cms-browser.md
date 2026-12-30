@@ -207,50 +207,6 @@ The response is checked before it is returned. The homepage relay, publisher
 and suggestion switches stay refused. This change does not set the
 publication switches or the shop URL, and it does not deploy the editor image.
 
-### The shop's own page in the editor
-
-The editor shows the front page and the product page as the shop renders them, with
-the unpublished draft in them. The page is `/cms/preview/`. Shoppy builds it from the
-storefront's own components, and an exact copy is kept in
-`vendor/shoppy/room-preview-v1`. `tools/package-azure-platform-cms-room.mjs` puts it in
-the Room image and refuses a copy that is incomplete or marked with another version than
-`data-room-preview="v1"`.
-
-`cms/room-browser/shop-frame.js` frames the page on the editor's own address and sends
-it the draft with `postMessage`. The page answers with what staff did: a text, a picture
-to choose, a section to move, open or remove. Every rule, save and publication stays in
-the editor. The remaining pages, and any page that does not start within 20 seconds, use
-the editor's own simplified drawing, with a line that says so.
-
-The page needs the same sign-in as the editor. It may be framed only by its own address,
-and the editor still refuses to be framed. Its reads go to the CMS origin, which passes
-on only these public shop answers, only as `GET`, without cookies, session or draft:
-
-- `/api/shop/the-room/storefront` (with `locale` and `productSku`), `editorial`, `banner` and
-  `group-buys` (the list of running rounds; never one round, a sign-up or a personal place)
-- `/api/room-club-enabled`, `/api/room-newsletter-enabled` and `/api/v1/shop/the-room/accounty`
-- `/api/shop/the-room/media/<key>`, `/api/shop/the-room/pictures/<key>` and `/api/shop/the-room/cms/images/<key>`
-
-Links, forms and purchases are stopped in the page, and other paths and methods are
-refused by the origin.
-
-**Take a new copy when the shop's front page, product page or sections change.** Staff
-otherwise preview the previous version of the shop. In a clean Shoppy checkout:
-
-```sh
-npm run build:room-preview
-node tools/package-room-cms.ts /tmp/room-preview preview
-```
-
-Then here, with the full Shoppy revision, followed by a release of the editor image:
-
-```sh
-node tools/vendor-room-preview.mjs /tmp/room-preview <revision>
-npx playwright test tests/ux/room-shop-page.pw.mjs
-```
-
-### Translation and publication
-
 The Room editor can also translate. **Oversæt til engelsk** sends the
 filled-in Danish headline and lead to `POST /api/cms/room/translate`. The
 origin forwards only `from`, `to` and the texts to the CMS operation
@@ -441,3 +397,7 @@ source invalidates the displayed review and
 requires a new proposal. Existing bilingual preview, text publish/rollback,
 media and content module controls stay unchanged. There is no candidate
 publication action. This does not switch on the capability or any public locale.
+
+### Real guest renderer editing
+
+The editor keeps all draft state and save/publish authority. "Vis uden værktøjer" uses the canonical read-only preview as before. On the home and product page, "Redigér på rigtig side" optionally opens the same cross-origin guest renderer with bounded, versioned edit intents for visible CMS fields and sections. The storefront remains inert except for separate editor controls. The parent checks exact frame/source/origin, version, current fields and supported actions; only the existing editor updates the draft. Private module media is passed as approved Blob bytes and stays in memory. Incomplete layouts or unavailable/older renderers retain the ordinary editor. There is no separate same-origin executable storefront bundle or shop request proxy.

@@ -7,8 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { packageRoomCmsBrowser, readRoomPreview, roomPreviewSource } from '../tools/package-azure-platform-cms-room.mjs';
-import { vendorRoomPreview } from '../tools/vendor-room-preview.mjs';
+import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
 import { applyRoomTranslation, rememberRoomRelease, roomCmsRequest, roomDraftContent, roomDraftRevision, roomMediaRequest, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomCmsOrigin, roomInstallationId,
@@ -506,16 +505,10 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest.filter(file => file.startsWith('_astro/')), ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
+  assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
     'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'shop-frame.js', 'site-preview.js', 'source-sans-3-variable.woff2',
     'the-room-green-blender-jump-poster.webp', 'the-room-mango-pudding-poster.webp', 'the-room-tour-base.webp',
     'the-room-tour-cup.webp', 'the-room-tour-ring.webp'].map(file => '_astro/' + file));
-  // The shop's own page comes along as Shoppy built it, and asks only for files that are here.
-  const preview = await readFile(join(output, 'preview.html'), 'utf8');
-  assert.match(preview, /data-room-preview="v1"/);
-  for (const [, file] of preview.matchAll(/(?:src|href)="\/cms\/assets\/([^"]+)"/g)) assert.ok(manifest.includes(file), file);
-  assert.deepEqual(manifest.filter(file => !file.startsWith('_astro/')),
-    JSON.parse(await readFile(join(roomPreviewSource, 'assets.json'), 'utf8')).map(file => 'preview/' + file));
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.
   assert.equal(createHash('sha256').update(await readFile(join(output, '_astro/section-templates.js'))).digest('hex'),
     '1dd12a56f0d882f716653be4a73c13e31c450059c51bd186b8f4ca69cfa12887');
@@ -607,49 +600,10 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.equal(current.schemaVersion, 'room-modules-v4');
 });
 
-test('a shop preview that is incomplete, changed by hand or of another version is not packaged', async t => {
-  const temp = await mkdtemp(join(tmpdir(), 'room-preview-'));
-  t.after(() => rm(temp, { recursive: true, force: true }));
-  const page = '<html data-room-preview="v1"><script type="module" src="/cms/assets/preview/index-1.js"></script></html>';
-  let count = 0;
-  const preview = async files => {
-    const directory = join(temp, 'preview' + ++count);
-    await mkdir(directory);
-    for (const [name, body] of Object.entries(files)) await writeFile(join(directory, name), body);
-    return directory;
-  };
-  const good = { 'index.html': page, 'assets.json': '["index-1.js"]', 'index-1.js': 'export {};' };
-  for (const [change, reason] of [
-    [{ 'index.html': page.replace('v1', 'v2') }, /another version/],
-    [{ 'assets.json': '["index-1.js","index-2.js"]' }, /not complete/],
-    [{ 'extra.js': '' }, /not complete/],
-    [{ 'assets.json': '["../index-1.js"]' }, /Unexpected file/],
-    [{ 'index.html': page.replace('/cms/assets/preview/', 'https://hernordic.com/') }, /does not bring/],
-  ]) await assert.rejects(readRoomPreview(await preview({ ...good, ...change })), reason);
-
-  const target = join(temp, 'vendored');
-  const source = await preview(good), revision = 'a'.repeat(40);
-  await assert.rejects(vendorRoomPreview(source, 'main', target), /full Shoppy revision/);
-  assert.deepEqual(await vendorRoomPreview(source, revision, target), ['index-1.js']);
-  assert.match(await readFile(join(target, 'SOURCE.md'), 'utf8'), new RegExp(revision));
-  assert.equal((await readRoomPreview(target, ['SOURCE.md'])).page, page);
-  // A copy that cannot be read leaves the one that is there.
-  await assert.rejects(vendorRoomPreview(await preview({ ...good, 'extra.js': '' }), revision, target), /not complete/);
-  assert.equal((await readRoomPreview(target, ['SOURCE.md'])).page, page);
-});
-
-test('the copy of the shop preview is the one its record names', async () => {
-  const { page, files } = await readRoomPreview(roomPreviewSource, ['SOURCE.md']);
-  const sum = createHash('sha256').update(page);
-  for (const name of [...files.keys()].sort()) sum.update(name).update(files.get(name));
-  assert.ok((await readFile(join(roomPreviewSource, 'SOURCE.md'), 'utf8')).includes(sum.digest('hex')));
-});
-
 test('the Room image build stays separate from the MR Software editor image', async () => {
   const room = await readFile(new URL('../Dockerfile.azure-platform-cms-room', import.meta.url), 'utf8');
   const website = await readFile(new URL('../Dockerfile.azure-platform-cms', import.meta.url), 'utf8');
   assert.match(room, /package-azure-platform-cms-room\.mjs cms\/room-browser/);
-  assert.match(room, /COPY vendor\/shoppy\/room-preview-v1 vendor\/shoppy\/room-preview-v1\n/);
   assert.doesNotMatch(room, /ROOM_CMS_BROWSER|MR_CMS_BROWSER_PUBLISH|MR_CMS_PUBLIC_HOME_RELAY|cms-browser-tunnel|build:commercial/);
   assert.match(website, /package-azure-platform-cms\.mjs/);
   // Both images run the same origin, which needs the module rules. The website image takes nothing else of the Room editor.

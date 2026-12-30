@@ -1,8 +1,8 @@
 import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
-import { mountSite, templateState, fingerprint } from './site-preview.js';
-import { isRoomImage, pictureId, roomBlockLimit, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
+import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
+import { isRoomImage, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -218,7 +218,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   function load(id) {
     if (!media.has(id)) media.set(id, loadMedia({context, document: 'page-room-home', ...(preset(id) ? {preset:id} : {assetId:id})})
-      .then(blob => ({url: URL.createObjectURL(blob)}))
+      .then(blob => ({url: URL.createObjectURL(blob), blob}))
       // A failed file is tried again later, but not on every key press.
       .catch(() => { setTimeout(() => media.delete(id), 5000); return {}; }));
     return media.get(id);
@@ -473,8 +473,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       for (const id of [...pictures(block).map(image => image.preset ? '' : image.assetId), block.videoAssetId]) {
         if (!id) continue;
         if (files.has(id)) media[id] = files.get(id);
-        else void load(id).then(({url}) => {
-          if (url && files.get(id) !== url) { files.set(id, url); send(); }
+        else void load(id).then(({blob}) => {
+          if (blob && files.get(id) !== blob) { files.set(id, blob); send(); }
         });
       }
       if (!open) continue;
@@ -489,7 +489,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (open) for (const {input, key, label} of links?.fields(locale) ?? [])
       copy['labels ' + key] = {value: input.value, label, max: input.maxLength, line: true};
     const labels = links?.values();
-    shop.update('modules', {blocks: savedBlocks().filter(onPage), slots: shown.filter(block => block.slot), media, sections, fields: copy, tools: !clean,
+    shop.update('modules', {origin:profile?.shopOrigin, blocks: canonical(savedBlocks().filter(onPage)), media, sections, fields: copy, tools: !clean,
       ...(labels && (state.draft?.labels || !sameLabels(labels)) ? {labels} : {})});
   }
   function shut() {
@@ -503,8 +503,53 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     list.scrollTop = 0;
   }
   const byId = id => blocks.find(block => block.id === id && onPage(block));
+  let closePreview;
+  function showShop(url, locale) {
+    // Never open a preview or transmit a draft to a configurable/legacy origin, even if a template supplied a URL.
+    if (url.origin !== roomDraftPreviewOrigin) {
+      const refused = node('p', 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.');
+      refused.setAttribute('role', 'status');
+      canvas.append(refused);
+      return;
+    }
+    const frame = node('iframe');
+    frame.title = 'Butik med kladde';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    frame.referrerPolicy = 'no-referrer';
+    const progress = node('p', 'Henter butikken…');
+    progress.setAttribute('role', 'status');
+    const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
+    const handshake = roomPreviewHandshake({
+      send() {
+        const labels = links?.values();
+        frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
+          ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
+      },
+      rendered() { close(); progress.remove(); },
+      failed() {
+        close();
+        progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
+        frame.remove();
+      },
+    });
+    function receive(event) {
+      if (roomDraftPreviewPeer(event, frame.contentWindow)) handshake.receive(event.data);
+    }
+    function close() {
+      handshake.close();
+      window.removeEventListener('message', receive);
+    }
+    closePreview = close;
+    window.addEventListener('message', receive);
+    frame.src = url.href;
+    canvas.append(progress, frame);
+    handshake.start();
+  }
 
   function paint() {
+    closePreview?.();
+    const shop = clean && fixed?.preview?.();
+    root.toggleAttribute('data-shop-frame', Boolean(shop));
     const locale = localeInput.value;
     const peers = movable();
     const page = site?.pageFor(view?.page);
@@ -564,6 +609,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     canvas.dataset.width = widthInput.value;
     menuHome.after(menu);
     canvas.replaceChildren();
+    if (shop) {
+      menu.hidden = root.querySelector('#shop-footer').hidden = jump.hidden = true;
+      showShop(shop, locale);
+      return;
+    }
     if (view) {
       const campaign = blocks.find(block => block.kind === 'announcement');
       menu.hidden = root.querySelector('#shop-footer').hidden = !links || Boolean(fixed?.standalone);
@@ -1087,6 +1137,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         input.dispatchEvent(new Event('input'));
       },
       picture({block, path}) {
+        if (!live || !editable()) return;
         const [group, index] = String(path).split('.');
         const found = byId(block)?.[group]?.[index];
         const image = group === 'items' ? found?.image : group === 'images' ? found : undefined;

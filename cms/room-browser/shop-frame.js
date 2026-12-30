@@ -1,155 +1,110 @@
-// The shop's own front page and product page with the draft in them, in a frame on this address. Shoppy builds the page
-// (vendor/shoppy/room-preview-v1, apps/storefront/cms/room-preview-contract.ts names the messages). The draft, its rules
-// and every save stay here; the frame only shows what it is handed and says what staff pointed at.
-export const shopPages = ['home', 'product'];
-const address = '/cms/preview/';
-const patience = 20_000;
-const phone = 390, computer = 1280;
+import {roomDraftPreviewOrigin,roomDraftPreviewPeer} from './room-contract.js';
+import {roomDraftPreviewUrl} from './site-preview.js';
 
-/**
- * `read` asks this address with a renewed session. `on` holds what the page's messages do, and `gone` runs when the page
- * cannot be shown, so the caller goes back to its own drawing of it.
- */
-export function mountShopFrame({ read, on, gone }) {
-  const area = document.getElementById('shop-live');
-  const stage = area.querySelector('.shop-stage');
-  const note = area.querySelector('.shop-stage-note');
-  const panel = area.querySelector('aside');
-  const width = document.querySelector('[data-shop-width]');
-  const frame = document.createElement('iframe');
-  frame.title = 'Butikkens side med kladden';
-  // It never opens a window, sends a form or takes this page anywhere, whatever a component of the shop tries.
-  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-  const parts = { hero: {}, modules: { blocks: [], slots: [], media: {}, fields: {}, sections: {} } };
-  // `view` is the page the frame shows. It is empty while another one is on its way.
-  let view = null, wanted = null, showing, broken = false, ready = false, starts = 0, scale = 1, sending = false, timer, noteTimer, tools = true;
+export const shopPages=['home','product'];
+const exact=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key));
+const text=(value,max,line)=>typeof value==='string' && value.length<=max && !(line?/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u:/[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u).test(value);
 
-  const say = (text, ms) => {
-    clearTimeout(noteTimer);
-    note.textContent = text;
-    note.hidden = !text;
-    if (ms) noteTimer = setTimeout(() => say(''), ms);
-  };
-  const post = message => frame.contentWindow?.postMessage(message, location.origin);
+// A frame never owns editing permissions. Accept only current displayed fields and actions; no save or publish protocol.
+export function roomEditReply(message,sent,confirmed) {
+  if(!sent||message?.route!==sent.route||message.version!==sent.version)return null;
+  if(exact(message,['type','route','version'])&&message.type==='room-edit-rendered')return {type:'rendered'};
+  if(!confirmed||!sent.tools||message?.type!=='room-edit-intent')return null;
+  if(message.action==='text'&&exact(message,['type','route','version','action','field','value'])&&typeof message.field==='string'&&Object.hasOwn(sent.fields,message.field)){
+    const field=sent.fields[message.field];
+    if(text(message.value,field.max,field.line))return {type:'text',field:message.field,value:message.value};
+  }
+  if(typeof message.block!=='string'||!Object.hasOwn(sent.sections,message.block))return null;
+  const section=sent.sections[message.block];
+  if(message.action==='picture'&&exact(message,['type','route','version','action','block','path'])&&typeof message.path==='string'&&/^(?:images\.[0-9]{1,2}|items\.[0-9]{1,2}\.image)$/.test(message.path))
+    return {type:'picture',block:message.block,path:message.path};
+  if(exact(message,['type','route','version','action','block'])&&
+      (message.action==='settings'||message.action==='up'&&section.place>1||message.action==='down'&&section.place<section.count))
+    return {type:'section',block:message.block,action:message.action};
+  return null;
+}
+
+export function mountShopFrame({on,gone}) {
+  const area=document.getElementById('shop-live'),stage=area.querySelector('.shop-stage'),note=area.querySelector('.shop-stage-note'),panel=area.querySelector('aside');
+  const width=document.querySelector('[data-shop-width]');
+  let frame=null,view=null,broken=false,ready=false,scale=1,sending=false,timer,parts={hero:{},modules:null},version=0,sent=null,confirmed=false,showing=null;
+  const say=text=>{note.textContent=text;note.hidden=!text;};
+  const arm=()=>{clearTimeout(timer);timer=setTimeout(fail,20000);};
+  function discard(){clearTimeout(timer);frame?.remove();frame=null;ready=false;sent=null;confirmed=false;showing=null;}
+  function fail(){if(broken)return;broken=true;discard();gone();}
+  function start(origin) {
+    const url=roomDraftPreviewUrl(origin,view.page,view.locale);
+    if(!url||url.origin!==roomDraftPreviewOrigin)return fail();
+    frame=document.createElement('iframe');
+    frame.title='Butikkens side med kladden';
+    // Cross-origin: the shop cannot access the CMS document, cookies or authenticated request functions.
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin');frame.referrerPolicy='no-referrer';
+    frame.src=url.href;stage.append(frame);fit();arm();
+  }
   function send() {
-    if (sending) return;
-    sending = true;
-    // One change can touch the hero, the sections and the width. They leave together.
-    queueMicrotask(() => {
-      sending = false;
-      if (!ready || !view) return;
-      const { hero, fields: heroFields = {} } = parts.hero;
-      const { blocks, labels, slots, media, fields, sections } = parts.modules;
-      const show = showing;
-      showing = undefined;
-      post({ type: 'draft', ...(show ? { show } : {}), draft: { ...view, tools, scale, ...(view.page === 'home' && hero ? { hero } : {}),
-        layout: { blocks, ...(labels ? { labels } : {}) }, slots, media, sections,
-        fields: { ...fields, ...(view.page === 'home' ? heroFields : {}) } } });
+    if(sending)return;sending=true;
+    queueMicrotask(()=>{
+      sending=false;
+      if(!view||broken||!parts.modules)return;
+      if(parts.modules.origin!==roomDraftPreviewOrigin)return fail();
+      if(!frame){start(parts.modules.origin);return;}
+      if(!ready)return;
+      const {hero={},fields:heroFields={}}=parts.hero;
+      const {blocks,labels,media,fields,sections,tools}=parts.modules;
+      const draft={type:'room-edit-draft',route:view.page+'/'+view.locale,version:++version,blocks,
+        ...(labels===undefined?{}:{labels}),...(view.page==='home'?hero:{}),tools,scale,media,
+        fields:{...fields,...(view.page==='home'?heroFields:{})},sections};
+      sent=draft;confirmed=false;
+      try{frame.contentWindow.postMessage(draft,roomDraftPreviewOrigin);arm();}
+      catch{fail();}
     });
   }
-  function fail() {
-    clearTimeout(timer);
-    if (broken) return;
-    broken = true;
-    ready = false;
-    frame.remove();
-    gone();
-  }
-  function start() {
-    ready = false;
-    clearTimeout(timer);
-    // A page that keeps leaving its address is not one to edit on.
-    if (++starts > 4) return fail();
-    say('Henter butikkens side…');
-    timer = setTimeout(fail, patience);
-    frame.src = address;
-    if (!frame.isConnected) stage.append(frame);
-  }
-  frame.addEventListener('load', () => {
-    if (broken || !frame.isConnected) return;
-    let version;
-    try { version = frame.contentDocument?.documentElement.dataset.roomPreview; } catch { /* another address */ }
-    if (version === 'v1') return;
-    // The shop's code left the page, which only some browsers let it stop. Put it back.
-    if (ready) start();
-    else fail();
+  window.addEventListener('message',event=>{
+    if(!frame||broken||!roomDraftPreviewPeer(event,frame.contentWindow))return;
+    if(event.data==='room-ready'&&!ready){ready=true;send();return;}
+    if(event.data==='room-invalid')return fail();
+    const reply=roomEditReply(event.data,sent,confirmed);
+    if(!reply)return;
+    if(reply.type==='rendered'){
+      confirmed=true;clearTimeout(timer);say('');
+      if(showing&&Object.hasOwn(sent.sections,showing)){
+        frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block:showing},roomDraftPreviewOrigin);
+        showing=null;
+      }
+      return;
+    }
+    on[reply.type]?.(reply);
   });
-  window.addEventListener('message', event => {
-    if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data || broken) return;
-    const { type, ...message } = event.data;
-    if (type === 'ready') {
-      ready = true;
-      clearTimeout(timer);
-      send();
-    } else if (type === 'shown') say('');
-    else if (type === 'blocked') say('Links, køb og tilmelding er slået fra her.', 4000);
-    else if (view && ['text', 'picture', 'section'].includes(type)) on[type]?.(message);
-  });
-
-  // The shop lays itself out for the chosen width, and the whole page is shrunk to the room there is.
   function fit() {
-    const { clientWidth, clientHeight } = stage;
-    if (!clientWidth) return;
-    const wide = width.value === 'phone' ? Math.min(phone, clientWidth) : Math.max(computer, clientWidth);
-    const next = Math.min(1, clientWidth / wide);
-    Object.assign(frame.style, { width: wide + 'px', height: clientHeight / next + 'px', transform: next < 1 ? 'scale(' + next + ')' : '',
-      left: Math.max(0, (clientWidth - wide * next) / 2) + 'px' });
-    if (next !== scale) { scale = next; send(); }
+    if(!frame)return;
+    const {clientWidth,clientHeight}=stage;if(!clientWidth)return;
+    const wide=width.value==='phone'?Math.min(390,clientWidth):Math.max(1280,clientWidth);
+    const next=Math.min(1,clientWidth/wide);
+    Object.assign(frame.style,{width:wide+'px',height:clientHeight/next+'px',transform:next<1?'scale('+next+')':'',left:Math.max(0,(clientWidth-wide*next)/2)+'px'});
+    if(next!==scale){scale=next;send();}
   }
   new ResizeObserver(fit).observe(stage);
-
-  panel.querySelector('button').addEventListener('click', () => on.close());
-  // The shop's answers and pictures are read with this session's cookie, which the API calls otherwise keep fresh.
-  setInterval(() => { if (wanted && !document.hidden) void read(address).catch(() => {}); }, 120_000);
-
-  let asked = 0;
+  panel.querySelector('button').addEventListener('click',()=>on.close());
   return {
-    /** Shows a page, and says whether this frame shows it. The page itself may still be on its way. */
-    open(next) {
-      const shown = Boolean(next) && !broken && shopPages.includes(next.page);
-      const moved = shown && (wanted?.page !== next.page || wanted.locale !== next.locale);
-      wanted = shown ? next : null;
-      document.body.toggleAttribute('data-live', shown);
-      area.hidden = !shown;
-      if (!shown) {
-        view = null;
-        return false;
-      }
-      if (!moved) return true;
-      view = null;
-      const turn = ++asked;
-      say('Henter butikkens side…');
-      void read(address).catch(() => null).then(answer => {
-        if (turn !== asked || broken) return;
-        if (!answer?.ok) return fail();
-        view = next;
-        if (frame.isConnected) return send();
-        // A computer's page is too small to read on a phone.
-        if (window.innerWidth < 700) {
-          width.value = 'phone';
-          width.dispatchEvent(new Event('change'));
-        }
-        start();
-      });
+    open(next){
+      const shown=Boolean(next)&&!broken&&shopPages.includes(next.page)&&['da','en'].includes(next.locale);
+      const moved=shown&&(view?.page!==next.page||view?.locale!==next.locale);
+      document.body.toggleAttribute('data-live',shown);area.hidden=!shown;
+      if(!shown){view=null;discard();return false;}
+      if(moved){discard();parts={hero:{},modules:null};view=next;say('Henter butikkens side…');arm();}
       return true;
     },
-    update(part, value) {
-      parts[part] = value;
-      if (value.tools !== undefined) tools = value.tools;
-      send();
-    },
+    update(part,value){if(!view||broken)return;parts[part]=value;send();},
     fit,
-    /** Brings a section into view, once the page has the draft that holds it. */
-    show(block) {
-      showing = block;
-      send();
+    show(block){
+      if(typeof block!=='string')return;
+      showing=block;
+      if(frame&&confirmed&&Object.hasOwn(sent.sections,block)){
+        frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block},roomDraftPreviewOrigin);
+        showing=null;
+      }
     },
     say,
-    /** The side panel holds the fields of one section. */
-    panel(title, content) {
-      panel.hidden = !title;
-      panel.querySelector('h2').textContent = title ?? '';
-      if (content && content.parentElement !== panel) panel.append(content);
-    },
+    panel(title,content){panel.hidden=!title;panel.querySelector('h2').textContent=title??'';if(content&&content.parentElement!==panel)panel.append(content);}
   };
 }

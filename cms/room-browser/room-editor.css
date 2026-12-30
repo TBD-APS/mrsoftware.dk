@@ -540,3 +540,5 @@ body:not([data-shop="home"], [data-shop="product"]) #shop-simple { display: none
   [data-live] :is(.shop-tools, .actions) > :is(button, select) { flex: none; }
   #shop-live > aside { position: fixed; z-index: 5; inset: auto 0 0; max-height: 62dvh; border: 0; border-top: 1px solid var(--room-edge); box-shadow: 0 -8px 24px rgb(32 53 46 / 18%); }
 }
+body:has([data-shop-frame]) #cms-preview { display:none; }
+[data-shop-frame] [data-module-preview] iframe { width:100%; height:80dvh; border:0; }

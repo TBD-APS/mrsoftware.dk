@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomCmsOrigin, roomKeptFile, roomMediaPath, roomPreviewPage, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomCmsOrigin, roomMediaPath, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -19,28 +19,12 @@ const rebuiltPrivateBackend = 'https://ca-platform-cms-prod.internal.livelygroun
 const privateBackendFingerprint = '7d78614e5ffe8c48fd842dec3e0391847eae79a48136434c88002dbcabcaf0fe';
 const safeAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|mjs)|assets\/fonts\/[A-Za-z0-9._-]+\.woff2)$/;
 const homepageAsset = /^homepage-preview\/(?:css\/(?:site|homepage-design-v05|azure-minimum|homepage|brand-tokens|mappy-order)\.css|assets\/fonts\/[A-Za-z0-9._-]+\.woff2|assets\/hero\/editorial\/workslip-wide\.6c8cadfa56e8\.webp|assets\/images\/(?:brand\/(?:mr-mark|favicon)\.svg|home\/(?:rasmus|mahad)\.jpg|stories\/shipment\/(?:ready|ramp|transit|received)(?:-mobile)?\.webp|stories\/workslip\/(?:filey-frame|sagsdetaljer)\.webp))$/;
-// The Room's editor, and the shop page it frames (vendor/shoppy/room-preview-v1).
-const roomAsset = /^(?:_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)|preview\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp|svg|mp4))$/;
+const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const types = Object.freeze({ '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4' });
+  '.mjs': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' });
 const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive',
   'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
-// The two values a Room answer may keep instead: the shop page is framed by the editor beside it, and a file named by its
-// content never changes.
-const roomExceptions = Object.entries({ 'x-frame-options': 'SAMEORIGIN', 'cache-control': roomKeptFile });
-
-// Safari plays a clip only when its Range request is honoured.
-function clip(bytes, range, headers) {
-  const [, first, last] = /^bytes=(\d*)-(\d*)$/.exec(range ?? '') ?? [];
-  const whole = { ...headers, 'Accept-Ranges': 'bytes' };
-  if (!first && !last) return new Response(bytes, { headers: whole });
-  const start = first ? Number(first) : Math.max(0, bytes.length - Number(last));
-  const end = first && last ? Math.min(Number(last), bytes.length - 1) : bytes.length - 1;
-  if (start > end) return new Response(null, { status: 416, headers: { ...whole, 'Content-Range': 'bytes */' + bytes.length } });
-  return new Response(bytes.subarray(start, end + 1), { status: 206,
-    headers: { ...whole, 'Content-Range': `bytes ${start}-${end}/${bytes.length}` } });
-}
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
   authy = authyAdapter(), ownerSubject = cmsPilotOwner, ...dependencies } = {}) {
@@ -49,9 +33,6 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   const editorPage = room ? '/cms/' : pilotPage;
   const assetBase = editorPage + 'assets/';
   const page = await readFile(resolve(bundle, 'index.html'));
-  const previewPage = room ? await readFile(resolve(bundle, 'preview.html')).catch(absent => {
-    if (absent.code !== 'ENOENT') throw absent;
-  }) : undefined;
   const roomBundle = page.includes('data-room-cms-bundle="text-v1"');
   // The unconfigured image only exposes health. Never activate a Room bundle as a company editor.
   if (roomBundle && !room && settings.PLATFORM_CMS_ENABLED === 'true')
@@ -69,11 +50,8 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     ROOM_CMS_BROWSER: settings.ROOM_CMS_BROWSER,
     ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
     ROOM_PUBLIC_ORIGIN: settings.ROOM_PUBLIC_ORIGIN,
-    ASSETS: { fetch: async request => {
-      const { pathname } = new URL(request.url);
-      const file = pathname === editorPage ? page : pathname === roomPreviewPage ? previewPage : undefined;
-      return file ? new Response(request.method === 'HEAD' ? null : file) : missing();
-    } },
+    ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage
+      ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
   const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
   // The new corporate host is an exact internal origin, not a broader .internal wildcard.
@@ -128,11 +106,8 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       if (env.PLATFORM_CMS_ENABLED !== 'true' || !['GET', 'HEAD'].includes(request.method)) return missing();
       const name = pathname.slice(assetBase.length);
       if (!assets.has(name)) return missing();
-      const headers = { ...privateHeaders, 'Content-Type': types[extname(name)],
-        ...(name.startsWith('preview/') ? { 'cache-control': roomKeptFile } : {}) };
-      if (request.method === 'HEAD') return new Response(null, { headers });
-      const bytes = await readFile(resolve(bundle, name));
-      return extname(name) === '.mp4' ? clip(bytes, request.headers.get('range'), headers) : new Response(bytes, { headers });
+      return new Response(request.method === 'HEAD' ? null : await readFile(resolve(bundle, name)),
+        { headers: { ...privateHeaders, 'Content-Type': types[extname(name)] } });
     }
     return handleCms(request, env);
   }
@@ -179,8 +154,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     // The CMS host is never the indexed site. Even the credentialless snapshot
     // is a transport to the public HTML renderer, not a cacheable public page.
     // Apply this policy last, preserving the route's type, CSP and separate Authy cookies.
-    const headers = { ...Object.fromEntries(result.headers), ...privateHeaders,
-      ...(room ? Object.fromEntries(roomExceptions.filter(([name, value]) => result.headers.get(name) === value)) : {}) };
+    const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
     const cookies = result.headers.getSetCookie();
     delete headers['set-cookie'];
     if (cookies.length) headers['set-cookie'] = cookies;
