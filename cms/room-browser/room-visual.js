@@ -247,6 +247,7 @@ export function mountLinkLabels(root, saved, change, save) {
       for (const {input, key, locale} of inputs) {
         if (locale !== view.locale) continue;
         const slot = document.createElement('div');
+        slot.dataset.linkKey = key;
         if (clean) slot.textContent = input.value;
         else visualText(slot, input, names[key]);
         (key.startsWith('menu') ? top : bottom).append(slot);

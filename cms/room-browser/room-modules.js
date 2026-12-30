@@ -426,8 +426,50 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (step) (bar.querySelector('[data-step="' + step + '"]:enabled') ?? bar.querySelector('button:enabled')).focus({preventScroll: true});
   }
 
-  let closePreview;
-  function showShop(url, locale) {
+  let closePreview, restoreField, fieldsOnly = false;
+  const mode = button('Alle felter', () => {
+    fieldsOnly = !fieldsOnly;
+    paint();
+  });
+  mode.hidden = true;
+  toggle.before(mode);
+
+  // Reuse the existing inputs, their validation, picture selector and undo handlers.
+  // Leave their original position marked so page changes never discard a field.
+  function openField(key, locale, item) {
+    if (!editable() || busy || restoreField || typeof key !== 'string') return;
+    const block = blocks.find(item => (item.id === key || item.slot === key) &&
+      (item.kind === 'announcement' || (item.page ?? 'home') === view.page));
+    const link = [...root.querySelectorAll('[data-link-key]')].find(row => row.dataset.linkKey === key);
+    const target = key === 'headline' || key === 'lead'
+      ? canvas.querySelector('[data-preview="' + key + '"][data-locale="' + locale + '"]')
+      : link ?? (block && [...canvas.querySelectorAll('[data-preview-of]')].find(item => item.dataset.previewOf === block.id));
+    if (!target) return;
+    const panel = node('dialog');
+    panel.className = 'shop-inspector';
+    const title = block ? types[block.kind] : target.querySelector('textarea')?.getAttribute('aria-label') ?? 'Tekst';
+    panel.setAttribute('aria-label', title);
+    const top = node('div');
+    top.append(node('strong', title), button('Færdig', () => panel.close()));
+    const place = document.createComment('Selected field');
+    target.before(place);
+    panel.append(top, target);
+    canvas.append(panel);
+    const restore = () => {
+      if (restoreField !== restore) return;
+      place.replaceWith(target);
+      panel.remove();
+      restoreField = null;
+    };
+    restoreField = restore;
+    panel.onclose = restore;
+    panel.showModal();
+    const row = item !== undefined && block?.kind === 'pictureGrid' ? target.querySelectorAll('li')[Number(item)] : null;
+    (row ?? panel).querySelector('textarea:not(:disabled)')?.focus({preventScroll:true});
+    row?.scrollIntoView({block:'nearest'});
+  }
+
+  function showShop(url, locale, live = false) {
     // Never open a preview or transmit a draft to a configurable/legacy origin, even if a template supplied a URL.
     if (url.origin !== roomDraftPreviewOrigin) {
       const refused = node('p', 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.');
@@ -442,36 +484,85 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     const progress = node('p', 'Henter butikken…');
     progress.setAttribute('role', 'status');
     const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
+    let ready = false, updateTimer, startTimer;
+    function send() {
+      const labels = links?.values();
+      frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
+        ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
+    }
+    function changedInPanel() {
+      if (!ready) return;
+      clearTimeout(updateTimer);
+      updateTimer = setTimeout(send, 100);
+    }
     const handshake = roomPreviewHandshake({
-      send() {
-        const labels = links?.values();
-        frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
-          ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
+      send,
+      rendered() {
+        if (!live) { close(); progress.remove(); return; }
+        frame.contentWindow.postMessage('room-edit', roomDraftPreviewOrigin);
+        startTimer = setTimeout(fallback, 5000);
       },
-      rendered() { close(); progress.remove(); },
       failed() {
         close();
+        if (live) return fallback();
         progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
         frame.remove();
       },
     });
+    function fallback() {
+      fieldsOnly = true;
+      paint();
+      status.textContent = 'Butikken kunne ikke åbnes. Du kan fortsætte i felterne.';
+    }
     function receive(event) {
-      if (roomDraftPreviewPeer(event, frame.contentWindow)) handshake.receive(event.data);
+      if (!roomDraftPreviewPeer(event, frame.contentWindow)) return;
+      if (event.data === 'room-editing' && startTimer) {
+        clearTimeout(startTimer);
+        progress.textContent = 'Tryk på et markeret felt for at redigere. Brug Alle felter til at flytte sektioner.';
+        ready = true;
+      } else if (ready && event.data?.type === 'room-select') openField(event.data.key, locale, event.data.item);
+      else if (ready && event.data === 'room-incomplete') progress.textContent = 'Ret de ufærdige felter for at opdatere visningen.';
+      else if (ready && event.data === 'room-updated') progress.textContent = 'Kladde vist i butikken. Ændringerne er ikke udgivet.';
+      else handshake.receive(event.data);
     }
     function close() {
+      clearTimeout(startTimer);
+      clearTimeout(updateTimer);
+      canvas.removeEventListener('input', changedInPanel);
       handshake.close();
       window.removeEventListener('message', receive);
     }
     closePreview = close;
     window.addEventListener('message', receive);
     frame.src = url.href;
+    if (live) {
+      canvas.addEventListener('input', changedInPanel);
+      if (fixed.articlePicker) {
+        // The editing canvas still owns its selector when switching back to all fields.
+        const source = fixed.articlePicker;
+        const picker = source.cloneNode(true);
+        picker.value = source.value;
+        picker.onchange = () => {
+          source.value = picker.value;
+          source.dispatchEvent(new Event('change'));
+          paint();
+        };
+        canvas.append(picker);
+      }
+    }
     canvas.append(progress, frame);
     handshake.start();
   }
 
   function paint() {
+    restoreField?.();
     closePreview?.();
-    const shop = clean && fixed?.preview?.();
+    const url = fixed?.preview?.();
+    const shop = clean && url;
+    mode.hidden = !url || !fixed?.editInShop || clean;
+    mode.textContent = fieldsOnly ? 'Redigér i butikken' : 'Alle felter';
+    const live = !mode.hidden && !fieldsOnly;
+    root.toggleAttribute('data-live-edit', live);
     root.toggleAttribute('data-shop-frame', Boolean(shop));
     const locale = localeInput.value;
     const peers = movable();
@@ -627,10 +718,15 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       show(block, section);
     }
     if (fixed) canvas.append(...fixed.after);
+    if (live) {
+      jump.hidden = true;
+      showShop(url, locale, true);
+    }
     controls();
   }
 
   function focusBlock(block, position) {
+    if (root.hasAttribute('data-live-edit')) openField(block.id, localeInput.value);
     const shown = canvas.querySelector('[data-preview-of="' + block.id + '"]');
     const item = position === undefined ? shown : shown?.querySelectorAll('li, tr:has(td), .room-module-pictures > div')[position];
     const field = item?.querySelector('textarea, .shop-picture');
@@ -1020,6 +1116,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       if (picker.open) picker.close();
       if (chooser.open) chooser.close();
       clean = false;
+      fieldsOnly = false;
       view = canEdit ? next : null;
       fixed = site ? site.viewFor(view) : view?.page === 'product' ? product(view.locale) : null;
       filterChoices();

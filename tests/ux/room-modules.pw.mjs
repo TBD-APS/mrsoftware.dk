@@ -1298,3 +1298,43 @@ test('site profile drives one editor for every page and stores only changed slot
     expect(errors).toEqual([]);
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test('the shop frame selects existing inputs and previews typing without saving', async ({page}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  const profile = {version:1, site:'the-room', brand:'Eksempelbutik', featuredSku:'A1', locales:['da','en'],
+    shopOrigin:roomShopOrigin(), theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'},
+    presets:{}, defaults:[], pages:[{id:'home',title:'Forside',sections:['hero','modules']}]};
+  await page.route('**/api/cms/room/room-site-preview', route => route.fulfill({json:{
+    editInShop:true, profile, products:{da:[],en:[]}, articles:[],
+  }}));
+  await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{
+    supportsLabels:true, supportsV5:true, version:null, draft:{revision:randomUUID(),blocks:[]},
+  }}));
+  await page.route(roomShopOrigin() + '/?cms-preview*', route => route.fulfill({contentType:'text/html', body:`
+    <button hidden></button><script>
+      const field = document.querySelector('button');
+      onmessage = ({data,origin}) => {
+        if (data === 'room-edit') {
+          field.hidden = false;
+          field.onclick = () => parent.postMessage({type:'room-select',key:'headline'}, origin);
+          parent.postMessage('room-editing', origin);
+        } else if (data.type === 'room-draft') {
+          field.textContent = data.headline;
+          parent.postMessage(field.hidden ? 'room-rendered' : 'room-updated', origin);
+        }
+      };
+      parent.postMessage('room-ready','*');
+    </script>`}));
+  try {
+    await page.goto(url+'#butik/home/da');
+    const frame = page.frameLocator('[data-module-preview] iframe');
+    await frame.getByRole('button').click();
+    const inspector = page.locator('.shop-inspector');
+    await inspector.locator('textarea').fill('Min kladde');
+    await expect(frame.getByRole('button')).toHaveText('Min kladde');
+    await inspector.getByText('Færdig').click();
+    await page.getByText('Alle felter',{exact:true}).click();
+    await expect(page.locator('[data-preview="headline"][data-locale=da] textarea')).toHaveValue('Min kladde');
+    expect(writes).toEqual([]);
+  } finally {server.closeAllConnections();server.close();}
+});

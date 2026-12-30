@@ -486,4 +486,22 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 body:has([data-shop-frame]) #cms-preview { display:none; }
-[data-shop-frame] [data-module-preview] iframe { width:100%; height:80dvh; border:0; }
+:is([data-shop-frame], [data-live-edit]) [data-module-preview] iframe { width:100%; height:80dvh; border:0; }
+
+[data-live-edit] [data-module-preview] > :not(iframe, [role=status], select, .shop-inspector),
+[data-live-edit] #shop-footer { display:none !important; }
+body:has([data-live-edit]) #main > p.shop-note { display:none; }
+#room-modules dialog.shop-inspector {
+  width:min(38rem, calc(100vw - 24px));
+  max-width:none;
+  max-height:48dvh;
+  margin:auto auto 12px;
+  padding:0 16px 16px;
+  overscroll-behavior:contain;
+}
+#room-modules dialog.shop-inspector::backdrop { background:transparent; }
+.shop-inspector > div:first-child {
+  position:sticky; top:0; z-index:2; background:Canvas; color:CanvasText;
+  display:flex; align-items:center; justify-content:space-between; padding-block:8px;
+}
+.shop-inspector > [data-preview] textarea { width:100%; min-height:5rem; }

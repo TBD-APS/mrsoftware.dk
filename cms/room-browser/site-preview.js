@@ -258,7 +258,7 @@ export function mountSite(data, expected, {call, request, photo, product}) {
     const preview = available && roomDraftPreviewAllowed(profile.shopOrigin) ? () => {
       return roomDraftPreviewUrl(profile.shopOrigin, page.id, locale, page.id === 'article' ? articlePicker?.value : '');
     } : null;
-    return {before, after, campaign, preview, standalone:page.standalone, daOnly:page.locales?.length === 1};
+    return {before, after, campaign, preview, editInShop:data.editInShop === true, articlePicker, standalone:page.standalone, daOnly:page.locales?.length === 1};
   }
   return {viewFor, restore, outline, pageFor};
 }

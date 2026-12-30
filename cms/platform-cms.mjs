@@ -406,7 +406,7 @@ async function sitePreview(fetcher, body, signal, env) {
       link:banner.options.link ? {da:words(banner.options.link.da), en:words(banner.options.link.en) || fallback} : null,
     } : null;
   const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
-  return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
+  return json({editInShop:true, profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
     productVideos:site.productVideos, shopOrigin: roomShopOrigin(env), presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
     pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
     products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
