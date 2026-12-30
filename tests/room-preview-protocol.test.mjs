@@ -119,6 +119,10 @@ test('editable renderer replies cannot mutate anything beyond the current, confi
   const intent={type:'room-edit-intent',route:'home/da',version:3,action:'text',field:'hero headline',value:'Ny kladde'};
   assert.deepEqual(roomEditReply(ack,sent,false),{type:'rendered'});
   assert.equal(roomEditReply({...ack,version:2},sent,false),null);
+  const refusal={type:'room-edit-rejected',route:sent.route,version:sent.version};
+  assert.deepEqual(roomEditReply(refusal,sent,false),{type:'rejected'});
+  assert.equal(roomEditReply({...refusal,version:2},sent,false),null);
+  assert.equal(roomEditReply({...refusal,route:'product/da'},sent,false),null);
   assert.equal(roomEditReply(intent,sent,false),null);
   assert.deepEqual(roomEditReply(intent,sent,true),{type:'text',field:'hero headline',value:'Ny kladde'});
   for(const change of [{route:'product/da'},{version:2},{field:'hidden field'},{value:'<script>'},{value:'a'.repeat(101)},{action:'publish'},{extra:'unknown'}])
@@ -152,11 +156,12 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   assert.equal(flight.canEdit,true);
   assert.equal(flight.take(),null);
   // A refused snapshot leaves older content visible, but its field mappings are no longer authoritative.
-  assert.equal(flight.refuse(),false);
+  assert.equal(flight.refuse(next),false);
   assert.equal(flight.canEdit,true,'a late refusal cannot lock the committed version');
   flight.queue();assert.equal(flight.take(),3);
   assert.equal(flight.canEdit,false);
-  assert.equal(flight.refuse(),true);
+  assert.equal(flight.refuse(next),false,'a delayed refusal cannot discard the current in-flight draft');
+  assert.equal(flight.refuse(3),true);
   assert.equal(flight.canEdit,false);
   assert.equal(flight.acknowledge(3),false);
   assert.equal(flight.take(),null);
@@ -165,6 +170,7 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   const stale={type:'room-edit-intent',route:shown.route,version:next,action:'text',field:'fixture items.0.text',value:'Old row'};
   assert.equal(roomEditReply(stale,shown,flight.canEdit),null,'a refused snapshot locks the last displayed row even at its old version');
   flight.queue();assert.equal(flight.take(),4);
+  assert.equal(flight.refuse(3),false,'duplicate refusal for v3 does not invalidate v4');
   assert.equal(flight.acknowledge(next),false);
   assert.equal(flight.canEdit,false);
   assert.equal(flight.acknowledge(4),true);

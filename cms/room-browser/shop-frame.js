@@ -9,6 +9,7 @@ const text=(value,max,line)=>typeof value==='string' && value.length<=max && !(l
 export function roomEditReply(message,sent,confirmed) {
   if(!sent||message?.route!==sent.route||message.version!==sent.version)return null;
   if(exact(message,['type','route','version'])&&message.type==='room-edit-rendered')return {type:'rendered'};
+  if(exact(message,['type','route','version'])&&message.type==='room-edit-rejected')return {type:'rejected'};
   if(!confirmed||!sent.tools||message?.type!=='room-edit-intent')return null;
   if(message.action==='text'&&exact(message,['type','route','version','action','field','value'])&&typeof message.field==='string'&&Object.hasOwn(sent.fields,message.field)){
     const field=sent.fields[message.field];
@@ -33,7 +34,7 @@ export function roomEditFlight() {
     take(){if(!queued||inflight)return null;queued=false;inflight=++version;return inflight;},
     acknowledge(value){if(value!==inflight||!inflight)return false;accepted=value;inflight=0;return true;},
     // A refused draft leaves the old view visible, not the old field mapping authoritative.
-    refuse(){if(!inflight)return false;inflight=accepted=0;return true;},
+    refuse(value){if(value!==inflight||!inflight)return false;inflight=accepted=0;return true;},
     get pending(){return queued;},
     get canEdit(){return !!accepted&&!inflight&&!queued;},
     reset(){inflight=accepted=0;queued=false;}
@@ -97,16 +98,20 @@ export function mountShopFrame({on,gone}) {
   function receive(message) {
     if(message==='room-ready'&&!ready){ready=true;send();return;}
     if(message==='room-invalid'){
-      // The page still has the draft from before; do not accept edits against stale field mappings.
+      // A malformed frame entry or old renderer can refuse initial loading. A bare string cannot identify a newer update.
       if(!shown)return fail();
-      // A late duplicate refusal cannot close a committed preview when no update is pending.
-      if(!flight.refuse())return;
+      return;
+    }
+    const reply=roomEditReply(message,sent,flight.canEdit);
+    if(!reply)return;
+    if(reply.type==='rejected'){
+      // The page still has the preceding draft; do not accept edits against stale field mappings.
+      if(!flight.refuse(sent.version))return;
+      if(!shown)return fail();
       clearTimeout(timer);sent=shown;
       if(flight.pending)return send();
       return hold('Butikken viser den forrige kladde. Ret i Forenklet editor, og prøv igen.');
     }
-    const reply=roomEditReply(message,sent,flight.canEdit);
-    if(!reply)return;
     if(reply.type!=='rendered')return on[reply.type]?.(reply);
     if(!flight.acknowledge(sent.version))return;
     clearTimeout(timer);shown=sent;

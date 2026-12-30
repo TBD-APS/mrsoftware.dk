@@ -1316,12 +1316,13 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
     refuseFirst = false;
     return route.fulfill({contentType:'text/html', body:`<body><h1></h1><script>
       const answer = message => parent.postMessage(message, '*');
-      let draft;
+      let draft,lastRejected;
       window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
       window.lateRefusal = () => answer('room-invalid');
       onmessage = event => {
         if (event.data.type === 'room-edit-show') { document.body.dataset.shown = event.data.block; return; }
-        if (${refused} || JSON.stringify(event.data).includes('<')) return answer('room-invalid');
+        if (${refused} || JSON.stringify(event.data).includes('<')){lastRejected={type:'room-edit-rejected',route:event.data.route,version:event.data.version};return answer(lastRejected);}
+        if(lastRejected)answer(lastRejected); // a delayed repeat arrives while the new version is still in flight
         draft = event.data;
         document.querySelector('h1').textContent = draft.headline;
         document.body.dataset.draft = JSON.stringify({...draft, media:Object.keys(draft.media)});
