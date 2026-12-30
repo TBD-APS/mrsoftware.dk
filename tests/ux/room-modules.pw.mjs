@@ -1367,7 +1367,7 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
 
     // What the shop cannot show is explained, and the page stays with what it had.
     await headline.evaluate(input => { input.value = 'a < b'; input.dispatchEvent(new Event('input')); });
-    await expect(note).toContainText('kan ikke vise den seneste ændring');
+    await expect(note).toContainText('viser den forrige kladde');
     await expect(shop.locator('h1')).toHaveText('Skrevet på siden');
     // A line break has no place in the shop's own texts, so it becomes a space there.
     await headline.evaluate(input => { input.value = 'To\nlinjer'; input.dispatchEvent(new Event('input')); });

@@ -407,7 +407,8 @@ current field or section and the action before it changes the draft. Private fil
 There is no copy of the shop on the CMS origin and no relay for its requests.
 
 - A new section is on the page at once, also before its words and pictures are in. Saving still asks for both languages.
-- When the shop cannot show a change, the page keeps the draft from before and a note says so. The next change is tried again.
+- When the shop cannot show a change, the page keeps the draft from before and a note says so. Nothing can be changed on the page
+  until the draft is put right in the fields and shown again.
 - When the page does not open, staff get the simple editor with the same draft and can try again with the same button.
 
 Release the shop first. An older shop does not know the edit messages, and the editor then stays with the simple view.
