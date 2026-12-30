@@ -11,7 +11,7 @@ import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.
 import { applyRoomTranslation, rememberRoomRelease, roomCmsRequest, roomDraftContent, roomDraftRevision, roomMediaRequest, roomPreviewCopy, roomRollbackTarget, roomTexts, roomTranslationRequest } from '../cms/room-browser/room-editor.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { projectRoomModules, readRoomMedia, readRoomModulesPublished, roomCmsClient, roomCmsOrigin, roomInstallationId,
-  roomOwnerId, withRoomTextCms } from '../cms/platform-cms.mjs';
+  roomOwnerId, roomShopLegacyOrigin, roomShopOrigin, withRoomTextCms } from '../cms/platform-cms.mjs';
 
 const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
 const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -46,7 +46,7 @@ test('the public module relay emits only the versioned published Room layout', a
     return Response.json(value);
   }, backend);
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get('access-control-allow-origin'), 'https://theroom.mrsoftware.dk');
+  assert.equal(response.headers.get('access-control-allow-origin'), roomShopOrigin());
   assert.deepEqual(await response.json(), value);
 });
 
@@ -310,7 +310,7 @@ test('private shop previews project only bound public data and forward no sessio
   const backendOrigin = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const target = { applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
   const context = {...target, catalogueVersion: catalogue};
-  const site = {target, catalogueVersion: catalogue, domains: ['theroom.mrsoftware.dk'], permissions: ['read']};
+  const site = {target, catalogueVersion: catalogue, domains: [new URL(roomShopLegacyOrigin).host], permissions: ['read']};
   const env = {
     BACKOFFICE_HOST: 'cms.theroom.mrsoftware.dk', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
     ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
@@ -357,16 +357,16 @@ test('private shop previews project only bound public data and forward no sessio
   assert.equal(result.status, 200);
   assert.equal(result.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(await result.json(), {name: offer.name, priceMinor: 40000, available: 2, description: 'Small blender.',
-    canBuy:true, specifications:'400 ml', deliveryNote:'', articles:[
+    canBuy:true, specifications:'400 ml', deliveryNote:'', shopOrigin: roomShopOrigin(), articles:[
       {title:'Mint', intro:'Fresh berries', image:{key, alt:'Mint blender', source:'media'}},
       {title:article.title, intro:article.intro}],
     images: [{key, alt: 'Glass', source: 'media'}, {key: poster, alt: offer.name, source: 'media'}]});
-  const api = 'https://theroom.mrsoftware.dk/api/shop/the-room/';
+  const api = roomShopOrigin() + '/api/shop/the-room/';
   assert.equal(calls[0].url, api + 'storefront?locale=en&productSku=100001');
   answer = () => Response.json({...shop, product: {sku: 'other', description: 'Unrelated'},
     catalogue: [{...offer, sale: {...offer.sale, units: 2}, imageKey: key, media: []}]});
   assert.deepEqual(await (await read(preview, {locale: 'da'})).json(), {name: offer.name, priceMinor: 50000, available: 2,
-    canBuy:true, specifications:'', deliveryNote:'', articles:[{title:'Bær', intro:'Fresh berries'}],
+    canBuy:true, specifications:'', deliveryNote:'', shopOrigin: roomShopOrigin(), articles:[{title:'Bær', intro:'Fresh berries'}],
     description: '', images: [{key, alt: offer.name, source: 'pictures'}]});
   assert.equal(calls[1].url, api + 'editorial');
   assert.equal(calls[2].url, api + 'storefront?productSku=100001');
@@ -412,6 +412,7 @@ test('private shop previews project only bound public data and forward no sessio
   assert.deepEqual(publicView.products.da.map(item => item.featured), [false, true]);
   assert.equal(publicView.products.da[1].productId, undefined);
   assert.equal(publicView.newsletter, false);
+  assert.equal(publicView.profile.shopOrigin, roomShopOrigin());
   answer = url => Response.json(url.pathname.endsWith('/cms/site') ? {...profile, featuredSku:'other'} : shop);
   const featured = await read(preview, {useProfile:true, locale:'en'});
   assert.equal((await featured.json()).name, 'Other');
@@ -443,6 +444,43 @@ test('private shop previews project only bound public data and forward no sessio
     assert.equal(call.body, undefined);
     assert.deepEqual(Object.keys(call.headers), ['Accept']);
   }
+});
+
+test('shop previews fall back to the legacy storefront when the configured origin does not answer', async () => {
+  const backendOrigin = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  const target = { applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
+  const context = {...target, catalogueVersion: catalogue};
+  const env = {
+    BACKOFFICE_HOST: 'cms.theroom.mrsoftware.dk', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
+    ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
+    PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
+    PLATFORM_CMS_INSTALLATION_ID: roomInstallationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
+  };
+  const offer = {sku: '100001', productId: '11111111-1111-4111-8111-111111111111', version: 1, name: 'Create Blender',
+    priceMinor: 50000, available: 2, media: [], sale: null};
+  const shop = {site: 'the-room', currency: 'DKK', catalogue: [offer], payment:'stripe', paymentMode:'live',
+    product: {sku: offer.sku, language:'da', description: 'Lille blender.', specifications:''}};
+  const seen = [];
+  const handle = withRoomTextCms(() => assert.fail('Unexpected fallback'), {backendOrigin,
+    authy: {validate: async token => token === 'owner' ? {sub: roomOwnerId} : null, active: async () => true},
+    fetcher: (url) => {
+      if (url.href === backendOrigin + '/api/cms/v2/sites')
+        return Response.json({sites: [{target, catalogueVersion: catalogue, domains: [new URL(roomShopOrigin()).host], permissions: ['read']}]});
+      seen.push(url.href);
+      if (url.origin === roomShopOrigin()) return new Response('no', { status: 503 });
+      if (url.pathname.endsWith('/editorial')) return Response.json({items:[]});
+      return Response.json(shop);
+    },
+  });
+  const result = await handle(new Request(roomCmsOrigin + '/api/cms/room/room-product-preview', {
+    method: 'POST', headers: { Origin: roomCmsOrigin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
+      Cookie: '__Host-room-cms=owner' },
+    body: JSON.stringify({context, document: 'page-room-home', locale: 'da'}),
+  }), env);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).shopOrigin, roomShopOrigin());
+  assert.equal(seen[0].startsWith(roomShopOrigin()), true);
+  assert.equal(seen.some(href => href.startsWith(roomShopLegacyOrigin)), true);
 });
 
 test('missing shop font licence leaves the Room output path available for a retry', async t => {

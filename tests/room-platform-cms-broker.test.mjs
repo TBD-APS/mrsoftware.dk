@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withRoomTextCms, roomCmsClient, roomCmsOrigin, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+import { withRoomTextCms, roomCmsClient, roomCmsOrigin, roomInstallationId, roomOwnerId, roomShopLegacyOrigin } from '../cms/platform-cms.mjs';
 import { authyClientId, fakeAuthy, fixtureOwner, fixtureRevision, otherInstallation, target as oldTarget } from './helpers/platform-cms-fixture.mjs';
 
 const version = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
@@ -34,7 +34,7 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, p
     const input = JSON.parse(request.body);
     calls.push({ operation, input });
     if (operation === 'sites') sites();
-    if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: ['theroom.mrsoftware.dk'],
+    if (operation === 'sites') return Response.json({ sites: [{ target: active, domains: [new URL(roomShopLegacyOrigin).host],
       catalogueVersion: version, permissions }] });
     // The CMS reads translate strictly: from, to and texts, and nothing that names a draft.
     if (operation === 'translate') return translate(input, request);
@@ -448,7 +448,7 @@ test('rollback checks the previous Room layout against the installed profile bef
   const handler = withRoomTextCms(() => new Response(null, {status:404}), {authy:roomAuthy, backendOrigin,
     fetcher:async (url, req) => {
       const op = url.pathname.split('/').at(-1);
-      if (op === 'sites') return Response.json({sites:[{target, domains:['theroom.mrsoftware.dk'],
+      if (op === 'sites') return Response.json({sites:[{target, domains:[new URL(roomShopLegacyOrigin).host],
         catalogueVersion:version, permissions:['read','edit','publish']}]});
       if (op === 'site') {
         assert.deepEqual(req.headers, {Accept:'application/json'});

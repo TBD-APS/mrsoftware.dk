@@ -54,7 +54,33 @@ export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
 const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture', 'room-site-preview', 'room-site-picture', 'room-article-preview'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
-export const roomShopOrigin = 'https://theroom.mrsoftware.dk';
+// One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the default; the previous shop host stays accepted.
+export const roomShopLegacyOrigin = 'https://theroom.mrsoftware.dk';
+const roomPublicOriginDefault = 'https://hernordic.com';
+const httpsOrigin = value => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value && !url.username && !url.password ? url.origin : null;
+  } catch { return null; }
+};
+export function roomShopOrigin(env = process.env) {
+  const raw = env?.ROOM_PUBLIC_ORIGIN;
+  if (raw == null || raw === '') return roomPublicOriginDefault;
+  const origin = httpsOrigin(raw);
+  if (!origin) throw new Error('ROOM_PUBLIC_ORIGIN must be an https origin.');
+  return origin;
+}
+export function roomShopOrigins(env = process.env) {
+  return [...new Set([roomShopOrigin(env), roomShopLegacyOrigin])];
+}
+export function roomCorsOrigin(requestOrigin, env = process.env) {
+  return roomShopOrigins(env).includes(requestOrigin) ? requestOrigin : roomShopOrigin(env);
+}
+const roomShopHost = origin => new URL(origin).host;
+function roomSiteBound(site, env) {
+  const hosts = roomShopOrigins(env).map(roomShopHost);
+  return Array.isArray(site?.domains) && site.domains.some(domain => hosts.includes(domain));
+}
 const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
 const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
 const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
@@ -65,7 +91,7 @@ const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
 const roomBrowser = {
   name: 'The Room CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
-  document: 'page-room-home', domain: 'theroom.mrsoftware.dk',
+  document: 'page-room-home', domain: roomShopHost(roomPublicOriginDefault),
   // The Room translates its two text fields between its two languages, and nothing else.
   translation: Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: roomTextFields.length }),
   settings(env) {
@@ -75,6 +101,7 @@ const roomBrowser = {
         config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||
         config.catalogueVersion !== roomCatalogue || env.ROOM_CMS_OWNER_OBJECT_ID !== roomOwnerId ||
         [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
+    try { roomShopOrigin(env); } catch { return null; }
     return { ...config, owner: roomOwnerId, target: { ...config.target, applicationId: 'shoppy' } };
   },
 };
@@ -150,10 +177,10 @@ const projectionLimit = 256 * 1024;
 const modulesProjectionLimit = 1024 * 1024;
 const mediaLimit = 4 * 1024 * 1024;
 const mediaTypes = ['image/png', 'image/webp', 'video/mp4'];
-const roomProjectionHeaders = {
-  'Access-Control-Allow-Origin': roomShopOrigin, Vary: 'Origin', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-};
-const projectJson = (body, status) => Response.json(body, { status, headers: roomProjectionHeaders });
+const roomProjectionHeaders = (requestOrigin, env) => ({
+  'Access-Control-Allow-Origin': roomCorsOrigin(requestOrigin, env), Vary: 'Origin', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+});
+const projectJson = (body, status, requestOrigin, env) => Response.json(body, { status, headers: roomProjectionHeaders(requestOrigin, env) });
 const exactKeys = (value, keys) => Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 // This read-only result is not a publishable locale map. Only the exact
@@ -247,7 +274,7 @@ export function projectRoomModules(body) {
   return body;
 }
 
-export async function readRoomModulesPublished(fetcher, backendOrigin, signal, accept) {
+export async function readRoomModulesPublished(fetcher, backendOrigin, signal, accept, requestOrigin, env) {
   // Validate the entire revision before projecting only what this reader can display.
   const supports = version => accept?.split(',').some(entry => {
     const [type, ...parameters] = entry.toLowerCase().split(';').map(part => part.trim());
@@ -264,7 +291,7 @@ export async function readRoomModulesPublished(fetcher, backendOrigin, signal, a
     const blocks = layout.blocks.filter(block => roomModulesVersion([block]) <= 3).slice(0, roomBlockLimit);
     const legacy = {schemaVersion:'room-modules-v3', installationId, document, revision, blocks};
     return labels && supports(4) ? {...legacy, schemaVersion:'room-modules-v4', labels} : legacy;
-  }, modulesProjectionLimit);
+  }, modulesProjectionLimit, requestOrigin, env);
   response.headers.append('Vary', 'Accept');
   return response;
 }
@@ -273,7 +300,8 @@ const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
 
 // Shoppy owns the buy box. Only this public product can supply the locked context around a private draft.
 // The two calls to the shop never carry the editor's session, request body, or any draft text.
-const roomShopApi = new URL('/api/shop/the-room/', roomShopOrigin);
+const roomShopApi = env => new URL('/api/shop/the-room/', roomShopOrigin(env));
+const shopUrl = (path, env) => new URL(path, roomShopApi(env));
 const productKey = key => typeof key === 'string' && hex.test(key);
 const productImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -306,7 +334,7 @@ function productSummary(shop, sku, locale = 'da') {
     description: locale === 'en' && product?.language !== 'en' ? '' : words(product?.description), specifications: words(product?.specifications), deliveryNote: words(product?.deliveryNote)};
 }
 
-async function publicShopJson(fetcher, url, signal) {
+async function readPublicShopJson(fetcher, url, signal) {
   const response = await fetcher(url, { method: 'GET', redirect: 'manual', credentials: 'omit',
     signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), headers: { Accept: 'application/json' } });
   if (response.status !== 200 || response.redirected ||
@@ -315,6 +343,16 @@ async function publicShopJson(fetcher, url, signal) {
     throw mediaUnavailable();
   }
   return readJson(response, { limit: 1_048_576 });
+}
+
+// Prefer the configured storefront. During the move the previous host may still be the one that answers.
+async function publicShopJson(fetcher, url, signal, env) {
+  let failure;
+  for (const origin of roomShopOrigins(env)) {
+    try { return await readPublicShopJson(fetcher, new URL(url.pathname + url.search, origin), signal); }
+    catch (error) { failure = error; }
+  }
+  throw failure ?? mediaUnavailable();
 }
 
 function articleImage({heroAssetId, heroAlt}, site) {
@@ -335,9 +373,9 @@ function relatedArticles(feed, locale, productId, site) {
 
 // Fixed public reads only. The site binding above owns both the API origin and the
 // installation. A private draft is never transmitted to the storefront.
-async function sitePreview(fetcher, body, signal) {
+async function sitePreview(fetcher, body, signal, env) {
   if (!exactKeys(body, ['context', 'document'])) return error('invalid_request', 400);
-  const get = path => publicShopJson(fetcher, new URL(path, roomShopApi), signal).catch(() => null);
+  const get = path => publicShopJson(fetcher, shopUrl(path, env), signal, env).catch(() => null);
   const [site, feed, catalogue, english, promos, flags, club] = await Promise.all([
     get('cms/site'), get('editorial'), get('storefront'), get('storefront?locale=en'), get('banner'),
     get('/api/room-newsletter-enabled'), get('/api/room-club-enabled'),
@@ -369,19 +407,19 @@ async function sitePreview(fetcher, body, signal) {
     } : null;
   const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
   return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
-    productVideos:site.productVideos, presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
+    productVideos:site.productVideos, shopOrigin: roomShopOrigin(env), presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
     pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
     products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
     newsletter:flags?.enabled === true, club:club?.enabled === true});
 }
 
 const articleSlug = value => typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
-async function articlePreview(fetcher, body, signal) {
+async function articlePreview(fetcher, body, signal, env) {
   if (!exactKeys(body, ['context', 'document', 'slug', 'locale']) || !articleSlug(body.slug) ||
       !['da', 'en'].includes(body.locale)) return error('invalid_request', 400);
-  const url = new URL('editorial/articles/' + body.slug, roomShopApi);
+  const url = shopUrl('editorial/articles/' + body.slug, env);
   if (body.locale === 'en') url.searchParams.set('locale', body.locale);
-  const {article} = await publicShopJson(fetcher, url, signal);
+  const {article} = await publicShopJson(fetcher, url, signal, env);
   const input = article?.input;
   if (input?.slug !== body.slug || input.locale !== body.locale || !Array.isArray(input.body)) throw mediaUnavailable();
   return json({paragraphs:input.body.slice(0,100).map(block => ({
@@ -390,30 +428,31 @@ async function articlePreview(fetcher, body, signal) {
   }))});
 }
 
-async function roomProductPreview(fetcher, body, signal) {
+async function roomProductPreview(fetcher, body, signal, env) {
   const useProfile = body.useProfile === true;
   if (!exactKeys(body, ['context', 'document', 'locale', ...(useProfile ? ['useProfile'] : [])]) || !['da', 'en'].includes(body.locale))
     return error('invalid_request', 400);
   // Existing editors still use their original bound SKU. Current editors select no SKU or host.
-  const site = useProfile ? await publicShopJson(fetcher, new URL('cms/site', roomShopApi), signal) : null;
+  const site = useProfile ? await publicShopJson(fetcher, shopUrl('cms/site', env), signal, env) : null;
   if (useProfile && (!validSiteProfile(site, 'the-room') || !site.locales.includes(body.locale))) throw mediaUnavailable();
   const sku = site?.featuredSku ?? '100001';
-  const url = new URL('storefront', roomShopApi);
+  const url = shopUrl('storefront', env);
   if (body.locale === 'en') url.searchParams.set('locale', 'en');
   url.searchParams.set('productSku', sku);
-  const shop = await publicShopJson(fetcher, url, signal).catch(() => null);
+  const shop = await publicShopJson(fetcher, url, signal, env).catch(() => null);
   const summary = productSummary(shop, sku, body.locale);
   if (!summary) throw mediaUnavailable();
-  const feed = await publicShopJson(fetcher, new URL('editorial', roomShopApi), signal).catch(() => null);
-  return json({...summary, articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === sku).productId, site)});
+  const feed = await publicShopJson(fetcher, shopUrl('editorial', env), signal, env).catch(() => null);
+  return json({...summary, shopOrigin: roomShopOrigin(env),
+    articles: relatedArticles(feed, body.locale, shop.catalogue.find(item => item?.sku === sku).productId, site)});
 }
 
-async function roomProductPicture(fetcher, body, signal) {
+async function roomProductPicture(fetcher, body, signal, env) {
   if (!exactKeys(body, ['context', 'document', 'source', 'key']) ||
       !['media', 'pictures'].includes(body.source) || !productKey(body.key)) return error('invalid_request', 400);
-  const url = new URL(body.source + '/' + body.key, roomShopApi);
-  return roomMedia(fetcher, url, { method: 'GET', credentials: 'omit', headers: { Accept: productImageTypes.join(', ') } },
-    signal, { types: productImageTypes, limit: 12 * 1024 * 1024 });
+  return shopMedia(fetcher, shopUrl(body.source + '/' + body.key, env),
+    { method: 'GET', credentials: 'omit', headers: { Accept: productImageTypes.join(', ') } },
+    signal, { types: productImageTypes, limit: 12 * 1024 * 1024 }, env);
 }
 
 // Only a picture or clip of an approved type leaves here, with the headers a player needs and no others.
@@ -440,6 +479,15 @@ async function roomMedia(fetcher, url, init, signal, { types = mediaTypes, limit
   if (sent) kept.set('Content-Type', type);
   for (const name of ['Accept-Ranges', 'Content-Range']) if (response.headers.has(name)) kept.set(name, response.headers.get(name));
   return new Response(bytes, { status: response.status, headers: kept });
+}
+
+async function shopMedia(fetcher, url, init, signal, options, env) {
+  let failure;
+  for (const origin of roomShopOrigins(env)) {
+    try { return await roomMedia(fetcher, new URL(url.pathname + url.search, origin), init, signal, options); }
+    catch (error) { failure = error; }
+  }
+  throw failure ?? mediaUnavailable();
 }
 
 // Anonymous like the projection. The CMS answers only for media the published layout uses.
@@ -484,9 +532,9 @@ async function readLimited(response, limit) {
 // Anonymous on purpose. The shop reads this from the visitor's browser, so the
 // answer is checked and written again. A draft, an extra field, or a credential
 // is not forwarded.
-export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal, path = roomPublishedPath, validate = projectRoomPublished, limit = projectionLimit) {
-  const unavailable = () => projectJson({ error: { code: 'platform_unavailable' } }, 503);
-  const notPublished = () => projectJson({ error: { code: 'not_published' } }, 404);
+export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(...args), backendOrigin, signal, path = roomPublishedPath, validate = projectRoomPublished, limit = projectionLimit, requestOrigin, env) {
+  const unavailable = () => projectJson({ error: { code: 'platform_unavailable' } }, 503, requestOrigin, env);
+  const notPublished = () => projectJson({ error: { code: 'not_published' } }, 404, requestOrigin, env);
   let endpoint;
   try { endpoint = new URL(path, backendOrigin); }
   catch { return unavailable(); }
@@ -515,7 +563,7 @@ export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(
   try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { return notPublished(); }
   const projected = validate(payload);
-  return projected ? projectJson(projected, 200) : notPublished();
+  return projected ? projectJson(projected, 200, requestOrigin, env) : notPublished();
 }
 
 // The website's pictures and films. They belong to the site and not to one of its documents, so no document is read first.
@@ -625,7 +673,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const call = (op, input) => sendOperation(fetcher, backendOrigin, op, input, token, request.signal);
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
-      const matching = directory.sites.filter(site => exact(site?.target, config.target) && site?.domains?.includes(browser.domain));
+      const matching = directory.sites.filter(site => exact(site?.target, config.target) &&
+        (browser === roomBrowser ? roomSiteBound(site, env) : site?.domains?.includes(browser.domain)));
       if (matching.length !== 1 || !matching[0].permissions?.includes('read')) return error('forbidden', 403);
       const site = matching[0];
       if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
@@ -644,15 +693,15 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if (!reads && !site.permissions.includes('edit')) return error('forbidden', 403);
         if (['room-modules-publish', 'room-modules-rollback'].includes(operation) && !site.permissions.includes('publish'))
           return error('forbidden', 403);
-        if (operation === 'room-article-preview') return await articlePreview(fetcher, body, request.signal);
-        if (operation === 'room-site-preview') return await sitePreview(fetcher, body, request.signal);
+        if (operation === 'room-article-preview') return await articlePreview(fetcher, body, request.signal, env);
+        if (operation === 'room-site-preview') return await sitePreview(fetcher, body, request.signal, env);
         if (operation === 'room-site-picture') {
           if (!exactKeys(body, ['context', 'document', 'preset']) || !siteKey(body.preset)) return error('invalid_request', 400);
-          return await roomMedia(fetcher, new URL('cms/images/' + body.preset, roomShopApi),
-            {method:'GET', credentials:'omit', headers:{Accept:'image/webp'}}, request.signal, {types:['image/webp'], limit:mediaLimit});
+          return await shopMedia(fetcher, shopUrl('cms/images/' + body.preset, env),
+            {method:'GET', credentials:'omit', headers:{Accept:'image/webp'}}, request.signal, {types:['image/webp'], limit:mediaLimit}, env);
         }
-        if (operation === 'room-product-preview') return await roomProductPreview(fetcher, body, request.signal);
-        if (operation === 'room-product-picture') return await roomProductPicture(fetcher, body, request.signal);
+        if (operation === 'room-product-preview') return await roomProductPreview(fetcher, body, request.signal, env);
+        if (operation === 'room-product-picture') return await roomProductPicture(fetcher, body, request.signal, env);
         if (operation === 'room-media-list') {
           const { assets } = await call(operation, {}) ?? {};
           return Array.isArray(assets) && assets.every(asset => isRoomAsset(asset?.assetId) && mediaTypes.includes(asset.type))
@@ -703,7 +752,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           }
           if (!validRoomBlocks(blocks)) return error('stale_version', 409);
           if (roomModulesVersion(blocks) === 5) {
-            const profile = await publicShopJson(fetcher, new URL('cms/site', roomShopApi), request.signal);
+            const profile = await publicShopJson(fetcher, shopUrl('cms/site', env), request.signal, env);
             if (!validSiteProfile(profile, 'the-room')) throw mediaUnavailable();
             if (!validSiteBlocks(profile, blocks)) return error('invalid_content', 400);
           }
@@ -714,7 +763,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
-          context: { ...config.target, catalogueVersion: config.catalogueVersion }, domain: browser.domain,
+          context: { ...config.target, catalogueVersion: config.catalogueVersion },
+          domain: browser === roomBrowser ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
           canPublish: browser === roomBrowser ? site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),

@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
 import { packageAzurePlatformCms } from '../tools/package-azure-platform-cms.mjs';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { roomCmsClient, roomInstallationId, roomOwnerId } from '../cms/platform-cms.mjs';
+import { roomCmsClient, roomInstallationId, roomOwnerId, roomShopLegacyOrigin, roomShopOrigin } from '../cms/platform-cms.mjs';
 import { catalogueVersion, context, fakeAuthy, fixtureOwner, field, platformFixture, settings, target, otherInstallation } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
@@ -369,7 +369,7 @@ test('Room origin returns only the checked published headline and lead to the sh
   const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const catalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
   const revision = '55555555-5555-4555-8555-555555555555';
-  const shop = 'https://theroom.mrsoftware.dk';
+  const shop = roomShopOrigin();
   const published = {
     schemaVersion: 'v2',
     target: { organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', applicationId: 'shoppy', installationId: roomInstallationId },
@@ -462,6 +462,9 @@ test('Room origin returns only the checked published headline and lead to the sh
   assert.equal(head.status, 200);
   assert.equal(head.data, '');
   assert.equal(head.headers['access-control-allow-origin'], shop);
+  next = () => Response.json(published);
+  assert.equal((await send('/api/cms/room-published', { headers: { Origin: shop } })).headers['access-control-allow-origin'], shop);
+  assert.equal((await send('/api/cms/room-published', { headers: { Origin: roomShopLegacyOrigin } })).headers['access-control-allow-origin'], roomShopLegacyOrigin);
 });
 
 test('the homepage preview serves the team and journey photos', async t => {

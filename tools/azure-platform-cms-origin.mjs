@@ -49,6 +49,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     BACKOFFICE_HOST: siteOrigin.host,
     ROOM_CMS_BROWSER: settings.ROOM_CMS_BROWSER,
     ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
+    ROOM_PUBLIC_ORIGIN: settings.ROOM_PUBLIC_ORIGIN,
     ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
@@ -87,8 +88,8 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     if (room && (pathname === roomPublishedPath || pathname === roomModulesPublishedPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
       return pathname === roomPublishedPath
-        ? readRoomPublished(dependencies.fetcher, backend, request.signal)
-        : readRoomModulesPublished(dependencies.fetcher, backend, request.signal, request.headers.get('accept'));
+        ? readRoomPublished(dependencies.fetcher, backend, request.signal, undefined, undefined, undefined, request.headers.get('origin'), env)
+        : readRoomModulesPublished(dependencies.fetcher, backend, request.signal, request.headers.get('accept'), request.headers.get('origin'), env);
     }
     if (room && pathname.startsWith(roomMediaPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();

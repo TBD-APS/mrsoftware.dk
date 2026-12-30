@@ -196,12 +196,16 @@ required.
 
 The same origin can publish that saved draft and roll back to an earlier
 published revision. Saving still leaves the published text unchanged.
-`GET /api/cms/room-published` returns only the published headline and lead,
-for `https://theroom.mrsoftware.dk` to read. A later draft is not included.
-The response is checked before it is returned, and it allows that shop
-origin only. The homepage relay, publisher and suggestion switches stay
-refused. This change does not set the publication switches or the shop URL,
-and it does not deploy the editor image.
+`GET /api/cms/room-published` returns only the published headline and lead
+for the public storefront to read. A later draft is not included.
+The storefront origin is `ROOM_PUBLIC_ORIGIN`, default `https://hernordic.com`.
+The previous shop host `https://theroom.mrsoftware.dk` stays an accepted
+legacy origin for CORS and for the CMS site binding. Shop API reads try the
+configured origin first, then that legacy host, because those reads refuse
+redirects. The CMS hostname `cms.theroom.mrsoftware.dk` is unchanged.
+The response is checked before it is returned. The homepage relay, publisher
+and suggestion switches stay refused. This change does not set the
+publication switches or the shop URL, and it does not deploy the editor image.
 
 The Room editor can also translate. **Oversæt til engelsk** sends the
 filled-in Danish headline and lead to `POST /api/cms/room/translate`. The
