@@ -1,8 +1,8 @@
 import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
-import { mountSite, templateState, fingerprint } from './site-preview.js';
-import { isRoomImage, pictureId, roomBlockLimit, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
+import { mountSite, templateState, fingerprint, roomPreviewTextFields } from './site-preview.js';
+import { isRoomImage, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -428,13 +428,20 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   let closePreview;
   function showShop(url, locale) {
+    // Never open a preview or transmit a draft to a configurable/legacy origin, even if a template supplied a URL.
+    if (url.origin !== roomDraftPreviewOrigin) {
+      const refused = node('p', 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.');
+      refused.setAttribute('role', 'status');
+      canvas.append(refused);
+      return;
+    }
     const frame = node('iframe');
     frame.title = 'Butik med kladde';
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     frame.referrerPolicy = 'no-referrer';
     const progress = node('p', 'Henter butikken…');
     progress.setAttribute('role', 'status');
-    const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value ?? '';
+    const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
     const timeout = setTimeout(failed, 15000);
     function failed() {
       closePreview();
@@ -442,10 +449,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       frame.remove();
     }
     function receive(event) {
-      if (event.origin !== url.origin || event.source !== frame.contentWindow) return;
+      if (!roomDraftPreviewPeer(event, frame.contentWindow)) return;
       if (event.data === 'room-ready') {
-        event.source.postMessage({type:'room-draft', blocks:canonical(savedBlocks()), labels:links?.values(),
-          headline:field('cms_2b3zvb6f'), lead:field('cms_a6d8pmjn')}, url.origin);
+        const labels = links?.values();
+        event.source.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
+          ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
       } else if (event.data === 'room-rendered') {
         closePreview();
         progress.remove();

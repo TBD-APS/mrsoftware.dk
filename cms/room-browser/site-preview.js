@@ -1,4 +1,19 @@
-import { validSiteProfile } from './room-contract.js';
+import { roomDraftPreviewAllowed, roomDraftPreviewOrigin, validSiteProfile } from './room-contract.js';
+
+// The two home text overrides are independent: an absent input is not an edit to empty text.
+export function roomPreviewTextFields(readField) {
+  const fields = {};
+  for (const [key, id] of [['headline', 'cms_2b3zvb6f'], ['lead', 'cms_a6d8pmjn']]) {
+    const value = readField(id);
+    if (typeof value === 'string') fields[key] = value;
+  }
+  return fields;
+}
+
+export function roomDraftPreviewUrl(configuredOrigin, page, locale, slug = '') {
+  return roomDraftPreviewAllowed(configuredOrigin)
+    ? new URL('/?cms-preview#' + page + '/' + locale + (slug ? '/' + slug : ''), roomDraftPreviewOrigin) : null;
+}
 
 const element = (tag, text, name) => Object.assign(document.createElement(tag), {
   textContent:text ?? '', className:name ?? '',
@@ -212,9 +227,9 @@ export function mountSite(data, expected, {call, request, photo, product}) {
     function nameUnavailable(id) {
       return (id === 'newsletter' && !newsletter) || (id === 'club' && !club) || (id === 'article' && !recent.length);
     }
-    const preview = available && profile.shopOrigin ? () => {
+    const preview = available && roomDraftPreviewAllowed(profile.shopOrigin) ? () => {
       const slug = page.id === 'article' ? before.find(section => section.querySelector?.('select')).querySelector('select').value : '';
-      return new URL('/?cms-preview#' + page.id + '/' + locale + (slug ? '/' + slug : ''), profile.shopOrigin);
+      return roomDraftPreviewUrl(profile.shopOrigin, page.id, locale, slug);
     } : null;
     return {before, after, campaign, preview, standalone:page.standalone, daOnly:page.locales?.length === 1};
   }
