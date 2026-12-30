@@ -151,15 +151,27 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   assert.equal(flight.acknowledge(next),true);
   assert.equal(flight.canEdit,true);
   assert.equal(flight.take(),null);
-  // The shop refused this one: the page still shows the version before, which can be edited, and nothing is sent again by itself.
+  // A refused snapshot leaves older content visible, but its field mappings are no longer authoritative.
   assert.equal(flight.refuse(),false);
   flight.queue();assert.equal(flight.take(),3);
   assert.equal(flight.canEdit,false);
   assert.equal(flight.refuse(),true);
-  assert.equal(flight.canEdit,true);
+  assert.equal(flight.canEdit,false);
   assert.equal(flight.acknowledge(3),false);
   assert.equal(flight.take(),null);
+  const {roomEditReply}=await import('../cms/room-browser/shop-frame.js');
+  const shown={route:'home/da',version:next,tools:true,fields:{'fixture items.0.text':{max:100,line:false}},sections:{}};
+  const stale={type:'room-edit-intent',route:shown.route,version:next,action:'text',field:'fixture items.0.text',value:'Old row'};
+  assert.equal(roomEditReply(stale,shown,flight.canEdit),null,'the older row index must not mutate newer CMS state');
+  flight.queue();assert.equal(flight.take(),4);
+  assert.equal(flight.acknowledge(next),false);
+  assert.equal(flight.canEdit,false);
+  assert.equal(flight.acknowledge(4),true);
+  assert.equal(flight.canEdit,true);
+  assert.equal(roomEditReply(stale,{...shown,version:4},flight.canEdit),null);
+  assert.deepEqual(roomEditReply({...stale,version:4},{...shown,version:4},flight.canEdit),
+    {type:'text',field:'fixture items.0.text',value:'Old row'});
   flight.reset();flight.queue();
-  assert.equal(flight.take(),4,'a fresh frame does not reuse an old version');
+  assert.equal(flight.take(),5,'a fresh frame does not reuse an old version');
   assert.equal(flight.acknowledge(next),false);
 });

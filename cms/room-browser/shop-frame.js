@@ -32,7 +32,8 @@ export function roomEditFlight() {
     queue(){queued=true;},
     take(){if(!queued||inflight)return null;queued=false;inflight=++version;return inflight;},
     acknowledge(value){if(value!==inflight||!inflight)return false;accepted=value;inflight=0;return true;},
-    refuse(){if(!inflight)return false;inflight=0;return true;},
+    // A refused draft leaves the old view visible, not the old field mapping authoritative.
+    refuse(){if(!inflight)return false;inflight=accepted=0;return true;},
     get pending(){return queued;},
     get canEdit(){return !!accepted&&!inflight&&!queued;},
     reset(){inflight=accepted=0;queued=false;}
@@ -96,11 +97,11 @@ export function mountShopFrame({on,gone}) {
   function receive(message) {
     if(message==='room-ready'&&!ready){ready=true;send();return;}
     if(message==='room-invalid'){
-      // The page still has the draft from before. Staff can go on there, and the next change is tried again.
+      // The page still has the draft from before; do not accept edits against stale field mappings.
       if(!shown||!flight.refuse())return fail();
       clearTimeout(timer);sent=shown;
       if(flight.pending)return send();
-      return hold('Butikken kan ikke vise den seneste ændring. Tegnene < og > kan ikke bruges.');
+      return hold('Butikken viser den forrige kladde. Ret i Forenklet editor, og prøv igen.');
     }
     const reply=roomEditReply(message,sent,flight.canEdit);
     if(!reply)return;
