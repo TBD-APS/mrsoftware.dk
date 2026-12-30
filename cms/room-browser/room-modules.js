@@ -1,7 +1,7 @@
 import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
-import { mountSite, templateState, fingerprint, roomPreviewTextFields } from './site-preview.js';
+import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
 import { isRoomImage, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
@@ -442,30 +442,31 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     const progress = node('p', 'Henter butikken…');
     progress.setAttribute('role', 'status');
     const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
-    const timeout = setTimeout(failed, 15000);
-    function failed() {
-      closePreview();
-      progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
-      frame.remove();
-    }
-    function receive(event) {
-      if (!roomDraftPreviewPeer(event, frame.contentWindow)) return;
-      if (event.data === 'room-ready') {
+    const handshake = roomPreviewHandshake({
+      send() {
         const labels = links?.values();
-        event.source.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
+        frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
           ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
-      } else if (event.data === 'room-rendered') {
-        closePreview();
-        progress.remove();
-      } else if (event.data === 'room-invalid') failed();
+      },
+      rendered() { close(); progress.remove(); },
+      failed() {
+        close();
+        progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
+        frame.remove();
+      },
+    });
+    function receive(event) {
+      if (roomDraftPreviewPeer(event, frame.contentWindow)) handshake.receive(event.data);
     }
-    closePreview = () => {
-      clearTimeout(timeout);
+    function close() {
+      handshake.close();
       window.removeEventListener('message', receive);
-    };
+    }
+    closePreview = close;
     window.addEventListener('message', receive);
     frame.src = url.href;
     canvas.append(progress, frame);
+    handshake.start();
   }
 
   function paint() {
