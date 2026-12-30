@@ -11,6 +11,7 @@
     <link rel="modulepreload" href="/cms/assets/_astro/room-visual.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/room-product.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/site-preview.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/shop-frame.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
   <body data-site="the-room">
@@ -39,6 +40,16 @@
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
+      <p id="shop-simple" role="status" hidden></p>
+      <section id="shop-live" aria-label="Butikkens side" hidden>
+        <div class="shop-stage"><p class="shop-stage-note" role="status" hidden></p></div>
+        <aside aria-labelledby="shop-panel-title" hidden>
+          <div class="shop-panel-head">
+            <h2 id="shop-panel-title"></h2>
+            <button type="button" class="quiet">Luk</button>
+          </div>
+        </aside>
+      </section>
       <section class="shop-links" id="shop-menu" aria-label="Menu" hidden>
         <div class="shop-link-heading"><strong>HER NORDIC</strong><span>Menu</span></div>
         <div data-link-row></div>

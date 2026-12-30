@@ -236,6 +236,8 @@ export function mountLinkLabels(root, saved, change, save) {
   }
 
   return {
+    // The same inputs hold the labels when they are written on the shop's own page.
+    fields: locale => inputs.filter(field => field.locale === locale).map(({input, key}) => ({input, key, label: names[key]})),
     show(view, clean = false) {
       menu.hidden = footer.hidden = !view;
       quickSave.hidden = clean;

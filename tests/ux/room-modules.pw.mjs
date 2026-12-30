@@ -15,6 +15,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
   ['/cms/assets/_astro/site-preview.js', ['site-preview.js', 'text/javascript']],
+  ['/cms/assets/_astro/shop-frame.js', ['shop-frame.js', 'text/javascript']],
   ['/cms/assets/_astro/room-product.js', ['room-product.js', 'text/javascript']],
   ['/cms/assets/_astro/source-sans-3-variable.woff2', ['source-sans-3-variable.woff2', 'font/woff2']],
   ...['mango-pudding-poster', 'green-blender-jump-poster', 'tour-base', 'tour-cup', 'tour-ring'].map(name =>

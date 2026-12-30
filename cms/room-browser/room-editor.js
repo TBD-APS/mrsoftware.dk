@@ -1,5 +1,6 @@
 import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
+import { mountShopFrame } from './shop-frame.js';
 
 const languages = [['da', 'Dansk'], ['en', 'English']];
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
@@ -372,7 +373,7 @@ function boot() {
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
   let textBusy = false;
-  let view, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
+  let view, live = false, shop, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
   function fail(code, fallback = 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.') {
     failure.hidden = false;
@@ -410,7 +411,20 @@ function boot() {
     }));
   }
 
+  // The front page's two texts, as the shop's own page takes them.
+  function heroPart() {
+    const hero = {}, copy = {};
+    for (const [part, id] of Object.entries(roomHeroFields)) {
+      const input = view && form.querySelector(`[data-field="${id}"][data-locale="${view.locale}"]`);
+      if (!input) continue;
+      hero[part] = input.value;
+      if (canEdit && !textBusy) copy['hero ' + part] = { value: input.value, label: texts.find(text => text.id === id).label, max: input.maxLength, line: part === 'headline' };
+    }
+    return { hero, fields: copy };
+  }
+
   function paint() {
+    if (live) return shop.update('hero', heroPart());
     const values = currentValues();
     for (const [locale] of languages) {
       const copy = roomPreviewCopy(texts, values, locale);
@@ -452,6 +466,7 @@ function boot() {
 
   function setBusy(busy) {
     textBusy = busy;
+    if (live) paint();
     main.setAttribute('aria-busy', busy ? 'true' : 'false');
     for (const input of main.querySelectorAll('#cms-fields textarea, #cms-preview .shop-text')) input.disabled = busy || !canEdit;
     if (busy) {
@@ -471,14 +486,41 @@ function boot() {
     record = info.record;
     canEdit = info.canEdit === true;
     canPublish = info.canPublish === true;
-    const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
+    const simple = document.getElementById('shop-simple');
+    const on = {
+      text: ({ field, value }) => {
+        const [block, part] = String(field).split(' ');
+        if (block !== 'hero') return modules.live.text(field, value);
+        const input = view && Object.hasOwn(roomHeroFields, part) &&
+          form.querySelector(`[data-field="${roomHeroFields[part]}"][data-locale="${view.locale}"]`);
+        if (!input || input.disabled || typeof value !== 'string') return;
+        input.value = value.slice(0, input.maxLength);
+        input.dispatchEvent(new Event('input'));
+      },
+      picture: message => modules.live.picture(message),
+      section: message => modules.live.section(message),
+      close: () => modules.live.close(),
+    };
+    function look(next) {
+      view = next;
+      live = Boolean(shop?.open(view));
+      if (view) activate(view.locale);
+      paint();
+      modules.setView(view, live);
+    }
+    if (canEdit) shop = mountShopFrame({ on,
+      read: path => roomSessionFetch(path, { method: 'HEAD', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) }),
+      gone: () => {
+        simple.textContent = 'Butikkens egen side kan ikke vises lige nu. Her er en forenklet visning, hvor du kan rette det samme.';
+        simple.hidden = false;
+        look(view);
+      } });
+    const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest, shop });
     function enableView() {
-      if (canEdit) mountVisualView(next => {
-        view = next;
-        if (view) activate(view.locale);
-        paint();
-        modules.setView(view);
-      }, modules.setWidth);
+      if (canEdit) mountVisualView(look, value => {
+        modules.setWidth(value);
+        shop.fit();
+      });
     }
     texts = roomTexts(record);
     fields.replaceChildren();

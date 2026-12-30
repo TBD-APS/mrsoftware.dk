@@ -52,6 +52,9 @@ export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.inter
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
+// The shop's own page with the draft in it. Only the editor beside it may frame it.
+export const roomPreviewPage = '/cms/preview/';
+export const roomKeptFile = 'private, max-age=31536000, immutable';
 const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture', 'room-site-preview', 'room-site-picture', 'room-article-preview'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
 // One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the default; the previous shop host stays accepted.
@@ -334,25 +337,64 @@ function productSummary(shop, sku, locale = 'da') {
     description: locale === 'en' && product?.language !== 'en' ? '' : words(product?.description), specifications: words(product?.specifications), deliveryNote: words(product?.deliveryNote)};
 }
 
-async function readPublicShopJson(fetcher, url, signal) {
+async function readPublicShop(fetcher, url, signal, statuses = [200]) {
   const response = await fetcher(url, { method: 'GET', redirect: 'manual', credentials: 'omit',
     signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), headers: { Accept: 'application/json' } });
-  if (response.status !== 200 || response.redirected ||
+  if (!statuses.includes(response.status) || response.redirected ||
       response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     await response.body?.cancel().catch(() => {});
     throw mediaUnavailable();
   }
-  return readJson(response, { limit: 1_048_576 });
+  return { status: response.status, headers: response.headers, body: await readJson(response, { limit: 1_048_576 }) };
 }
 
 // Prefer the configured storefront. During the move the previous host may still be the one that answers.
-async function publicShopJson(fetcher, url, signal, env) {
+async function publicShop(fetcher, url, signal, env, statuses) {
   let failure;
   for (const origin of roomShopOrigins(env)) {
-    try { return await readPublicShopJson(fetcher, new URL(url.pathname + url.search, origin), signal); }
+    try { return await readPublicShop(fetcher, new URL(url.pathname + url.search, origin), signal, statuses); }
     catch (error) { failure = error; }
   }
   throw failure ?? mediaUnavailable();
+}
+const publicShopJson = async (...args) => (await publicShop(...args)).body;
+
+// The shop's page asks its own address for these public answers. Inside the editor that address is the CMS, so it passes
+// them on: these exact reads, without the editor's session and without a word of the draft. Nothing can be bought,
+// signed up for or changed through here.
+const shopReads = new Map([
+  ['/api/shop/the-room/storefront', { locale: /^en$/, productSku: /^[A-Za-z0-9._-]{1,64}$/ }],
+  ...['/api/shop/the-room/editorial', '/api/shop/the-room/banner', '/api/room-club-enabled', '/api/room-newsletter-enabled',
+    '/api/v1/shop/the-room/accounty'].map(path => [path, {}]),
+]);
+const shopFile = /^\/api\/shop\/the-room\/(?:(media|pictures)\/([a-f0-9]{64})|cms\/images\/([a-z][a-z0-9-]{0,47}))$/;
+// The delivery texts on the product page follow these two answers of the shop.
+const shopNotes = { 'X-Shoppy-Delivery-Rehearsal': 'true', 'X-Shoppy-Shipping': 'shipmondo' };
+
+function isShopRead(url) {
+  if (shopFile.test(url.pathname)) return !url.search;
+  const allowed = shopReads.get(url.pathname);
+  const asked = [...url.searchParams.keys()];
+  return Boolean(allowed) && new Set(asked).size === asked.length &&
+    asked.every(name => Object.hasOwn(allowed, name) && allowed[name].test(url.searchParams.get(name)));
+}
+
+async function relayShopRead(fetcher, url, signal, env) {
+  const file = shopFile.exec(url.pathname);
+  if (file) {
+    const types = file[3] ? ['image/webp'] : [...productImageTypes, 'video/mp4', 'video/webm'];
+    const response = await shopMedia(fetcher, url, { method: 'GET', credentials: 'omit', headers: { Accept: types.join(', ') } },
+      signal, { types, limit: 24 * 1024 * 1024 }, env);
+    // A product file is named by its content, so the browser may keep it. A photo the shop is installed with is not.
+    if (file[2]) response.headers.set('Cache-Control', roomKeptFile);
+    return response;
+  }
+  const { status, headers: sent, body } = await publicShop(fetcher, url, signal, env, [200, 404]);
+  // An empty shop is an answer the page has words for. Any other missing answer is a fault.
+  if (status === 404 && body?.code !== 'no_product') return error('not_found', 404);
+  const response = json(status === 404 ? { code: 'no_product' } : body, status);
+  for (const [name, value] of Object.entries(shopNotes)) if (sent.get(name) === value) response.headers.set(name, value);
+  return response;
 }
 
 function articleImage({heroAssetId, heroAlt}, site) {
@@ -622,13 +664,16 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
     const page = [browser.page, browser.page.slice(0, -1), browser.page + 'index.html'].includes(url.pathname);
     const api = url.pathname.startsWith(browser.api);
     const signIn = url.pathname.startsWith(browser.auth + '/');
-    if (!page && !api && !signIn) return next(request, env, context);
+    const preview = browser === roomBrowser && url.pathname === roomPreviewPage && !url.search;
+    const shopRead = browser === roomBrowser && isShopRead(url);
+    if (!page && !api && !signIn && !preview && !shopRead) return next(request, env, context);
     if (url.origin !== origin || env?.BACKOFFICE_HOST !== url.host) return error('unknown_operation', 404);
     if (env.PLATFORM_CMS_ENABLED !== 'true') return error('unknown_operation', 404);
     const config = browser.settings(env);
     if (!config) return error('platform_cms_unavailable', 503);
     if (signIn) return scopedSignIn.handleAuthRoute(request, url, url.pathname, env, authy);
-    if ((page && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST'))
+    if (((page || preview) && request.method !== 'GET' && request.method !== 'HEAD') || (api && request.method !== 'POST') ||
+        (shopRead && request.method !== 'GET'))
       return error('method_not_allowed', 405);
     const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
     const upload = browser === websiteBrowser && url.pathname === browser.api + 'media-upload' && Object.hasOwn(mediaUploadLimits, type);
@@ -638,17 +683,25 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
 
     const token = readCookie(request, browser.cookies.session);
     try {
-      if (!token || !await authy.validate(token, config) || !await authy.active(token, config))
+      // One page reads many shop answers. They are public, so the session's signature is enough; the page itself asked Authy.
+      if (!token || !await authy.validate(token, config) || !shopRead && !await authy.active(token, config))
         return page && wantsSignInPage(request, url.pathname) ? scopedSignIn.signInRedirect(url) : error('sign_in_required', 401);
-      if (page) {
-        const asset = await env.ASSETS?.fetch(new Request(new URL(browser.page, origin), { method: request.method }));
-        if (!asset?.ok) return error('platform_cms_unavailable', 503);
+      if (shopRead) return await relayShopRead(fetcher, url, request.signal, env);
+      if (page || preview) {
+        const asset = await env.ASSETS?.fetch(new Request(new URL(preview ? roomPreviewPage : browser.page, origin), { method: request.method }));
+        if (!asset?.ok) return preview && asset?.status === 404 ? error('not_found', 404) : error('platform_cms_unavailable', 503);
         const privateHeaders = new Headers(headers);
         privateHeaders.set('Content-Type', 'text/html; charset=utf-8');
+        if (preview) {
+          privateHeaders.set('X-Frame-Options', 'SAMEORIGIN');
+          privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
+            "img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+          return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
+        }
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (homepageLayout ? "frame-src 'self' about:; " : browser === roomBrowser ? "frame-src 'self'; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
