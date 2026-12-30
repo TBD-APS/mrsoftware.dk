@@ -129,3 +129,28 @@ test('editable renderer replies cannot mutate anything beyond the current, confi
   assert.equal(roomEditReply({...move,block:'unknown'},sent,true),null);
   assert.equal(roomEditReply({...move,action:'picture',path:'items.0.token'},sent,true),null);
 });
+
+test('a later snapshot waits until the first committed acknowledgment, then sends only the newest queued version', async () => {
+  const {roomEditFlight}=await import('../cms/room-browser/shop-frame.js');
+  const flight=roomEditFlight();
+  flight.queue();
+  const first=flight.take();
+  assert.equal(first,1);
+  assert.equal(flight.canEdit,false);
+  // Two changes arrive before the child has mounted and installed its update listener.
+  flight.queue();flight.queue();
+  assert.equal(flight.take(),null);
+  assert.equal(flight.acknowledge(99),false);
+  assert.equal(flight.acknowledge(first),true);
+  assert.equal(flight.pending,true);
+  assert.equal(flight.canEdit,false);
+  const next=flight.take();
+  assert.equal(next,2);
+  assert.equal(flight.acknowledge(first),false);
+  assert.equal(flight.acknowledge(next),true);
+  assert.equal(flight.canEdit,true);
+  assert.equal(flight.take(),null);
+  flight.reset();flight.queue();
+  assert.equal(flight.take(),3,'a fresh frame does not reuse an old version');
+  assert.equal(flight.acknowledge(next),false);
+});

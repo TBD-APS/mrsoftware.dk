@@ -24,13 +24,28 @@ export function roomEditReply(message,sent,confirmed) {
   return null;
 }
 
+// Only one snapshot may be in flight. Updates before the renderer mounts are
+// coalesced and wait for its committed acknowledgment, without renewing its deadline.
+export function roomEditFlight() {
+  let version=0,inflight=0,accepted=0,queued=false;
+  return {
+    queue(){queued=true;},
+    take(){if(!queued||inflight)return null;queued=false;inflight=++version;return inflight;},
+    acknowledge(value){if(value!==inflight||!inflight)return false;accepted=value;inflight=0;return true;},
+    get pending(){return queued;},
+    get canEdit(){return !!accepted&&!inflight&&!queued;},
+    reset(){inflight=accepted=0;queued=false;}
+  };
+}
+
 export function mountShopFrame({on,gone}) {
   const area=document.getElementById('shop-live'),stage=area.querySelector('.shop-stage'),note=area.querySelector('.shop-stage-note'),panel=area.querySelector('aside');
   const width=document.querySelector('[data-shop-width]');
-  let frame=null,view=null,broken=false,ready=false,scale=1,sending=false,timer,parts={hero:{},modules:null},version=0,sent=null,confirmed=false,showing=null;
+  let frame=null,view=null,broken=false,ready=false,scale=1,sending=false,timer,parts={hero:{},modules:null},sent=null,showing=null;
+  const flight=roomEditFlight();
   const say=text=>{note.textContent=text;note.hidden=!text;};
   const arm=()=>{clearTimeout(timer);timer=setTimeout(fail,20000);};
-  function discard(){clearTimeout(timer);frame?.remove();frame=null;ready=false;sent=null;confirmed=false;showing=null;}
+  function discard(){clearTimeout(timer);frame?.remove();frame=null;ready=false;sent=null;flight.reset();showing=null;}
   function fail(){if(broken)return;broken=true;discard();gone();}
   function start(origin) {
     const url=roomDraftPreviewUrl(origin,view.page,view.locale);
@@ -42,6 +57,7 @@ export function mountShopFrame({on,gone}) {
     frame.src=url.href;stage.append(frame);fit();arm();
   }
   function send() {
+    flight.queue();
     if(sending)return;sending=true;
     queueMicrotask(()=>{
       sending=false;
@@ -49,12 +65,13 @@ export function mountShopFrame({on,gone}) {
       if(parts.modules.origin!==roomDraftPreviewOrigin)return fail();
       if(!frame){start(parts.modules.origin);return;}
       if(!ready)return;
+      const version=flight.take();if(version===null)return;
       const {hero={},fields:heroFields={}}=parts.hero;
       const {blocks,labels,media,fields,sections,tools}=parts.modules;
-      const draft={type:'room-edit-draft',route:view.page+'/'+view.locale,version:++version,blocks,
+      const draft={type:'room-edit-draft',route:view.page+'/'+view.locale,version,blocks,
         ...(labels===undefined?{}:{labels}),...(view.page==='home'?hero:{}),tools,scale,media,
         fields:{...fields,...(view.page==='home'?heroFields:{})},sections};
-      sent=draft;confirmed=false;
+      sent=draft;
       try{frame.contentWindow.postMessage(draft,roomDraftPreviewOrigin);arm();}
       catch{fail();}
     });
@@ -63,10 +80,13 @@ export function mountShopFrame({on,gone}) {
     if(!frame||broken||!roomDraftPreviewPeer(event,frame.contentWindow))return;
     if(event.data==='room-ready'&&!ready){ready=true;send();return;}
     if(event.data==='room-invalid')return fail();
-    const reply=roomEditReply(event.data,sent,confirmed);
+    const reply=roomEditReply(event.data,sent,flight.canEdit);
     if(!reply)return;
     if(reply.type==='rendered'){
-      confirmed=true;clearTimeout(timer);say('');
+      if(!flight.acknowledge(sent.version))return;
+      clearTimeout(timer);
+      if(flight.pending){send();return;}
+      say('');
       if(showing&&Object.hasOwn(sent.sections,showing)){
         frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block:showing},roomDraftPreviewOrigin);
         showing=null;
@@ -99,7 +119,7 @@ export function mountShopFrame({on,gone}) {
     show(block){
       if(typeof block!=='string')return;
       showing=block;
-      if(frame&&confirmed&&Object.hasOwn(sent.sections,block)){
+      if(frame&&flight.canEdit&&Object.hasOwn(sent.sections,block)){
         frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block},roomDraftPreviewOrigin);
         showing=null;
       }
