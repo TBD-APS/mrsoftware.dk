@@ -312,7 +312,7 @@ test('private shop previews project only bound public data and forward no sessio
   const context = {...target, catalogueVersion: catalogue};
   const site = {target, catalogueVersion: catalogue, domains: [new URL(roomShopLegacyOrigin).host], permissions: ['read']};
   const env = {
-    BACKOFFICE_HOST: 'cms.theroom.mrsoftware.dk', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
+    BACKOFFICE_HOST: 'cms.hernordic.com', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
     ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
     PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
     PLATFORM_CMS_INSTALLATION_ID: roomInstallationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
@@ -451,7 +451,7 @@ test('shop previews fall back to the legacy storefront when the configured origi
   const target = { applicationId: 'shoppy', organizationId: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb', installationId: roomInstallationId };
   const context = {...target, catalogueVersion: catalogue};
   const env = {
-    BACKOFFICE_HOST: 'cms.theroom.mrsoftware.dk', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
+    BACKOFFICE_HOST: 'cms.hernordic.com', PLATFORM_CMS_ENABLED: 'true', ROOM_CMS_BROWSER: 'true',
     ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, AUTHY_CLIENT_ID: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
     PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_ORGANIZATION_ID: target.organizationId,
     PLATFORM_CMS_INSTALLATION_ID: roomInstallationId, PLATFORM_CMS_CATALOGUE_VERSION: catalogue,
@@ -570,7 +570,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   t.after(() => server.close());
   const send = (path, accept = 'application/json') => new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port: server.address().port, path,
-      headers: { Host: 'cms.theroom.mrsoftware.dk', Cookie: '__Host-room-cms=room-token', Accept: accept } }, response => {
+      headers: { Host: 'cms.hernordic.com', Cookie: '__Host-room-cms=room-token', Accept: accept } }, response => {
       let data = '';
       response.setEncoding('utf8');
       response.on('data', chunk => { data += chunk; });

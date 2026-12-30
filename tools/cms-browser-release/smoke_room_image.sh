@@ -48,7 +48,7 @@ while (!health) {
 assert.equal(health.status, 200, 'Room browser health must return HTTP 200');
 assert.deepEqual(await health.json(), { status: 'ok', component: 'platform-cms-browser' });
 
-const guest = await request('/cms/', { headers: { Host: 'cms.theroom.mrsoftware.dk' } });
+const guest = await request('/cms/', { headers: { Host: 'cms.hernordic.com' } });
 assert.equal(guest.status, 404, 'the Room editor must fail closed without Azure configuration');
 assert.equal(guest.headers.get('cache-control'), 'private, no-store');
 await guest.arrayBuffer();

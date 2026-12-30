@@ -41,7 +41,7 @@ const websiteTranslation = Object.freeze({ pairs: [['da', 'en']], limit: Math.mi
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
   translation: websiteTranslation };
-export const roomCmsOrigin = 'https://cms.theroom.mrsoftware.dk';
+export const roomCmsOrigin = 'https://cms.hernordic.com';
 export const roomCmsClient = 'cc51da09-446d-462a-9c52-5f4d23bd2752';
 export const roomInstallationId = '0cf85498-bd8b-5a2e-8d7a-41f971d13909';
 export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
@@ -89,7 +89,7 @@ const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
 const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
 const roomBrowser = {
-  name: 'The Room CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
+  name: 'HER NORDIC CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
   document: 'page-room-home', domain: roomShopHost(roomPublicOriginDefault),
   // The Room translates its two text fields between its two languages, and nothing else.

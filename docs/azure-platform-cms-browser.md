@@ -159,11 +159,11 @@ in `infra/shared-storage`. Release both before this editor image.
 
 The optional Room scope belongs to a separately provisioned Azure browser origin,
 not the MR Software editor or the public shop. The page is
-`https://cms.theroom.mrsoftware.dk/cms/` and the callback is
-`https://cms.theroom.mrsoftware.dk/auth/room-cms/callback` on the managed
+`https://cms.hernordic.com/cms/` and the callback is
+`https://cms.hernordic.com/auth/room-cms/callback` on the managed
 Authy client The Room CMS, `cc51da09-446d-462a-9c52-5f4d23bd2752`.
 The installation is `0cf85498-bd8b-5a2e-8d7a-41f971d13909`, the UUIDv5 of
-`https://cms.theroom.mrsoftware.dk/`. This route sits beside the
+the original `https://cms.theroom.mrsoftware.dk/`. This route sits beside the
 `cms.mrsoftware.dk` browser. It does not replace that origin, its Worker,
 or the `cms-browser-tunnel` credential. The public hostname is not routed.
 Do not configure DNS, a tunnel, or a container until owner login on this
@@ -202,7 +202,7 @@ The storefront origin is `ROOM_PUBLIC_ORIGIN`, default `https://hernordic.com`.
 The previous shop host `https://theroom.mrsoftware.dk` stays an accepted
 legacy origin for CORS and for the CMS site binding. Shop API reads try the
 configured origin first, then that legacy host, because those reads refuse
-redirects. The CMS hostname `cms.theroom.mrsoftware.dk` is unchanged.
+redirects. The CMS uses `cms.hernordic.com`. The previous hostname redirects editor bookmarks and keeps serving public reads for older bundles.
 The response is checked before it is returned. The homepage relay, publisher
 and suggestion switches stay refused. This change does not set the
 publication switches or the shop URL, and it does not deploy the editor image.

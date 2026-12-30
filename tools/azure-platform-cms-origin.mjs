@@ -118,6 +118,21 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     try {
       if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
         result = Response.json({ status: 'ok', component: 'platform-cms-browser' }, { headers: privateHeaders });
+      } else if (room && req.headers.host === 'cms.theroom.mrsoftware.dk') {
+        // Old bookmarks inherit their fragment. Never forward a session, callback, query or write.
+        const path = req.url;
+        if (!['GET', 'HEAD'].includes(req.method)) result = missing();
+        else if (['/', '/cms', '/cms/'].includes(path))
+          result = new Response(null, { status: 302, headers: { ...privateHeaders, location: siteOrigin.origin + editorPage } });
+        else if ([roomPublishedPath, roomModulesPublishedPath].includes(path) ||
+          (path.startsWith(roomMediaPath) && !path.includes('?') && !path.includes('#') &&
+            new URL(path, siteOrigin).pathname === path)) {
+          // Existing storefront bundles still pin the old origin in their content security policy.
+          const headers = new Headers();
+          for (const name of ['accept', 'origin', 'range'])
+            if (req.headers[name]) headers.set(name, req.headers[name]);
+          result = await handle(new Request(new URL(path, siteOrigin), { method: req.method, headers }));
+        } else result = missing();
       } else if (req.headers.host !== siteOrigin.host || !req.url?.startsWith('/') ||
         req.url.startsWith('//') || req.url.includes('\\')) {
         result = missing();
