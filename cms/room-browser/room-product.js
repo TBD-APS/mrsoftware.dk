@@ -132,7 +132,7 @@ export function productContext(context, call, loadMedia) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     product.firstChild.append(link);
-    const loading = element('p', 'Henter varen fra ' + (profile?.brand ?? 'The Room') + '…');
+    const loading = element('p', 'Henter varen fra ' + (profile?.brand ?? 'HER NORDIC') + '…');
     loading.lang = 'da';
     product.append(loading);
     const articles = fixed('Relaterede artikler');

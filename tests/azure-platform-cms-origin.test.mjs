@@ -331,7 +331,7 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   function send(path, headers = {}) {
     return new Promise((resolve, reject) => {
       const req = request({ host:'127.0.0.1', port:server.address().port, path,
-        headers: { Host:'cms.theroom.mrsoftware.dk', ...headers } }, response => {
+        headers: { Host:'cms.hernordic.com', ...headers } }, response => {
         let data = '';
         response.setEncoding('utf8');
         response.on('data', chunk => { data += chunk; });
@@ -347,12 +347,21 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
     });
   }
   const roomCookie = { Cookie: '__Host-room-cms=cms-fixture-token' };
+  const old = { ...roomCookie, Host: 'cms.theroom.mrsoftware.dk' };
+  for (const path of ['/', '/cms', '/cms/']) {
+    const link = await send(path, old);
+    assert.equal(link.status, 302);
+    assert.equal(link.headers.get('location'), 'https://cms.hernordic.com/cms/');
+    assert.equal(link.headers.has('set-cookie'), false);
+  }
+  for (const path of ['/cms/?code=test', '/auth/room-cms/callback?code=test', '/api/cms/room/read', '/cms-media/../cms/'])
+    assert.equal((await send(path, old)).status, 404);
   const page = await send('/cms/', roomCookie);
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Room fixture/);
   assert.equal(page.headers.get('cache-control'), 'private, no-store');
   assert.equal((await send('/cms/', { Cookie: cookie })).status, 401);
-  assert.equal((await send('/cms/', { ...roomCookie, Host:'cms.mrsoftware.dk', 'X-Forwarded-Host':'cms.theroom.mrsoftware.dk' })).status, 404);
+  assert.equal((await send('/cms/', { ...roomCookie, Host:'cms.mrsoftware.dk', 'X-Forwarded-Host':'cms.hernordic.com' })).status, 404);
   assert.equal((await send('/backoffice/cms/platform/', roomCookie)).status, 404);
   const image = await send('/cms/assets/_astro/fixture.webp');
   assert.equal(image.status, 200);
@@ -399,7 +408,7 @@ test('Room origin returns only the checked published headline and lead to the sh
   function send(path, { method = 'GET', headers = {} } = {}) {
     return new Promise((resolve, reject) => {
       const req = request({ host: '127.0.0.1', port: server.address().port, path, method,
-        headers: { Host: 'cms.theroom.mrsoftware.dk', ...headers } }, response => {
+        headers: { Host: 'cms.hernordic.com', ...headers } }, response => {
         let data = '';
         response.setEncoding('utf8');
         response.on('data', chunk => { data += chunk; });
@@ -453,7 +462,18 @@ test('Room origin returns only the checked published headline and lead to the sh
   assert.deepEqual([clip.status, clip.data, clip.headers['content-type'], clip.headers['content-range'], clip.headers['content-length']],
     [206, 'part', 'video/mp4', 'bytes 0-3/9', '4']);
   assert.deepEqual([calls.at(-1).href, calls.at(-1).cookie, calls.at(-1).authorization], [roomBackend + asset, null, null]);
+  const old = { Host: 'cms.theroom.mrsoftware.dk', Cookie: 'untrusted=fixture', Range: 'bytes=0-3' };
+  const oldClip = await send(asset, { headers: old });
+  assert.equal(oldClip.status, 206);
+  assert.equal(oldClip.data, 'part');
+  assert.equal(calls.at(-1).cookie, null);
+  next = () => Response.json(published);
+  const oldCopy = await send('/api/cms/room-published', { headers: old });
+  assert.equal(oldCopy.status, 200);
+  assert.equal(JSON.parse(oldCopy.data).revision, revision);
+  assert.equal(calls.at(-1).cookie, null);
   const sent = calls.length;
+  assert.equal((await send('/cms/', { method: 'POST', headers: old })).status, 404);
   assert.equal((await send(asset + '?draft=1')).status, 404);
   assert.equal((await send(asset, { method: 'POST' })).status, 404);
   assert.equal(calls.length, sent);

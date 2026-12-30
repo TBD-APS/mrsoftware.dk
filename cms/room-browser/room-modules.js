@@ -33,7 +33,7 @@ const lists = {
   included: {key: 'items', name: 'Del', min: 2, max: 12, make: () => ({...words(), image: picture()})},
   comparison: {key: 'rows', name: 'Række', min: 2, max: 8, make: pair},
 };
-const create = (kind, brand = 'The Room') => {
+const create = (kind, brand = 'HER NORDIC') => {
   const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
   const list = lists[kind];
   if (list) block[list.key] = Array.from({length: list.min}, list.make);
