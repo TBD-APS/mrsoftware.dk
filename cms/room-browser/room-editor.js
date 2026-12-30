@@ -417,8 +417,9 @@ function boot() {
     const input = id => view && form.querySelector(`[data-field="${id}"][data-locale="${view.locale}"]`);
     const hero = roomPreviewTextFields(id => input(id)?.value), copy = {};
     if (canEdit && !textBusy) for (const [part, value] of Object.entries(hero)) {
-      const id = roomHeroFields[part];
-      copy['hero ' + part] = { value, label: texts.find(text => text.id === id).label, max: input(id).maxLength, line: true };
+      const id = roomHeroFields[part], field = texts.find(text => text.id === id), source = input(id);
+      if (!field || !source) continue;
+      copy['hero ' + part] = { value, label: field.label, max: source.maxLength, line: true };
     }
     return { hero, fields: copy };
   }

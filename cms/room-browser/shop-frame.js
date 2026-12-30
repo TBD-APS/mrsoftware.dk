@@ -98,7 +98,9 @@ export function mountShopFrame({on,gone}) {
     if(message==='room-ready'&&!ready){ready=true;send();return;}
     if(message==='room-invalid'){
       // The page still has the draft from before; do not accept edits against stale field mappings.
-      if(!shown||!flight.refuse())return fail();
+      if(!shown)return fail();
+      // A late duplicate refusal cannot close a committed preview when no update is pending.
+      if(!flight.refuse())return;
       clearTimeout(timer);sent=shown;
       if(flight.pending)return send();
       return hold('Butikken viser den forrige kladde. Ret i Forenklet editor, og prøv igen.');

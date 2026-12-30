@@ -1318,6 +1318,7 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
       const answer = message => parent.postMessage(message, '*');
       let draft;
       window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
+      window.lateRefusal = () => answer('room-invalid');
       onmessage = event => {
         if (event.data.type === 'room-edit-show') { document.body.dataset.shown = event.data.block; return; }
         if (${refused} || JSON.stringify(event.data).includes('<')) return answer('room-invalid');
@@ -1345,6 +1346,7 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
     await expect(shop.locator('h1')).toHaveText('Den eksisterende hero');
     await expect(simple).toBeHidden();
     await expect(note).toBeHidden();
+    await page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(() => window.lateRefusal());
     // The shop knows its installed text, also while nobody has changed it.
     const before = await drawn();
     expect(before.slots.map(block => block.id)).toEqual([slot.id]);

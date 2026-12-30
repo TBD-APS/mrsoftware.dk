@@ -153,6 +153,7 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   assert.equal(flight.take(),null);
   // A refused snapshot leaves older content visible, but its field mappings are no longer authoritative.
   assert.equal(flight.refuse(),false);
+  assert.equal(flight.canEdit,true,'a late refusal cannot lock the committed version');
   flight.queue();assert.equal(flight.take(),3);
   assert.equal(flight.canEdit,false);
   assert.equal(flight.refuse(),true);
@@ -162,13 +163,13 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   const {roomEditReply}=await import('../cms/room-browser/shop-frame.js');
   const shown={route:'home/da',version:next,tools:true,fields:{'fixture items.0.text':{max:100,line:false}},sections:{}};
   const stale={type:'room-edit-intent',route:shown.route,version:next,action:'text',field:'fixture items.0.text',value:'Old row'};
-  assert.equal(roomEditReply(stale,shown,flight.canEdit),null,'the older row index must not mutate newer CMS state');
+  assert.equal(roomEditReply(stale,shown,flight.canEdit),null,'a refused snapshot locks the last displayed row even at its old version');
   flight.queue();assert.equal(flight.take(),4);
   assert.equal(flight.acknowledge(next),false);
   assert.equal(flight.canEdit,false);
   assert.equal(flight.acknowledge(4),true);
   assert.equal(flight.canEdit,true);
-  assert.equal(roomEditReply(stale,{...shown,version:4},flight.canEdit),null);
+  assert.equal(roomEditReply(stale,{...shown,version:4},flight.canEdit),null,'a stale row index is denied even when the current snapshot is unlocked');
   assert.deepEqual(roomEditReply({...stale,version:4},{...shown,version:4},flight.canEdit),
     {type:'text',field:'fixture items.0.text',value:'Old row'});
   flight.reset();flight.queue();
