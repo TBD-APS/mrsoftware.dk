@@ -289,7 +289,7 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const env = {
     ...settings,
-    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
+    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: fixtureOwner,
     PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_INSTALLATION_ID: roomInstallationId,
     PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
     PLATFORM_CMS_CATALOGUE_VERSION: 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63',
@@ -297,7 +297,17 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
     PLATFORM_CMS_PRIVATE_BACKEND: roomBackend,
     ROOM_CMS_PRIVATE_BACKEND_SHA256: createHash('sha256').update(roomBackend).digest('hex'),
   };
-  const roomAuthy = { ...fakeAuthy, validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === roomCmsClient ? { sub: roomOwnerId } : null };
+  const roomAuthy = {
+    ...fakeAuthy,
+    redeem: async () => Response.json({ token_type: 'Bearer', access_token: 'other', refresh_token: 'r'.repeat(43), expires_in: 300 }),
+    validate: async (token, config) => {
+      if (config.clientId !== roomCmsClient) return null;
+      if (token === 'other') return { sub: otherInstallation };
+      if (token === 'cms-fixture-token') return { sub: roomOwnerId };
+      if (token === 'editor') return { sub: fixtureOwner, authy_roles: [{ org: env.PLATFORM_CMS_ORGANIZATION_ID, role: 'employee' }] };
+      return null;
+    },
+  };
   await assert.rejects(createAzurePlatformCmsOrigin(bundle, env), /requires its own bundle/);
   await writeFile(join(bundle, 'index.html'), '<main data-room-cms-bundle="text-v1">Room fixture</main>');
   await mkdir(join(bundle, '_astro'));
@@ -360,6 +370,14 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Room fixture/);
   assert.equal(page.headers.get('cache-control'), 'private, no-store');
+  assert.equal((await send('/cms/', { Cookie: '__Host-room-cms=editor' })).status, 200);
+  const start = await send('/auth/room-cms/sign-in');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const denied = await send('/auth/room-cms/callback?' + new URLSearchParams({ state, code: 'cms-fixture-authorization-code' }),
+    { Cookie: start.headers.getSetCookie()[0].split(';')[0] });
+  assert.equal(denied.status, 403);
+  assert.match(await denied.text(), /action="\/auth\/room-cms\/sign-out"/);
+  assert.equal(denied.headers.get('referrer-policy'), 'same-origin');
   assert.equal((await send('/cms/', { Cookie: cookie })).status, 401);
   assert.equal((await send('/cms/', { ...roomCookie, Host:'cms.mrsoftware.dk', 'X-Forwarded-Host':'cms.hernordic.com' })).status, 404);
   assert.equal((await send('/backoffice/cms/platform/', roomCookie)).status, 404);

@@ -82,7 +82,7 @@ export function wantsSignInPage(request, path) {
 
 // Authy's answer to a code or refresh grant. Anything but a complete Bearer answer with
 // a valid access token is treated as unavailable.
-async function readGrant(response, settings, adapter) {
+async function readGrant(response, settings, adapter, allowIdentity) {
   if (response.status === 400 || response.status === 401) return 'invalid';
   if (!response.ok) return null;
   let body;
@@ -90,13 +90,14 @@ async function readGrant(response, settings, adapter) {
   if (body?.token_type !== 'Bearer' || typeof body.access_token !== 'string' || typeof body.refresh_token !== 'string' || !refreshPattern.test(body.refresh_token)
       || !Number.isInteger(body.expires_in) || body.expires_in < 1 || body.expires_in > 900) return null;
   const payload = await adapter.validate(body.access_token, settings);
+  if (payload && allowIdentity && !allowIdentity(payload, settings)) return 'forbidden';
   return payload ? { payload, ...body } : null;
 }
 
 // One signed-in site: `name` is how its pages refer to it, `home` the default return
 // page, `returnPattern` the paths a sign-in may return to, `settings(env)` its Authy
 // client ({ clientId }) or null, and `cookies` its cookie names.
-export function createAuthySite({ name, home, returnPattern, settings: readSettings, cookies, pathPrefix = '/auth' }) {
+export function createAuthySite({ name, home, returnPattern, settings: readSettings, cookies, pathPrefix = '/auth', allowIdentity }) {
   const signInPath = pathPrefix + '/sign-in', callbackPath = pathPrefix + '/callback', refreshPath = pathPrefix + '/refresh';
   const signOutPath = pathPrefix + '/sign-out', signedOutPath = pathPrefix + '/signed-out';
   const callbackUrl = url => new URL(callbackPath, url.origin).href;
@@ -110,7 +111,7 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
   }
 
   // A valid sign-in for someone who may not use this page.
-  const noAccessPage = () => page(403, `No access to ${name}`, 'You are signed in, but this account cannot use this page. Ask an administrator for access.', { post: signOutPath, label: 'Sign out' });
+  const noAccessPage = (clearCookies = []) => page(403, `No access to ${name}`, 'You are signed in, but this account cannot use this page. Ask an administrator for access.', { post: signOutPath, label: 'Sign out' }, clearCookies);
 
   function signInRedirect(url) {
     const target = new URL(signInPath, url.origin);
@@ -160,7 +161,8 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
     try {
       response = await adapter.redeem({ grant_type: 'authorization_code', client_id: settings.clientId, code, redirect_uri: callbackUrl(url), code_verifier: pending.verifier });
     } catch { return unavailable(returnTo); }
-    const grant = await readGrant(response, settings, adapter);
+    const grant = await readGrant(response, settings, adapter, allowIdentity);
+    if (grant === 'forbidden') return noAccessPage([clear(cookies.login)]);
     if (grant === 'invalid') return page(400, 'Sign-in did not finish', 'The sign-in expired. Start it again.', signInAgain(returnTo), [clear(cookies.login)]);
     if (!grant) return unavailable(returnTo);
     return respond(303, { location: returnTo, cookies: [clear(cookies.login), ...sessionCookies(grant)] });
@@ -174,7 +176,8 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
     let response;
     try { response = await adapter.redeem({ grant_type: 'refresh_token', client_id: settings.clientId, refresh_token: token }); }
     catch { return json(503, { error: 'Sign-in could not be checked right now. Try again shortly.' }); }
-    const grant = await readGrant(response, settings, adapter);
+    const grant = await readGrant(response, settings, adapter, allowIdentity);
+    if (grant === 'forbidden') return json(403, { error: 'This account cannot use this page.' });
     // A rejected refresh token keeps the cookies: another tab may already hold the
     // renewed pair. The next page load signs in again through Authy.
     if (grant === 'invalid') return json(401, { error: 'Sign in with an authorized account.' });
