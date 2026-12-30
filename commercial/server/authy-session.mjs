@@ -143,6 +143,7 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
     cookie(cookies.session, grant.access_token, { maxAge: grant.expires_in }),
     cookie(cookies.refresh, grant.refresh_token, { maxAge: refreshSeconds, sameSite: 'Strict' }),
   ];
+  const clearSession = () => [clear(cookies.session), clear(cookies.refresh)];
   const signInAgain = returnTo => ({ href: `${signInPath}?return=${encodeURIComponent(returnTo)}`, label: 'Sign in again' });
   const unavailable = returnTo => page(503, 'Sign-in is unavailable', 'Authy could not be reached. Try again in a moment.', signInAgain(returnTo), [clear(cookies.login)]);
 
@@ -164,7 +165,8 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
       response = await adapter.redeem({ grant_type: 'authorization_code', client_id: settings.clientId, code, redirect_uri: callbackUrl(url), code_verifier: pending.verifier });
     } catch { return unavailable(returnTo); }
     const grant = await readGrant(response, settings, adapter, allowIdentity);
-    if (grant === 'forbidden') return noAccessPage([clear(cookies.login)], adapter.server);
+    // A verified account switch must not leave the previous account active on this site.
+    if (grant === 'forbidden') return noAccessPage([clear(cookies.login), ...clearSession()], adapter.server);
     if (grant === 'invalid') return page(400, 'Sign-in did not finish', 'The sign-in expired. Start it again.', signInAgain(returnTo), [clear(cookies.login)]);
     if (!grant) return unavailable(returnTo);
     return respond(303, { location: returnTo, cookies: [clear(cookies.login), ...sessionCookies(grant)] });
@@ -179,7 +181,7 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
     try { response = await adapter.redeem({ grant_type: 'refresh_token', client_id: settings.clientId, refresh_token: token }); }
     catch { return json(503, { error: 'Sign-in could not be checked right now. Try again shortly.' }); }
     const grant = await readGrant(response, settings, adapter, allowIdentity);
-    if (grant === 'forbidden') return json(403, { error: 'This account cannot use this page.' });
+    if (grant === 'forbidden') return json(403, { error: 'This account cannot use this page.' }, clearSession());
     // A rejected refresh token keeps the cookies: another tab may already hold the
     // renewed pair. The next page load signs in again through Authy.
     if (grant === 'invalid') return json(401, { error: 'Sign in with an authorized account.' });
@@ -193,7 +195,7 @@ export function createAuthySite({ name, home, returnPattern, settings: readSetti
     if (['GET', 'HEAD'].includes(request.method)) return page(200, `Sign out of ${name}`, 'You will also be signed out of Authy.', { post: signOutPath, label: 'Sign out' }, [], adapter.server);
     if (request.method !== 'POST') return json(405, { error: 'This request method is not supported.' });
     if (request.headers.get('Origin') !== url.origin) return json(403, { error: 'Use a same-origin request.' });
-    const cleared = [clear(cookies.session), clear(cookies.refresh), clear(cookies.login)];
+    const cleared = [...clearSession(), clear(cookies.login)];
     if (!settings) return respond(303, { location: signedOutPath, cookies: cleared });
     const target = new URL('/logout', adapter.server);
     target.search = new URLSearchParams({ client_id: settings.clientId, post_logout_redirect_uri: callbackUrl(url) });

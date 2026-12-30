@@ -471,6 +471,7 @@ function boot() {
     context = info.context;
     record = info.record;
     canEdit = info.canEdit === true;
+    // The Room broker grants private locale review only to the owner. Draft editing alone is insufficient.
     canReviewLocales = canEdit && info.canReviewLocales === true;
     canPublish = info.canPublish === true;
     const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });

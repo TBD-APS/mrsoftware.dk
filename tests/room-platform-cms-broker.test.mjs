@@ -116,7 +116,9 @@ test('a configured Room draft editor signs in and can reopen a saved draft, but 
   assert.equal((await handler(refresh(), editorEnv)).status, 204);
   const removed = await handler(refresh(), env);
   assert.equal(removed.status, 403);
-  assert.equal(removed.headers.has('Set-Cookie'), false);
+  assert.deepEqual(removed.headers.getSetCookie().map(value => value.split(';')[0]).sort(),
+    ['__Host-room-cms-refresh=', '__Host-room-cms=']);
+  for (const header of removed.headers.getSetCookie()) assert.match(header, /Max-Age=0$/);
 });
 
 test('Room distinguishes a signed-in but unauthorized account from Authy unavailability', async () => {
@@ -124,10 +126,12 @@ test('Room distinguishes a signed-in but unauthorized account from Authy unavail
   const denied = await callback(handler, env);
   assert.equal(denied.status, 403);
   assert.match(await denied.text(), /No access to HER NORDIC CMS/);
-  assert.deepEqual(denied.headers.getSetCookie().map(value => value.split(';')[0]), ['__Host-room-cms-login=']);
+  assert.deepEqual(denied.headers.getSetCookie().map(value => value.split(';')[0]).sort(),
+    ['__Host-room-cms-login=', '__Host-room-cms-refresh=', '__Host-room-cms=']);
   for (const failure of [{ redeem: async () => { throw Error('unavailable'); } }, { validate: async () => null }]) {
     const unavailable = await callback(setup({ ...editorAuthy, ...failure }).handler, editorEnv);
     assert.equal(unavailable.status, 503);
+    assert.deepEqual(unavailable.headers.getSetCookie().map(value => value.split(';')[0]), ['__Host-room-cms-login=']);
     assert.match(await unavailable.text(), /Authy could not be reached/);
   }
 });

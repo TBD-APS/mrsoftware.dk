@@ -374,8 +374,14 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   const start = await send('/auth/room-cms/sign-in');
   const state = new URL(start.headers.get('location')).searchParams.get('state');
   const denied = await send('/auth/room-cms/callback?' + new URLSearchParams({ state, code: 'cms-fixture-authorization-code' }),
-    { Cookie: start.headers.getSetCookie()[0].split(';')[0] });
+    { Cookie: [start.headers.getSetCookie()[0].split(';')[0], roomCookie.Cookie, '__Host-room-cms-refresh=' + 'r'.repeat(43),
+      '__Host-mr-backoffice=other-site', cookie].join('; ') });
   assert.equal(denied.status, 403);
+  // A refused account switch clears only Room's credentials, including the previous owner's session.
+  const cleared = denied.headers.getSetCookie();
+  assert.deepEqual(cleared.map(value => value.split(';')[0]).sort(),
+    ['__Host-room-cms-login=', '__Host-room-cms-refresh=', '__Host-room-cms=']);
+  for (const header of cleared) assert.match(header, /; Path=\/; Secure; HttpOnly; .*Max-Age=0$/);
   assert.match(await denied.text(), /action="\/auth\/room-cms\/sign-out"/);
   assert.equal(denied.headers.get('referrer-policy'), 'same-origin');
   assert.equal((await send('/cms/', { Cookie: cookie })).status, 401);
