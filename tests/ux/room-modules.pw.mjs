@@ -1311,7 +1311,7 @@ test('the shop frame selects existing inputs and previews typing without saving'
     supportsLabels:true, supportsV5:true, version:null, draft:{revision:randomUUID(),blocks:[]},
   }}));
   await page.route(roomShopOrigin() + '/?cms-preview*', route => route.fulfill({contentType:'text/html', body:`
-    <button hidden></button><script>
+    <button hidden style="width:90%;min-height:80px"></button><script>
       const field = document.querySelector('button');
       onmessage = ({data,origin}) => {
         if (data === 'room-edit') {
@@ -1327,9 +1327,15 @@ test('the shop frame selects existing inputs and previews typing without saving'
     </script>`}));
   try {
     await page.goto(url+'#butik/home/da');
-    const frame = page.frameLocator('[data-module-preview] iframe');
-    await frame.getByRole('button').click();
+    const canvas = page.locator('[data-module-preview]');
+    const frame = canvas.frameLocator('iframe');
+    // The child unhides its target before the parent acknowledges editing and lays out the status line.
+    await expect(canvas.getByText('Tryk på et markeret felt', {exact:false})).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await canvas.locator('iframe').scrollIntoViewIfNeeded();
+    await frame.getByRole('button', {name:'Den eksisterende hero'}).click();
     const inspector = page.locator('.shop-inspector');
+    await expect(inspector).toBeVisible();
     await inspector.locator('textarea').fill('Min kladde');
     await expect(frame.getByRole('button')).toHaveText('Min kladde');
     await inspector.getByText('Færdig').click();
