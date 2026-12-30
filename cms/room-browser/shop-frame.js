@@ -32,98 +32,106 @@ export function roomEditFlight() {
     queue(){queued=true;},
     take(){if(!queued||inflight)return null;queued=false;inflight=++version;return inflight;},
     acknowledge(value){if(value!==inflight||!inflight)return false;accepted=value;inflight=0;return true;},
+    refuse(){if(!inflight)return false;inflight=0;return true;},
     get pending(){return queued;},
     get canEdit(){return !!accepted&&!inflight&&!queued;},
     reset(){inflight=accepted=0;queued=false;}
   };
 }
 
+// The shop's page, for looking at a draft and for writing on it. It is cross-origin, so the shop cannot reach the CMS document,
+// its cookies or its authenticated requests. No draft goes to any other origin, even if a template supplied its address.
+export function openShopPage(url,title,receive) {
+  if(url?.origin!==roomDraftPreviewOrigin)return null;
+  const frame=document.createElement('iframe');
+  const listen=event=>{if(roomDraftPreviewPeer(event,frame.contentWindow))receive(event.data);};
+  frame.title=title;
+  frame.setAttribute('sandbox','allow-scripts allow-same-origin');frame.referrerPolicy='no-referrer';
+  frame.src=url.href;
+  window.addEventListener('message',listen);
+  const quiet=()=>window.removeEventListener('message',listen);
+  return {frame,quiet,post:message=>frame.contentWindow.postMessage(message,roomDraftPreviewOrigin),remove(){quiet();frame.remove();}};
+}
+
 export function mountShopFrame({on,gone}) {
   const area=document.getElementById('shop-live'),stage=area.querySelector('.shop-stage'),note=area.querySelector('.shop-stage-note'),panel=area.querySelector('aside');
   const width=document.querySelector('[data-shop-width]');
-  let frame=null,view=null,broken=false,ready=false,scale=1,sending=false,timer,parts={hero:{},modules:null},sent=null,showing=null;
+  // `sent` is the draft on its way, and `shown` the latest one the shop has put on the page.
+  let page=null,view=null,ready=false,sending=false,timer,noted,parts={hero:{},modules:null},sent=null,shown=null,showing=null,waiting=false;
   const flight=roomEditFlight();
-  const say=text=>{note.textContent=text;note.hidden=!text;};
+  const say=(text,time)=>{clearTimeout(noted);waiting=false;note.textContent=text;note.hidden=!text;if(time)noted=setTimeout(say,time,'');};
+  const hold=text=>{say(text);waiting=true;};
   const arm=()=>{clearTimeout(timer);timer=setTimeout(fail,20000);};
-  function discard(){clearTimeout(timer);frame?.remove();frame=null;ready=false;sent=null;flight.reset();showing=null;}
-  function fail(){if(broken)return;broken=true;discard();gone();}
+  function discard(){clearTimeout(timer);page?.remove();page=null;ready=false;sent=shown=showing=null;flight.reset();}
+  // The simple editor takes over with the same draft. The shop's page can be opened again from there.
+  function fail(){if(!view)return;view=null;discard();gone();}
   function start(origin) {
-    const url=roomDraftPreviewUrl(origin,view.page,view.locale);
-    if(!url||url.origin!==roomDraftPreviewOrigin)return fail();
-    frame=document.createElement('iframe');
-    frame.title='Butikkens side med kladden';
-    // Cross-origin: the shop cannot access the CMS document, cookies or authenticated request functions.
-    frame.setAttribute('sandbox','allow-scripts allow-same-origin');frame.referrerPolicy='no-referrer';
-    frame.src=url.href;stage.append(frame);fit();arm();
+    page=openShopPage(roomDraftPreviewUrl(origin,view.page,view.locale),'Butikkens side med kladden',receive);
+    if(!page)return fail();
+    stage.append(page.frame);fit();arm();
   }
   function send() {
     flight.queue();
     if(sending)return;sending=true;
     queueMicrotask(()=>{
       sending=false;
-      if(!view||broken||!parts.modules)return;
-      if(parts.modules.origin!==roomDraftPreviewOrigin)return fail();
-      if(!frame){start(parts.modules.origin);return;}
+      if(!view||!parts.modules)return;
+      if(!page){start(parts.modules.origin);return;}
       if(!ready)return;
       const version=flight.take();if(version===null)return;
       const {hero={},fields:heroFields={}}=parts.hero;
-      const {blocks,labels,media,fields,sections,tools}=parts.modules;
-      const draft={type:'room-edit-draft',route:view.page+'/'+view.locale,version,blocks,
-        ...(labels===undefined?{}:{labels}),...(view.page==='home'?hero:{}),tools,scale,media,
+      const {blocks,slots,labels,media,fields,sections,tools}=parts.modules;
+      sent={type:'room-edit-draft',route:view.page+'/'+view.locale,version,blocks,slots,
+        ...(labels===undefined?{}:{labels}),...(view.page==='home'?hero:{}),tools,media,
         fields:{...fields,...(view.page==='home'?heroFields:{})},sections};
-      sent=draft;
-      try{frame.contentWindow.postMessage(draft,roomDraftPreviewOrigin);arm();}
+      try{page.post(sent);arm();}
       catch{fail();}
     });
   }
-  window.addEventListener('message',event=>{
-    if(!frame||broken||!roomDraftPreviewPeer(event,frame.contentWindow))return;
-    if(event.data==='room-ready'&&!ready){ready=true;send();return;}
-    if(event.data==='room-invalid')return fail();
-    const reply=roomEditReply(event.data,sent,flight.canEdit);
-    if(!reply)return;
-    if(reply.type==='rendered'){
-      if(!flight.acknowledge(sent.version))return;
-      clearTimeout(timer);
-      if(flight.pending){send();return;}
-      say('');
-      if(showing&&Object.hasOwn(sent.sections,showing)){
-        frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block:showing},roomDraftPreviewOrigin);
-        showing=null;
-      }
-      return;
+  function bring() {
+    if(!showing||!flight.canEdit||!Object.hasOwn(shown.sections,showing))return;
+    page.post({type:'room-edit-show',route:shown.route,version:shown.version,block:showing});
+    showing=null;
+  }
+  function receive(message) {
+    if(message==='room-ready'&&!ready){ready=true;send();return;}
+    if(message==='room-invalid'){
+      // The page still has the draft from before. Staff can go on there, and the next change is tried again.
+      if(!shown||!flight.refuse())return fail();
+      clearTimeout(timer);sent=shown;
+      if(flight.pending)return send();
+      return hold('Butikken kan ikke vise den seneste ændring. Tegnene < og > kan ikke bruges.');
     }
-    on[reply.type]?.(reply);
-  });
+    const reply=roomEditReply(message,sent,flight.canEdit);
+    if(!reply)return;
+    if(reply.type!=='rendered')return on[reply.type]?.(reply);
+    if(!flight.acknowledge(sent.version))return;
+    clearTimeout(timer);shown=sent;
+    if(flight.pending)return send();
+    if(waiting)say('');
+    bring();
+  }
   function fit() {
-    if(!frame)return;
+    if(!page)return;
     const {clientWidth,clientHeight}=stage;if(!clientWidth)return;
     const wide=width.value==='phone'?Math.min(390,clientWidth):Math.max(1280,clientWidth);
-    const next=Math.min(1,clientWidth/wide);
-    Object.assign(frame.style,{width:wide+'px',height:clientHeight/next+'px',transform:next<1?'scale('+next+')':'',left:Math.max(0,(clientWidth-wide*next)/2)+'px'});
-    if(next!==scale){scale=next;send();}
+    const scale=Math.min(1,clientWidth/wide);
+    Object.assign(page.frame.style,{width:wide+'px',height:clientHeight/scale+'px',transform:scale<1?'scale('+scale+')':'',left:Math.max(0,(clientWidth-wide*scale)/2)+'px'});
   }
   new ResizeObserver(fit).observe(stage);
   panel.querySelector('button').addEventListener('click',()=>on.close());
   return {
     open(next){
-      const shown=Boolean(next)&&!broken&&shopPages.includes(next.page)&&['da','en'].includes(next.locale);
-      const moved=shown&&(view?.page!==next.page||view?.locale!==next.locale);
-      document.body.toggleAttribute('data-live',shown);area.hidden=!shown;
-      if(!shown){view=null;discard();return false;}
-      if(moved){discard();parts={hero:{},modules:null};view=next;say('Henter butikkens side…');arm();}
+      const shows=Boolean(next)&&shopPages.includes(next.page)&&['da','en'].includes(next.locale);
+      const moved=shows&&(view?.page!==next.page||view?.locale!==next.locale);
+      document.body.toggleAttribute('data-live',shows);area.hidden=!shows;
+      if(!shows){view=null;discard();return false;}
+      if(moved){discard();parts={hero:{},modules:null};view=next;hold('Henter butikkens side…');arm();}
       return true;
     },
-    update(part,value){if(!view||broken)return;parts[part]=value;send();},
+    update(part,value){if(!view)return;parts[part]=value;send();},
     fit,
-    show(block){
-      if(typeof block!=='string')return;
-      showing=block;
-      if(frame&&flight.canEdit&&Object.hasOwn(sent.sections,block)){
-        frame.contentWindow.postMessage({type:'room-edit-show',route:sent.route,version:sent.version,block},roomDraftPreviewOrigin);
-        showing=null;
-      }
-    },
+    show(block){showing=block;bring();},
     say,
     panel(title,content){panel.hidden=!title;panel.querySelector('h2').textContent=title??'';if(content&&content.parentElement!==panel)panel.append(content);}
   };

@@ -1,8 +1,9 @@
 import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
+import { openShopPage } from './shop-frame.js';
 import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
-import { isRoomImage, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
+import { isRoomImage, pictureId, roomBlockLimit, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -479,7 +480,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }
       if (!open) continue;
       const place = peers.indexOf(block);
-      sections[block.id] = {name: types[block.kind], remove: !block.slot, ...(place < 0 ? {} : {place: place + 1, count: peers.length})};
+      sections[block.id] = {name: types[block.kind], ...(place < 0 ? {} : {place: place + 1, count: peers.length})};
       for (const [path, holder, key] of texts(block, locale)) {
         const source = sources.get(holder)?.get(key);
         if (source) copy[block.id + ' ' + path] = {value: holder[key], label: source.label, max: source.input.maxLength,
@@ -489,7 +490,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (open) for (const {input, key, label} of links?.fields(locale) ?? [])
       copy['labels ' + key] = {value: input.value, label, max: input.maxLength, line: true};
     const labels = links?.values();
-    shop.update('modules', {origin:profile?.shopOrigin, blocks: canonical(savedBlocks().filter(onPage)), media, sections, fields: copy, tools: !clean,
+    shop.update('modules', {origin:profile?.shopOrigin, blocks: canonical(savedBlocks().filter(onPage)),
+      slots: canonical(shown.filter(block => block.slot)), media, sections, fields: copy, tools: !clean,
       ...(labels && (state.draft?.labels || !sameLabels(labels)) ? {labels} : {})});
   }
   function shut() {
@@ -505,44 +507,23 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const byId = id => blocks.find(block => block.id === id && onPage(block));
   let closePreview;
   function showShop(url, locale) {
-    // Never open a preview or transmit a draft to a configurable/legacy origin, even if a template supplied a URL.
-    if (url.origin !== roomDraftPreviewOrigin) {
-      const refused = node('p', 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.');
-      refused.setAttribute('role', 'status');
-      canvas.append(refused);
-      return;
-    }
-    const frame = node('iframe');
-    frame.title = 'Butik med kladde';
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
-    frame.referrerPolicy = 'no-referrer';
+    const failed = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
     const progress = node('p', 'Henter butikken…');
     progress.setAttribute('role', 'status');
     const field = id => document.querySelector('[data-field="' + id + '"][data-locale="' + locale + '"]')?.value;
     const handshake = roomPreviewHandshake({
       send() {
         const labels = links?.values();
-        frame.contentWindow.postMessage({type:'room-draft', blocks:canonical(savedBlocks()),
-          ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)}, roomDraftPreviewOrigin);
+        page.post({type:'room-draft', blocks:canonical(savedBlocks()), ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)});
       },
-      rendered() { close(); progress.remove(); },
-      failed() {
-        close();
-        progress.textContent = 'Visningen kunne ikke åbnes. Gå tilbage til redigering og prøv igen.';
-        frame.remove();
-      },
+      rendered() { page.quiet(); progress.remove(); },
+      failed() { page.remove(); progress.textContent = failed; },
     });
-    function receive(event) {
-      if (roomDraftPreviewPeer(event, frame.contentWindow)) handshake.receive(event.data);
-    }
-    function close() {
-      handshake.close();
-      window.removeEventListener('message', receive);
-    }
-    closePreview = close;
-    window.addEventListener('message', receive);
-    frame.src = url.href;
-    canvas.append(progress, frame);
+    const page = openShopPage(url, 'Butik med kladde', message => handshake.receive(message));
+    canvas.append(progress);
+    if (!page) { progress.textContent = failed; return; }
+    closePreview = () => { handshake.close(); page.quiet(); };
+    canvas.append(page.frame);
     handshake.start();
   }
 
@@ -1143,14 +1124,13 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         const image = group === 'items' ? found?.image : group === 'images' ? found : undefined;
         if (image) editPhoto(image);
       },
-      section({block: id, action, to}) {
+      section({block: id, action}) {
         const block = byId(id);
         if (!live || !block || !editable()) return;
         const peers = movable(), place = peers.indexOf(block);
         if (action === 'settings') return openPanel(block);
-        if (action === 'remove') return block.slot ? undefined : void removeSection(block);
-        const next = action === 'move' ? to : action === 'up' ? place - 1 : action === 'down' ? place + 1 : -1;
-        if (place >= 0 && next !== place && Number.isInteger(next) && peers[next]) moveSection(block, next);
+        const next = place + (action === 'up' ? -1 : 1);
+        if (place >= 0 && peers[next]) moveSection(block, next);
       },
       close: shut,
     },

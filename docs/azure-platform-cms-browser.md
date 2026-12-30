@@ -400,4 +400,14 @@ publication action. This does not switch on the capability or any public locale.
 
 ### Real guest renderer editing
 
-The editor keeps all draft state and save/publish authority. "Vis uden værktøjer" uses the canonical read-only preview as before. On the home and product page, "Redigér på rigtig side" optionally opens the same cross-origin guest renderer with bounded, versioned edit intents for visible CMS fields and sections. The storefront remains inert except for separate editor controls. The parent checks exact frame/source/origin, version, current fields and supported actions; only the existing editor updates the draft. Private module media is passed as approved Blob bytes and stays in memory. Incomplete layouts or unavailable/older renderers retain the ordinary editor. There is no separate same-origin executable storefront bundle or shop request proxy.
+The editor keeps the draft and alone saves and publishes. `shop-frame.js` opens the shop's own page for both uses, in a cross-origin
+frame that cannot reach the editor's document, cookies or requests: "Vis uden værktøjer" shows any page, and "Redigér på rigtig
+side" also takes edit intents on the front page and the product page. The editor checks the frame, its origin, the version, the
+current field or section and the action before it changes the draft. Private files go along as approved Blob bytes and stay in memory.
+There is no copy of the shop on the CMS origin and no relay for its requests.
+
+- A new section is on the page at once, also before its words and pictures are in. Saving still asks for both languages.
+- When the shop cannot show a change, the page keeps the draft from before and a note says so. The next change is tried again.
+- When the page does not open, staff get the simple editor with the same draft and can try again with the same button.
+
+Release the shop first. An older shop does not know the edit messages, and the editor then stays with the simple view.

@@ -1299,3 +1299,80 @@ test('site profile drives one editor for every page and stores only changed slot
     expect(errors).toEqual([]);
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test('staff write on the shop’s real page, keep it through an unfinished section and can open it again', async ({page, hasTouch}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  const slot = {id:randomUUID(), page:'home', slot:'offer', kind:'story', da:{heading:'Butikkens egen', body:'Tekst'}, en:{heading:'The shop’s own', body:'Text'}};
+  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],shopOrigin:roomShopOrigin(),
+    theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'}, presets:{}, defaults:[slot], productVideos:[],
+    pages:[{id:'home',title:'Forside',sections:['hero','grid','modules'],standalone:false},{id:'product',title:'Produktside',sections:['product','modules'],standalone:false}]};
+  await page.route('**/api/cms/room/room-site-preview', route => route.fulfill({json:{profile,articles:[],products:{da:[],en:[]},promotion:null}}));
+  await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{supportsLabels:true,supportsV5:true,
+    version:null,draft:{revision:randomUUID(),blocks:[]},publishedRevision:null,canRollback:false}}));
+  // Stands in for the shop's page: it answers as Shoppy's room-draft-frame.tsx does, and `say` is what staff do on it.
+  let refuseFirst = true;
+  await page.route(roomShopOrigin() + '/?cms-preview*', route => {
+    const refused = refuseFirst;
+    refuseFirst = false;
+    return route.fulfill({contentType:'text/html', body:`<body><h1></h1><script>
+      const answer = message => parent.postMessage(message, '*');
+      let draft;
+      window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
+      onmessage = event => {
+        if (event.data.type === 'room-edit-show') { document.body.dataset.shown = event.data.block; return; }
+        if (${refused} || JSON.stringify(event.data).includes('<')) return answer('room-invalid');
+        draft = event.data;
+        document.querySelector('h1').textContent = draft.headline;
+        document.body.dataset.draft = JSON.stringify({...draft, media:Object.keys(draft.media)});
+        answer({type:'room-edit-rendered', route:draft.route, version:draft.version});
+      };
+      answer('room-ready');
+    </script></body>`});
+  });
+  const press = target => hasTouch ? target.tap() : target.click();
+  const live = page.locator('#shop-live'), simple = page.locator('#shop-simple'), real = page.locator('#room-real-edit');
+  const shop = page.frameLocator('#shop-live iframe'), note = page.locator('.shop-stage-note');
+  const drawn = async () => JSON.parse(await shop.locator('body').getAttribute('data-draft'));
+  const say = intent => page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(sent => window.say(sent), intent);
+  const headline = page.locator('[data-field="cms_2b3zvb6f"][data-locale="da"]');
+  try {
+    await page.goto(url + '#butik/home/da');
+    await press(real);
+    // The shop refused the draft. The simple editor has the same draft, and the page can be opened again.
+    await expect(simple).toContainText('Du kan prøve igen');
+    await expect(live).toBeHidden();
+    await press(real);
+    await expect(shop.locator('h1')).toHaveText('Den eksisterende hero');
+    await expect(simple).toBeHidden();
+    await expect(note).toBeHidden();
+    // The shop knows its installed text, also while nobody has changed it.
+    const before = await drawn();
+    expect(before.slots.map(block => block.id)).toEqual([slot.id]);
+    expect(before.blocks.some(block => block.id === slot.id)).toBe(false);
+    expect(before.fields[slot.id + ' heading']).toMatchObject({value:'Butikkens egen', line:true});
+    await say({action:'text', field:'hero headline', value:'Skrevet på siden'});
+    await expect(headline).toHaveValue('Skrevet på siden');
+    await expect(shop.locator('h1')).toHaveText('Skrevet på siden');
+
+    // A section without words yet is part of the page at once.
+    await press(page.getByRole('button', {name:'Tilføj sektion'}));
+    await press(page.locator('#shop-add [data-kind=story]'));
+    await expect.poll(async () => (await drawn()).blocks.length).toBe(before.blocks.length + 1);
+    const added = (await drawn()).blocks.at(-1);
+    expect(added.da).toEqual({heading:'', body:''});
+    await expect(live).toBeVisible();
+    await expect(shop.locator('body')).toHaveAttribute('data-shown', added.id);
+    await say({action:'text', field:added.id + ' heading', value:'Ny sektion'});
+    await expect.poll(async () => (await drawn()).blocks.at(-1).da.heading).toBe('Ny sektion');
+
+    // What the shop cannot show is explained, and the page stays with what it had.
+    await headline.evaluate(input => { input.value = 'a < b'; input.dispatchEvent(new Event('input')); });
+    await expect(note).toContainText('kan ikke vise den seneste ændring');
+    await expect(shop.locator('h1')).toHaveText('Skrevet på siden');
+    // A line break has no place in the shop's own texts, so it becomes a space there.
+    await headline.evaluate(input => { input.value = 'To\nlinjer'; input.dispatchEvent(new Event('input')); });
+    await expect(shop.locator('h1')).toHaveText('To linjer');
+    await expect(note).toBeHidden();
+    expect(writes).toEqual([]);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});

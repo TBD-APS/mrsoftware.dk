@@ -8,6 +8,8 @@ export function mountVisualView(change, resizeSections) {
   const locale = bar.querySelector('[data-shop-language]');
   const width = bar.querySelector('[data-shop-width]');
   entry.hidden = false;
+  // A page made for a computer is unreadable on a phone. Staff can still choose it.
+  if (window.innerWidth < 700) width.value = 'phone';
   function resize() {
     document.body.dataset.width = width.value;
     resizeSections(width.value);

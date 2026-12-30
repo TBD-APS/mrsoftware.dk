@@ -36,6 +36,7 @@ test('the draft text protocol omits missing fields without swallowing intentiona
   assert.deepEqual(fields({[headline]: 'Fixture headline'}), {headline: 'Fixture headline'});
   assert.deepEqual(fields({[headline]: null, [lead]: 1}), {});
   assert.deepEqual(fields({[headline]: '', [lead]: ''}), {headline: '', lead: ''});
+  assert.deepEqual(fields({[lead]: 'To\r\nlinjer'}), {lead: 'To linjer'}, 'the shop shows both on one line');
 });
 
 
@@ -113,7 +114,7 @@ test('editable renderer replies cannot mutate anything beyond the current, confi
   const {roomEditReply}=await import('../cms/room-browser/shop-frame.js');
   const id='11111111-1111-4111-8111-111111111111';
   const sent={route:'home/da',version:3,tools:true,fields:{'hero headline':{max:100,line:true}},
-    sections:{[id]:{place:1,count:2,name:'Fixture',remove:true}}};
+    sections:{[id]:{place:1,count:2,name:'Fixture'}}};
   const ack={type:'room-edit-rendered',route:'home/da',version:3};
   const intent={type:'room-edit-intent',route:'home/da',version:3,action:'text',field:'hero headline',value:'Ny kladde'};
   assert.deepEqual(roomEditReply(ack,sent,false),{type:'rendered'});
@@ -150,7 +151,15 @@ test('a later snapshot waits until the first committed acknowledgment, then send
   assert.equal(flight.acknowledge(next),true);
   assert.equal(flight.canEdit,true);
   assert.equal(flight.take(),null);
+  // The shop refused this one: the page still shows the version before, which can be edited, and nothing is sent again by itself.
+  assert.equal(flight.refuse(),false);
+  flight.queue();assert.equal(flight.take(),3);
+  assert.equal(flight.canEdit,false);
+  assert.equal(flight.refuse(),true);
+  assert.equal(flight.canEdit,true);
+  assert.equal(flight.acknowledge(3),false);
+  assert.equal(flight.take(),null);
   flight.reset();flight.queue();
-  assert.equal(flight.take(),3,'a fresh frame does not reuse an old version');
+  assert.equal(flight.take(),4,'a fresh frame does not reuse an old version');
   assert.equal(flight.acknowledge(next),false);
 });

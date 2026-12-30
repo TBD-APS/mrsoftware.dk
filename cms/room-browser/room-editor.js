@@ -1,6 +1,7 @@
 import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
 import { mountShopFrame } from './shop-frame.js';
+import { roomPreviewTextFields } from './site-preview.js';
 
 const languages = [['da', 'Dansk'], ['en', 'English']];
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
@@ -413,12 +414,11 @@ function boot() {
 
   // The front page's two texts, as the shop's own page takes them.
   function heroPart() {
-    const hero = {}, copy = {};
-    for (const [part, id] of Object.entries(roomHeroFields)) {
-      const input = view && form.querySelector(`[data-field="${id}"][data-locale="${view.locale}"]`);
-      if (!input) continue;
-      hero[part] = input.value;
-      if (canEdit && !textBusy) copy['hero ' + part] = { value: input.value, label: texts.find(text => text.id === id).label, max: input.maxLength, line: part === 'headline' };
+    const input = id => view && form.querySelector(`[data-field="${id}"][data-locale="${view.locale}"]`);
+    const hero = roomPreviewTextFields(id => input(id)?.value), copy = {};
+    if (canEdit && !textBusy) for (const [part, value] of Object.entries(hero)) {
+      const id = roomHeroFields[part];
+      copy['hero ' + part] = { value, label: texts.find(text => text.id === id).label, max: input(id).maxLength, line: true };
     }
     return { hero, fields: copy };
   }
@@ -515,12 +515,11 @@ function boot() {
       paint();
       modules.setView(view, live);
     }
-    real.addEventListener('click',()=>{realEdit=!realEdit;look(view);});
+    real.addEventListener('click', () => { realEdit = !realEdit; simple.hidden = true; look(view); });
     if (canEdit) shop = mountShopFrame({ on,
       gone: () => {
-        realEdit=false;
-        real.disabled=true;
-        simple.textContent = 'Butikkens egen side kan ikke vises lige nu. Her er en forenklet visning, hvor du kan rette det samme.';
+        realEdit = false;
+        simple.textContent = 'Butikkens egen side kan ikke vises lige nu. Her er en forenklet visning, hvor du kan rette det samme. Du kan prøve igen med “Redigér på rigtig side”.';
         simple.hidden = false;
         look(view);
       } });
