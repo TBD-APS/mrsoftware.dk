@@ -513,6 +513,39 @@ test('consent: in a browser that refuses storage, accepting ads after statistics
   expect(sent.some(url => url.startsWith('https://px.ads.linkedin.com/'))).toBe(true);
 });
 
+test('consent: a browser that can only read an old yes to statistics switches it off and starts no ad tag behind the closed hosts', async ({ page }) => {
+  const { sent } = await watchTries(page);
+  // An earlier visit stored statistics alone; now storage only reads, so neither a new answer nor a removal sticks.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('mr-software-consent-6', 'statistics');
+      sessionStorage.setItem('seeded', '1');
+    }
+    for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
+  });
+  await page.goto(origin + '/');
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
+  await page.context().addCookies([{ name: '_ga', value: 'a', url: origin }]);
+  let reloaded = false;
+  page.on('load', () => { reloaded = true; });
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await banner.getByRole('checkbox', { name: /^Statistics\./ }).uncheck();
+  await banner.getByRole('checkbox', { name: /^Ads\./ }).check();
+  sent.length = 0;
+  await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
+  // The page stays, because a new page would read the old answer and start Google Analytics again. Statistics are
+  // switched off here. This page closed the ad tags' hosts, so no pixel is started and nothing says that ads run.
+  await expect.poll(async () => (await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent([])]);
+  await page.waitForLoadState('networkidle');
+  expect(reloaded).toBe(false);
+  expect(await queue(page)).toBeNull();
+  expect(await page.context().cookies()).toEqual([]);
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
+  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent([])]);
+  expect(sent).toEqual([]);
+});
+
 test('consent: withdrawing works in a browser that refuses storage', async ({ page }) => {
   const { external, errors } = await watch(page);
   await page.addInitScript(() => {

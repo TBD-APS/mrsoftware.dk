@@ -186,8 +186,10 @@ function choose(value) {
     loadTags(next);
     return;
   }
-  // Tags this page switched off on withdrawal are switched on again; a pixel it never loaded loads now.
-  if (next.includes('marketing')) {
+  // Tags this page switched off on withdrawal are switched on again; a pixel it never loaded loads now. A page that
+  // closed a purpose's hosts cannot open them: there that purpose waits for the next page, and nothing here says it runs.
+  const open = locked ? next.filter(purpose => purpose === locked) : next;
+  if (open.includes('marketing')) {
     if (window.fbq) {
       window.fbq('consent', 'grant');
       measuring = true;
@@ -195,8 +197,8 @@ function choose(value) {
       loadMetaPixel();
     }
   }
-  window.gtag('consent', 'update', tagConsent(next));
-  on = next;
+  window.gtag('consent', 'update', tagConsent(open));
+  on = open;
 }
 
 // The two boxes are away until the visitor asks to choose. With them in view, the first answer accepts the ticked ones.
