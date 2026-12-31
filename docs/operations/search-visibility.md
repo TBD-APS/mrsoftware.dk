@@ -155,6 +155,26 @@ The file does not carry dates and the user-provided period cannot be verified
 from it. An omitted row is unknown, not zero. No upload, cookie, crawler
 configuration, new tracking, credential or database is introduced.
 
+A loaded export can be saved as a period with **Gem perioden**. The file stays
+in the browser. `POST /api/backoffice/seo/reports` takes the closing date and
+the rows of the site's own Danish and English page addresses (at most 100):
+clicks, impressions and, when the export states them, click rate and average
+position. The server sets the start 27 days before the closing date, refuses a
+day that has not ended and any address outside `mrsoftware.dk`, and writes
+`page` rows to `seo_search_metrics`. Saving the same period again replaces the
+pages the new file holds and keeps the rest, also domain and query rows. Any
+signed-in Backoffice account can save. The period is still the one the person
+entered; nothing checks it against Google.
+
+Analytics Space then shows **Udvikling pr. side**: every stored period of one
+page, oldest first, with the days its text changed on the site through the CMS
+(published, put back or taken off). Those days come from the CMS activity
+(`docs/editorial-cms.md`), so they reach 50 actions back for each part, need
+the CMS read permission and count for every language of the page. A day inside
+a period is marked as such, because that period covers the text both before and
+after. The table shows what followed a publication, not that the publication
+caused it. The API returns the latest 12 periods.
+
 Next: confirm the actual Domain property and indexing observations, compare
 equal completed 28-day periods, then evaluate the read-only Search Console API.
 Track qualified requests separately once attribution is approved. For AI search,

@@ -5,7 +5,7 @@ import { inspectYouTubeVideo, youtubeRoute } from './youtube.mjs';
 import { AuthyUnavailable, authyAdapter, identitySettings, signedInPerson } from './identity.mjs';
 import { authPrefix, handleAuthRoute, noAccessPage, signInRedirect, wantsSignInPage } from './authy-session.mjs';
 import { createStore } from './store.mjs';
-import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateShopOrder, validateTodayQuery } from './validation.mjs';
+import { HttpError, cvrNumber, readJson, recordId, validateAssistantFollowUp, validateCatalog, validateCustomer, validateEnquiry, validateLeadProduct, validateLeadSave, validateLeadSearch, validateOpportunity, validateQuote, validateQuoteUpdate, validateSeoPeriod, validateShopOrder, validateTodayQuery } from './validation.mjs';
 import { cvrClientFromEnv } from './cvr.mjs';
 import { firecrawlClientFromEnv } from './firecrawl.mjs';
 import { runWebsiteCheck } from './website-check.mjs';
@@ -204,6 +204,19 @@ export function createApplication({ authy = productionAuthy, verifyIdentity = (r
         }
 
         if (path === '/api/backoffice/seo/reports') {
+          if (request.method === 'POST') {
+            // Saves the page rows of one period. A page saved before for the same
+            // period is replaced; domain and query rows and other pages are kept.
+            requireJsonWrite(request, url);
+            const { start, end, rows } = validateSeoPeriod(await readJson(request), clock());
+            await env.DB.batch(rows.map(row => env.DB.prepare(`
+              INSERT INTO seo_search_metrics(period_start, period_end, scope, subject, clicks, impressions, ctr, position, note)
+              VALUES (?, ?, 'page', ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(period_end, period_start, scope, subject) DO UPDATE SET
+                clicks = excluded.clicks, impressions = excluded.impressions, ctr = excluded.ctr, position = excluded.position, note = excluded.note
+            `).bind(start, end, row.url, row.clicks, row.impressions, row.ctr, row.position, 'Indlæst fra Pages.csv i Backoffice. Perioden er indtastet.')));
+            return json({ start, end, saved: rows.length }, 201);
+          }
           if (request.method !== 'GET') methodNotAllowed();
           const { results } = await env.DB.prepare(`
             WITH periods AS (

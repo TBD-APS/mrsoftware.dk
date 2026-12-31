@@ -12,6 +12,8 @@ const topics = [
   if (!page?.da) throw new Error('SEO priority page missing Danish canonical: ' + path);
   return { url: 'https://mrsoftware.dk' + page.da, label, query, next };
 });
+// Every Danish and English page address a saved period may hold.
+const known = pages.flatMap(entry => [entry.en, entry.da]).filter(path => /^\/(?:[a-z0-9-]+\/)*$/.test(path)).map(path => 'https://mrsoftware.dk' + path);
 ---
 <PrivateLayout ready title="SEO og søgesynlighed">
   <div lang="da" class="seo-desk">
@@ -19,14 +21,15 @@ const topics = [
       <p class="muted">Vælg hvad vi forbedrer næste gang. Start med de danske sider, hvor kunden allerede har et konkret problem.</p></div></div>
     <SearchAnalytics />
     <section aria-labelledby="seo-google">
-      <h2 id="seo-google">Forhåndsvis en anden Google-eksport</h2>
-      <p>Åbn <a href="https://search.google.com/search-console">Search Console</a> for mrsoftware.dk. Vælg websøgning og nøjagtig 28 afsluttede dage. Eksportér fanen Sider som engelsk CSV (Pages.csv). Tallene aflæses kun i browseren og gemmes ikke.</p>
-      <form class="workspace-form" id="seo-import">
+      <h2 id="seo-google">Indlæs og gem en Google-eksport</h2>
+      <p>Åbn <a href="https://search.google.com/search-console">Search Console</a> for mrsoftware.dk. Vælg websøgning og nøjagtig 28 afsluttede dage. Eksportér fanen Sider som engelsk CSV (Pages.csv). Filen aflæses i browseren og sendes ikke. Tallene gemmes først, når du vælger Gem perioden. Så står perioden under Analytics Space for alle med adgang til Backoffice, og har du gemt den samme periode før, erstattes tallene for de sider, filen indeholder.</p>
+      <form class="workspace-form" id="seo-import" data-seo-known={JSON.stringify(known)}>
         <div class="field"><label for="seo-period">Periodens sidste dato (inklusive)</label>
         <input id="seo-period" type="date" required /></div>
         <div class="field"><label for="seo-pages">CSV med sider, klik og visninger</label>
         <input id="seo-pages" type="file" accept=".csv,text/csv" required /></div>
         <button type="submit" class="button primary">Indlæs Google-tal</button>
+        <button type="button" class="button secondary" id="seo-save" hidden>Gem perioden</button>
       </form>
       <p role="status" id="seo-status">Vælg en lokal eksport for at udfylde de prioriterede sider nedenfor.</p>
       <noscript><p>CSV-indlæsning kræver JavaScript. Prioriteringen nedenfor kan stadig læses.</p></noscript>
