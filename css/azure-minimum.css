@@ -22,7 +22,7 @@ body.minimum-site:has(> main > #hero.minimum-hero-stage) > main > :not(#hero) {
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
-body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(.minimum-motion, .minimum-consent) {
+body.minimum-site:has(> main > #hero.minimum-hero-stage) > .minimum-motion {
   box-sizing: border-box;
   width: 100%;
   margin-inline: 0;
@@ -52,9 +52,6 @@ body.minimum-site:has(> main > #hero.minimum-hero-stage) > :is(.minimum-motion, 
 }
 #hero.minimum-hero-stage h1 { font-size: clamp(2.2rem, 4.2vw, 3.4rem); max-width: 18ch; }
 #hero.minimum-hero-stage .minimum-hero-actions { margin-block-end: 0; }
-body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
-  padding-block-end: calc(var(--s4) + 7.5rem);
-}
 .minimum-eyebrow { color: var(--accent); font-family: var(--mono); font-weight: 700; letter-spacing: .08em; }
 .minimum-hero h1 { font-family: "Space Grotesk", var(--sans); font-size: clamp(2.2rem, 5.4vw, 4.4rem); font-weight: 600; line-height: 1.02; letter-spacing: -.045em; max-width: 14ch; margin-block: 0 var(--s2); }
 .minimum-hero p { max-width: 42ch; }
@@ -128,7 +125,6 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
 .minimum-enquiry [hidden], .minimum-enquiry #enquiry-done[hidden] { display: none; }
 @media (scripting: none) { .minimum-enquiry .book-demo-form { display: none; } }
 
-/* The consent banner sits at the bottom of the screen until the visitor answers, without covering the footer at the end. */
 .minimum-motion { display: flex; align-items: center; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); border-bottom: 1px solid var(--hairline-light); }
 .minimum-motion-toggle { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--accent); }
 .minimum-motion label { display: inline-flex; align-items: center; min-height: 44px; flex: 0 0 auto; font-family: var(--sans); font-size: .875rem; font-weight: 600; cursor: pointer; }
@@ -160,10 +156,18 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   .page-body .card:hover, .minimum-product-card:hover { translate: none; }
   .minimum-team li:hover img { transform: none; }
 }
-.minimum-consent:not([hidden]) { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s2); margin-inline: calc(-1 * var(--gutter)); padding: var(--s2) var(--gutter) calc(var(--s2) + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--hairline-light); box-shadow: 0 -8px 24px rgb(0 0 0 / .08); }
-.minimum-consent p { flex: 1 1 28rem; max-width: 70ch; margin: 0; font-size: .875rem; line-height: 1.5; }
+/* The cookie question: a dialog in the middle of the screen, with the page dimmed behind it. */
+.minimum-consent { box-sizing: border-box; width: min(34rem, 100% - 2 * var(--s2)); max-width: none; max-height: calc(100dvh - 2 * var(--s2)); margin: auto; padding: var(--s4); overflow: auto; background: var(--paper); color: var(--ink); border: 1px solid var(--hairline-light); border-radius: 12px; box-shadow: 0 24px 64px rgb(0 0 0 / .35); }
+.minimum-consent::backdrop { background: rgb(0 0 0 / .6); }
+html:has(.minimum-consent[open]) { overflow: hidden; }
+.minimum-site .minimum-consent h2:focus { outline: none; }
+.minimum-consent h2 { margin: 0 0 var(--s1); font-size: clamp(1.4rem, 5vw, 1.75rem); line-height: 1.15; }
+.minimum-consent p { margin: 0; font-size: 1rem; line-height: 1.5; }
 .minimum-consent a { text-decoration: underline; }
-.minimum-consent div { display: flex; flex-wrap: wrap; gap: var(--s1); }
+/* Both answers get the same size and look: refusing must be as easy as accepting, or the consent is not valid. */
+.minimum-consent div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s1); margin-block-start: var(--s3); }
+.minimum-consent .button { width: 100%; min-height: 52px; margin: 0; justify-content: center; font-size: 1.05rem; }
+@media (max-width: 39rem) { .minimum-consent { padding: var(--s3); } }
 .minimum-footer button[data-consent]:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 .minimum-bullets { margin: var(--s1) 0 0; padding: 0; list-style: none; }
@@ -197,9 +201,6 @@ body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
   #hero.minimum-hero-stage .minimum-bullets li { padding-block: .05rem; }
   #hero.minimum-hero-stage .minimum-hero-actions { flex-wrap: nowrap; gap: 8px; margin-block-start: var(--s2); }
   #hero.minimum-hero-stage .minimum-hero-actions .button { padding-inline: 12px; }
-  body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage {
-    padding-block-end: calc(var(--s2) + 13.5rem);
-  }
 }
 @media (max-width: 39rem) and (max-height: 640px) {
   #hero.minimum-hero-stage h1 { font-size: clamp(1.7rem, 8vw, 2.2rem); }

@@ -1,6 +1,6 @@
-// Every public page asks once whether the visitor allows our ad tags, and loads them only after Allow: the Meta Pixel,
+// Every public page asks once whether the visitor allows our ad tags, and loads them only after Accept: the Meta Pixel,
 // and Google Tag Manager with the LinkedIn Insight Tag and Google Ads. The answer stays in this browser's local
-// storage and is sent nowhere. Until Allow, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy
+// storage and is sent nowhere. Until Accept, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy
 // in tools/azure-site-copy.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
@@ -14,7 +14,6 @@ const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
 // A product page names its product on <main>. The other pages have none.
 const product = document.querySelector('main[data-product]')?.dataset.product;
-let reopened = false;
 // True while the visitor's Allow holds and the pixel is loaded.
 let measuring = false;
 
@@ -123,7 +122,7 @@ function choose(value) {
   const allowed = [key, ...olderKeys].some(name => stored(name) === 'allow') || Boolean(window.fbq);
   const withdrawn = allowed && value !== 'allow';
   remember(value);
-  banner.hidden = true;
+  banner.close();
   if (withdrawn) {
     measuring = false;
     // Meta's and Google's own switches stop the loaded tags from sending anything more from this page. The LinkedIn
@@ -148,21 +147,21 @@ function choose(value) {
       loadTags();
     }
   }
-  if (reopened) settings.focus();
-  reopened = false;
 }
 
 banner.addEventListener('click', event => {
   const value = event.target.closest('[data-consent]')?.dataset.consent;
   if (value === 'allow' || value === 'necessary') choose(value);
 });
-settings.addEventListener('click', () => {
-  reopened = true;
-  banner.hidden = false;
-  banner.querySelector('button').focus();
-});
+// The question stands in the middle of the screen, over a page that waits for the answer. Escape closes it without one:
+// nothing loads, an earlier answer stays, and without one the next page asks again. The browser then puts the focus
+// back where it was.
+// The focus starts on the heading (autofocus), not on an answer: a focused button changes colour, and the two answers
+// must look the same.
+settings.addEventListener('click', () => banner.showModal());
 settings.hidden = false;
 
 const current = answer();
 if (current === 'allow') loadTags();
-else if (current !== 'necessary') banner.hidden = false;
+// The question links to the privacy policy, so it must not cover that page. There the footer's Cookie settings asks.
+else if (current !== 'necessary' && !document.getElementById('cookies')) banner.showModal();

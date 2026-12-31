@@ -29,6 +29,12 @@ for (const [locale, path] of [
       });
       const response = await page.goto(origin + path);
       expect(response.status()).toBe(200);
+      // The cookie question asks first, over the page; nothing loads from Meta or anywhere else before Accept.
+      const question = page.getByRole('dialog', { name: 'Cookies' });
+      await expect(question).toBeVisible();
+      expect((await new AxeBuilder({ page }).include('#consent').withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+      await question.locator('[data-consent="necessary"]').click();
+      await expect(question).toBeHidden();
       await expect(page.locator('#hero img')).toBeVisible();
       await expect(page.locator('#hero h1')).toBeVisible();
       await expect(page.locator('#products .journey-picker > div .minimum-bullets li')).toHaveCount(3);
@@ -77,8 +83,6 @@ for (const [locale, path] of [
       await expect(page.locator('#demo a.button')).toHaveAttribute('href', path + 'contact/?product=roady');
       await expect(page.locator('#demo [data-email] a')).toHaveAttribute('href', 'mailto:wp@mrsoftware.dk?subject=' + subject);
       await expect(page.locator('iframe, form')).toHaveCount(0);
-      // The consent banner asks first; nothing loads from Meta or anywhere else before Allow.
-      await expect(page.getByRole('region', { name: 'Cookies' })).toBeVisible();
       // Let every script finish loading first, so a script added later would show here and in the request list.
       await page.waitForLoadState('networkidle');
       expect(await page.locator('script[src]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))))
@@ -123,6 +127,7 @@ test('Azure language switch lists every public language and opens that language 
     await once(server, 'listening');
     const origin = 'http://127.0.0.1:' + server.address().port;
     await page.goto(origin + '/');
+    await page.locator('[data-consent="necessary"]').click();
     await expect(page.locator('.minimum-languages summary .minimum-flag')).toHaveCount(1);
     await page.locator('.minimum-languages summary').click();
     await expect(page.locator('.minimum-languages a')).toHaveCount(7);
@@ -160,6 +165,7 @@ test('Azure homepage keeps cards and team photos still when the visitor asks for
     const origin = 'http://127.0.0.1:' + server.address().port;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(origin + '/da/');
+    await page.locator('[data-consent="necessary"]').click();
     const card = page.locator('.minimum-product-card:visible').first();
     const photo = page.locator('.minimum-team img').first();
     await card.hover();
