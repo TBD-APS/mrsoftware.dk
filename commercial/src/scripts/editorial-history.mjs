@@ -108,7 +108,7 @@ export function mountEarlierVersions(dialog, { call, changes, done, failed }) {
     } catch (failure) {
       if (current?.record !== record || choice.value !== selected) return;
       if (failure.status === 409) giveUp(messages.stale);
-      else difference.replaceChildren('Ændringerne kunne ikke hentes. Vælg versionen igen.');
+      else difference.replaceChildren('Ændringerne kunne ikke hentes. Luk vinduet, og prøv igen.');
     }
   }
 

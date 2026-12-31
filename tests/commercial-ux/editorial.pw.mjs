@@ -671,6 +671,39 @@ test('a publisher puts an earlier version back and takes the part off the site w
   await expect(earlier).toBeDisabled();
 });
 
+test('a failed comparison cannot be confirmed and a withdrawn draft cannot be published again', async ({ page, cms }) => {
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  const earlier = page.getByRole('button', { name: 'Tidligere versioner' });
+  const draft = await cms.draft(withHeading('Eneste udgivelse'));
+  await expect(page.frameLocator('#preview-frame').locator('#hero-heading')).toContainText('Eneste udgivelse', { timeout: 10_000 });
+  await publish.click();
+  await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect.poll(async () => (await cms.read()).publishedRevision).toBe(draft.revision);
+
+  await page.route('**/api/cms/v1/preview', route => route.abort(), { times: 1 });
+  await expect(earlier).toBeEnabled();
+  await earlier.click();
+  const dialog = page.getByRole('dialog', { name: 'Tidligere versioner' });
+  const changes = dialog.getByRole('region', { name: 'Ændringer i forhold til siden nu' });
+  const withdraw = dialog.getByRole('button', { name: 'Tag denne del af siden' });
+  await expect(changes).toContainText('Luk vinduet, og prøv igen.');
+  await expect(withdraw).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Annullér' }).click();
+
+  await earlier.click();
+  await expect(changes).toContainText('“Eneste udgivelse” tages af siden.');
+  await dialog.getByLabel('Begrundelse').fill('Skal ikke vises');
+  await withdraw.click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read()).publishedRevision).toBeNull();
+  // The server never approves a withdrawn revision again, so the page does not offer it.
+  await expect(page.locator('#preview-status')).toHaveText('Taget af siden', { timeout: 10_000 });
+  await expect(publish).toBeDisabled();
+  await expect(earlier).toBeDisabled();
+});
+
 test('an editor without the publisher role sees no earlier versions', async ({ page, cms }) => {
   await cms.draft(withHeading('Kun en kladde'));
   await page.goto(browserOrigin + '/backoffice/cms/live/');
