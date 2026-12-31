@@ -102,7 +102,7 @@ for (const [locale, home, labels] of [
     const told = JSON.stringify([reported, await counted(page), await page.evaluate(() => window.dataLayer.map(entry => entry.event ?? [...entry]))]);
     for (const secret of [...Object.values(visitor), 'by hand', 'MR-TEST-1']) expect(told).not.toContain(secret);
     expect(page.url()).toBe(origin + home + 'contact/?product=roady');
-    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-5']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-6']);
     expect(problems).toEqual([]);
   });
 }
@@ -158,7 +158,7 @@ test('contact form: a form sent after withdrawing is counted nowhere', async ({ 
   // Storage only reads, so the page stays with the tags switched off instead of starting again.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-5', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
