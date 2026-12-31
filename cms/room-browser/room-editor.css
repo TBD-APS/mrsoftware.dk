@@ -92,7 +92,7 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 #room-modules { border-top: 1px solid #d6d3d1; margin: 32px 0; padding-top: 24px; }
 .module-toolbar, .module-workspace { display: grid; gap: 12px; margin-block: 16px; }
 .module-toolbar { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
-#room-modules select, #room-modules input { min-height: 44px; width: 100%; padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
+:is(#room-modules, #shop-live) :is(select, input) { min-height: 44px; width: 100%; padding: 8px; font: inherit; border: 1px solid #a8a29e; border-radius: 8px; }
 .module-workspace > * { min-width: 0; }
 .module-preview-wrap { min-width: 0; background: #f5f8f6; padding: 12px; border-radius: 12px; }
 .module-preview-wrap h3 { margin-top: 0; }
@@ -115,9 +115,9 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 @media (min-width: 900px) {
   .previews { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-#room-modules fieldset { min-width: 0; }
-#room-modules fieldset fieldset { margin-block: 12px; }
-#room-modules label, #room-modules input { min-width: 0; }
+:is(#room-modules, #shop-live) fieldset { min-width: 0; }
+:is(#room-modules, #shop-live) fieldset fieldset { margin-block: 12px; }
+:is(#room-modules, #shop-live) :is(label, input) { min-width: 0; }
 .room-content-benefits, .room-content-steps { display: grid; gap: 12px; margin: 0; padding: 0; }
 .room-content-benefits { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); list-style: none; }
 .room-content-steps { list-style: decimal inside; }
@@ -164,11 +164,11 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 /* Approved files to choose from */
 .room-module-files-label { margin: 12px 0 6px; }
 .room-module-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr)); gap: 8px; max-height: 18rem; overflow-y: auto; padding: 3px; }
-#room-modules .room-module-files button { width: 100%; aspect-ratio: 1; padding: 4px; overflow: hidden; border-color: #a8a29e; font-size: .875rem; }
+:is(#room-modules, #shop-live) .room-module-files button { width: 100%; aspect-ratio: 1; padding: 4px; overflow: hidden; border-color: #a8a29e; font-size: .875rem; }
 .room-module-files :is(img, video) { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; }
-#room-modules .room-module-files button:has(video) { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+:is(#room-modules, #shop-live) .room-module-files button:has(video) { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 .room-module-files .room-module-missing { min-height: 0; padding: 0; border: 0; font-size: .75rem; }
-#room-modules .room-module-files button[aria-pressed="true"] { outline: 3px solid #285d46; border-color: #285d46; }
+:is(#room-modules, #shop-live) .room-module-files button[aria-pressed="true"] { outline: 3px solid #285d46; border-color: #285d46; }
 
 /* A layout can be long, so the preview follows the module being edited. */
 @media (min-width: 960px) { .module-preview-wrap { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
@@ -485,5 +485,60 @@ body { padding-bottom: env(safe-area-inset-bottom); }
   .site-scenes > img { max-height:32svh; }
 }
 
+/* The shop's own page fills the window between the choices above it and the buttons that save it. Messages stand below
+   the page, so it never moves under the pointer when one appears. */
+#shop-live[hidden], #shop-live > [hidden], .shop-stage-note[hidden], #shop-simple[hidden] { display: none; }
+#shop-simple { padding: 10px 14px; background: var(--room-mint, #e7f2eb); border-radius: 8px; }
+body:not([data-shop="home"], [data-shop="product"]) #shop-simple { display: none; }
+[data-live] { overflow: hidden; }
+[data-live] > header, [data-live] :is(#site-overview, .room-intro, #cms-preview, .module-workspace, #room-modules > h2, #room-modules > p.shop-note) { display: none; }
+[data-live] #main { display: flex; flex-direction: column; gap: 0; width: 100%; height: 100dvh; padding: 0; }
+[data-live] :is(#room-modules, [data-module-controls]):not([hidden]) { display: contents; }
+[data-live] #main :is(#room-view, .shop-tools, #cms-status, #cms-error, #cms-signin, #shop-modules-wait, [data-module-status], #cms-draft) { margin: 0; padding: 0 16px; }
+[data-live] #room-view { order: 1; position: static; border: 0; }
+[data-live] #main .shop-tools { order: 2; }
+[data-live] #main :is(#room-view, .shop-tools) { padding-block: 6px; }
+[data-live] #main > p.shop-note { order: 3; margin: 0; padding: 5px 16px; font-size: .9375rem; background: var(--room-surface); }
+[data-live] #shop-live { order: 4; flex: 1; min-height: 0; display: flex; border-block: 1px solid var(--room-edge); }
+[data-live] #main :is(#cms-status, #cms-error, #cms-signin, #shop-modules-wait, [data-module-status]) { order: 5; background: none; }
+[data-live] #main :is(#cms-status, #cms-error, #shop-modules-wait, [data-module-status]):not(:empty) { padding-block: 6px 0; }
+[data-live] #main > #cms-draft:not([hidden]) { order: 6; display: flex; align-items: center; gap: 12px; padding-block: 6px; }
+[data-live] #cms-draft > :is(.shop-note, .actions) { margin: 0; padding: 0; }
+[data-live] #main [data-module-controls] > .actions:last-child { order: 7; position: static; margin: 0; padding: 6px 16px; border: 0; }
+.shop-stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--room-surface); }
+.shop-stage iframe { position: absolute; top: 0; left: 0; border: 0; background: white; transform-origin: 0 0; }
+[data-width="phone"] .shop-stage iframe { box-shadow: 0 0 0 1px var(--room-edge); }
+.shop-stage-note { position: absolute; z-index: 1; inset: 12px auto auto 50%; transform: translateX(-50%); margin: 0; padding: 10px 16px; color: white; background: var(--room-ink); border-radius: 8px; font-weight: 600; }
+#shop-live > aside { flex: 0 0 min(400px, 40%); overflow-y: auto; padding: 0 16px 16px; background: white; border-left: 1px solid var(--room-edge); }
+.shop-panel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 8px; background: white; }
+.shop-panel-head h2 { margin: 0; font-size: 1.125rem; }
+[data-live] #shop-live [data-module-list] { display: block; }
+[data-live] #shop-live [data-module-list] > fieldset { margin: 0; padding: 0; border: 0; }
+/* The heading of the panel says the same. */
+#shop-live [data-module-list] > fieldset > legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 1200px) {
+  [data-live] #main { display: grid; grid-template: "tools view" auto "hint hint" auto "page page" minmax(0, 1fr) "said told" auto "text rest" auto / minmax(0, 1fr) auto; }
+  [data-live] #room-view { grid-area: view; }
+  [data-live] #main .shop-tools { grid-area: tools; }
+  [data-live] .shop-tools [data-count] { margin-inline-start: 8px; }
+  [data-live] #main > p.shop-note { grid-area: hint; }
+  [data-live] #shop-live { grid-area: page; }
+  [data-live] #main :is(#cms-status, #cms-error, #cms-signin) { grid-area: said; }
+  [data-live] #main :is(#shop-modules-wait, [data-module-status]) { grid-area: told; max-width: 44rem; }
+  [data-live] #main > #cms-draft:not([hidden]) { grid-area: text; }
+  [data-live] #main [data-module-controls] > .actions:last-child { grid-area: rest; }
+}
+@media (max-width: 700px) {
+  [data-live] #main :is(#room-view, .shop-tools, #cms-draft, [data-module-controls] > .actions:last-child) { padding-inline: 8px; }
+  [data-live] #room-view { display: flex; flex-wrap: nowrap; }
+  [data-live] #room-view a { flex: 0 0 40px; min-height: 44px; padding: 0; font-size: 0; text-decoration: none; text-align: center; }
+  [data-live] #room-view a::before { content: '\2039'; font-size: 2rem; line-height: 40px; }
+  [data-live] #room-view select { flex: 1 1 auto; }
+  [data-live] :is(#main > p.shop-note:not(#shop-modules-wait), .shop-tools [data-count], #cms-draft > .shop-note) { display: none; }
+  /* One line each, however many buttons there are, so the page keeps its room. */
+  [data-live] :is(.shop-tools, #cms-draft > .actions, [data-module-controls] > .actions:last-child) { flex-wrap: nowrap; overflow-x: auto; }
+  [data-live] :is(.shop-tools, .actions) > :is(button, select) { flex: none; }
+  #shop-live > aside { position: fixed; z-index: 5; inset: auto 0 0; max-height: 62dvh; border: 0; border-top: 1px solid var(--room-edge); box-shadow: 0 -8px 24px rgb(32 53 46 / 18%); }
+}
 body:has([data-shop-frame]) #cms-preview { display:none; }
 [data-shop-frame] [data-module-preview] iframe { width:100%; height:80dvh; border:0; }

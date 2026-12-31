@@ -8,6 +8,8 @@ export function mountVisualView(change, resizeSections) {
   const locale = bar.querySelector('[data-shop-language]');
   const width = bar.querySelector('[data-shop-width]');
   entry.hidden = false;
+  // A page made for a computer is unreadable on a phone. Staff can still choose it.
+  if (window.innerWidth < 700) width.value = 'phone';
   function resize() {
     document.body.dataset.width = width.value;
     resizeSections(width.value);
@@ -236,6 +238,8 @@ export function mountLinkLabels(root, saved, change, save) {
   }
 
   return {
+    // The same inputs hold the labels when they are written on the shop's own page.
+    fields: locale => inputs.filter(field => field.locale === locale).map(({input, key}) => ({input, key, label: names[key]})),
     show(view, clean = false) {
       menu.hidden = footer.hidden = !view;
       quickSave.hidden = clean;

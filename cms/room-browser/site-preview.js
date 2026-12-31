@@ -1,11 +1,12 @@
 import { roomDraftPreviewAllowed, roomDraftPreviewOrigin, validSiteProfile } from './room-contract.js';
 
 // The two home text overrides are independent: an absent input is not an edit to empty text.
+// Both are one line in the shop, also when a line break was typed or pasted here.
 export function roomPreviewTextFields(readField) {
   const fields = {};
   for (const [key, id] of [['headline', 'cms_2b3zvb6f'], ['lead', 'cms_a6d8pmjn']]) {
     const value = readField(id);
-    if (typeof value === 'string') fields[key] = value;
+    if (typeof value === 'string') fields[key] = value.replace(/[\r\n]+/g, ' ');
   }
   return fields;
 }
