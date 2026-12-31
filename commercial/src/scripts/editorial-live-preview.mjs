@@ -3,6 +3,7 @@ import { prepareEditorialAction } from './editorial-publication.mjs';
 import { mountInlineEditor, readInlineContent, uploadInlineMedia } from './editorial-inline.mjs';
 import { richTextDialog } from './editorial-rich-text.mjs';
 import { mountChangeBriefs } from './editorial-change-briefs.mjs';
+import { blockChanges, isWithdrawnDraft, mountEarlierVersions } from './editorial-history.mjs';
 import { cmsSnapshotPages, sectionTitles } from '../../../cms/editorial-config.mjs';
 import { applyEditorialTranslations, editorialTranslationPlan } from '../../../vendor/boney/cms-v1/translation.js';
 
@@ -14,6 +15,8 @@ const entry = byId('entry');
 const locale = byId('locale');
 const status = byId('status');
 const publish = byId('publish');
+const earlier = byId('history');
+const historyDialog = byId('history-dialog');
 const dialog = byId('dialog');
 const error = byId('error');
 const confirm = byId('confirm');
@@ -90,7 +93,10 @@ function updateControls() {
   const record = reviewed?.record;
   const draft = record?.draft;
   publish.hidden = !canPublish || Boolean(editor) || Boolean(selection.translation);
-  publish.disabled = publishing || opening || !draft?.content.da || !draft.content.en || draft.info.id === record.publishedRevision;
+  publish.disabled = publishing || opening || !draft?.content.da || !draft.content.en || draft.info.id === record.publishedRevision ||
+    isWithdrawnDraft(record);
+  earlier.hidden = publish.hidden;
+  earlier.disabled = publishing || opening || !record?.publishedRevision;
   edit.hidden = !canEdit || Boolean(editor) || Boolean(selection.translation);
   edit.disabled = !reviewed || publishing || opening;
   editActions.hidden = editNote.hidden = !editor;
@@ -189,7 +195,7 @@ function openFrame(target, record) {
 }
 
 async function refresh() {
-  if (document.hidden || readingTarget === selection || publishing || dialog.open || briefDialog.open || editor || opening) return;
+  if (document.hidden || readingTarget === selection || publishing || dialog.open || historyDialog.open || briefDialog.open || editor || opening) return;
   const target = selection;
   readingTarget = target;
   try {
@@ -236,7 +242,7 @@ frame.addEventListener('load', () => {
   const draft = current.record.draft;
   const unpublished = draft && draft.info.id !== current.record.publishedRevision;
   status.textContent = selection.translation ? 'Oversættelseskladde' : unpublished
-    ? draft.content.da && draft.content.en ? 'Kladde' : 'Kladde · ét sprog mangler'
+    ? isWithdrawnDraft(current.record) ? 'Taget af siden' : draft.content.da && draft.content.en ? 'Kladde' : 'Kladde · ét sprog mangler'
     : 'Udgivet version';
   updateControls();
 });
@@ -433,6 +439,48 @@ function publicationChanges(page, preview) {
   list.append(...changes);
   return list;
 }
+
+// What putting an earlier version back, or taking the entry away, changes on the site.
+function historyChanges(record, preview, withdrawing) {
+  const compared = withdrawing
+    ? { ...preview, formatting: {}, locales: preview.locales.map(item => ({ ...item, proposed: null })) }
+    : preview;
+  if (record.page) return publicationChanges(record.page, compared);
+  const changes = compared.locales.flatMap(({ locale, published, proposed }) => {
+    const lines = withdrawing ? [`“${published.heading}” tages af siden.`]
+      : blockChanges(published, proposed).map(([label, before, after]) => `${label}: ${before || 'ingen'} → ${after || 'ingen'}`);
+    if (!withdrawing && differentFormatting(compared, locale, 'body')) lines.push('Formateringen i brødteksten er ændret.');
+    return lines.map(line => {
+      const item = document.createElement('li');
+      item.lang = locale;
+      item.textContent = line;
+      return item;
+    });
+  });
+  if (!changes.length) return 'Ingen ændringer i tekst eller formatering.';
+  const list = document.createElement('ul');
+  list.append(...changes);
+  return list;
+}
+
+const openHistory = mountEarlierVersions(historyDialog, {
+  call, changes: historyChanges,
+  done(action) {
+    reviewed = undefined;
+    status.textContent = action === 'withdraw' ? 'Denne del er taget af siden.' : 'Den tidligere version er udgivet igen.';
+  },
+  failed(message) {
+    reviewed = undefined;
+    loadingFrame = undefined;
+    showError(error, message);
+  },
+});
+earlier.addEventListener('click', () => {
+  if (earlier.disabled || earlier.hidden) return;
+  showError(error);
+  openHistory(reviewed.target.entry, reviewed.record);
+});
+historyDialog.addEventListener('close', () => { updateControls(); refresh(); });
 
 publish.addEventListener('click', async () => {
   if (publish.disabled) return;

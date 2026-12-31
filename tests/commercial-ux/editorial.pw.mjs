@@ -601,6 +601,83 @@ test('live preview updates after an MCP draft and publishes exactly the reviewed
   expect(cms.publishRequests[0]).toEqual(cms.publishRequests[1]);
 });
 
+test('a publisher puts an earlier version back and takes the part off the site with a reason', async ({ page, cms }, testInfo) => {
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const heading = page.frameLocator('#preview-frame').locator('#hero-heading');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  const earlier = page.getByRole('button', { name: 'Tidligere versioner' });
+  const publishDraft = async (text, version) => {
+    const draft = await cms.draft(withHeading(text), version);
+    await expect(heading).toContainText(text, { timeout: 10_000 });
+    await publish.click();
+    await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+    await expect.poll(async () => (await cms.read()).publishedRevision).toBe(draft.revision);
+    return draft.revision;
+  };
+  await expect(heading).not.toHaveText('');
+  await expect(earlier).toBeDisabled();
+  const first = await publishDraft('Første udgivelse', null);
+  const second = await publishDraft('Anden udgivelse', (await cms.read()).version);
+
+  await expect(earlier).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  await earlier.click();
+  const dialog = page.getByRole('dialog', { name: 'Tidligere versioner' });
+  const choice = dialog.getByLabel('Siden skal vise');
+  await expect(choice.locator('option')).toHaveCount(2);
+  await expect(choice).toHaveValue(first);
+  const changes = dialog.getByRole('region', { name: 'Ændringer i forhold til siden nu' });
+  await expect(changes).toContainText('Overskrift: Anden udgivelse → Første udgivelse');
+  const restore = dialog.getByRole('button', { name: 'Sæt denne version tilbage' });
+  await restore.click();
+  await expect(dialog).toBeVisible();
+  expect((await cms.read()).publishedRevision).toBe(second);
+  const reason = dialog.getByLabel('Begrundelse');
+  await reason.fill('Prisen <var> forkert');
+  await restore.click();
+  await expect(dialog.getByRole('alert')).toContainText('begrundelse');
+  await reason.fill('Prisen var forkert');
+  await restore.click();
+  await expect(dialog).toBeHidden();
+  const restored = await cms.read();
+  expect(restored.publishedRevision).toBe(first);
+  expect(restored.audit.at(-1)).toMatchObject({ action: 'rollback', revision: first, reason: 'Prisen var forkert' });
+  expect(restored.draft.info.id).toBe(second);
+
+  await expect(earlier).toBeEnabled();
+  await earlier.click();
+  await expect(choice).toHaveValue(second);
+  await choice.selectOption({ label: 'Grundteksten – tag denne del af siden' });
+  await expect(changes).toContainText('“Første udgivelse” tages af siden.');
+  await expect(dialog).toContainText('kan ikke sættes tilbage senere');
+  await reason.fill('Kampagnen er slut');
+  // A newer draft saved while the dialog is open makes the reviewed difference stale.
+  await cms.draft(withHeading('Nyere kladde'), restored.version);
+  await dialog.getByRole('button', { name: 'Tag denne del af siden' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#preview-error')).toContainText('Indholdet har ændret sig');
+  expect((await cms.read()).publishedRevision).toBe(first);
+
+  await expect(heading).toContainText('Nyere kladde', { timeout: 10_000 });
+  await earlier.click();
+  await choice.selectOption({ label: 'Grundteksten – tag denne del af siden' });
+  await reason.fill('Kampagnen er slut');
+  await dialog.getByRole('button', { name: 'Tag denne del af siden' }).click();
+  await expect(dialog).toBeHidden();
+  const withdrawn = await cms.read();
+  expect(withdrawn.publishedRevision).toBeNull();
+  expect(withdrawn.audit.at(-1)).toMatchObject({ action: 'withdraw', revision: first, reason: 'Kampagnen er slut' });
+  await expect(earlier).toBeDisabled();
+});
+
+test('an editor without the publisher role sees no earlier versions', async ({ page, cms }) => {
+  await cms.draft(withHeading('Kun en kladde'));
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  await expect(page.frameLocator('#preview-frame').locator('#hero-heading')).toContainText('Kun en kladde');
+  await expect(page.getByRole('button', { name: 'Tidligere versioner' })).toBeHidden();
+});
+
 test('live preview switches to the Workslip case and keeps a partial translation as a draft', async ({ page, cms }) => {
   const story = { ...documentKey, entry: 'workslip-case' };
   await cms.draft({ da: { kind: 'story', heading: 'Ny Workslip-case fra MCP', body: 'Kladde til casen.' } }, null, story);
