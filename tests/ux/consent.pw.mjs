@@ -135,7 +135,8 @@ for (const [locale, path, labels] of [
     const settings = page.getByRole('button', { name: labels.settings, exact: true });
     await settings.click();
     await expect(banner).toBeVisible();
-    await expect(banner.getByRole('button', { name: labels.allow, exact: true })).toBeFocused();
+    // No answer has the focus, so neither shows the colour of a focused button.
+    await expect(banner.getByRole('heading')).toBeFocused();
     await Promise.all([
       page.waitForEvent('load'),
       banner.getByRole('button', { name: labels.necessary, exact: true }).click(),

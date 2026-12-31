@@ -156,15 +156,12 @@ banner.addEventListener('click', event => {
 // The question stands in the middle of the screen, over a page that waits for the answer. Escape closes it without one:
 // nothing loads, an earlier answer stays, and without one the next page asks again. The browser then puts the focus
 // back where it was.
-settings.addEventListener('click', () => {
-  banner.showModal();
-  banner.querySelector('button').focus();
-});
+// The focus starts on the heading (autofocus), not on an answer: a focused button changes colour, and the two answers
+// must look the same.
+settings.addEventListener('click', () => banner.showModal());
 settings.hidden = false;
 
 const current = answer();
 if (current === 'allow') loadTags();
 // The question links to the privacy policy, so it must not cover that page. There the footer's Cookie settings asks.
-// The focus starts on the heading (autofocus), not on an answer: a focused button changes colour, and the two answers
-// must look the same.
 else if (current !== 'necessary' && !document.getElementById('cookies')) banner.showModal();
