@@ -399,6 +399,56 @@ test.describe('page translation drafts', () => {
     await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
     expect((await cms.read()).publishedRevision).toBeNull();
   });
+
+  test('the language page shows how far each part is, retries a failed language and opens a finished draft', async ({ page, cms }, testInfo) => {
+    const saved = await cms.dispatch('/api/cms/v1/draft', cms.editor, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin },
+      body: JSON.stringify({ document: documentKey, content: withHeading('Nyt dansk overblik'), expectedVersion: null, idempotencyKey: crypto.randomUUID(), translationLocales: ['de', 'fr'] }),
+    });
+    expect(saved.status).toBe(200);
+    const env = { EDITORIAL_CMS: await cms.mf.getD1Database('EDITORIAL_CMS') };
+    const messages = [];
+    const queue = { async submit(encoded) { messages.push(JSON.parse(Buffer.from(encoded, 'base64'))); } };
+    await dispatchLocaleDrafts(env, queue);
+    expect(messages.map(message => message.request.to).sort()).toEqual(['de', 'fr']);
+    const to = locale => messages.find(message => message.request.to === locale);
+    await acceptLocaleDraftReply(env, { jobId: to('de').jobId, translations: ['Neue Übersicht', 'Lieferkette', 'Demo anfragen'] });
+    // A heading over the field's limit fails the French draft.
+    await acceptLocaleDraftReply(env, { jobId: to('fr').jobId, translations: ['x'.repeat(121), 'chaîne', 'Demander'] });
+
+    await page.goto(browserOrigin + path);
+    await page.getByRole('link', { name: 'Sprog', exact: true }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/languages/');
+    await expect(page.getByRole('heading', { name: 'Sprog', level: 1 })).toBeVisible();
+    const status = page.getByRole('status');
+    // The languages belong to the whole homepage; its other two parts have no draft to translate yet.
+    await expect(status).toHaveText('2 af 49 sprog er valgt · 1 klar · 1 mislykket · 4 ikke startet');
+    await expect(page.getByRole('columnheader')).toHaveText(['Del af webstedet', 'fransk', 'tysk']);
+    await expect(page.getByRole('rowheader')).toHaveText(['Forsidens top', 'Workslip-casen', 'Forside']);
+    const hero = page.getByRole('row', { name: /^Forsidens top/u });
+    await expect(hero.getByRole('cell')).toHaveText([/^Mislykket/u, 'Klar']);
+    await expect(page.getByRole('row', { name: /^Workslip-casen/u }).getByRole('cell')).toHaveText(['Ikke startet', 'Ikke startet']);
+    await expect(page.getByText('har ingen valgte sprog og vises ikke')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+
+    await page.getByRole('button', { name: 'Prøv fransk for Forsidens top igen' }).click();
+    await expect(status).toHaveText('fransk for Forsidens top er sat i kø igen. 2 af 49 sprog er valgt · 1 klar · 1 venter · 4 ikke startet');
+    await expect(page.getByText('Køen sender højst 6 tekststykker ad gangen: 0 er sendt, og 1 venter.', { exact: false })).toBeVisible();
+    await expect(hero.getByRole('button')).toHaveCount(0);
+    await dispatchLocaleDrafts(env, queue);
+    expect(messages).toHaveLength(3);
+
+    await hero.getByRole('link', { name: 'Klar: åbn tysk for Forsidens top i Live preview' }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/live/?entry=home-hero&draft=de');
+    await expect(page.frameLocator('#preview-frame').locator('#hero-heading > span')).toHaveText('Neue Übersicht');
+    await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
+    await expect(page.getByLabel('Sprog', { exact: true })).toHaveValue('draft:de');
+
+    // A publisher sees the same table but cannot put a translation back in line.
+    cms.signInAsPublisher();
+    await page.goto(browserOrigin + '/backoffice/cms/languages/');
+    await expect(status).toContainText('2 af 49 sprog er valgt');
+  });
 });
 
 test('editor changes text and uploads new media on the homepage preview before saving a bilingual draft', async ({ page, cms }) => {

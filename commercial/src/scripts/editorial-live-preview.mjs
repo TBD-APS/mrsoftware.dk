@@ -43,6 +43,9 @@ const canQueueTranslation = root.dataset.canQueueTranslation === 'true';
 
 const entryFromUrl = new URL(location.href).searchParams.get('entry');
 if (Array.from(entry.options).some(option => option.value === entryFromUrl)) entry.value = entryFromUrl;
+// The language overview links to a finished translation draft of one entry.
+const draftFromUrl = new URL(location.href).searchParams.get('draft');
+let draftToOpen = draftFromUrl && entry.value === entryFromUrl ? 'draft:' + draftFromUrl : undefined;
 let selection = { entry: entry.value, locale: locale.value };
 let loadingFrame;
 let reviewed;
@@ -133,11 +136,15 @@ function renderLanguageDrafts(record) {
     languageDraftOptions.replaceChildren(...ready.map(target => new Option(target.label, 'draft:' + target.locale)));
   }
   languageDraftOptions.hidden = !ready.length;
-  if ([...locale.options].some(option => option.value === value)) locale.value = value;
+  if (draftToOpen && entry.value === entryFromUrl && [...languageDraftOptions.children].some(option => option.value === draftToOpen)) {
+    locale.value = draftToOpen;
+    selection = { entry: entry.value, locale: draftToOpen.slice(6), translation: true };
+  } else if ([...locale.options].some(option => option.value === value)) locale.value = value;
   else {
     locale.value = 'da';
     selection = { entry: entry.value, locale: 'da' };
   }
+  draftToOpen = undefined;
   const pending = drafts.filter(draft => draft.status === 'pending').length;
   const failed = drafts.filter(draft => draft.status === 'failed').length;
   languageProgress.hidden = !selected.length;

@@ -1,0 +1,83 @@
+---
+import { editorialPages } from '../../../../../../cms/editorial-pages.mjs';
+import { authyGuideParts } from '../../../../../../cms/authy-guide.mjs';
+import '../../../../styles/backoffice.css';
+import '../../../../styles/editorial.css';
+
+// Every entry that can have translation drafts. Live preview opens the homepage parts and the pages.
+const entries = {
+  'home-hero': { title: 'Forsidens top', live: true },
+  'workslip-case': { title: 'Workslip-casen', live: true },
+  ...Object.fromEntries(Object.entries(editorialPages).map(([entry, page]) => [entry, { title: page.title, live: true }])),
+  ...Object.fromEntries(authyGuideParts.map(part => [part.entry, { title: 'Authy-guiden: ' + part.title, live: false }])),
+};
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Sprog | MR Software</title>
+    <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="editorial-page">
+    <a class="skip-link" href="#main">Spring til indhold</a>
+    <header class="workspace-header">
+      <a class="workspace-brand" href="https://mrsoftware.dk/da/">
+        <img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" />
+        <span>Websted</span>
+      </a>
+      <div class="workspace-header-actions">
+        <a class="button secondary" href="/backoffice/cms/">CMS</a>
+        <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
+        <a class="button secondary" href="/backoffice/" data-backoffice-link hidden>Backoffice</a>
+        <span class="private-label">Privat</span>
+        <a class="button secondary" href="/auth/sign-out">Log ud</a>
+      </div>
+    </header>
+    <main id="main" class="editorial-workspace" tabindex="-1" data-editorial data-entries={JSON.stringify(entries)}>
+      <div class="page-heading">
+        <div>
+          <h1>Sprog</h1>
+          <p class="muted">Hvor langt oversættelseskladderne er, for hver del af webstedet og hvert sprog der er valgt til dens side. Kladderne laves ud fra den nyeste danske kladde og er private, til de bliver brugt.</p>
+        </div>
+        <button type="button" class="button secondary" data-languages-refresh disabled>Hent seneste</button>
+      </div>
+      <p role="status" id="editorial-status">Henter sprog…</p>
+      <p role="alert" id="editorial-error" class="form-error" hidden></p>
+      <noscript><p>Slå JavaScript til for at se sprogene.</p></noscript>
+      <div class="languages-table" data-languages-table role="region" aria-label="Oversættelseskladder" tabindex="0" hidden>
+        <table></table>
+      </div>
+      <p class="muted languages-note" data-languages-queue hidden></p>
+      <p class="muted languages-note" data-languages-help hidden>Klar åbner kladden i Live preview. Ikke startet og Forældet betyder, at den nyeste danske kladde ikke er sendt til oversættelse på det sprog: gem delen igen i Live preview for at starte den. Sprog vælges for en hel side under Redigér i Live preview.</p>
+      <p class="muted languages-note" data-languages-unchosen hidden></p>
+    </main>
+    <script>
+      import { apiJson } from '../../../../scripts/api.mjs';
+      import { mountLanguages } from '../../../../scripts/editorial-languages.mjs';
+
+      const root = document.querySelector('[data-editorial]');
+      mountLanguages(root, {
+        call: (action, body) => apiJson('/api/cms/v1/' + action, { method: 'POST', body }),
+        entries: JSON.parse(root.dataset.entries),
+        canRetry: root.dataset.canQueueTranslation === 'true',
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .languages-table { overflow-x: auto; margin-bottom: var(--s2); }
+  .languages-table table { border-collapse: collapse; font-size: var(--fs-small); }
+  .languages-table :global(th), .languages-table :global(td) { padding: var(--s1) var(--s2) var(--s1) 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; white-space: nowrap; }
+  .languages-table :global(thead th) { color: var(--muted); font-weight: 400; }
+  .languages-table :global(tbody th) { font-weight: 600; }
+  .languages-table :global(td) { color: var(--muted); }
+  .languages-table :global(td[data-state="ready"]), .languages-table :global(td[data-state="queued"]) { color: var(--ink); }
+  .languages-table :global(td[data-state="failed"]) { color: var(--bad); }
+  .languages-table :global(td .button) { display: block; margin-top: var(--s1); }
+  .languages-table :global(.visually-hidden) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .languages-note { margin-top: var(--s1); font-size: var(--fs-small); max-width: 72ch; }
+</style>

@@ -120,6 +120,69 @@ const current = `EXISTS (
   AND j.locale IN (SELECT value FROM json_each(p.locales))
 )`;
 
+// The newest draft of each entry and the Danish text its translations were made from.
+const drafts = `SELECT d.entry, json_extract(r.value,'$.translationSource') AS source
+  FROM editorial_documents_v1 d, json_each(d.state,'$.revisions') r
+  WHERE d.product='website' AND d.tenant='mr-software' AND d.site='company'
+  AND json_extract(r.value,'$.info.id')=json_extract(d.state,'$.draft')`;
+
+function cellStatus(row) {
+  // A translation of an earlier Danish text, or one stopped while its language
+  // was not chosen, is never sent again: the part has to be saved again.
+  if (!row) return 'missing';
+  if (!row.parts || row.obsolete) return 'outdated';
+  if (row.failed) return 'failed';
+  if (row.ready === row.parts) return 'ready';
+  return row.queued ? 'queued' : 'pending';
+}
+
+// Every entry with the languages chosen for its page and how far the
+// translation of its newest draft is in each. A language that is not chosen
+// for the page has no cell, whatever rows an earlier choice left behind.
+export async function localeDraftMatrix(env) {
+  const cx = db(env);
+  const [pages, rows, queue] = await Promise.all([
+    cx.prepare(`SELECT page,locales FROM ${localesTable}`).all(),
+    cx.prepare(
+      `SELECT j.entry, j.locale, COUNT(c.entry) AS parts,
+        SUM(c.entry IS NOT NULL AND j.state='ready') AS ready, SUM(c.entry IS NOT NULL AND j.state='failed') AS failed,
+        SUM(c.entry IS NOT NULL AND j.state='queued') AS queued, SUM(c.entry IS NOT NULL AND j.state='obsolete') AS obsolete,
+        MAX(CASE WHEN c.entry IS NOT NULL AND j.state='failed' THEN j.attempts ELSE 0 END) AS attempts
+       FROM ${table} j LEFT JOIN (${drafts}) c ON c.entry=j.entry AND c.source=j.source GROUP BY j.entry, j.locale`,
+    ).all(),
+    cx.prepare(
+      `SELECT COALESCE(SUM(state='queued'),0) AS sending, COALESCE(SUM(state='pending' AND ${current}),0) AS waiting FROM ${table} j`,
+    ).first(),
+  ]);
+  const selections = new Map(pages.results.map(row => [row.page, JSON.parse(row.locales)]));
+  const cells = new Map(rows.results.map(row => [row.entry + ' ' + row.locale, row]));
+  return {
+    targets: editorialTargetLocales,
+    attemptsLimit,
+    queue: { limit: sendLimit, sending: queue.sending, waiting: queue.waiting },
+    entries: Object.keys(editorialEntries).map(entry => ({
+      entry,
+      drafts: (selections.get(languagePage(entry)) ?? []).map(locale => {
+        const row = cells.get(entry + ' ' + locale);
+        const status = cellStatus(row);
+        return { locale, status, ...(status === 'failed' && { attempts: row.attempts }) };
+      }),
+    })),
+  };
+}
+
+// The queue only sends a waiting part, so a failed one stays failed until it is
+// put back in line with its attempts counted from the start.
+export async function retryLocaleDraft(env, entry, locale) {
+  if (!Object.hasOwn(editorialEntries, entry)) throw new CmsError('unknown_entry');
+  if (!isEditorialTarget(locale)) throw new CmsError('invalid_request');
+  const { meta } = await db(env).prepare(
+    `UPDATE ${table} AS j SET state='pending',attempts=0,due_ms=0 WHERE entry=? AND locale=? AND state='failed' AND ${current}`,
+  ).bind(entry, locale).run();
+  if (!meta.changes) throw new CmsError('translation_job_not_found');
+  return { retried: meta.changes };
+}
+
 export async function acceptLocaleDraftReply(env, reply) {
   const cx = db(env);
   const row = await cx.prepare(`SELECT entry,fields,state FROM ${table} WHERE job_id=?`).bind(reply.jobId).first();

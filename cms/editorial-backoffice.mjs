@@ -11,6 +11,7 @@ import { privateMediaPath, readEditorialMedia, uploadEditorialMedia } from './ed
 const apiPrefix = '/api/cms/v1/';
 const uiPath = '/backoffice/cms/';
 const activityPath = uiPath + 'activity/';
+const languagesPath = uiPath + 'languages/';
 const backofficeOrigin = 'https://backoffice.mrsoftware.dk';
 const bodyLimit = 16 * 1024;
 const draftBodyLimit = 64 * 1024;
@@ -116,7 +117,7 @@ export function withEditorialBackoffice(next, { editorialAssets = new Set(), sit
     let path;
     try { path = decodeURIComponent(url.pathname); } catch { path = url.pathname; }
     const normalized = path.toLowerCase();
-    const pagePath = [uiPath, livePreviewPath, activityPath].find(page => [page, page.slice(0, -1), page + 'index.html'].includes(normalized));
+    const pagePath = [uiPath, livePreviewPath, activityPath, languagesPath].find(page => [page, page.slice(0, -1), page + 'index.html'].includes(normalized));
     const isFrame = normalized === liveFramePath;
     if (normalized.startsWith(liveTemplatePrefix)) return refuse('unknown_operation', 404);
     const enabled = env.CMS_BACKOFFICE_ENABLED === 'true' && url.origin === siteOrigin && url.host === env.BACKOFFICE_HOST;
