@@ -44,7 +44,7 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, p
     if (operation === 'room-media-list') return Response.json({assetIds:[asset], assets:[{assetId:asset, type:'image/webp', path:'/srv/private'}]});
     if (operation === 'room-media-preview') return input.assetId === asset
       ? new Response('picture', {headers:{'content-type':'image/webp'}}) : Response.json({error:{code:'not_found'}}, {status:404});
-    if (operation === 'room-modules-draft' || operation === 'room-modules-publish') return Response.json({version:fixtureRevision});
+    if (['room-modules-draft', 'room-modules-publish', 'room-modules-rollback'].includes(operation)) return Response.json({version:fixtureRevision});
     assert.deepEqual(input.target, target);
     assert.equal(input.document, 'page-room-home');
     if (operation === 'read') return Response.json({ catalogueVersion: version, draft: content && { content }, version: revision });
@@ -64,7 +64,6 @@ function setup(authy = roomAuthy, { permissions = ['read', 'edit'], translate, p
 }
 
 const editorId = 'aaaaaaa1-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const editorEnv = { ...env, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: editorId };
 const editorRole = { org: target.organizationId, role: 'employee' };
 const editor = { sub: editorId, authy_roles: [editorRole] };
 const editorAuthy = {
@@ -73,6 +72,7 @@ const editorAuthy = {
   redeem: async () => Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
     refresh_token: 'r'.repeat(43), expires_in: 300 }),
 };
+const withRoles = (...authy_roles) => ({ ...editorAuthy, validate: async () => ({ ...editor, authy_roles }) });
 
 async function callback(handler, settings) {
   const start = await handler(new Request(roomCmsOrigin + '/auth/room-cms/sign-in?return=%2Fcms%2F'), settings);
@@ -84,14 +84,14 @@ async function callback(handler, settings) {
   }), settings);
 }
 
-test('a configured Room draft editor signs in and can reopen a saved draft, but cannot publish or review languages', async () => {
-  // Even an overbroad response from the site directory cannot turn the editor into a publisher.
+test('a Room employee signs in and can reopen a saved draft, but cannot publish or review languages', async () => {
+  // Even an overbroad response from the site directory cannot turn an employee into a publisher.
   const { handler, calls } = setup(editorAuthy, { permissions: ['read', 'edit', 'publish'] });
-  const login = await callback(handler, editorEnv);
+  const login = await callback(handler, env);
   assert.equal(login.status, 303);
   assert.equal(login.headers.get('Location'), '/cms/');
   const session = { Cookie: login.headers.getSetCookie().find(value => value.startsWith('__Host-room-cms=')).split(';')[0] };
-  const request = (op, body) => handler(post(op, body, session), editorEnv);
+  const request = (op, body) => handler(post(op, body, session), env);
   const info = await (await request('open', {})).json();
   assert.equal(info.canEdit, true);
   assert.equal(info.canPublish, false);
@@ -110,26 +110,49 @@ test('a configured Room draft editor signs in and can reopen a saved draft, but 
       confirmed: true, idempotencyKey: 'fixture-publish' })).status, 403, op);
   }
   assert.equal(calls.length, before);
-  assert.equal((await handler(post('open', {}, session), env)).status, 401);
   const refresh = () => new Request(roomCmsOrigin + '/auth/room-cms/refresh', { method: 'POST',
     headers: { Origin: roomCmsOrigin, 'X-Requested-With': 'MRSoftware', Cookie: '__Host-room-cms-refresh=' + 'r'.repeat(43) } });
-  assert.equal((await handler(refresh(), editorEnv)).status, 204);
-  const removed = await handler(refresh(), env);
+  assert.equal((await handler(refresh(), env)).status, 204);
+  // Authy leaves the shop's role out of the next token once the app or the membership is taken away.
+  const without = setup(withRoles()).handler;
+  assert.equal((await without(post('open', {}, session), env)).status, 401);
+  const removed = await without(refresh(), env);
   assert.equal(removed.status, 403);
   assert.deepEqual(removed.headers.getSetCookie().map(value => value.split(';')[0]).sort(),
     ['__Host-room-cms-refresh=', '__Host-room-cms=']);
   for (const header of removed.headers.getSetCookie()) assert.match(header, /Max-Age=0$/);
 });
 
+test('a Room administrator publishes and rolls back, while private language reviews stay with the owner', async () => {
+  const { handler, calls } = setup(withRoles({ ...editorRole, role: 'admin' }), { permissions: ['read', 'edit', 'publish'] });
+  assert.equal((await callback(handler, env)).status, 303);
+  const request = (op, body) => handler(post(op, body), env);
+  const info = await (await request('open', {})).json();
+  assert.equal(info.canEdit, true);
+  assert.equal(info.canPublish, true);
+  assert.equal(info.canReviewLocales, false);
+  const document = 'page-room-home';
+  const release = { context, document, expectedVersion: fixtureRevision, revision: fixtureRevision, confirmed: true, idempotencyKey: 'fixture-publish' };
+  for (const op of ['publish-room', 'rollback-room', 'room-modules-publish', 'room-modules-rollback']) {
+    const response = await request(op, { ...release, ...(op === 'rollback-room' && { expectedPublishedRevision: otherInstallation }) });
+    assert.equal(response.status, 200, op);
+    assert.equal(calls.at(-1).operation, op);
+  }
+  const before = calls.length;
+  for (const op of ['locale-proposal', 'locale-review-read', 'locale-review-edit', 'locale-review-record'])
+    assert.equal((await request(op, release)).status, 403, op);
+  assert.equal(calls.length, before);
+});
+
 test('Room distinguishes a signed-in but unauthorized account from Authy unavailability', async () => {
-  const { handler } = setup(editorAuthy);
+  const { handler } = setup(withRoles());
   const denied = await callback(handler, env);
   assert.equal(denied.status, 403);
   assert.match(await denied.text(), /No access to HER NORDIC CMS/);
   assert.deepEqual(denied.headers.getSetCookie().map(value => value.split(';')[0]).sort(),
     ['__Host-room-cms-login=', '__Host-room-cms-refresh=', '__Host-room-cms=']);
   for (const failure of [{ redeem: async () => { throw Error('unavailable'); } }, { validate: async () => null }]) {
-    const unavailable = await callback(setup({ ...editorAuthy, ...failure }).handler, editorEnv);
+    const unavailable = await callback(setup({ ...editorAuthy, ...failure }).handler, env);
     assert.equal(unavailable.status, 503);
     assert.deepEqual(unavailable.headers.getSetCookie().map(value => value.split(';')[0]), ['__Host-room-cms-login=']);
     assert.match(await unavailable.text(), /Authy could not be reached/);
@@ -138,7 +161,7 @@ test('Room distinguishes a signed-in but unauthorized account from Authy unavail
 
 test('a denied account can sign out through the configured Authy server', async () => {
   const server = 'https://authy.example.test';
-  const { handler } = setup({ ...editorAuthy, server });
+  const { handler } = setup({ ...withRoles(), server });
   const denied = await callback(handler, env);
   assert.equal(denied.status, 403);
   assert.equal(denied.headers.get('Content-Security-Policy').split('; ').find(rule => rule.startsWith('form-action')),
@@ -149,36 +172,25 @@ test('a denied account can sign out through the configured Authy server', async 
   assert.equal(new URL(signOut.headers.get('Location')).origin, server);
 });
 
-test('an invalid optional editor setting denies the extra account while preserving owner access', async () => {
-  for (const rejected of ['', ' ', editorId.toUpperCase(), roomOwnerId, '00000000-0000-0000-0000-000000000000', editorId + ',' + fixtureOwner]) {
-    const settings = { ...env, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: rejected };
-    const owner = await setup(roomAuthy, { permissions: ['read', 'edit', 'publish'] }).handler(post('open', {}), settings);
-    assert.equal(owner.status, 200);
-    assert.equal((await owner.json()).canPublish, true);
-    const { handler, calls } = setup(editorAuthy);
-    assert.equal((await callback(handler, settings)).status, 403);
-    assert.equal((await handler(post('open', {}), settings)).status, 401);
-    assert.equal(calls.length, 0);
-  }
-});
-
-test('only the configured Room subject with current organization-wide staff access may edit', async () => {
-  for (const identity of [{ ...editor, sub: fixtureOwner }, { ...editor, authy_kind: 'public' }, { sub: editorId },
-    ...[{ ...editorRole, org: oldTarget.organizationId }, { ...editorRole, filial: fixtureOwner },
-      { ...editorRole, role: 'dispatcher' }].map(role => ({ ...editor, authy_roles: [role] }))]) {
+test('only current organization-wide staff roles for the shop give access to the Room', async () => {
+  for (const identity of [{ ...editor, authy_kind: 'public' }, { sub: editorId }, { ...editor, authy_roles: 'admin' },
+    ...['employee', 'admin'].flatMap(role => [{ ...editorRole, role, org: oldTarget.organizationId }, { ...editorRole, role, filial: fixtureOwner }]),
+    { ...editorRole, role: 'dispatcher' }].map(item => item.role ? { ...editor, authy_roles: [item] } : item)) {
     const { handler, calls } = setup({ ...editorAuthy, validate: async () => identity });
-    assert.equal((await callback(handler, editorEnv)).status, 403);
-    assert.equal((await handler(post('open', {}), editorEnv)).status, 401);
+    assert.equal((await callback(handler, env)).status, 403);
+    assert.equal((await handler(post('open', {}), env)).status, 401);
     assert.equal(calls.length, 0);
   }
   const inactive = setup({ ...editorAuthy, active: async () => false });
-  assert.equal((await inactive.handler(post('open', {}), editorEnv)).status, 401);
+  assert.equal((await inactive.handler(post('open', {}), env)).status, 401);
   assert.equal(inactive.calls.length, 0);
-  const admin = setup({ ...editorAuthy, validate: async () => ({ ...editor, authy_roles: [{ ...editorRole, role: 'admin' }] }) },
-    { permissions: ['read'] });
-  assert.equal((await admin.handler(post('open', {}), editorEnv)).status, 200);
-  assert.equal((await admin.handler(post('draft', { context }), editorEnv)).status, 403);
-  const owner = await (await setup(roomAuthy, { permissions: ['read', 'edit', 'publish'] }).handler(post('open', {}), editorEnv)).json();
+  // The CMS service has the last word: without its permissions an administrator neither saves nor publishes.
+  const admin = setup(withRoles({ ...editorRole, role: 'admin' }), { permissions: ['read'] });
+  const info = await (await admin.handler(post('open', {}), env)).json();
+  assert.deepEqual([info.canEdit, info.canPublish], [false, false]);
+  assert.equal((await admin.handler(post('draft', { context }), env)).status, 403);
+  assert.equal((await admin.handler(post('publish-room', { context }), env)).status, 403);
+  const owner = await (await setup(roomAuthy, { permissions: ['read', 'edit', 'publish'] }).handler(post('open', {}), env)).json();
   assert.equal(owner.canPublish, true);
   assert.equal(owner.canReviewLocales, true);
 });
