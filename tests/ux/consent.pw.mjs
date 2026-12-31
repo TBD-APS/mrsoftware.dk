@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
+import { localeHome, publicLocales } from '../../tools/azure-locales.mjs';
 
 const pixel = 'https://connect.facebook.net/en_US/fbevents.js';
 const container = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
@@ -49,29 +50,38 @@ const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => ent
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
 for (const [locale, path, labels] of [
-  ['en', '/', { allow: 'Allow', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read about cookies' }],
-  ['da', '/da/', { allow: 'Tillad', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs om cookies' }],
+  ['en', '/', { allow: 'Accept', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read about cookies' }],
+  ['da', '/da/', { allow: 'Accepter', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs om cookies' }],
 ]) {
   test(`consent: the ${locale} site sends nothing to Meta, LinkedIn or Google until Allow`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + path);
-    const banner = page.getByRole('region', { name: 'Cookies' });
+    const banner = page.getByRole('dialog', { name: 'Cookies' });
     await expect(banner).toBeVisible();
     await expect(banner.getByRole('link', { name: labels.more })).toHaveAttribute('href', path + 'privacy-policy/#cookies');
-    // Both answers are buttons of the same size and look; refusing is as easy as allowing.
+    // Both answers are buttons of the same size and look; refusing is as easy as accepting.
     const allow = banner.getByRole('button', { name: labels.allow, exact: true });
     const necessary = banner.getByRole('button', { name: labels.necessary, exact: true });
     const [a, b] = [await allow.boundingBox(), await necessary.boundingBox()];
     expect(Math.round(a.height)).toBe(Math.round(b.height));
-    expect(a.height).toBeGreaterThanOrEqual(24);
+    expect(Math.round(a.width)).toBe(Math.round(b.width));
+    expect(a.height).toBeGreaterThanOrEqual(44);
     expect(await allow.getAttribute('class')).toBe(await necessary.getAttribute('class'));
+    const look = button => button.evaluate(node => {
+      const style = getComputedStyle(node);
+      return ['color', 'backgroundColor', 'backgroundImage', 'backgroundSize', 'borderColor', 'boxShadow', 'opacity', 'fontSize', 'fontWeight'].map(name => style[name]);
+    });
+    expect(await look(allow)).toEqual(await look(necessary));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    // The banner sits at the bottom of the first screen, stays compact, and the page's heading stays readable above it.
+    // The question stands in the middle of the screen, all of it in view, and the page behind it waits for the answer.
     const box = await banner.boundingBox();
-    const heading = await page.locator('h1').boundingBox();
-    expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height + 1);
-    expect(box.height).toBeLessThanOrEqual(page.viewportSize().height * 0.35);
-    expect(heading.y + heading.height).toBeLessThanOrEqual(box.y);
+    const screen = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    expect(Math.abs(box.x + box.width / 2 - screen.width / 2)).toBeLessThanOrEqual(8);
+    expect(Math.abs(box.y + box.height / 2 - screen.height / 2)).toBeLessThanOrEqual(8);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(await banner.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true);
+    expect(await banner.evaluate(node => node.matches(':modal'))).toBe(true);
+    await expect(banner.getByRole('heading')).toBeFocused();
     expect(await queue(page)).toBeNull();
 
     await necessary.click();
@@ -90,7 +100,7 @@ for (const [locale, path, labels] of [
   test(`consent: after Allow every ${locale} page loads the ad tags, and withdrawing stops it`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + path);
-    const banner = page.getByRole('region', { name: 'Cookies' });
+    const banner = page.getByRole('dialog', { name: 'Cookies' });
     await banner.getByRole('button', { name: labels.allow, exact: true }).click();
     await expect(banner).toBeHidden();
     await expect.poll(() => external.toSorted()).toEqual(tags);
@@ -127,7 +137,8 @@ for (const [locale, path, labels] of [
     const settings = page.getByRole('button', { name: labels.settings, exact: true });
     await settings.click();
     await expect(banner).toBeVisible();
-    await expect(banner.getByRole('button', { name: labels.allow, exact: true })).toBeFocused();
+    // No answer has the focus, so neither shows the colour of a focused button.
+    await expect(banner.getByRole('heading')).toBeFocused();
     await Promise.all([
       page.waitForEvent('load'),
       banner.getByRole('button', { name: labels.necessary, exact: true }).click(),
@@ -148,6 +159,46 @@ for (const [locale, path, labels] of [
   });
 }
 
+test('consent: Escape is no answer, so nothing loads and the next page asks again', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  await page.goto(origin + '/');
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  await expect(banner).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(banner).toBeHidden();
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  // The privacy policy, which the question links to, stays readable: there only Cookie settings asks.
+  await page.goto(origin + '/privacy-policy/');
+  const settings = page.getByRole('button', { name: 'Cookie settings', exact: true });
+  await expect(settings).toBeVisible();
+  await expect(banner).toBeHidden();
+  await settings.click();
+  await expect(banner).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  await page.goto(origin + '/products/shippy/');
+  await expect(banner).toBeVisible();
+  expect(await queue(page)).toBeNull();
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('consent: the question fits a small phone in every language', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const locale of publicLocales) {
+    await page.goto(origin + localeHome(locale));
+    const banner = page.locator('#consent');
+    await expect(banner).toBeVisible();
+    const buttons = await banner.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+      const { width, height, bottom } = node.getBoundingClientRect();
+      return { width: Math.round(width), height: Math.round(height), inView: bottom <= innerHeight, whole: node.scrollWidth <= node.clientWidth };
+    }));
+    expect(buttons, locale).toHaveLength(2);
+    expect(buttons[0], locale).toEqual(buttons[1]);
+    expect(buttons[0], locale).toMatchObject({ inView: true, whole: true });
+  }
+});
+
 // Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
 // only, the third not about the contact form, the fourth said that only Meta hears about it, and the fifth named no statistics.
 const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5'];
@@ -164,7 +215,7 @@ for (const name of olderKeys) {
     const { external, errors } = await watch(page);
     await answeredBefore(page, name, 'allow');
     await page.goto(origin + '/');
-    const banner = page.getByRole('region', { name: 'Cookies' });
+    const banner = page.getByRole('dialog', { name: 'Cookies' });
     await expect(banner).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(external).toEqual([]);
@@ -183,7 +234,7 @@ for (const name of olderKeys) {
     await answeredBefore(page, name, 'necessary');
     await page.goto(origin + '/');
     await expect(page.getByRole('button', { name: 'Cookie settings', exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Cookies' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Cookies' })).toBeHidden();
     await page.waitForLoadState('networkidle');
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
@@ -199,14 +250,14 @@ async function keepMailClosed(page) {
   }));
 }
 
-for (const [locale, home, allow] of [['en', '/', 'Allow'], ['da', '/da/', 'Tillad']]) {
+for (const [locale, home, allow] of [['en', '/', 'Accept'], ['da', '/da/', 'Accepter']]) {
   test(`consent: after Allow the ${locale} product pages report the product`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + home + 'products/shippy/');
     // Before an answer, the page reports nothing.
     expect(await queue(page)).toBeNull();
     expect(external).toEqual([]);
-    await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
+    await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
     expect(await queue(page)).toEqual([...pageView, ['track', 'ViewContent', { content_name: 'Shippy' }]]);
     for (const [id, name] of [['tradey', 'Tradey'], ['producey', 'Producey'], ['roady', 'Roady']]) {
       await page.goto(origin + home + 'products/' + id + '/');
@@ -222,10 +273,12 @@ for (const [locale, home, allow] of [['en', '/', 'Allow'], ['da', '/da/', 'Tilla
     await page.goto(origin + home);
     const mail = page.locator('main [data-email] a');
     await expect(mail).toHaveCount(2);
-    // Before an answer, the click reports nothing.
+    // Before an answer, the click reports nothing. Escape puts the question away without one.
+    await page.keyboard.press('Escape');
     await mail.first().click();
     expect(await queue(page)).toBeNull();
-    await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
+    await page.locator('[data-consent="open"]').click();
+    await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: allow, exact: true }).click();
     for (const address of await mail.all()) await address.click();
     // Links and buttons that stay on the site report nothing.
     await page.locator('main a.button[href="#products"], main a.button[href$="#products"]').first().click();
@@ -252,7 +305,7 @@ test('consent: a click to email us after withdrawing is not kept for a later All
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
   });
   await page.goto(origin + '/');
-  const banner = page.getByRole('region', { name: 'Cookies' });
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
   const settings = page.getByRole('button', { name: 'Cookie settings', exact: true });
   const button = page.locator('main [data-email] a').first();
   await settings.click();
@@ -260,7 +313,7 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   await button.click();
   expect(await events(page)).toEqual([['consent', 'revoke']]);
   await settings.click();
-  await banner.getByRole('button', { name: 'Allow', exact: true }).click();
+  await banner.getByRole('button', { name: 'Accept', exact: true }).click();
   await button.click();
   expect(await events(page)).toEqual([['consent', 'revoke'], ['consent', 'grant'], ['track', 'Contact']]);
   expect(errors).toEqual([]);
@@ -272,8 +325,8 @@ test('consent: withdrawing works in a browser that refuses storage', async ({ pa
     for (const name of ['getItem', 'setItem']) Storage.prototype[name] = () => { throw new DOMException('Refused', 'SecurityError'); };
   });
   await page.goto(origin + '/');
-  const banner = page.getByRole('region', { name: 'Cookies' });
-  await banner.getByRole('button', { name: 'Allow', exact: true }).click();
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  await banner.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect.poll(() => external.toSorted()).toEqual(tags);
   await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }]);
   external.length = 0;
@@ -301,7 +354,7 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   await page.goto(origin + '/');
   await expect.poll(() => external.toSorted()).toEqual(tags);
   external.length = 0;
-  const banner = page.getByRole('region', { name: 'Cookies' });
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
   // The old Allow is gone with the new answer, so the reloaded page loads no pixel and asks again.
@@ -329,7 +382,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   let reloaded = false;
   page.on('load', () => { reloaded = true; });
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
-  await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
   // The page stays, because a reload would read the old Allow and load the pixel again. Meta's and Google's own switches turn them off here.
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke']]);
   expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', tagConsent('denied')]]);
@@ -339,7 +392,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   expect(external).toEqual([]);
   // Allowing again on the same page switches the same pixel back on.
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
-  await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Allow', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: 'Accept', exact: true }).click();
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke'], ['consent', 'grant']]);
   expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent('granted')]);
   expect(reloaded).toBe(false);

@@ -615,10 +615,11 @@ ${nav ? homepageScript : ''}${script ? `  <script type="module" src="/js/${scrip
   ${motionBand(locale, preview)}
   ${content}
   <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${c.products}">${productIds.map(id => `<a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a>`).join('')}</nav><nav aria-label="${c.legal}"><a${navigationHref(local + 'sikkerhed-og-dataprivatliv/', preview)}>${c.security}</a><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
-${preview ? '' : `  <section class="minimum-consent" id="consent" aria-label="${c.consent}" hidden>
+${preview ? '' : `  <dialog class="minimum-consent" id="consent" aria-label="${c.consent}">
+    <h2 tabindex="-1" autofocus>${c.consentTitle}</h2>
     <p>${c.consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
     <div><button type="button" class="button" data-kind="nav" data-consent="allow">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button></div>
-  </section>
+  </dialog>
 `}</body>
 </html>
 `;

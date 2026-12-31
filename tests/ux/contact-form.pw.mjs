@@ -57,7 +57,7 @@ async function fill(page, details = visitor) {
 }
 const send = page => page.locator('#enquiry button[type="submit"]');
 const status = page => page.locator('#enquiry-status');
-const answer = (page, name) => page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name, exact: true }).click();
+const answer = (page, name) => page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name, exact: true }).click();
 const pixel = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 // What LinkedIn and Google Ads count as a sent form. Neither gets the product or anything the visitor wrote.
 const counted = page => page.evaluate(() => ({
@@ -67,8 +67,8 @@ const counted = page => page.evaluate(() => ({
 const oneForm = { linkedIn: [['track', { conversion_id: 33307010 }]], google: [{ event: 'demo_enquiry_submitted' }] };
 
 for (const [locale, home, labels] of [
-  ['en', '/', { cta: 'Contact us about Roady', allow: 'Allow', done: 'Thank you. We have your message.' }],
-  ['da', '/da/', { cta: 'Roady', allow: 'Tillad', done: 'Tak. Vi har fået din besked.' }],
+  ['en', '/', { cta: 'Contact us about Roady', allow: 'Accept', done: 'Thank you. We have your message.' }],
+  ['da', '/da/', { cta: 'Roady', allow: 'Accepter', done: 'Tak. Vi har fået din besked.' }],
 ]) {
   test(`contact form: from the ${locale} Roady page to a receipt, and the ad tags learn only that it was sent, Meta also the product`, async ({ page }) => {
     const { sent, wakes, problems } = await open(page, home + 'products/roady/');
@@ -176,7 +176,7 @@ test('contact form: a form sent after withdrawing is counted nowhere', async ({ 
 
 test('contact form: a failed send keeps the text, ends the wait, and a retry is the same enquiry', async ({ page }) => {
   const { sent } = await open(page, '/contact/', ['down', 500, 429, 400, 201]);
-  await answer(page, 'Allow');
+  await answer(page, 'Accept');
   await fill(page, { ...visitor, message: 'Keep this text.' });
   for (const text of [/could not confirm/, /could not confirm/, /Too many messages/, /was not sent\. Check what you wrote/]) {
     await send(page).click();
@@ -202,7 +202,7 @@ test('contact form: a sleeping Saley shows that it is still sending, and nothing
   let wake;
   await page.clock.install();
   const { sent } = await open(page, '/da/contact/?product=roady', [new Promise(resolve => { wake = resolve; })]);
-  await answer(page, 'Tillad');
+  await answer(page, 'Accepter');
   await fill(page);
   await send(page).click();
   await expect(status(page)).toHaveText('Sender…');

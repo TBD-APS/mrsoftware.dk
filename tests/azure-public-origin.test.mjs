@@ -435,11 +435,12 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     assert.equal(page.split('<script type="module" src="/js/motion.js"></script>').length, 2, path);
     const locale = path === '/unknown/' ? 'en' : localeFromPath(path);
     const labels = copy[locale];
-    assert.match(page, new RegExp('<section class="minimum-consent" id="consent" aria-label="' + labels.consent + '" hidden>'), path);
+    assert.match(page, new RegExp('<dialog class="minimum-consent" id="consent" aria-label="' + labels.consent + '">'), path);
     // The banner and the footer speak the page's language.
     const home = localeHome(locale);
     assert.ok(page.includes(`<a href="${home}privacy-policy/#cookies">${labels.consentMore}</a>`), path);
     assert.ok(page.includes(`<button type="button" data-mr-button="plain" data-consent="open" hidden>${labels.settings}</button>`), path);
+    assert.ok(page.includes(`<h2 tabindex="-1" autofocus>${labels.consentTitle}</h2>`), path);
     assert.ok(page.includes(`data-consent="allow">${labels.allow}</button>`), path);
     assert.ok(page.includes(`data-consent="necessary">${labels.necessary}</button>`), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '').replace('<script type="module" src="/js/motion.js"></script>', '')

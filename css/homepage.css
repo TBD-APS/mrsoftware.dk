@@ -24,7 +24,6 @@
   min-height: max(34rem, calc(100svh - 7.25rem));
   background: var(--night);
 }
-body:has(.minimum-consent:not([hidden])) #hero.minimum-hero-stage { padding-bottom: 0; }
 #hero.minimum-hero-stage picture, #hero .shipment-controls, #hero .shipment-outgoing, #hero::before, #hero .shipment-strap {
   position: absolute; inset: 0 0 var(--journey-height); height: auto;
 }
