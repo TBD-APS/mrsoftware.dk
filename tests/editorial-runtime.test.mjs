@@ -93,6 +93,53 @@ test('formatting and change briefs use private, separately scoped draft writes',
   assert.doesNotMatch(await (await website.fetch(company + '/')).text(), /draft copy|Unformatted replacement|Private synthetic feature proposal/u);
 });
 
+test('the activity overview lists every entry’s audit trail for CMS readers only', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher, salesOnly] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher'), issueJwt('sales-only')]);
+  const post = (action, body, jwt, headers = {}) => workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt), ...headers },
+    body: JSON.stringify(body),
+  });
+  const json = async response => { assert.equal(response.status, 200); return response.json(); };
+  assert.deepEqual(await json(await post('activity', {}, editor)), { events: [], truncated: false });
+
+  const story = { ...document, entry: 'workslip-case' };
+  const hero = await json(await post('draft', { document, expectedVersion: null, idempotencyKey: 'activity-hero-1', content: withHeading('Aktivitet') }, editor));
+  const saved = await json(await post('draft', { document: story, expectedVersion: null, idempotencyKey: 'activity-story-1', content: {
+    da: { kind: 'story', heading: 'Syntetisk kladde', body: 'Teksten på dansk' }, en: { kind: 'story', heading: 'Synthetic draft', body: 'This is draft copy' },
+  } }, editor));
+  // The publisher confirms the approval the server describes.
+  const approval = { document, revision: hero.revision, expectedVersion: hero.version, idempotencyKey: 'activity-hero-2' };
+  const { confirmationToken } = await json(await post('approve', approval, publisher));
+  await json(await post('approve', { ...approval, confirmationToken }, publisher));
+  await json(await post('change-brief', { id: '00000000-0000-4000-8000-000000000013', page: 'home', section: null, description: 'Private synthetic proposal.' }, editor));
+
+  const response = await post('activity', {}, publisher);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const { events, truncated } = await json(response);
+  assert.equal(truncated, false);
+  // Neither account is on BACKOFFICE_PEOPLE, so each shows only the end of its subject.
+  assert.deepEqual(events.map(({ at, ...event }) => event), [
+    { entry: 'home-hero', action: 'approve', revision: hero.revision, reason: null, email: null, account: subjects['site-publisher'].slice(-4) },
+    { entry: 'workslip-case', action: 'draft', revision: saved.revision, reason: null, email: null, account: subjects['site-editor'].slice(-4) },
+    { entry: 'home-hero', action: 'draft', revision: hero.revision, reason: null, email: null, account: subjects['site-editor'].slice(-4) },
+  ]);
+  assert.deepEqual(events.map(event => event.at), events.map(event => event.at).sort().reverse());
+  assert.doesNotMatch(JSON.stringify(events), /Private synthetic proposal|0000-4000-8000/u);
+
+  assert.equal((await post('activity', {}, null)).status, 401);
+  assert.equal((await post('activity', {}, salesOnly)).status, 403);
+  assert.equal((await post('activity', { document }, editor)).status, 400);
+  assert.equal((await post('activity', {}, editor, { 'X-Fixture-Origin': company })).status, 403);
+  assert.equal((await post('activity', {}, editor, { 'X-Fixture-Mode': 'offline' })).status, 503);
+  // It is a Backoffice view, not an MCP tool.
+  const tool = await workers.get('authoring').fetch(backoffice + '/mcp/cms', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', ...signedIn(editor, 'bearer') },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.doesNotMatch(await tool.text(), /activity/u);
+});
+
 test('MCP OAuth discovers and admits only the dedicated CMS resource and registered client', { timeout: 30000 }, async t => {
   const { workers, issueJwt, authy } = await startWorkers(t);
   const worker = workers.get('authoring');

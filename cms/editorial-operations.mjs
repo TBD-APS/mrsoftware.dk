@@ -9,6 +9,7 @@ import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
 import { editorialFieldFormat, hasEditorialFormatting, validEditorialFormatting } from './editorial-formatting.mjs';
 import { editorialChangeBriefs } from './editorial-change-briefs.mjs';
+import { editorialActivity } from './editorial-activity.mjs';
 import { canAskForPictures, copyPicture, findPictures, wishLimit } from './filey-pictures.mjs';
 import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
@@ -182,6 +183,7 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
     if (transport === 'api' && (action === 'change-brief' || action === 'change-briefs')) {
       return editorialChangeBriefs(store, { action, input, subject, permissions, authoring: env.CMS_AUTHORING_ENABLED === 'true' });
     }
+    if (transport === 'api' && action === 'activity') return editorialActivity(store, env, { input, permissions });
     const operation = operations.get(action);
     if (!operation) throw new CmsError('unknown_operation');
     if (!permissions.includes(operation.permission)) throw new CmsError('forbidden');

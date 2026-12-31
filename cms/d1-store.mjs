@@ -6,6 +6,9 @@ const readSql = `SELECT version, state FROM editorial_documents_v1
 const insertSql = `INSERT INTO editorial_documents_v1 (product, tenant, site, entry, version, state)
   VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT (product, tenant, site, entry) DO NOTHING`;
+// Only the audit trail of each entry in one site, not its revisions.
+const auditSql = `SELECT entry, json_extract(state, '$.audit') AS audit FROM editorial_documents_v1
+  WHERE product = ? AND tenant = ? AND site = ? ORDER BY entry`;
 const updateSql = `UPDATE editorial_documents_v1 SET version = ?, state = ?
   WHERE product = ? AND tenant = ? AND site = ? AND entry = ? AND version = ?`;
 
@@ -28,6 +31,23 @@ export function createD1EditorialStore(database) {
           throw new CmsError('invalid_content');
         }
         return state;
+      } catch {
+        throw new CmsError('invalid_content');
+      }
+    },
+    async audits({ product, tenant, site }) {
+      let rows;
+      try {
+        rows = (await database.withSession('first-primary').prepare(auditSql).bind(product, tenant, site).all()).results;
+      } catch {
+        throw new CmsError('store_unavailable');
+      }
+      try {
+        return rows.map(({ entry, audit }) => {
+          const items = JSON.parse(audit);
+          if (!Array.isArray(items)) throw new CmsError('invalid_content');
+          return { entry, audit: items };
+        });
       } catch {
         throw new CmsError('invalid_content');
       }

@@ -671,6 +671,57 @@ test('a publisher puts an earlier version back and takes the part off the site w
   await expect(earlier).toBeDisabled();
 });
 
+test('the activity page shows who changed what, filters by account and shows what a version changed', async ({ page, cms }, testInfo) => {
+  const first = await cms.draft(withHeading('Første kladde'));
+  const second = await cms.draft(withHeading('Anden kladde'), first.version);
+  const approve = async body => (await cms.dispatch('/api/cms/v1/approve', cms.publisher, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin }, body: JSON.stringify(body),
+  })).json();
+  const approval = { document: documentKey, revision: second.revision, expectedVersion: second.version, idempotencyKey: crypto.randomUUID() };
+  const { confirmationToken } = await approve(approval);
+  expect((await approve({ ...approval, confirmationToken })).revision).toBe(second.revision);
+
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + path);
+  await page.getByRole('link', { name: 'Aktivitet' }).click();
+  await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/activity/');
+  await expect(page.getByRole('heading', { name: 'Aktivitet', level: 1 })).toBeVisible();
+  const rows = page.locator('[data-activity-list] > li');
+  const status = page.getByRole('status');
+  await expect(status).toHaveText('3 handlinger');
+  // The publisher is on the Backoffice list; the editor is not and shows as an account.
+  await expect(rows.nth(0)).toContainText('Godkendt · Forsidens top');
+  await expect(rows.nth(0)).toContainText('owner@example.test');
+  await expect(rows.nth(1)).toContainText('Kladde gemt · Forsidens top');
+  await expect(rows.nth(1)).toContainText('Ukendt konto (…00d1)');
+  await expect(rows.nth(0).getByRole('link', { name: 'Åbn i Live preview' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-hero');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+
+  await rows.nth(1).getByRole('button', { name: 'Vis ændringer' }).click();
+  await expect(rows.nth(1)).toContainText('Overskrift: Første kladde → Anden kladde');
+  await expect(rows.nth(1).getByRole('button', { name: 'Vis ændringer' })).toBeHidden();
+
+  await page.getByLabel('Konto').selectOption({ label: 'owner@example.test' });
+  await expect(status).toHaveText('1 handling');
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel('Konto').selectOption({ label: 'Alle' });
+  await expect(page.getByLabel('Del af webstedet').locator('option')).toHaveText(['Hele webstedet', 'Forsidens top']);
+
+  // A draft saved meanwhile shows after "Hent seneste", and the chosen filter stays.
+  await page.getByLabel('Del af webstedet').selectOption({ label: 'Forsidens top' });
+  await cms.draft(withHeading('Tredje kladde'), (await cms.read()).version);
+  await page.getByRole('button', { name: 'Hent seneste' }).click();
+  await expect(status).toHaveText('4 handlinger');
+  await expect(page.getByLabel('Del af webstedet')).toHaveValue('home-hero');
+});
+
+test('the activity page says so when nothing has been saved', async ({ page, cms }) => {
+  await page.goto(browserOrigin + '/backoffice/cms/activity/');
+  await expect(page.getByRole('status')).toHaveText('Der er ikke gemt eller udgivet noget i CMS’et endnu.');
+  await expect(page.getByLabel('Konto')).toBeHidden();
+  expect((await cms.dispatch('/backoffice/cms/activity', cms.editor)).status).toBe(308);
+});
+
 test('a failed comparison cannot be confirmed and a withdrawn draft cannot be published again', async ({ page, cms }) => {
   cms.signInAsPublisher();
   await page.goto(browserOrigin + '/backoffice/cms/live/');
