@@ -90,7 +90,7 @@ const test = base.extend({
         const before = method === 'POST' && beforeNext.get(url.pathname);
         if (before) {
           beforeNext.delete(url.pathname);
-          await before();
+          await before(request);
         }
         const browserHeaders = await request.allHeaders();
         const headers = {};
@@ -120,6 +120,7 @@ const test = base.extend({
       await use({
         ...app, editor, publisher, filey: pictures?.state, dispatch, read, draft, publishRequests,
         signInAsPublisher() { viewer = publisher; },
+        beforeNextBrowserRead(callback) { beforeNext.set('/api/cms/v1/read', callback); },
         beforeNextBrowserDraft(callback) { beforeNext.set('/api/cms/v1/draft', callback); },
         beforeNextBrowserBrief(callback) { beforeNext.set('/api/cms/v1/change-brief', callback); },
         beforeNextBrowserPictures(callback) { beforeNext.set('/api/cms/v1/pictures', callback); },
@@ -510,11 +511,16 @@ test('a pending background read cannot delay or replace the saved preview', asyn
   const preview = page.frameLocator('#preview-frame');
   await expect(edit).toBeEnabled();
   const stale = await cms.read();
-  const pending = Promise.withResolvers();
+  const pending = Promise.withResolvers(), reached = Promise.withResolvers(), waiting = Promise.withResolvers();
+  // The route stays to the end of the test and holds only its first read. When the last route of a
+  // page expires, a read still on its way to the test Worker is sent to the real website instead.
+  let held = false;
   await page.route('**/api/cms/v1/read', async route => {
+    if (held) return route.fallback();
+    held = true;
     await pending.promise;
     await route.fulfill({ json: stale });
-  }, { times: 1 });
+  });
   const started = page.waitForRequest('**/api/cms/v1/read');
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   const slowRead = await started;
@@ -524,11 +530,20 @@ test('a pending background read cannot delay or replace the saved preview', asyn
     await page.getByRole('button', { name: 'Gem kladde', exact: true }).click();
     await expect(page.locator('#preview-status')).toHaveText('Kladde');
     await expect(edit).toBeEnabled();
-  } finally { pending.resolve(); }
-  await (await slowRead.response()).finished();
-  await expect(page.locator('#preview-frame')).not.toHaveAttribute('inert');
-  await edit.click();
-  await expect(preview.getByRole('textbox', { name: 'Overskrift', exact: true })).toHaveText('Den nyeste kladde');
+    // The page's next read waits on its way to the test Worker while the held one is answered,
+    // so no newer answer can put the saved preview back before it is checked.
+    cms.beforeNextBrowserRead(request => { reached.resolve(request); return waiting.promise; });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const laterRead = await reached.promise;
+    pending.resolve();
+    await (await slowRead.response()).finished();
+    await expect(page.locator('#preview-frame')).not.toHaveAttribute('inert');
+    await edit.click();
+    await expect(preview.getByRole('textbox', { name: 'Overskrift', exact: true })).toHaveText('Den nyeste kladde');
+    waiting.resolve();
+    // Only an answer from the network has a server address.
+    expect(await (await laterRead.response())?.serverAddr(), 'the waiting read is answered by the test Worker').toBeNull();
+  } finally { pending.resolve(); waiting.resolve(); }
 });
 
 test('alt text uses click-to-edit controls and saves the draft from the field', async ({ page, cms }, testInfo) => {
