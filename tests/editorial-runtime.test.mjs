@@ -94,7 +94,7 @@ test('formatting and change briefs use private, separately scoped draft writes',
 });
 
 test('the activity overview lists every entry’s audit trail for CMS readers only', { timeout: 30000 }, async t => {
-  const { workers, issueJwt } = await startWorkers(t);
+  const { workers, issueJwt, db } = await startWorkers(t);
   const [editor, publisher, salesOnly] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher'), issueJwt('sales-only')]);
   const post = (action, body, jwt, headers = {}) => workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt), ...headers },
@@ -102,6 +102,11 @@ test('the activity overview lists every entry’s audit trail for CMS readers on
   });
   const json = async response => { assert.equal(response.status, 200); return response.json(); };
   assert.deepEqual(await json(await post('activity', {}, editor)), { events: [], truncated: false });
+  // A row written past the CMS, with no audit trail or a damaged one, has nothing to list and does not hide the other entries.
+  for (const [entry, state] of [['pricing-page', { version: 'no-audit' }], ['contact-page', { version: 'damaged-audit', audit: 'lost' }]]) {
+    await db.prepare('INSERT INTO editorial_documents_v1 (product, tenant, site, entry, version, state) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(...Object.values(document.scope), entry, state.version, JSON.stringify(state)).run();
+  }
 
   const story = { ...document, entry: 'workslip-case' };
   const hero = await json(await post('draft', { document, expectedVersion: null, idempotencyKey: 'activity-hero-1', content: withHeading('Aktivitet') }, editor));
