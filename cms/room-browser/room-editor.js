@@ -448,8 +448,9 @@ function boot() {
     for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
   }
 
+  let canReviewLocales = false;
   const localeReview=mountLocaleReview(document.getElementById('room-locale-review'), {
-    allowed:()=>canEdit, source:()=>canEdit&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
+    allowed:()=>canReviewLocales, source:()=>canReviewLocales&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
       candidateIds.every(id=>texts.some(text=>text.id===id)) ? {context,version:record.version,revision:roomDraftRevision(record),texts,values:currentValues()} : null,
     request:(operation,body)=>roomCmsRequest(operation,body,fetch,{timeout:translationWaitMs,timeoutCode:'translation_timeout'}),
   });
@@ -486,6 +487,8 @@ function boot() {
     context = info.context;
     record = info.record;
     canEdit = info.canEdit === true;
+    // The Room broker grants private locale review only to the owner. Draft editing alone is insufficient.
+    canReviewLocales = canEdit && info.canReviewLocales === true;
     canPublish = info.canPublish === true;
     const simple = document.getElementById('shop-simple');
     const on = {

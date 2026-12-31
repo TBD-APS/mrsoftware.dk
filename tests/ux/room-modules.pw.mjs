@@ -511,7 +511,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
   await page.route('**/api/cms/room/*', async route => {
     const operation = route.request().url().split('/').at(-1);
     const input = route.request().postDataJSON();
-    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit,
+    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit, canReviewLocales: false,
       record: {catalogueVersion, fields: [fixtureField, lead], version: randomUUID()}}});
     if (operation === 'room-media-list') return route.fulfill({json: {assets: ids.map(assetId => ({assetId, type: 'image/svg+xml'}))}});
     if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
@@ -545,6 +545,10 @@ test('Room visual editor changes the right language and page inline without publ
   const {server, url, writes} = await visualEditor(page);
   try {
     await page.goto(url);
+    await expect(page.getByRole('button', {name: 'Gem kladden'})).toBeEnabled();
+    await expect(page.locator('#room-locale-review')).toBeHidden();
+    await expect(page.locator('#cms-publish')).toBeHidden();
+    await expect(page.locator('[data-module-publish]')).toBeHidden();
     await page.getByRole('link', {name: 'Redigér på siden'}).click();
     const hero = page.locator('#cms-preview');
     const heading = hero.getByRole('textbox', {name: 'Overskrift'});

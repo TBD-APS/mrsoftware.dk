@@ -24,7 +24,7 @@ async function editor(page,handle){
   }).listen(0,'127.0.0.1');await once(server,'listening');
   await page.route('**/api/cms/room/*',async route=>{
     const op=new URL(route.request().url()).pathname.split('/').at(-1);
-    if(op==='open')return route.fulfill({json:{context,canEdit:true,canPublish:true,record:{catalogueVersion,fields,version:revision,draft:{info:{id:revision},content}}}});
+    if(op==='open')return route.fulfill({json:{context,canEdit:true,canPublish:true,canReviewLocales:true,record:{catalogueVersion,fields,version:revision,draft:{info:{id:revision},content}}}});
     if(op==='room-modules-read')return route.fulfill({json:{version:null,draft:null,publishedRevision:null,canRollback:false}});
     if(op==='room-media-list')return route.fulfill({json:{assets:[]}});
     return handle(op,route,route.request().postDataJSON());
