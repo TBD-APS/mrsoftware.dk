@@ -1237,8 +1237,15 @@ test('site profile drives one editor for every page and stores only changed slot
     await page.locator('[data-clean]').click();
     await expect(canvas.locator('iframe')).toHaveAttribute('src',roomShopOrigin()+'/?cms-preview#article/da/test-2');
     await expect(canvas.frameLocator('iframe').locator('body')).toHaveText('pictureGrid');
+    // Keep the article chooser in the clean frame, and keep the same selection when returning to field editing.
+    const previewArticle = canvas.getByRole('combobox',{name:'Vis artikel'});
+    await expect(previewArticle).toHaveValue('test-2');
+    await previewArticle.selectOption('test-1');
+    await expect(canvas.locator('iframe')).toHaveAttribute('src',roomShopOrigin()+'/?cms-preview#article/da/test-1');
+    await expect(canvas.frameLocator('iframe').locator('body')).toHaveText('pictureGrid');
     await page.locator('[data-clean]').click();
-    await expect(canvas).toContainText('Indhold test-2');
+    await expect(canvas.getByRole('combobox',{name:'Vis artikel'})).toHaveValue('test-1');
+    await expect(canvas).toContainText('Indhold test-1');
     for (const id of ['club','about','newsletter','product','tour','products']){
       await change(id);
       const standalone = id === 'about' || id === 'newsletter';

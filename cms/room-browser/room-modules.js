@@ -520,6 +520,21 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       failed() { page.remove(); progress.textContent = failed; },
     });
     const page = openShopPage(url, 'Butik med kladde', message => handshake.receive(message));
+    // The local article selector owns the draft view. Mirror it outside the inert shop frame.
+    if (fixed.articlePicker) {
+      const source = fixed.articlePicker;
+      const picker = source.cloneNode(true);
+      picker.dataset.previewArticle = '';
+      picker.value = source.value;
+      picker.onchange = () => {
+        const focused = document.activeElement === picker;
+        source.value = picker.value;
+        source.dispatchEvent(new Event('change'));
+        paint();
+        if (focused) canvas.querySelector('[data-preview-article]')?.focus({preventScroll:true});
+      };
+      canvas.append(picker);
+    }
     canvas.append(progress);
     if (!page) { progress.textContent = failed; return; }
     closePreview = () => { handshake.close(); page.quiet(); };
