@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "checkedAt": "2026-12-30T06:08:29Z",
+  "checkedAt": "2026-12-31T06:45:01Z",
   "apps": {
     "accounty": {
       "status": "unreleased"
     },
     "authy": {
       "status": "released",
-      "version": "1.7.0",
-      "publishedAt": "2026-12-17T16:54:53Z"
+      "version": "1.7.1",
+      "publishedAt": "2026-12-30T18:35:07Z"
     },
     "boney": {
       "status": "released",
@@ -90,6 +90,18 @@
   },
   "history": {
     "authy": [
+      {
+        "version": "1.7.1",
+        "publishedAt": "2026-12-30T18:35:07Z",
+        "notes": {
+          "da": [
+            "Superadministratorer kan nu administrere organisationer og installationer."
+          ],
+          "en": [
+            "Super admins can now manage organizations and installations."
+          ]
+        }
+      },
       {
         "version": "1.7.0",
         "publishedAt": "2026-12-17T16:54:53Z",
