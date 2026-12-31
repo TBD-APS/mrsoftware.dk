@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "room-modules-v6",
+  "installationId": "44444444-4444-4444-8444-444444444401",
+  "document": "page-second-home",
+  "revision": "99999999-9999-4999-8999-999999999999",
+  "blocks": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "kind": "hero",
+      "da": { "heading": "Klar på fem minutter", "body": "Et eksempel på en forside." },
+      "images": [{ "alt": { "da": "Produktet på et bord" }, "preset": "front" }],
+      "action": { "target": "product", "da": "Se produktet" }
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "kind": "trust",
+      "da": { "heading": "Trygt køb", "body": "" },
+      "items": [
+        { "da": { "heading": "Levering", "body": "Se fragt i kurven." }, "icon": "shipping" },
+        { "da": { "heading": "Hjælp", "body": "Skriv til os." }, "icon": "support" }
+      ]
+    }
+  ],
+  "groups": [
+    { "key": "grooming", "inMenu": true, "onHome": true, "da": { "name": "Grooming", "text": "Klip og trim uden rod." } },
+    { "key": "hair", "inMenu": true, "onHome": true, "da": { "name": "Hår", "text": "" } },
+    { "key": "wellness", "inMenu": false, "onHome": false, "da": { "name": "Wellness", "text": "Kommer senere." } }
+  ]
+}

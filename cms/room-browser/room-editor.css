@@ -304,6 +304,26 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 [data-link-review] strong { display: block; font-size: 1rem; }
 [data-link-review]:not(:empty) { max-height: 42dvh; overflow-y: auto; margin-block: 12px; padding-inline: 8px; border-block: 1px solid #d6d3d1; }
 
+/* A shop with product groups edits them on the page with its menu and footer. */
+[data-shop]:not([data-shop="links"]) #shop-groups { display: none; }
+#shop-groups { margin-block: 24px; }
+#shop-groups h3 { margin: 0; }
+#shop-groups > p { margin: 6px 0 0; }
+[data-group-summary] { font-weight: 600; }
+[data-group-list] { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 16px; margin-top: 16px; }
+[data-group-list] fieldset { display: grid; align-content: start; gap: 10px; margin: 0; }
+[data-group-list] legend { overflow-wrap: anywhere; }
+[data-group-list] :is(.actions, label) { margin: 0; }
+.shop-group-places { display: flex; flex-wrap: wrap; gap: 0 20px; }
+#room-modules .shop-group-places label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+#room-modules .shop-group-places input { width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: #285d46; }
+
+/* A shop that writes only Danish has no second language on its pages. */
+[data-danish-only] [data-bilingual] { display: none !important; }
+[data-danish-only] .previews { grid-template-columns: minmax(0, 1fr); }
+[data-danish-only] #room-view [data-shop-page] { grid-column: 1 / -1; }
+.hero > :is(p, .cta):empty { display: none; }
+
 /* The Room product canvas follows Shoppy's brand.css, catalog.css and room-content-modules.css.
    A narrow canvas uses the phone layout, even inside a desktop browser. */
 @font-face { font-family: 'Source Sans 3'; src: url('./source-sans-3-variable.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }

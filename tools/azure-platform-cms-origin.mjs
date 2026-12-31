@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomCmsOrigin, roomMediaPath, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomMediaPath, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
+import { roomShopFor, roomShopPage } from '../cms/room-shops.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -27,18 +28,21 @@ const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
-  authy = authyAdapter(), ownerSubject = cmsPilotOwner, ...dependencies } = {}) {
+  authy = authyAdapter(), ownerSubject = cmsPilotOwner, shops, ...dependencies } = {}) {
   const room = settings.ROOM_CMS_BROWSER === 'true';
-  const siteOrigin = room ? new URL(roomCmsOrigin) : origin;
+  // One image serves every reviewed shop, and one running editor serves one of them.
+  const shop = room ? roomShopFor(settings, shops) : undefined;
+  const siteOrigin = room ? new URL(shop.cmsOrigin) : origin;
   const editorPage = room ? '/cms/' : pilotPage;
   const assetBase = editorPage + 'assets/';
-  const page = await readFile(resolve(bundle, 'index.html'));
+  let page = await readFile(resolve(bundle, 'index.html'));
   const roomBundle = page.includes('data-room-cms-bundle="text-v1"');
   // The unconfigured image only exposes health. Never activate a Room bundle as a company editor.
   if (roomBundle && !room && settings.PLATFORM_CMS_ENABLED === 'true')
     throw new Error('The Room bundle requires the Room editor.');
   if (room && !roomBundle)
     throw new Error('The Room editor requires its own bundle, not the MR Software editor.');
+  if (room) page = roomShopPage(page.toString('utf8'), shop);
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
   if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(roomBundle ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
     throw new Error('Invalid Platform CMS bundle.');
@@ -51,13 +55,14 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
     ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: settings.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID,
     ROOM_PUBLIC_ORIGIN: settings.ROOM_PUBLIC_ORIGIN,
+    ROOM_SHOP: shop,
     ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
   };
   const backend = settings.PLATFORM_CMS_PRIVATE_BACKEND;
   // The new corporate host is an exact internal origin, not a broader .internal wildcard.
   // The older host shape is supported by dependency-injected fingerprints in tests only.
-  const allowedBackend = room ? roomPrivateBackendPattern.test(backend) : backend === rebuiltPrivateBackend ||
+  const allowedBackend = room ? roomPrivateBackendPattern(shop).test(backend) : backend === rebuiltPrivateBackend ||
     /^https:\/\/ca-platform-cms-prod\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/.test(backend);
   const expectedFingerprint = room ? settings.ROOM_CMS_PRIVATE_BACKEND_SHA256 : backendFingerprint;
   if ((room || env.PLATFORM_CMS_ENABLED === 'true') && (typeof backend !== 'string' ||
@@ -81,7 +86,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     ? createPublicHomeRelay(backend, env.PLATFORM_CMS_CATALOGUE_VERSION, dependencies.fetcher) : undefined;
   const verifyPublication = relay && settings.MR_CMS_BROWSER_PUBLISH === 'true' ? publishedHomeVisible : undefined;
   const handleCms = room
-    ? withRoomTextCms(missing, { ...dependencies, authy, backendOrigin: backend })
+    ? withRoomTextCms(missing, { ...dependencies, authy, backendOrigin: backend, shop })
     : withPlatformCms(missing,
       { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend, homepageLayout: true });
   async function handle(request) {
@@ -119,7 +124,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     try {
       if (req.url === '/health' && ['GET', 'HEAD'].includes(req.method)) {
         result = Response.json({ status: 'ok', component: 'platform-cms-browser' }, { headers: privateHeaders });
-      } else if (room && req.headers.host === 'cms.theroom.mrsoftware.dk') {
+      } else if (shop?.formerCmsHost && req.headers.host === shop.formerCmsHost) {
         // Old bookmarks inherit their fragment. Never forward a session, callback, query or write.
         const path = req.url;
         if (!['GET', 'HEAD'].includes(req.method)) result = missing();

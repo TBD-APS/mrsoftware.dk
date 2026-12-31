@@ -82,9 +82,9 @@ export function mountShopFrame({on,gone}) {
       if(!ready)return;
       const version=flight.take();if(version===null)return;
       const {hero={},fields:heroFields={}}=parts.hero;
-      const {blocks,slots,labels,media,fields,sections,tools}=parts.modules;
+      const {blocks,slots,labels,groups,media,fields,sections,tools}=parts.modules;
       sent={type:'room-edit-draft',route:view.page+'/'+view.locale,version,blocks,slots,
-        ...(labels===undefined?{}:{labels}),...(view.page==='home'?hero:{}),tools,media,
+        ...(labels===undefined?{}:{labels}),...(groups===undefined?{}:{groups}),...(view.page==='home'?hero:{}),tools,media,
         fields:{...fields,...(view.page==='home'?heroFields:{})},sections};
       try{page.post(sent);arm();}
       catch{fail();}

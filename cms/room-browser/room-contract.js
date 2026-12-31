@@ -1,12 +1,51 @@
-// The rules for The Room's content modules. The editor checks a draft with them before it saves, and the
-// origin checks every draft and every published layout with them. They mirror room-modules-v5 in
-// TBD-APS/platformy (services/cms/contracts/room-modules-v5.json); the shop has its own reader.
+// The rules for a shop's content modules. The editor checks a draft with them before it saves, and the
+// origin checks every draft and every published layout with them. They mirror room-modules-v5 and -v6 in
+// TBD-APS/platformy (services/cms/contracts); the shop has its own reader.
 export const roomBlockLimit = 16;
 export const siteBlockLimit = 48;
+
+// A shop that writes only Danish has no `en` in what it sends and receives. The rules and the editor keep two languages,
+// so the Danish text stands in both of them here, and the English half is taken out before anything is sent.
+const each = (value, change) => Array.isArray(value) ? value.map(item => each(item, change))
+  : value && typeof value === 'object' ? change(Object.fromEntries(Object.entries(value).map(([key, item]) => [key, each(item, change)])))
+    : value;
+export const danishTwice = value => each(value, item => Object.hasOwn(item, 'da') ? { ...item, en: item.da } : item);
+export const danishAlone = value => each(value, ({ en, ...item }) => item);
+export const hasEnglish = value => Boolean(value) && typeof value === 'object' &&
+  (Object.hasOwn(value, 'en') || Object.values(value).some(hasEnglish));
+
+// What the editor's page knows about its shop. index.html is HER NORDIC's page as it stands. Every other shop is
+// described in cms/room-shops.mjs, and the origin writes that description into the page it serves.
+// `origin` is the shop's canonical address, `text` names the fields of its text catalogue, and `labels` are the
+// captions its menu and footer have until an editor changes them. `hero` holds the front page lines that the storefront
+// owns, and `blender` is only for the shop whose product page is the blender's page; both can be left out.
+// A shop can also have `danishOnly: true`, and `groups` with a name for each product group.
+export const herNordic = Object.freeze({
+  site: 'the-room', brand: 'HER NORDIC', origin: 'https://hernordic.com', document: 'page-room-home',
+  text: { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' },
+  labels: {
+    da: { menuProducts: 'Produkter', menuUniverse: 'Inspiration', footerProducts: 'Blenderen',
+      footerArticles: 'Artikler og gode idéer', footerContact: 'Kontakt' },
+    en: { menuProducts: 'Products', menuUniverse: 'Inspiration', footerProducts: 'Blender',
+      footerArticles: 'Articles and ideas', footerContact: 'Contact' },
+  },
+  // Mirrors the fixed defaults in Shoppy apps/storefront/cms/fields.ts (8af7a5fe).
+  hero: {
+    da: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'Blenderen har en kop på 400 ml og fylder ikke meget på køkkenbordet.', action: 'Se mintblenderen' },
+    en: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'The 400 ml cup keeps the blender compact on your countertop.', action: 'See the mint blender' },
+  },
+  blender: { sku: '100001', path: 'create-blender-100001', link: { da: 'Se Mint-blenderen', en: 'See the Mint blender' } },
+});
+const described = typeof document === 'undefined' ? null : JSON.parse(document.body.dataset.roomShop ?? 'null');
+export const pageShop = described?.danishOnly ? danishTwice(described) : described ?? herNordic;
+export const shopLanguages = [['da', 'Dansk'], ['en', 'English']].slice(0, pageShop.danishOnly ? 1 : 2);
+// What the editor sends to the CMS and to the storefront's preview, and what the CMS answers.
+export const [outgoing, incoming] = pageShop.danishOnly ? [danishAlone, danishTwice] : [value => value, value => value];
+
 // Unsaved drafts may only cross to the canonical shop preview, never a configurable public origin.
-export const roomDraftPreviewOrigin = 'https://hernordic.com';
+export const roomDraftPreviewOrigin = pageShop.origin;
 export const roomDraftPreviewAllowed = origin => origin === roomDraftPreviewOrigin;
-export const roomDraftFrameSource = origin => roomDraftPreviewAllowed(origin) ? roomDraftPreviewOrigin : "'none'";
+export const roomDraftFrameSource = (origin, shop = pageShop) => origin === shop.origin ? shop.origin : "'none'";
 export const roomDraftPreviewPeer = (event, frameWindow) => Boolean(frameWindow) && roomDraftPreviewAllowed(event?.origin) && event.source === frameWindow;
 export const pageTypes = ['home', 'product', 'products', 'universe', 'article', 'club', 'tour', 'about', 'newsletter'];
 export const siteKey = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(key);
@@ -28,6 +67,16 @@ export const roomLabelKeys = Object.freeze(['menuProducts', 'menuUniverse', 'foo
 export const validRoomLabel = text => plain(text, 32) && text === text.trim() && /[\p{L}\p{Nd}]/u.test(text) && !/\p{Cf}/u.test(text);
 export const validRoomLabels = labels => exact(labels, ['da', 'en']) && both(labels, copy =>
   exact(copy, roomLabelKeys) && roomLabelKeys.every(key => validRoomLabel(copy[key])));
+
+// The shop owns the address, the drawing and the products of each group. An editor decides the order, the words, and
+// whether a group is in the menu and on the front page. The CMS knows which keys the shop has.
+export const roomGroupLimit = 12;
+export const roomGroupText = 240;
+export const validRoomGroups = groups => many(groups, 0, roomGroupLimit, group =>
+  exact(group, ['key', 'inMenu', 'onHome', 'da', 'en']) && siteKey(group.key) &&
+  typeof group.inMenu === 'boolean' && typeof group.onHome === 'boolean' && both(group, copy =>
+    exact(copy, ['name', 'text']) && validRoomLabel(copy.name) && (copy.text === '' || plain(copy.text, roomGroupText)))) &&
+  new Set(groups.map(group => group.key)).size === groups.length;
 
 export const isRoomAsset = id => typeof id === 'string' && /^ast_[a-f0-9]{64}$/.test(id);
 export const isRoomImage = image => (exact(image, ['assetId', 'alt']) && isRoomAsset(image.assetId) ||
@@ -106,7 +155,7 @@ export function roomModulesVersion(blocks) {
 
 // A template describes existing components. Neither editors nor the public descriptor
 // choose code, CSS, origins or asset paths. The installation selects the site.
-const components = ['hero', 'offer', 'grid', 'latest', 'catalogue', 'product', 'articles', 'article',
+const components = ['hero', 'offer', 'grid', 'groups', 'latest', 'catalogue', 'product', 'articles', 'article',
   'scenes', 'membership', 'intro', 'seller', 'signup', 'modules'];
 export function validSiteProfile(profile, site) {
   const {version, brand, featuredSku, pages, presets, defaults, theme, locales} = profile ?? {};

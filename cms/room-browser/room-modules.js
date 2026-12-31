@@ -1,17 +1,18 @@
-import { mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
+import { inLanguage, mountGroups, mountLinkLabels, sameLabels, showSectionBar, visualSection, visualText } from './room-visual.js';
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
 import { openShopPage } from './shop-frame.js';
 import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
-import { isRoomImage, pictureId, roomBlockLimit, roomModulesVersion, siteBlockLimit, validRoomBlock, validRoomBlocks, validRoomLabels } from './room-contract.js';
+import { incoming, isRoomImage, outgoing, pageShop, pictureId, roomBlockLimit, roomModulesVersion, shopLanguages, siteBlockLimit, validRoomBlock,
+  validRoomBlocks, validRoomGroups, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
   pictureGrid: 'Billedfelter', comparison: 'Sammenligning', included: 'Det følger med', story: 'Tekstsektion', faq: 'Spørgsmål og svar',
   callout: 'Fremhævet boks', benefits: 'Produktfordele', steps: 'Trin for trin', cta: 'Kompakt knap' });
 const needsPicture = kind => ['hero', 'included', 'imageText', 'gallery'].includes(kind);
-const languages = { da: 'Dansk', en: 'English' };
-const cta = { da: 'Se Mint-blenderen', en: 'See the Mint blender' };
+const languages = Object.fromEntries(shopLanguages);
+const [onBoth, inBoth] = pageShop.danishOnly ? ['', ''] : [' på begge sprog', ' på både dansk og engelsk'];
 const node = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text });
 const button = (text, run, label) => {
   const b = node('button', text);
@@ -34,7 +35,7 @@ const lists = {
   included: {key: 'items', name: 'Del', min: 2, max: 12, make: () => ({...words(), image: picture()})},
   comparison: {key: 'rows', name: 'Række', min: 2, max: 8, make: pair},
 };
-const create = (kind, brand = 'HER NORDIC') => {
+const create = (kind, brand = pageShop.brand) => {
   const block = {id: crypto.randomUUID(), kind, da: starter(kind, 'da'), en: starter(kind, 'en')};
   const list = lists[kind];
   if (list) block[list.key] = Array.from({length: list.min}, list.make);
@@ -50,6 +51,7 @@ const targets = {
   product: {label: 'Produktsiden', da: 'Se produktet', en: 'See the product'},
   collection: {label: 'Produktlisten', da: 'Se udvalget', en: 'See the range'},
 };
+const cta = pageShop.blender?.link ?? targets.product;
 // Lucide drawings, the same six the shop shows (ISC licence).
 const icons = {
   guarantee: ['Garanti', 'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4'],
@@ -85,7 +87,7 @@ const localTime = iso => {
 const trimmed = value => typeof value === 'string' ? value.trim() : Array.isArray(value) ? value.map(trimmed)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, trimmed(inner)])) : value;
 // One spelling per layout, so an unchanged draft never looks changed: the front page is the default and is left out.
-export const canonical = blocks => blocks.map(({id, kind, da, en, page, endsAt, ...rest}) => ({id, kind, da: trimmed(da), en: trimmed(en),
+export const canonical = blocks => incoming(blocks).map(({id, kind, da, en, page, endsAt, ...rest}) => ({id, kind, da: trimmed(da), en: trimmed(en),
   ...(page && page !== 'home' ? {page} : {}), ...(endsAt ? {endsAt: new Date(endsAt).toISOString()} : {}),
   ...Object.fromEntries(Object.keys(rest).sort().filter(key => rest[key] !== undefined).map(key => [key, trimmed(rest[key])]))}));
 const ended = block => block.endsAt !== undefined && Date.parse(block.endsAt) <= Date.now();
@@ -133,7 +135,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const inline = () => view && !live;
   const editing = () => view && !clean;
   const sources = new WeakMap();
-  let view, links, action = null;
+  let view, links, groups, savedGroups, action = null;
   let readOnlyReason = '';
   let state, blocks = [], baseline = '[]', busy = false;
   let approved = [], presets = [], site, profile, template;
@@ -157,7 +159,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const media = new Map();
   const players = new Map();
   const dirty = () => baseline !== JSON.stringify(canonical(savedBlocks())) ||
-    Boolean(links && !sameLabels(links.values(), state.draft?.labels));
+    Boolean(links && !sameLabels(links.values(), state.draft?.labels)) || Boolean(groups && savedGroups !== JSON.stringify(groups.values()));
   const editable = () => canEdit && !busy && !readOnlyReason;
   const changed = () => { status.textContent = dirty() ? 'Sektionerne er ikke gemt endnu.' : ''; };
   const closeAdd = chooser.querySelector('[data-close-add]');
@@ -200,9 +202,14 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     review.replaceChildren();
     if (state.draft?.labels) {
       dialogCopy.textContent = kind === 'publish'
-        ? 'Udgiv linkteksterne på begge sprog sammen med alle gemte sektioner (' + state.draft.blocks.length + ')? Linkmålene er uændrede.'
-        : 'Gendan den forrige udgivelse af sektioner, menu og sidefod på begge sprog? Kladden bevares.';
+        ? 'Udgiv linkteksterne' + onBoth + ' sammen med alle gemte sektioner (' + state.draft.blocks.length + ')? Linkmålene er uændrede.'
+        : 'Gendan den forrige udgivelse af sektioner, menu og sidefod' + onBoth + '? Kladden bevares.';
       if (kind === 'publish') links.review(review, state.draft.labels);
+    }
+    if (groups) {
+      dialogCopy.textContent = kind === 'publish' ? 'Udgiv menu og produktgrupper sammen med alle gemte sektioner (' + state.draft.blocks.length + ')?'
+        : 'Gendan den forrige udgivelse af sektioner, menu og produktgrupper? Kladden bevares.';
+      if (kind === 'publish') groups.review(review);
     }
     dialog.returnValue = 'cancel';
     dialog.showModal();
@@ -218,7 +225,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   const isVideo = id => known(id) === 'video/mp4';
 
   function load(id) {
-    if (!media.has(id)) media.set(id, loadMedia({context, document: 'page-room-home', ...(preset(id) ? {preset:id} : {assetId:id})})
+    if (!media.has(id)) media.set(id, loadMedia({context, document: pageShop.document, ...(preset(id) ? {preset:id} : {assetId:id})})
       .then(blob => ({url: URL.createObjectURL(blob), blob}))
       // A failed file is tried again later, but not on every key press.
       .catch(() => { setTimeout(() => media.delete(id), 5000); return {}; }));
@@ -413,6 +420,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (live) send();
     save.disabled = busy || !editable || !dirty();
     links?.controls(busy || !editable, save.disabled);
+    groups?.controls(busy || !editable);
     publish.hidden = !canPublish || !editable || (view?.page === 'links' && !links);
     publish.disabled = busy || publish.hidden || dirty() || !state?.draft || state.draft.revision === state.publishedRevision;
     rollback.hidden = publish.hidden || !state?.publishedRevision || state.canRollback !== true;
@@ -454,7 +462,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   }
 
   function removeSection(block) {
-    if (!editable() || !window.confirm('Fjern ' + types[block.kind].toLowerCase() + ' på begge sprog?')) return false;
+    if (!editable() || !window.confirm('Fjern ' + types[block.kind].toLowerCase() + onBoth + '?')) return false;
     blocks.splice(blocks.indexOf(block), 1);
     if (opened === block) shut();
     fields();
@@ -490,9 +498,10 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (open) for (const {input, key, label} of links?.fields(locale) ?? [])
       copy['labels ' + key] = {value: input.value, label, max: input.maxLength, line: true};
     const labels = links?.values();
-    shop.update('modules', {origin:profile?.shopOrigin, blocks: canonical(savedBlocks().filter(onPage)),
-      slots: canonical(shown.filter(block => block.slot)), media, sections, fields: copy, tools: !clean,
-      ...(labels && (state.draft?.labels || !sameLabels(labels)) ? {labels} : {})});
+    shop.update('modules', {origin:profile?.shopOrigin, blocks: outgoing(canonical(savedBlocks().filter(onPage))),
+      slots: outgoing(canonical(shown.filter(block => block.slot))), media, sections, fields: copy, tools: !clean,
+      ...(labels && (state.draft?.labels || !sameLabels(labels)) ? {labels:outgoing(labels)} : {}),
+      ...(groups ? {groups:outgoing(groups.values())} : {})});
   }
   function shut() {
     opened = undefined;
@@ -514,7 +523,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     const handshake = roomPreviewHandshake({
       send() {
         const labels = links?.values();
-        page.post({type:'room-draft', blocks:canonical(savedBlocks()), ...(labels === undefined ? {} : {labels}), ...roomPreviewTextFields(field)});
+        page.post(outgoing({type:'room-draft', blocks:canonical(savedBlocks()), ...(labels === undefined ? {} : {labels}),
+          ...(groups ? {groups:groups.values()} : {}), ...roomPreviewTextFields(field)}));
       },
       rendered() { page.quiet(); progress.remove(); },
       failed() { page.remove(); progress.textContent = failed; },
@@ -770,7 +780,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }, 'Fjern modul ' + (index + 1)));
       field.append(title, tools);
       function edit(parent, copy, key, labelText, max, control = key) {
-        const label = node('label', labelText + ' · ' + languages[locale]);
+        const label = node('label', inLanguage(labelText, languages[locale]));
         const input = node(key === 'body' || key === 'text' ? 'textarea' : 'input');
         input.dataset.control = control;
         input.value = copy[key];
@@ -875,7 +885,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
             shop.say(types[block.kind] + ' vises nu på siden ' + pageChoices().find(([id]) => id === value)?.[1] + '.', 5000);
           });
       if (paired(block.kind)) {
-        field.append(node('p', 'Tilføj, flyt og fjern punkter på begge sprog samtidig.'));
+        field.append(node('p', 'Tilføj, flyt og fjern punkter' + (onBoth && onBoth + ' samtidig') + '.'));
         const locales = Object.keys(languages);
         repeat(block.kind === 'steps' ? 'Trin' : 'Fordel', locales.map(language => block[language].items),
           {min: 1, max: sectionLimits.items, make: source => starter(block.kind, locales[source]).items[0]}, (row, position) => {
@@ -885,7 +895,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       } else if (block.kind === 'cta') {
         edit(field, copy, 'heading', 'Overskrift', sectionLimits.heading);
         edit(field, copy, 'label', 'Knaptekst', sectionLimits.label);
-        field.append(node('p', 'Knappen åbner produktsiden for Mint-blenderen.'));
+        field.append(node('p', 'Knappen åbner produktsiden' + (pageShop.blender ? ' for Mint-blenderen.' : '.')));
       } else if (lists[block.kind] || block.kind === 'hero' || block.kind === 'announcement') {
         edit(field, copy, 'heading', 'Overskrift', 100);
         edit(field, copy, 'body', 'Tekst (kan være tom)', 500);
@@ -932,7 +942,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         edit(field, copy, 'body', block.kind === 'faq' ? 'Svar' : 'Tekst', 500);
         if (block.kind === 'imageText') editPicture(field, block.images[0]);
         if (block.kind === 'gallery') {
-          field.append(node('p', 'Vælg to til seks forskellige billeder. Rækkefølgen gælder begge sprog.'));
+          field.append(node('p', 'Vælg to til seks forskellige billeder.' + (onBoth && ' Rækkefølgen gælder begge sprog.')));
           repeat('Billede', [block.images], {min: 2, max: Math.min(6, pictureCount()), make: picture},
             (row, position) => editPicture(row, block.images[position], 'item-' + position));
         }
@@ -952,7 +962,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   async function update(kind) {
     if (busy || readOnlyReason) return;
     if (kind === 'draft' && save.disabled || kind === 'publish' && publish.disabled || kind === 'rollback' && rollback.disabled) return;
-    const input = { context, document: 'page-room-home', expectedVersion: state.version };
+    const input = { context, document: pageShop.document, expectedVersion: state.version };
     if (profile) input.includesV5 = true;
     if (kind === 'draft') {
       if (links) {
@@ -960,6 +970,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         if (invalid) return report(invalid + ' · Brug en kort tekst med bogstaver eller tal og uden kode.');
         const labels = links.values();
         if (state.draft?.labels || !sameLabels(labels)) input.labels = labels;
+      }
+      if (groups) {
+        const invalid = groups.invalid();
+        if (invalid) return report(invalid + ' · Skriv et kort navn med bogstaver eller tal, og brug almindelig tekst uden kode.');
+        input.groups = groups.values();
       }
       input.blocks = canonical(savedBlocks());
       if (input.blocks.length > blockLimit()) return report('Der er for mange sektioner. Fjern en sektion, før du gemmer.');
@@ -972,8 +987,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         const page = block.kind === 'announcement' ? 'Fælles' : pageChoices().find(([id]) => id === (block.page ?? 'home'))?.[1];
         const where = view ? page + ' · ' + types[block.kind] + ' · ' : '';
         return report(where + (pictures(input.blocks[invalid]).every(isRoomImage)
-          ? 'Udfyld alle felter på både dansk og engelsk i modul ' + (invalid + 1) + '. Brug almindelig tekst.'
-          : 'Vælg billeder i modul ' + (invalid + 1) + ', og beskriv dem på både dansk og engelsk.'));
+          ? 'Udfyld alle felter' + inBoth + ' i modul ' + (invalid + 1) + '. Brug almindelig tekst.'
+          : 'Vælg billeder i modul ' + (invalid + 1) + ', og beskriv dem' + inBoth + '.'));
       }
     } else {
       input.revision = kind === 'publish' ? state.draft.revision : state.publishedRevision;
@@ -985,6 +1000,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     try {
       const next = await call('room-modules-' + kind, input);
       if (input.labels && (!validRoomLabels(next?.draft?.labels) || !sameLabels(input.labels, next.draft.labels)) ||
+          input.groups && (!validRoomGroups(next?.draft?.groups) || fingerprint(input.groups) !== fingerprint(next.draft.groups)) ||
           kind === 'draft' && profile && (!validRoomBlocks(next?.draft?.blocks) ||
             fingerprint(input.blocks) !== fingerprint(canonical(next.draft.blocks)))) {
         // The write may have succeeded. Neither the old version nor this response is safe to use again.
@@ -994,9 +1010,11 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       state = next;
       if (kind === 'draft') {
         baseline = JSON.stringify(input.blocks);
+        savedGroups = JSON.stringify(input.groups);
       }
-      if (state.draft?.labels) return report(kind === 'draft' ? 'Sektioner og links er gemt. Butikken er uændret.'
-        : kind === 'publish' ? 'Sektioner og links er udgivet.' : 'Forrige visning er gendannet. Din kladde er uændret.');
+      const together = groups ? 'Sektioner og menu' : 'Sektioner og links';
+      if (groups || state.draft?.labels) return report(kind === 'draft' ? together + ' er gemt. Butikken er uændret.'
+        : kind === 'publish' ? together + ' er udgivet.' : 'Forrige visning er gendannet. Din kladde er uændret.');
       report(kind === 'draft' ? 'Modulkladden er gemt. Butikken er uændret.'
         : kind === 'publish' ? 'Modulerne er udgivet i butikken.' : 'Forrige visning er gendannet. Din kladde er uændret.');
     } catch (issue) {
@@ -1044,7 +1062,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   publish.addEventListener('click', () => confirm('publish'));
   rollback.addEventListener('click', () => confirm('rollback'));
 
-  call('room-modules-read', {context, document: 'page-room-home'}).then(async result => {
+  call('room-modules-read', {context, document: pageShop.document}).then(async result => {
     const saved = result.draft?.labels;
     if (saved !== undefined && !validRoomLabels(saved)) throw new Error('invalid_content');
     if (saved !== undefined && result.supportsLabels !== true) {
@@ -1052,14 +1070,14 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       readOnlyReason = 'Sektionerne kan kun læses, fordi de gemte linktekster ikke kan redigeres her. Genindlæs siden senere.';
     }
     const stored = result.draft?.blocks ?? [];
-    if (!validRoomBlocks(stored)) throw new Error('invalid_content');
+    if (!validRoomBlocks(stored) || result.draft?.groups && !validRoomGroups(result.draft.groups)) throw new Error('invalid_content');
     if (canEdit && result.supportsV5 === true) {
-      const base = {context, document:'page-room-home'};
+      const base = {context, document:pageShop.document};
       const data = await call('room-site-preview', base).catch(() => null);
       if (data) {
         site = mountSite(data, document.body.dataset.site, {
           call:(operation, input) => call(operation, {...base, ...input}),
-          request:({source, key}) => loadMedia({...base, source, key}), photo:showFile, product,
+          request:({source, key}) => loadMedia({...base, source, key}), photo:showFile, product, groups:() => groups?.values(),
         });
         profile = data.profile;
         template = templateState(profile, stored, canonical);
@@ -1071,14 +1089,20 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     }
     state = result;
     if (canEdit && result.supportsLabels === true) {
-      links = mountLinkLabels(root, saved, () => {
-        status.textContent = dirty() ? 'Sektioner og links er ikke gemt endnu.' : '';
+      const together = result.groupKeys ? 'sektioner og menu' : 'sektioner og links';
+      const change = message => {
+        status.textContent = [message, dirty() ? 'S' + together.slice(1) + ' er ikke gemt endnu.' : ''].filter(Boolean).join(' ');
         controls();
-      }, () => void update('draft'));
-      save.textContent = 'Gem sektioner og links';
-      publish.textContent = 'Udgiv sektioner og links';
-      rollback.textContent = 'Fortryd udgivelsen af sektioner og links';
-      root.querySelector('.shop-note').textContent = 'Sektioner, menu og sidefod gemmes samlet på begge sprog.';
+      };
+      if (result.groupKeys) {
+        groups = mountGroups(root, result.groupKeys, result.draft?.groups, change);
+        savedGroups = JSON.stringify(groups.values());
+      }
+      links = mountLinkLabels(root, saved, () => change(), () => void update('draft'));
+      document.querySelector('[data-links-save]').textContent = save.textContent = 'Gem ' + together;
+      publish.textContent = 'Udgiv ' + together;
+      rollback.textContent = 'Fortryd udgivelsen af ' + together;
+      root.querySelector('.shop-note').textContent = 'Sektioner, menu og sidefod gemmes samlet' + onBoth + '.';
       links.show(live ? null : view);
     }
     blocks = template?.blocks ?? structuredClone(stored);
@@ -1086,7 +1110,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     root.hidden = false;
     if (site) document.querySelector('[data-shop-page]').dispatchEvent(new Event('profile-ready'));
     if (!site || !view) { fields(); paint(); }
-    void call('room-media-list', {context, document: 'page-room-home'}).then(({assets}) => {
+    void call('room-media-list', {context, document: pageShop.document}).then(({assets}) => {
       approved = assets;
       mediaNote.textContent = pictureCount() >= 2 ? '' : pictureCount() === 1
         ? 'Billedgalleriet kræver to forskellige godkendte billeder.'

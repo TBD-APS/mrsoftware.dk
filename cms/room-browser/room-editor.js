@@ -2,8 +2,8 @@ import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
 import { mountShopFrame } from './shop-frame.js';
 import { roomPreviewTextFields } from './site-preview.js';
+import { incoming, outgoing, pageShop, shopLanguages as languages } from './room-contract.js';
 
-const languages = [['da', 'Dansk'], ['en', 'English']];
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
 const messages = {
   stale_installation: 'Siden er skiftet. Genindlæs, før du gemmer igen.',
@@ -46,15 +46,10 @@ export function roomDraftContent(catalogueVersion, texts, values) {
   return content;
 }
 
-// The hosted catalogue edits the headline and the lead. The other hero lines
-// mirror the fixed defaults in Shoppy apps/storefront/cms/fields.ts (8af7a5fe). The action stays inert.
+// The hosted catalogue edits the headline and the lead. The storefront owns the other hero lines. The action stays inert.
 const revisionId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const isRevision = value => typeof value === 'string' && revisionId.test(value) && value !== '00000000-0000-0000-0000-000000000000';
-const roomHeroFields = { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' };
-const roomHeroFixed = {
-  da: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'Blenderen har en kop på 400 ml og fylder ikke meget på køkkenbordet.', action: 'Se mintblenderen' },
-  en: { eyebrow: 'CREATE · MINI BLENDER MINT', body: 'The 400 ml cup keeps the blender compact on your countertop.', action: 'See the mint blender' },
-};
+const roomHeroFields = pageShop.text;
 
 export function roomPreviewCopy(texts, values, locale) {
   const typed = id => {
@@ -64,13 +59,13 @@ export function roomPreviewCopy(texts, values, locale) {
     const fallback = field?.values?.[locale];
     return typeof fallback === 'string' ? fallback : '';
   };
-  const fixed = roomHeroFixed[locale] ?? roomHeroFixed.da;
+  const fixed = pageShop.hero?.[locale] ?? pageShop.hero?.da;
   return {
-    eyebrow: fixed.eyebrow,
+    eyebrow: fixed?.eyebrow ?? '',
     headline: typed(roomHeroFields.headline),
     lead: typed(roomHeroFields.lead),
-    body: fixed.body,
-    action: fixed.action,
+    body: fixed?.body ?? '',
+    action: fixed?.action ?? '',
   };
 }
 
@@ -244,7 +239,7 @@ function readCandidate(value, source, locale, durable) {
         !isRevision(data.sourceVersion) || !isRevision(data.sourceRevision) || data.translator !== 'argos' ||
         ![data.policyVersion, data.providerRequestSha256, data.providerResultSha256, data.rawProposalSha256].every(candidateSha) ||
         (!value.stale && (data.sourceVersion !== source.version || data.sourceRevision !== source.revision))) throw new Error('platform_unavailable');
-  } else if (data.document !== 'page-room-home' || data.expectedVersion !== source.version || data.sourceRevision !== source.revision ||
+  } else if (data.document !== pageShop.document || data.expectedVersion !== source.version || data.sourceRevision !== source.revision ||
       data.sourceLocale !== 'en' || data.provider !== 'argos' || !candidateSha(data.requestSha256) || !candidateSha(data.resultSha256))
     throw new Error('platform_unavailable');
   const fields = Object.fromEntries(candidateIds.map(id => {
@@ -389,8 +384,8 @@ function boot() {
     status.scrollIntoView({ block: 'nearest' });
   }
 
-  const call = (operation, body) => roomCmsRequest(operation, body, fetch,
-    operation.startsWith('room-modules-') ? { timeout: 30_000 } : {});
+  const call = async (operation, body) => incoming(await roomCmsRequest(operation, outgoing(body), fetch,
+    operation.startsWith('room-modules-') ? { timeout: 30_000 } : {}));
 
   function currentValues() {
     return Object.fromEntries(texts.map(text => [text.id, Object.fromEntries(languages.map(([locale]) => {
@@ -552,7 +547,7 @@ function boot() {
       group.append(legend);
       for (const [locale, language] of languages) {
         const label = document.createElement('label');
-        label.textContent = language;
+        label.textContent = pageShop.danishOnly ? 'Tekst' : language;
         const input = document.createElement('textarea');
         input.maxLength = text.maxLength;
         input.lang = locale;
@@ -573,7 +568,7 @@ function boot() {
       fields.append(group);
     }
     save.disabled = !canEdit;
-    translate.hidden = !canEdit;
+    translate.hidden = !canEdit || Boolean(pageShop.danishOnly);
     translate.disabled = !canEdit;
     form.hidden = false;
     preview.hidden = false;
@@ -591,7 +586,7 @@ function boot() {
     const signature = JSON.stringify(content);
     if (pendingDraft?.signature !== signature) pendingDraft = { signature, id: crypto.randomUUID() };
     const saved = pendingDraft.result ?? await call('draft', {
-      context, document: 'page-room-home', content, expectedVersion: record.version, idempotencyKey: pendingDraft.id,
+      context, document: pageShop.document, content, expectedVersion: record.version, idempotencyKey: pendingDraft.id,
     });
     if (!isRevision(saved?.version) || !isRevision(saved?.revision)) throw new Error('platform_unavailable');
     pendingDraft.result = saved;
@@ -627,7 +622,7 @@ function boot() {
     report('Oversætter til engelsk… Første gang kan det tage op til et minut.');
     failure.hidden = true;
     try {
-      const answer = await roomCmsRequest('translate', { context, document: 'page-room-home', ...request.body }, fetch,
+      const answer = await roomCmsRequest('translate', { context, document: pageShop.document, ...request.body }, fetch,
         { timeout: translationWaitMs, timeoutCode: 'translation_timeout' });
       const next = applyRoomTranslation(request, currentValues(), answer);
       if (!next) throw new Error('translation_unavailable');
@@ -662,7 +657,7 @@ function boot() {
       if (pendingRelease?.action !== 'publish' || pendingRelease.signature !== revision)
         pendingRelease = { action: 'publish', signature: revision, id: crypto.randomUUID() };
       const receipt = pendingRelease.result ?? await call('publish-room', {
-        context, document: 'page-room-home', expectedVersion: record.version, revision,
+        context, document: pageShop.document, expectedVersion: record.version, revision,
         idempotencyKey: pendingRelease.id, confirmed: true,
       });
       if (!isRevision(receipt?.version) || receipt.revision !== revision || receipt.publishedRevision !== revision)
@@ -689,7 +684,7 @@ function boot() {
       if (pendingRelease?.action !== 'rollback' || pendingRelease.signature !== signature)
         pendingRelease = { action: 'rollback', signature, id: crypto.randomUUID() };
       const receipt = pendingRelease.result ?? await call('rollback-room', {
-        context, document: 'page-room-home', expectedVersion: record.version, revision: target,
+        context, document: pageShop.document, expectedVersion: record.version, revision: target,
         expectedPublishedRevision: record.publishedRevision, idempotencyKey: pendingRelease.id, confirmed: true,
       });
       if (!isRevision(receipt?.version) || receipt.revision !== target || receipt.publishedRevision !== target)
@@ -707,7 +702,7 @@ function boot() {
 
   main.setAttribute('aria-busy', 'true');
   const starting = () => { status.textContent = 'Editoren starter op. Det tager som regel under et minut.'; };
-  roomCmsRequest('open', {}, fetch, { onWait: starting }).then(show)
+  roomCmsRequest('open', {}, fetch, { onWait: starting }).then(info => show(incoming(info)))
     .catch(error => fail(error.message, 'Kladden kunne ikke hentes. Genindlæs siden for at prøve igen.'))
     .finally(() => main.setAttribute('aria-busy', 'false'));
 }
