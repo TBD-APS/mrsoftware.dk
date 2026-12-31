@@ -434,10 +434,14 @@ test.describe('page translation drafts', () => {
     // A retry made while the table is being fetched is followed by a fresh fetch,
     // so the answer from before the retry is never the last one shown.
     let reads = 0;
+    const answers = [];
     let release;
     const held = new Promise(resolve => { release = resolve; });
     page.on('request', request => { if (request.url().endsWith('/api/cms/v1/languages')) reads++; });
-    await page.route('**/api/cms/v1/languages', async route => { await held; await route.fallback(); }, { times: 1 });
+    page.on('response', response => { if (response.url().endsWith('/api/cms/v1/languages')) answers.push(response.serverAddr()); });
+    // The route stays for the rest of the test. One that expires while it holds a request
+    // hands that request to the real website instead of the test Worker.
+    await page.route('**/api/cms/v1/languages', async route => { await held; await route.fallback(); });
     await page.getByRole('button', { name: 'Hent seneste' }).click();
     const retried = page.waitForResponse(response => response.url().endsWith('/api/cms/v1/languages-retry'));
     await page.getByRole('button', { name: 'Prøv fransk for Forsidens top igen' }).click();
@@ -447,6 +451,8 @@ test.describe('page translation drafts', () => {
     await expect(page.getByText('Køen sender højst 6 tekststykker ad gangen: 0 er sendt, og 1 venter.', { exact: false })).toBeVisible();
     await expect(hero.getByRole('button')).toHaveCount(0);
     expect(reads).toBe(2);
+    // Both were answered by the test Worker: only an answer from the network has a server address.
+    expect(await Promise.all(answers)).toEqual([null, null]);
     await dispatchLocaleDrafts(env, queue);
     expect(messages).toHaveLength(3);
 
