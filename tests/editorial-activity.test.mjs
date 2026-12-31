@@ -80,6 +80,15 @@ test('shows what a revision changed from the draft before it', () => {
     { locale: 'da', published: fields(['a', 'Før'], ['b', 'Uændret'], ['c', 'Fjernet']), proposed: fields(['a', 'Efter'], ['b', 'Uændret'], ['d', 'Ny']) },
     { locale: 'en', published: null, proposed: null },
   ] }), [['da', 'Før → Efter'], ['da', 'Fjernet → grundteksten'], ['da', 'grundteksten → Ny']]);
+  // A page (the Choices template) holds its address and a block per place.
+  const page = (path, heading, body) => ({ kind: 'page', id: 'choices-story', path, template: { id: 'hero-story', version: 'v1' }, blocks: [
+    { id: 'top', content: hero(heading) }, { id: 'story', content: { kind: 'story', heading: 'Valgene', body } },
+  ] });
+  assert.deepEqual(revisionChanges({ parentDiff: [
+    { locale: 'da', published: page('/da/valgene/', 'Før', 'Samme'), proposed: page('/da/valg/', 'Efter', 'Samme') },
+    { locale: 'en', published: page('/choices/', 'Before', 'Old'), proposed: page('/choices/', 'Before', 'New') },
+  ] }), [['da', 'Adresse: /da/valgene/ → /da/valg/'], ['da', 'Top · Overskrift: Før → Efter'], ['en', 'Historie · Brødtekst: Old → New']]);
+  assert.equal(revisionChanges({ parentDiff: [{ locale: 'da', published: null, proposed: page('/da/valgene/', 'Ny', 'Tekst') }] }).length, 7);
   // The first draft of an entry has no draft before it.
   assert.deepEqual(revisionChanges({ parentDiff: [{ locale: 'da', published: null, proposed: hero('Spar tid i') }] }).length, 4);
 });

@@ -19,6 +19,8 @@ export function activityPeople(events) {
 export const filterActivity = (events, { entry = allChoice, person = allChoice } = {}) =>
   events.filter(event => (entry === allChoice || event.entry === entry) && (person === allChoice || personKey(event) === person));
 
+const pageBlocks = { hero: 'Top', story: 'Historie' };
+
 // The texts a revision changed from the draft before it, per language, as
 // [locale, line]. `preview` is the answer of the preview operation. A text the
 // draft does not hold shows the page's own text, named here as "grundteksten".
@@ -26,7 +28,12 @@ export function revisionChanges(preview) {
   return (preview.parentDiff ?? []).flatMap(({ locale, published: before, proposed: after }) => {
     if (!after) return [];
     if (after.kind !== 'fields') {
-      return blockChanges(before, after).map(([label, old, next]) => [locale, `${label}: ${old || 'ingen'} → ${next || 'ingen'}`]);
+      // A page holds its address and one block per place in its template.
+      const pairs = after.kind !== 'page' ? [['', before, after]]
+        : after.blocks.map((block, index) => [pageBlocks[block.content.kind] + ' · ', before?.blocks[index]?.content, block.content]);
+      const address = after.kind === 'page' && (before?.path ?? '') !== after.path ? [['Adresse', before?.path ?? '', after.path]] : [];
+      return [...address, ...pairs.flatMap(([place, old, next]) => blockChanges(old, next).map(([label, ...texts]) => [place + label, ...texts]))]
+        .map(([label, old, next]) => [locale, `${label}: ${old || 'ingen'} → ${next || 'ingen'}`]);
     }
     const old = new Map(before?.fields.map(({ id, text }) => [id, text]));
     const next = new Map(after.fields.map(({ id, text }) => [id, text]));
@@ -71,7 +78,8 @@ export function mountActivity(root, { call, scope, entries }) {
       } else {
         const lines = node('ul');
         lines.append(...changes.map(([locale, line]) => node('li', line, { lang: locale })));
-        region.replaceChildren(node('p', 'Ændret i forhold til kladden før:'), lines);
+        // The first draft of a part has no draft before it.
+        region.replaceChildren(node('p', preview.info?.parent === null ? 'Første kladde af denne del:' : 'Ændret i forhold til kladden før:'), lines);
       }
       button.hidden = true;
     } catch {
