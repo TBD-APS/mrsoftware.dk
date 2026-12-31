@@ -1,3 +1,18 @@
+---
+import { editorialPages, homePageEntry } from '../../../cms/editorial-pages.mjs';
+import { choicesEntry, choicesPaths } from '../../../cms/editorial-choices.mjs';
+
+// The public addresses each CMS entry is shown on, so a publication can be put
+// next to the measurements of its page. The two homepage parts are entries of their own,
+// and so is the Choices template, which is shown on the Choices story.
+const site = 'https://mrsoftware.dk';
+const addresses = paths => Object.values(paths).map(path => site + path);
+const home = addresses(editorialPages[homePageEntry].paths);
+const entryPages = {
+  'home-hero': home, 'workslip-case': home, [choicesEntry]: addresses(choicesPaths),
+  ...Object.fromEntries(Object.entries(editorialPages).map(([entry, page]) => [entry, Object.values(page.paths).map(path => site + path)])),
+};
+---
 <section class="analytics" aria-labelledby="analytics-title" id="analytics-space">
   <div class="analytics-heading">
     <div><h2 id="analytics-title">Analytics Space</h2><p>Google Search Console · mrsoftware.dk · Websøgning · Alle lande</p></div>
@@ -38,6 +53,13 @@
         </details>
       </div>
     </div>
+    <div id="analytics-trend" data-entry-pages={JSON.stringify(entryPages)} hidden>
+      <h3>Udvikling pr. side</h3>
+      <p>Alle gemte perioder for én side, ældst først, sammen med de dage sidens tekst blev ændret på webstedet gennem CMS’et. Tabellen viser, hvad der skete efter en udgivelse. Den viser ikke, at udgivelsen var årsagen.</p>
+      <label>Vælg side <select id="analytics-trend-page"></select></label>
+      <div class="analytics-table"><table><thead><tr><th>Periode</th><th>Klik</th><th>Visninger</th><th>Klikrate</th><th>Gns. placering</th></tr></thead><tbody id="analytics-trend-rows"></tbody></table></div>
+      <p id="analytics-trend-note" aria-live="polite"></p>
+    </div>
   </div>
 </section>
 <style>
@@ -55,6 +77,10 @@
   table { width: 100%; border-collapse: collapse; }
   th, .analytics-table :global(td) { text-align: right; padding: .5rem .3rem; border-bottom: 1px solid var(--hairline-light); font-variant-numeric: tabular-nums; }
   th:first-child, .analytics-table :global(td:first-child) { text-align: left; overflow-wrap: anywhere; }
+  .analytics-table :global(.analytics-publication td) { color: var(--muted-on-light); font-size: .88rem; }
+  #analytics-trend th:first-child, #analytics-trend :global(td:first-child) { overflow-wrap: normal; min-width: 8.5rem; }
+  #analytics-trend p { color: var(--muted-on-light); font-size: .9rem; max-width: 72ch; }
+  #analytics-trend label { display: block; margin-top: .7rem; }
   .analytics-assistant { border: 1px solid #c3d1c5; padding: clamp(.85rem, 2vw, 1.25rem); align-self: start; }
   .analytics-assistant form { display: grid; gap: 2px; margin-top: .7rem; }
   .analytics-assistant form label { color: var(--muted-on-light); font-weight: 400; }

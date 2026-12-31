@@ -93,6 +93,53 @@ test('formatting and change briefs use private, separately scoped draft writes',
   assert.doesNotMatch(await (await website.fetch(company + '/')).text(), /draft copy|Unformatted replacement|Private synthetic feature proposal/u);
 });
 
+test('the activity overview lists every entry’s audit trail for CMS readers only', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const [editor, publisher, salesOnly] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher'), issueJwt('sales-only')]);
+  const post = (action, body, jwt, headers = {}) => workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt), ...headers },
+    body: JSON.stringify(body),
+  });
+  const json = async response => { assert.equal(response.status, 200); return response.json(); };
+  assert.deepEqual(await json(await post('activity', {}, editor)), { events: [], truncated: false });
+
+  const story = { ...document, entry: 'workslip-case' };
+  const hero = await json(await post('draft', { document, expectedVersion: null, idempotencyKey: 'activity-hero-1', content: withHeading('Aktivitet') }, editor));
+  const saved = await json(await post('draft', { document: story, expectedVersion: null, idempotencyKey: 'activity-story-1', content: {
+    da: { kind: 'story', heading: 'Syntetisk kladde', body: 'Teksten på dansk' }, en: { kind: 'story', heading: 'Synthetic draft', body: 'This is draft copy' },
+  } }, editor));
+  // The publisher confirms the approval the server describes.
+  const approval = { document, revision: hero.revision, expectedVersion: hero.version, idempotencyKey: 'activity-hero-2' };
+  const { confirmationToken } = await json(await post('approve', approval, publisher));
+  await json(await post('approve', { ...approval, confirmationToken }, publisher));
+  await json(await post('change-brief', { id: '00000000-0000-4000-8000-000000000013', page: 'home', section: null, description: 'Private synthetic proposal.' }, editor));
+
+  const response = await post('activity', {}, publisher);
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+  const { events, truncated } = await json(response);
+  assert.equal(truncated, false);
+  // Neither account is on BACKOFFICE_PEOPLE, so each shows only the end of its subject.
+  assert.deepEqual(events.map(({ at, ...event }) => event), [
+    { entry: 'home-hero', action: 'approve', revision: hero.revision, reason: null, email: null, account: subjects['site-publisher'].slice(-4) },
+    { entry: 'workslip-case', action: 'draft', revision: saved.revision, reason: null, email: null, account: subjects['site-editor'].slice(-4) },
+    { entry: 'home-hero', action: 'draft', revision: hero.revision, reason: null, email: null, account: subjects['site-editor'].slice(-4) },
+  ]);
+  assert.deepEqual(events.map(event => event.at), events.map(event => event.at).sort().reverse());
+  assert.doesNotMatch(JSON.stringify(events), /Private synthetic proposal|0000-4000-8000/u);
+
+  assert.equal((await post('activity', {}, null)).status, 401);
+  assert.equal((await post('activity', {}, salesOnly)).status, 403);
+  assert.equal((await post('activity', { document }, editor)).status, 400);
+  assert.equal((await post('activity', {}, editor, { 'X-Fixture-Origin': company })).status, 403);
+  assert.equal((await post('activity', {}, editor, { 'X-Fixture-Mode': 'offline' })).status, 503);
+  // It is a Backoffice view, not an MCP tool.
+  const tool = await workers.get('authoring').fetch(backoffice + '/mcp/cms', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', ...signedIn(editor, 'bearer') },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.doesNotMatch(await tool.text(), /activity/u);
+});
+
 test('MCP OAuth discovers and admits only the dedicated CMS resource and registered client', { timeout: 30000 }, async t => {
   const { workers, issueJwt, authy } = await startWorkers(t);
   const worker = workers.get('authoring');
@@ -758,6 +805,101 @@ test('the private queue tool requires confirmation and previews only the origina
   const unchanged = await (await api('read', { document })).json();
   assert.equal(unchanged.version, version);
   assert.equal(unchanged.publishedRevision, null);
+});
+
+test('the language overview shows every part against its chosen languages and puts a failed one back in line', { timeout: 30000 }, async t => {
+  const { acceptLocaleDraftReply, dispatchLocaleDrafts } = await import('../cms/editorial-locale-drafts.mjs');
+  const { workers, issueJwt, db } = await startWorkers(t, { queueTransport: () => assert.fail('The overview never reaches the queue') });
+  const [editor, publisher, salesOnly] = await Promise.all([issueJwt('site-editor'), issueJwt('site-publisher'), issueJwt('sales-only')]);
+  const post = async (action, body, jwt = editor, status = 200) => {
+    const response = await workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(jwt) }, body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    assert.equal(response.status, status, JSON.stringify(result));
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store');
+    return result;
+  };
+  const cells = async entry => (await post('languages', {})).entries.find(item => item.entry === entry).drafts;
+  const stage = (heading, expectedVersion, extra = {}) => ({ document, content: withHeading(heading), expectedVersion, idempotencyKey: crypto.randomUUID(), ...extra });
+
+  const empty = await post('languages', {});
+  assert.equal(empty.targets.length, 49);
+  assert.deepEqual(empty.queue, { limit: 6, sending: 0, waiting: 0 });
+  assert.equal(empty.attemptsLimit, 3);
+  assert.ok(empty.entries.some(item => item.entry === 'pricing-page') && empty.entries.every(item => item.drafts.length === 0));
+
+  // The hero belongs to the homepage, so its languages are also those of the other homepage parts.
+  const first = await post('draft', stage('Første danske tekst', null, { translationLocales: ['de', 'pt-BR'] }));
+  const waiting = await post('languages', {});
+  assert.deepEqual(waiting.queue, { limit: 6, sending: 0, waiting: 2 });
+  assert.deepEqual(waiting.entries.filter(item => item.drafts.length).map(item => item.entry).sort(), ['home-hero', 'home-page', 'workslip-case']);
+  assert.deepEqual(await cells('home-hero'), [{ locale: 'de', status: 'pending' }, { locale: 'pt-BR', status: 'pending' }]);
+  assert.deepEqual(await cells('workslip-case'), [{ locale: 'de', status: 'missing' }, { locale: 'pt-BR', status: 'missing' }]);
+
+  const env = { EDITORIAL_CMS: db };
+  const sent = [];
+  const queue = { async submit(encoded) { sent.push(JSON.parse(Buffer.from(encoded, 'base64'))); } };
+  const reply = (job, text) => ({ jobId: job.jobId, translations: job.request.texts.map(() => text) });
+  await dispatchLocaleDrafts(env, queue);
+  assert.deepEqual((await post('languages', {})).queue, { limit: 6, sending: 2, waiting: 0 });
+  assert.deepEqual((await cells('home-hero')).map(cell => cell.status), ['queued', 'queued']);
+  await acceptLocaleDraftReply(env, reply(sent[0], 'Deutscher Text'));
+  await acceptLocaleDraftReply(env, reply(sent[1], 'x'.repeat(121)));
+  assert.deepEqual(await cells('home-hero'), [{ locale: 'de', status: 'ready' }, { locale: 'pt-BR', status: 'failed', attempts: 1 }]);
+
+  // A failed part is never sent again by itself.
+  await dispatchLocaleDrafts(env, queue);
+  assert.equal(sent.length, 2);
+  await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR' }, publisher, 403);
+  await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR' }, salesOnly, 403);
+  await post('languages-retry', { entry: 'home-hero', locale: 'de' }, editor, 404);
+  await post('languages-retry', { entry: 'home-hero', locale: 'kl' }, editor, 400);
+  await post('languages-retry', { entry: 'not-an-entry', locale: 'de' }, editor, 404);
+  await post('languages-retry', { entry: 'home-hero' }, editor, 400);
+  await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR', force: 'yes' }, editor, 400);
+  assert.deepEqual(await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR' }), { retried: 1 });
+  assert.deepEqual((await cells('home-hero'))[1], { locale: 'pt-BR', status: 'pending' });
+  await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR' }, editor, 404);
+  await dispatchLocaleDrafts(env, queue);
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].request.to, 'pt-BR');
+  const { attempts } = await db.prepare(`SELECT attempts FROM editorial_locale_drafts_v1 WHERE job_id=?`).bind(sent[2].jobId).first();
+  assert.equal(attempts, 1);
+  await acceptLocaleDraftReply(env, reply(sent[2], 'Texto português'));
+  assert.deepEqual((await cells('home-hero')).map(cell => cell.status), ['ready', 'ready']);
+
+  // A language that leaves the page has no cell, and its finished translation cannot be retried or shown.
+  const second = await post('draft', stage('Ny dansk tekst', first.version, { translationLocales: ['de'] }));
+  assert.deepEqual(await cells('home-hero'), [{ locale: 'de', status: 'pending' }]);
+  // Chosen again without a new Danish text: only the translation of the earlier text is left.
+  await db.prepare(`UPDATE editorial_translation_languages_v1 SET locales='["de","pt-BR"]' WHERE page='home-page'`).run();
+  assert.deepEqual(await cells('home-hero'), [{ locale: 'de', status: 'pending' }, { locale: 'pt-BR', status: 'outdated' }]);
+  await post('languages-retry', { entry: 'home-hero', locale: 'pt-BR' }, editor, 404);
+  assert.equal((await post('read', { document })).version, second.version);
+
+  await post('languages', {}, publisher);
+  await post('languages', {}, null, 401);
+  await post('languages', {}, salesOnly, 403);
+  await post('languages', { document }, editor, 400);
+  // It is a Backoffice view, not an MCP tool.
+  const tool = await workers.get('authoring').fetch(backoffice + '/mcp/cms', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', ...signedIn(editor, 'bearer') },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+  });
+  assert.doesNotMatch(await tool.text(), /languages/u);
+});
+
+test('the language overview says the queue is off instead of reading tables that may not exist', { timeout: 30000 }, async t => {
+  const { workers, issueJwt } = await startWorkers(t);
+  const editor = await issueJwt('site-editor');
+  for (const [action, body] of [['languages', {}], ['languages-retry', { entry: 'home-hero', locale: 'de' }]]) {
+    const response = await workers.get('authoring').fetch(backoffice + '/api/cms/v1/' + action, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', ...signedIn(editor) }, body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: { code: 'feature_disabled' } });
+  }
 });
 
 test('one Danish draft creates private locale drafts and stale or duplicate replies cannot replace them', { timeout: 30000 }, async t => {

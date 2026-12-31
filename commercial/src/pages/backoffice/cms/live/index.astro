@@ -44,6 +44,7 @@ import '../../../../styles/backoffice.css';
         <button id="preview-translate" class="button primary" type="button" hidden disabled>Oversæt og gem</button>
       </div>
       <button id="cms-change-brief" class="button secondary" type="button" aria-haspopup="dialog" hidden>Beskriv en større ændring</button>
+      <button id="preview-history" class="button secondary" type="button" aria-haspopup="dialog" hidden disabled>Tidligere versioner</button>
       <button id="preview-publish" class="button primary" type="button" hidden disabled>Udgiv</button>
     </header>
     <details id="preview-languages" class="preview-languages" hidden>
@@ -68,6 +69,22 @@ import '../../../../styles/backoffice.css';
         <button id="preview-cancel" class="button secondary" type="button" autofocus>Annullér</button>
         <button id="preview-confirm" class="button primary" type="button">Bekræft udgivelse</button>
       </div>
+    </dialog>
+    <dialog id="preview-history-dialog" aria-labelledby="preview-history-title">
+      <h2 id="preview-history-title">Tidligere versioner</h2>
+      <form>
+        <label for="preview-history-version">Siden skal vise</label>
+        <select id="preview-history-version"></select>
+        <div class="preview-changes" data-history-changes role="region" aria-label="Ændringer i forhold til siden nu" tabindex="0"></div>
+        <p class="muted" data-history-note></p>
+        <label for="preview-history-reason">Begrundelse</label>
+        <input id="preview-history-reason" type="text" maxlength="240" autocomplete="off" required />
+        <p class="preview-error" role="alert" hidden></p>
+        <div class="confirmation-actions">
+          <button class="button secondary" type="button" data-close-dialog>Annullér</button>
+          <button class="button primary" type="submit" disabled>Sæt denne version tilbage</button>
+        </div>
+      </form>
     </dialog>
     <EditorialDialogs />
     <noscript><p>Slå JavaScript til for at åbne live preview.</p></noscript>
@@ -100,10 +117,13 @@ import '../../../../styles/backoffice.css';
   dialog { width: min(440px, calc(100% - 24px)); max-height: 85dvh; border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: var(--ink); background: var(--paper); }
   dialog[open] { display: flex; flex-direction: column; }
   dialog::backdrop { background: rgb(24 21 19 / 45%); }
-  #preview-confirmation { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
-  #preview-confirmation :global(p + p) { margin-top: 6px; }
-  #preview-confirmation :global(ul) { margin: 0; padding-inline-start: 1.25rem; }
-  #preview-confirmation :global(li + li) { margin-top: .75rem; }
+  #preview-confirmation, .preview-changes { overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+  :is(#preview-confirmation, .preview-changes) :global(p + p) { margin-top: 6px; }
+  :is(#preview-confirmation, .preview-changes) :global(ul) { margin: 0; padding-inline-start: 1.25rem; }
+  :is(#preview-confirmation, .preview-changes) :global(li + li) { margin-top: .75rem; }
+  #preview-history-dialog form { display: grid; gap: 8px; min-height: 0; }
+  #preview-history-dialog .preview-error { padding-inline: 0; }
+  .preview-changes { max-height: 40dvh; }
   .confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
   @media (max-width: 600px) {
     dialog { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: 12px 12px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }

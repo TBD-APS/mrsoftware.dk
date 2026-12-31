@@ -399,6 +399,77 @@ test.describe('page translation drafts', () => {
     await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
     expect((await cms.read()).publishedRevision).toBeNull();
   });
+
+  test('the language page shows how far each part is, retries a failed language and opens a finished draft', async ({ page, cms }, testInfo) => {
+    const saved = await cms.dispatch('/api/cms/v1/draft', cms.editor, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin },
+      body: JSON.stringify({ document: documentKey, content: withHeading('Nyt dansk overblik'), expectedVersion: null, idempotencyKey: crypto.randomUUID(), translationLocales: ['de', 'fr'] }),
+    });
+    expect(saved.status).toBe(200);
+    const env = { EDITORIAL_CMS: await cms.mf.getD1Database('EDITORIAL_CMS') };
+    const messages = [];
+    const queue = { async submit(encoded) { messages.push(JSON.parse(Buffer.from(encoded, 'base64'))); } };
+    await dispatchLocaleDrafts(env, queue);
+    expect(messages.map(message => message.request.to).sort()).toEqual(['de', 'fr']);
+    const to = locale => messages.find(message => message.request.to === locale);
+    await acceptLocaleDraftReply(env, { jobId: to('de').jobId, translations: ['Neue Übersicht', 'Lieferkette', 'Demo anfragen'] });
+    // A heading over the field's limit fails the French draft.
+    await acceptLocaleDraftReply(env, { jobId: to('fr').jobId, translations: ['x'.repeat(121), 'chaîne', 'Demander'] });
+
+    await page.goto(browserOrigin + path);
+    await page.getByRole('link', { name: 'Sprog', exact: true }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/languages/');
+    await expect(page.getByRole('heading', { name: 'Sprog', level: 1 })).toBeVisible();
+    const status = page.getByRole('status');
+    // The languages belong to the whole homepage; its other two parts have no draft to translate yet.
+    await expect(status).toHaveText('2 af 49 sprog er valgt · 1 klar · 1 mislykket · 4 ikke startet');
+    await expect(page.getByRole('columnheader')).toHaveText(['Del af webstedet', 'fransk', 'tysk']);
+    await expect(page.getByRole('rowheader')).toHaveText(['Forsidens top', 'Workslip-casen', 'Forside']);
+    const hero = page.getByRole('row', { name: /^Forsidens top/u });
+    await expect(hero.getByRole('cell')).toHaveText([/^Mislykket/u, 'Klar']);
+    await expect(page.getByRole('row', { name: /^Workslip-casen/u }).getByRole('cell')).toHaveText(['Ikke startet', 'Ikke startet']);
+    await expect(page.getByText('har ingen valgte sprog og vises ikke')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+
+    // A retry made while the table is being fetched is followed by a fresh fetch,
+    // so the answer from before the retry is never the last one shown.
+    let reads = 0;
+    const answers = [];
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    page.on('request', request => { if (request.url().endsWith('/api/cms/v1/languages')) reads++; });
+    page.on('response', response => { if (response.url().endsWith('/api/cms/v1/languages')) answers.push(response.serverAddr()); });
+    // The route stays for the rest of the test. One that expires while it holds a request
+    // hands that request to the real website instead of the test Worker.
+    await page.route('**/api/cms/v1/languages', async route => { await held; await route.fallback(); });
+    await page.getByRole('button', { name: 'Hent seneste' }).click();
+    const retried = page.waitForResponse(response => response.url().endsWith('/api/cms/v1/languages-retry'));
+    await page.getByRole('button', { name: 'Prøv fransk for Forsidens top igen' }).click();
+    expect((await retried).status()).toBe(200);
+    release();
+    await expect(status).toHaveText('fransk for Forsidens top er sat i kø igen. 2 af 49 sprog er valgt · 1 klar · 1 venter · 4 ikke startet');
+    await expect(page.getByText('Køen sender højst 6 tekststykker ad gangen: 0 er sendt, og 1 venter.', { exact: false })).toBeVisible();
+    await expect(hero.getByRole('button')).toHaveCount(0);
+    expect(reads).toBe(2);
+    // Both were answered by the test Worker: only an answer from the network has a server address.
+    expect(await Promise.all(answers)).toEqual([null, null]);
+    await dispatchLocaleDrafts(env, queue);
+    expect(messages).toHaveLength(3);
+
+    await hero.getByRole('link', { name: 'Klar: åbn tysk for Forsidens top i Live preview' }).click();
+    await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/live/?entry=home-hero&draft=de');
+    await expect(page.frameLocator('#preview-frame').locator('#hero-heading > span')).toHaveText('Neue Übersicht');
+    await expect(page.locator('#preview-status')).toHaveText('Oversættelseskladde');
+    await expect(page.getByLabel('Sprog', { exact: true })).toHaveValue('draft:de');
+
+    // A publisher sees the same table but cannot put a translation back in line.
+    await acceptLocaleDraftReply(env, { jobId: messages[2].jobId, translations: ['x'.repeat(121), 'chaîne', 'Demander'] });
+    cms.signInAsPublisher();
+    await page.goto(browserOrigin + '/backoffice/cms/languages/');
+    await expect(status).toHaveText('2 af 49 sprog er valgt · 1 klar · 1 mislykket · 4 ikke startet');
+    await expect(hero.getByRole('cell')).toHaveText(['Mislykket', 'Klar']);
+    await expect(hero.getByRole('button')).toHaveCount(0);
+  });
 });
 
 test('editor changes text and uploads new media on the homepage preview before saving a bilingual draft', async ({ page, cms }) => {
@@ -599,6 +670,167 @@ test('live preview updates after an MCP draft and publishes exactly the reviewed
   expect(final.audit.filter(item => item.action === 'publish')).toHaveLength(1);
   expect(cms.publishRequests).toHaveLength(2);
   expect(cms.publishRequests[0]).toEqual(cms.publishRequests[1]);
+});
+
+test('a publisher puts an earlier version back and takes the part off the site with a reason', async ({ page, cms }, testInfo) => {
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const heading = page.frameLocator('#preview-frame').locator('#hero-heading');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  const earlier = page.getByRole('button', { name: 'Tidligere versioner' });
+  const publishDraft = async (text, version) => {
+    const draft = await cms.draft(withHeading(text), version);
+    await expect(heading).toContainText(text, { timeout: 10_000 });
+    await publish.click();
+    await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+    await expect.poll(async () => (await cms.read()).publishedRevision).toBe(draft.revision);
+    return draft.revision;
+  };
+  await expect(heading).not.toHaveText('');
+  await expect(earlier).toBeDisabled();
+  const first = await publishDraft('Første udgivelse', null);
+  const second = await publishDraft('Anden udgivelse', (await cms.read()).version);
+
+  await expect(earlier).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+  await earlier.click();
+  const dialog = page.getByRole('dialog', { name: 'Tidligere versioner' });
+  const choice = dialog.getByLabel('Siden skal vise');
+  await expect(choice.locator('option')).toHaveCount(2);
+  await expect(choice).toHaveValue(first);
+  const changes = dialog.getByRole('region', { name: 'Ændringer i forhold til siden nu' });
+  await expect(changes).toContainText('Overskrift: Anden udgivelse → Første udgivelse');
+  const restore = dialog.getByRole('button', { name: 'Sæt denne version tilbage' });
+  await restore.click();
+  await expect(dialog).toBeVisible();
+  expect((await cms.read()).publishedRevision).toBe(second);
+  const reason = dialog.getByLabel('Begrundelse');
+  await reason.fill('Prisen <var> forkert');
+  await restore.click();
+  await expect(dialog.getByRole('alert')).toContainText('begrundelse');
+  await reason.fill('Prisen var forkert');
+  await restore.click();
+  await expect(dialog).toBeHidden();
+  const restored = await cms.read();
+  expect(restored.publishedRevision).toBe(first);
+  expect(restored.audit.at(-1)).toMatchObject({ action: 'rollback', revision: first, reason: 'Prisen var forkert' });
+  expect(restored.draft.info.id).toBe(second);
+
+  await expect(earlier).toBeEnabled();
+  await earlier.click();
+  await expect(choice).toHaveValue(second);
+  await choice.selectOption({ label: 'Grundteksten – tag denne del af siden' });
+  await expect(changes).toContainText('“Første udgivelse” tages af siden.');
+  await expect(dialog).toContainText('kan ikke sættes tilbage senere');
+  await reason.fill('Kampagnen er slut');
+  // A newer draft saved while the dialog is open makes the reviewed difference stale.
+  await cms.draft(withHeading('Nyere kladde'), restored.version);
+  await dialog.getByRole('button', { name: 'Tag denne del af siden' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#preview-error')).toContainText('Indholdet har ændret sig');
+  expect((await cms.read()).publishedRevision).toBe(first);
+
+  await expect(heading).toContainText('Nyere kladde', { timeout: 10_000 });
+  await earlier.click();
+  await choice.selectOption({ label: 'Grundteksten – tag denne del af siden' });
+  await reason.fill('Kampagnen er slut');
+  await dialog.getByRole('button', { name: 'Tag denne del af siden' }).click();
+  await expect(dialog).toBeHidden();
+  const withdrawn = await cms.read();
+  expect(withdrawn.publishedRevision).toBeNull();
+  expect(withdrawn.audit.at(-1)).toMatchObject({ action: 'withdraw', revision: first, reason: 'Kampagnen er slut' });
+  await expect(earlier).toBeDisabled();
+});
+
+test('the activity page shows who changed what, filters by account and shows what a version changed', async ({ page, cms }, testInfo) => {
+  const first = await cms.draft(withHeading('Første kladde'));
+  const second = await cms.draft(withHeading('Anden kladde'), first.version);
+  const approve = async body => (await cms.dispatch('/api/cms/v1/approve', cms.publisher, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'MRSoftware', Origin: workerOrigin }, body: JSON.stringify(body),
+  })).json();
+  const approval = { document: documentKey, revision: second.revision, expectedVersion: second.version, idempotencyKey: crypto.randomUUID() };
+  const { confirmationToken } = await approve(approval);
+  expect((await approve({ ...approval, confirmationToken })).revision).toBe(second.revision);
+
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + path);
+  await page.getByRole('link', { name: 'Aktivitet' }).click();
+  await expect(page).toHaveURL(browserOrigin + '/backoffice/cms/activity/');
+  await expect(page.getByRole('heading', { name: 'Aktivitet', level: 1 })).toBeVisible();
+  const rows = page.locator('[data-activity-list] > li');
+  const status = page.getByRole('status');
+  await expect(status).toHaveText('3 handlinger');
+  // The publisher is on the Backoffice list; the editor is not and shows as an account.
+  await expect(rows.nth(0)).toContainText('Godkendt · Forsidens top');
+  await expect(rows.nth(0)).toContainText('owner@example.test');
+  await expect(rows.nth(1)).toContainText('Kladde gemt · Forsidens top');
+  await expect(rows.nth(1)).toContainText('Ukendt konto (…00d1)');
+  await expect(rows.nth(0).getByRole('link', { name: 'Åbn i Live preview' })).toHaveAttribute('href', '/backoffice/cms/live/?entry=home-hero');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
+
+  await rows.nth(1).getByRole('button', { name: 'Vis ændringer' }).click();
+  await expect(rows.nth(1)).toContainText('Overskrift: Første kladde → Anden kladde');
+  await expect(rows.nth(1).getByRole('button', { name: 'Vis ændringer' })).toBeHidden();
+
+  await page.getByLabel('Konto').selectOption({ label: 'owner@example.test' });
+  await expect(status).toHaveText('1 handling');
+  await expect(rows).toHaveCount(1);
+  await page.getByLabel('Konto').selectOption({ label: 'Alle' });
+  await expect(page.getByLabel('Del af webstedet').locator('option')).toHaveText(['Hele webstedet', 'Forsidens top']);
+
+  // A draft saved meanwhile shows after "Hent seneste", and the chosen filter stays.
+  await page.getByLabel('Del af webstedet').selectOption({ label: 'Forsidens top' });
+  await cms.draft(withHeading('Tredje kladde'), (await cms.read()).version);
+  await page.getByRole('button', { name: 'Hent seneste' }).click();
+  await expect(status).toHaveText('4 handlinger');
+  await expect(page.getByLabel('Del af webstedet')).toHaveValue('home-hero');
+});
+
+test('the activity page says so when nothing has been saved', async ({ page, cms }) => {
+  await page.goto(browserOrigin + '/backoffice/cms/activity/');
+  await expect(page.getByRole('status')).toHaveText('Der er ikke gemt eller udgivet noget i CMS’et endnu.');
+  await expect(page.getByLabel('Konto')).toBeHidden();
+  expect((await cms.dispatch('/backoffice/cms/activity', cms.editor)).status).toBe(308);
+});
+
+test('a failed comparison cannot be confirmed and a withdrawn draft cannot be published again', async ({ page, cms }) => {
+  cms.signInAsPublisher();
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  const publish = page.getByRole('button', { name: 'Udgiv', exact: true });
+  const earlier = page.getByRole('button', { name: 'Tidligere versioner' });
+  const draft = await cms.draft(withHeading('Eneste udgivelse'));
+  await expect(page.frameLocator('#preview-frame').locator('#hero-heading')).toContainText('Eneste udgivelse', { timeout: 10_000 });
+  await publish.click();
+  await page.getByRole('button', { name: 'Bekræft udgivelse' }).click();
+  await expect.poll(async () => (await cms.read()).publishedRevision).toBe(draft.revision);
+
+  await page.route('**/api/cms/v1/preview', route => route.abort(), { times: 1 });
+  await expect(earlier).toBeEnabled();
+  await earlier.click();
+  const dialog = page.getByRole('dialog', { name: 'Tidligere versioner' });
+  const changes = dialog.getByRole('region', { name: 'Ændringer i forhold til siden nu' });
+  const withdraw = dialog.getByRole('button', { name: 'Tag denne del af siden' });
+  await expect(changes).toContainText('Luk vinduet, og prøv igen.');
+  await expect(withdraw).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Annullér' }).click();
+
+  await earlier.click();
+  await expect(changes).toContainText('“Eneste udgivelse” tages af siden.');
+  await dialog.getByLabel('Begrundelse').fill('Skal ikke vises');
+  await withdraw.click();
+  await expect(dialog).toBeHidden();
+  expect((await cms.read()).publishedRevision).toBeNull();
+  // The server never approves a withdrawn revision again, so the page does not offer it.
+  await expect(page.locator('#preview-status')).toHaveText('Taget af siden', { timeout: 10_000 });
+  await expect(publish).toBeDisabled();
+  await expect(earlier).toBeDisabled();
+});
+
+test('an editor without the publisher role sees no earlier versions', async ({ page, cms }) => {
+  await cms.draft(withHeading('Kun en kladde'));
+  await page.goto(browserOrigin + '/backoffice/cms/live/');
+  await expect(page.frameLocator('#preview-frame').locator('#hero-heading')).toContainText('Kun en kladde');
+  await expect(page.getByRole('button', { name: 'Tidligere versioner' })).toBeHidden();
 });
 
 test('live preview switches to the Workslip case and keeps a partial translation as a draft', async ({ page, cms }) => {

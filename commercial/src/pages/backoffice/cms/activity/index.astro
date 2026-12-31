@@ -1,0 +1,94 @@
+---
+import { editorialScope } from '../../../../../../cms/editorial-home.mjs';
+import { editorialPages } from '../../../../../../cms/editorial-pages.mjs';
+import { authyGuideParts } from '../../../../../../cms/authy-guide.mjs';
+import { choicesEntry } from '../../../../../../cms/editorial-choices.mjs';
+import '../../../../styles/backoffice.css';
+import '../../../../styles/editorial.css';
+
+// Every entry the activity can name. Live preview opens the homepage parts and the pages.
+const entries = {
+  'home-hero': { title: 'Forsidens top', live: true },
+  'workslip-case': { title: 'Workslip-casen', live: true },
+  ...Object.fromEntries(Object.entries(editorialPages).map(([entry, page]) => [entry, { title: page.title, live: true }])),
+  ...Object.fromEntries(authyGuideParts.map(part => [part.entry, { title: 'Authy-guiden: ' + part.title, live: false }])),
+  [choicesEntry]: { title: 'Historie: Valgene (skabelon)', live: false },
+};
+---
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>Aktivitet | MR Software</title>
+    <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="editorial-page">
+    <a class="skip-link" href="#main">Spring til indhold</a>
+    <header class="workspace-header">
+      <a class="workspace-brand" href="https://mrsoftware.dk/da/">
+        <img src="/assets/brand/mr-mark.svg" alt="MR Software" width="53" height="26" />
+        <span>Websted</span>
+      </a>
+      <div class="workspace-header-actions">
+        <a class="button secondary" href="/backoffice/cms/">CMS</a>
+        <a class="button secondary" href="/backoffice/cms/live/">Live preview</a>
+        <a class="button secondary" href="/backoffice/" data-backoffice-link hidden>Backoffice</a>
+        <span class="private-label">Privat</span>
+        <a class="button secondary" href="/auth/sign-out">Log ud</a>
+      </div>
+    </header>
+    <main id="main" class="editorial-workspace" tabindex="-1" data-editorial data-scope={JSON.stringify(editorialScope)} data-entries={JSON.stringify(entries)}>
+      <div class="page-heading">
+        <div>
+          <h1>Aktivitet</h1>
+          <p class="muted">Hvem der har gemt, godkendt, udgivet, sat tilbage og taget af på webstedet, med de nyeste handlinger først. En ændring lavet gennem en AI-klient står under den konto, klienten var logget ind med.</p>
+        </div>
+        <button type="button" class="button secondary" data-activity-refresh disabled>Hent seneste</button>
+      </div>
+      <div class="editorial-toolbar" data-activity-filters hidden>
+        <div class="editorial-tools">
+          <div class="activity-filter">
+            <label for="activity-entry">Del af webstedet</label>
+            <select id="activity-entry"></select>
+          </div>
+          <div class="activity-filter">
+            <label for="activity-person">Konto</label>
+            <select id="activity-person"></select>
+          </div>
+        </div>
+      </div>
+      <p role="status" id="editorial-status">Henter aktivitet…</p>
+      <p role="alert" id="editorial-error" class="form-error" hidden></p>
+      <noscript><p>Slå JavaScript til for at se aktiviteten.</p></noscript>
+      <ul class="activity-list" data-activity-list></ul>
+      <p class="muted" data-activity-note hidden>Listen viser de 200 nyeste handlinger.</p>
+      <p class="muted activity-limit">For hver del af webstedet vises højst de 50 nyeste handlinger.</p>
+    </main>
+    <script>
+      import { apiJson } from '../../../../scripts/api.mjs';
+      import { mountActivity } from '../../../../scripts/editorial-activity.mjs';
+
+      const root = document.querySelector('[data-editorial]');
+      mountActivity(root, {
+        call: (action, body) => apiJson('/api/cms/v1/' + action, { method: 'POST', body }),
+        scope: JSON.parse(root.dataset.scope),
+        entries: JSON.parse(root.dataset.entries),
+      });
+    </script>
+  </body>
+</html>
+
+<style>
+  .activity-list { font-size: inherit; }
+  .activity-list :global(.card-meta) { margin-top: 2px; }
+  .activity-list :global(p + p) { margin-top: var(--s1); }
+  .activity-list :global(.activity-actions) { display: flex; flex-wrap: wrap; gap: var(--s1); }
+  .activity-list :global(.activity-changes) { margin-top: var(--s1); padding-left: var(--s2); border-left: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
+  .activity-list :global(.activity-changes ul) { margin: 0; padding-inline-start: 1.25rem; }
+  .activity-list :global(.activity-changes li) { border: 0; padding: 0; }
+  .editorial-tools { justify-content: start; }
+  .activity-filter { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+  .activity-limit { margin-block: var(--s2) var(--s4); font-size: var(--fs-small); }
+</style>

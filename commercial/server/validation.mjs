@@ -235,6 +235,34 @@ export function validateShopOrder(data) {
   return { sessionId, cvr: cvrNumber(data.cvr), companyName: text(data.companyName, 'Company name', 200, 1), email: email(data.email).toLowerCase(), packageId: packageId(data.packageId) };
 }
 
+// One 28-day Search Console period for pages of the company site, as read from
+// a Pages.csv export in the browser. The export carries no dates, so the closing
+// date is the one the person entered; it must be a real day that has ended.
+// A page the export does not hold is not sent and stays unknown.
+export const seoPeriodDays = 28;
+export function validateSeoPeriod(data, now) {
+  object(data, ['end', 'rows']);
+  const end = data.end;
+  const day = typeof end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(end) ? new Date(end + 'T00:00:00Z') : null;
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== end) invalid('The closing date must be a calendar day.');
+  if (end < '2000-01-01' || end >= now.toISOString().slice(0, 10)) invalid('The closing date must be a day that has ended.');
+  const start = new Date(day.getTime() - (seoPeriodDays - 1) * 86400000).toISOString().slice(0, 10);
+  const seen = new Set();
+  const decimal = (value, min, max, label) => {
+    if (value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)) invalid(`${label} is invalid.`);
+    return value;
+  };
+  const rows = list(data.rows, 'Pages', 100, 1).map(row => {
+    object(row, ['url', 'clicks', 'impressions', 'ctr', 'position'], 'Page');
+    if (typeof row.url !== 'string' || row.url.length > 200 || !/^https:\/\/mrsoftware\.dk\/(?:[a-z0-9-]+\/)*$/.test(row.url) || seen.has(row.url)) invalid('Each page must be a different address on mrsoftware.dk.');
+    seen.add(row.url);
+    for (const count of [row.clicks, row.impressions]) if (!Number.isSafeInteger(count) || count < 0 || count > 1000000000) invalid('Clicks and impressions must be whole numbers.');
+    if (row.clicks > row.impressions) invalid('A page cannot have more clicks than impressions.');
+    return { url: row.url, clicks: row.clicks, impressions: row.impressions, ctr: decimal(row.ctr, 0, 100, 'Click rate'), position: decimal(row.position, 1, 1000, 'Position') };
+  });
+  return { start, end, rows };
+}
+
 export function validateEnquiry(data) {
   const keys = ['requestId', 'company', 'name', 'email', 'product', 'packageId', 'message', 'website'];
   object(data, keys);
