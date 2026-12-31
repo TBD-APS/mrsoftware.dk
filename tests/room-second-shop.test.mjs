@@ -20,9 +20,9 @@ const document = secondShop.page.document;
 const context = { organizationId: secondShop.organization, applicationId: 'shoppy', installationId: secondShop.installation,
   catalogueVersion: secondShop.catalogueVersion };
 
-function editor(shop = secondShop, cms = secondCms(), env = settingsFor(shop)) {
+function editor(shop = secondShop, cms = secondCms(), env = settingsFor(shop), authy = ownerAuthy(shop)) {
   const handle = withRoomTextCms(() => new Response(null, { status: 404 }),
-    { authy: ownerAuthy(shop), backendOrigin: settingsFor(shop).PLATFORM_CMS_PRIVATE_BACKEND, fetcher: cms.fetcher, shop });
+    { authy, backendOrigin: settingsFor(shop).PLATFORM_CMS_PRIVATE_BACKEND, fetcher: cms.fetcher, shop });
   const send = (operation, body = {}) => handle(new Request(shop.cmsOrigin + '/api/cms/room/' + operation, { method: 'POST', body: JSON.stringify(body),
     headers: { Origin: shop.cmsOrigin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json', Cookie: '__Host-room-cms=owner' } }), env);
   return { cms, send };
@@ -47,6 +47,21 @@ test('a shop never shares what decides whose drafts open', () => {
   assert.throws(() => page({ danishOnly: undefined }), /captions and product groups/);
   assert.throws(() => page({ groups: {} }), /captions and product groups/);
   assert.throws(() => page({ labels: undefined }), /captions and product groups/);
+});
+
+test('another shop sharing the Room organization stays owner-only until its own staff policy is reviewed', async () => {
+  const subject = '55555555-5555-4555-8555-555555555555';
+  const env = settingsFor(secondShop);
+  for (const role of ['employee', 'admin']) {
+    const authy = { ...ownerAuthy(secondShop), validate: async () => ({ sub: subject, authy_roles: [{ org: theRoom.organization, role }] }) };
+    const { cms, send } = editor(secondShop, secondCms(), env, authy);
+    assert.deepEqual(await code(await send('open')), [401, 'sign_in_required']);
+    assert.equal(cms.calls.length, 0);
+  }
+  const { send } = editor();
+  const opened = await (await send('open')).json();
+  assert.equal(opened.canReviewLocales, false);
+  assert.equal(opened.canPublish, true);
 });
 
 test('the settings pick the shop, and unknown ones never pick another', () => {

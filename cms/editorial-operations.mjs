@@ -9,10 +9,11 @@ import { withLatestDraftPublication } from './editorial-publication.mjs';
 import { editorialPages, readFieldCatalogue } from './editorial-pages.mjs';
 import { editorialFieldFormat, hasEditorialFormatting, validEditorialFormatting } from './editorial-formatting.mjs';
 import { editorialChangeBriefs } from './editorial-change-briefs.mjs';
+import { editorialActivity } from './editorial-activity.mjs';
 import { canAskForPictures, copyPicture, findPictures, wishLimit } from './filey-pictures.mjs';
 import { createArgosQueue, queueTranslationConfigured, validArgosJobId } from './argos-queue.mjs';
 import { translationJobs } from './translation-jobs.mjs';
-import { acceptLocaleDraftReply, dispatchLocaleDrafts, localeDraftOverview, localeQueueHasWork, prepareLocaleDrafts, validatedTargetLocales } from './editorial-locale-drafts.mjs';
+import { acceptLocaleDraftReply, dispatchLocaleDrafts, localeDraftMatrix, localeDraftOverview, localeQueueHasWork, prepareLocaleDrafts, retryLocaleDraft, validatedTargetLocales } from './editorial-locale-drafts.mjs';
 
 export const operations = new Map([
   ['read', { permission: 'read', schema: 'read', description: 'Read the editorial version and history. Use home-page or workslip-page to discover the editable text fields and bundled copy.' }],
@@ -181,6 +182,16 @@ export function editorialOperations(env, { subject, issuer, audience, origin, pe
   return async (transport, action, input) => {
     if (transport === 'api' && (action === 'change-brief' || action === 'change-briefs')) {
       return editorialChangeBriefs(store, { action, input, subject, permissions, authoring: env.CMS_AUTHORING_ENABLED === 'true' });
+    }
+    if (transport === 'api' && action === 'activity') return editorialActivity(store, env, { input, permissions });
+    // The Backoffice language overview: every part against every chosen language.
+    if (transport === 'api' && (action === 'languages' || action === 'languages-retry')) {
+      const retry = action === 'languages-retry';
+      if (!permissions.includes(retry ? 'edit' : 'read')) throw new CmsError('forbidden');
+      if (!object(input) || Object.keys(input).sort().join() !== (retry ? 'entry,locale' : '') ||
+          Object.values(input).some(value => typeof value !== 'string')) throw new CmsError('invalid_request');
+      if (!queueEnabled(env)) throw new CmsError('feature_disabled');
+      return retry ? retryLocaleDraft(env, input.entry, input.locale) : localeDraftMatrix(env);
     }
     const operation = operations.get(action);
     if (!operation) throw new CmsError('unknown_operation');

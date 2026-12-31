@@ -39,9 +39,60 @@ test('Access protects snapshots, the API keeps missing values, and answers use t
   assert.match(rateChange, /3 % i klikrate.*2,5 % i klikrate/);
   assert.doesNotMatch(rateChange, /pr. dag/);
   assert.equal((await call('GET', path, undefined, {host: env.DEMO_HOST})).status, 404);
-  assert.equal((await call('POST', path, {})).status, 405);
+  assert.equal((await call('PUT', path, {})).status, 405);
   const anonymous = await createCommercialHarness(t, { verifyIdentity: async () => null });
   assert.equal((await anonymous.call('GET', path)).status, 401);
+});
+
+test('a signed-in person saves the pages of one 28-day period, and saving again replaces only those pages', async t => {
+  const { db, call } = await createCommercialHarness(t, { clock: () => new Date('2026-12-10T08:00:00Z') });
+  const shippy = 'https://mrsoftware.dk/da/products/shippy/', roady = 'https://mrsoftware.dk/da/products/roady/';
+  const end = '2026-12-01';
+  await db.prepare('INSERT INTO seo_search_metrics(period_start,period_end,scope,subject,clicks,impressions,ctr,position) VALUES (?,?,?,?,?,?,?,?)')
+    .bind('2026-11-04', end, 'domain', 'sc-domain:mrsoftware.dk', 12, 340, 3.5, 18).run();
+  const first = await call('POST', path, { end, rows: [
+    { url: shippy, clicks: 0, impressions: 180, ctr: 0, position: 13.2 },
+    { url: roady, clicks: 2, impressions: 40, ctr: null, position: null },
+  ] });
+  assert.equal(first.status, 201);
+  assert.deepEqual(first.body, { start: '2026-11-04', end, saved: 2 });
+  assert.match(first.headers.get('cache-control'), /private, no-store/);
+  const again = await call('POST', path, { end, rows: [{ url: shippy, clicks: 4, impressions: 200, ctr: 2, position: 9 }] });
+  assert.equal(again.status, 201);
+  const { rows } = (await call('GET', path)).body;
+  assert.deepEqual(rows.map(({ scope, subject, clicks, impressions, ctr, position }) => [scope, subject, clicks, impressions, ctr, position]), [
+    ['domain', 'sc-domain:mrsoftware.dk', 12, 340, 3.5, 18],
+    ['page', roady, 2, 40, null, null],
+    ['page', shippy, 4, 200, 2, 9],
+  ]);
+  assert.ok(rows.every(row => row.start === '2026-11-04' && row.end === end));
+  assert.match(rows[2].note, /Pages\.csv/);
+});
+
+test('a period is refused when its date, pages or figures cannot be a Search Console export', async t => {
+  const { call, count, env } = await createCommercialHarness(t, { clock: () => new Date('2026-12-10T08:00:00Z') });
+  const page = { url: 'https://mrsoftware.dk/da/products/shippy/', clicks: 1, impressions: 5, ctr: 20, position: 3 };
+  const refused = [
+    {}, { end: '2026-12-01' }, { end: '2026-12-01', rows: [] }, { end: '2026-12-01', rows: [page], start: '2026-01-01' },
+    { end: '2026-12-10', rows: [page] }, { end: '2027-01-01', rows: [page] }, { end: '2026-02-30', rows: [page] }, { end: '1.12.2026', rows: [page] },
+    { end: '2026-12-01', rows: [page, page] },
+    { end: '2026-12-01', rows: Array.from({ length: 101 }, (_, i) => ({ ...page, url: `https://mrsoftware.dk/p${i}/` })) },
+    ...[
+      { url: 'https://example.com/da/' }, { url: 'https://mrsoftware.dk/da/?ref=x' }, { url: 'http://mrsoftware.dk/da/' }, { url: 'https://mrsoftware.dk.example.com/' },
+      { clicks: 6 }, { clicks: -1 }, { clicks: 1.5 }, { impressions: '5' }, { clicks: null },
+      { ctr: 101 }, { ctr: '20%' }, { position: 0 }, { position: 1001 }, { ctr: undefined }, { note: 'x' },
+    ].map(change => ({ end: '2026-12-01', rows: [{ ...page, ...change }] })),
+  ];
+  for (const body of refused) assert.equal((await call('POST', path, body)).status, 400, JSON.stringify(body).slice(0, 120));
+  const valid = { end: '2026-12-09', rows: [page] };
+  assert.equal((await call('POST', path, valid, { headers: { Origin: 'https://example.com' } })).status, 403);
+  assert.equal((await call('POST', path, valid, { omitHeaders: ['X-Requested-With'] })).status, 403);
+  assert.equal((await call('POST', path, valid, { host: env.DEMO_HOST })).status, 404);
+  const anonymous = await createCommercialHarness(t, { verifyIdentity: async () => null });
+  assert.equal((await anonymous.call('POST', path, valid)).status, 401);
+  assert.equal(await count('seo_search_metrics'), 0);
+  assert.equal((await call('POST', path, valid)).status, 201);
+  assert.equal(await count('seo_search_metrics'), 1);
 });
 
 test('brand clicks require every displayed variant to have a measured value', () => {

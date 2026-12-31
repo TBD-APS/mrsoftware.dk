@@ -53,7 +53,6 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     BACKOFFICE_HOST: siteOrigin.host,
     ROOM_CMS_BROWSER: settings.ROOM_CMS_BROWSER,
     ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
-    ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: settings.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID,
     ROOM_PUBLIC_ORIGIN: settings.ROOM_PUBLIC_ORIGIN,
     ROOM_SHOP: shop,
     ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage

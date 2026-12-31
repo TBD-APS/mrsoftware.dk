@@ -58,6 +58,11 @@ export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
 const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture', 'room-site-preview', 'room-site-picture', 'room-article-preview'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
+const roomDraftOperations = [...moduleReads, 'open', 'draft', 'preview', 'translate', 'room-modules-draft'];
+const roomStaffOperations = {
+  employee: roomDraftOperations,
+  admin: [...roomDraftOperations, 'publish-room', 'rollback-room', 'room-modules-publish', 'room-modules-rollback'],
+};
 // One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the shop's own; the previous shop host stays accepted.
 export const [roomShopLegacyOrigin] = theRoom.formerOrigins;
 const httpsOrigin = value => {
@@ -90,6 +95,18 @@ const shopLocales = shop => shop.page.danishOnly ? ['da'] : ['da', 'en'];
 const inBothLanguages = (shop, value) => !shop.page.danishOnly ? value : hasEnglish(value) ? null : danishTwice(value);
 const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
 const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+// Authy decides who works in the Room's CMS, through the person's role in the whole shop organization: an employee
+// saves drafts and an administrator also releases them. The Authy app must stay Managed, so that a token carries the
+// role only while the app is allowed for that person there. The CMS service checks the same role on every call.
+function roomRole(identity, config, shop) {
+  if (Object.hasOwn(identity, 'authy_kind')) return null;
+  if (identity.sub === config.owner) return 'owner';
+  // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
+  if (shop !== theRoom) return null;
+  const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
+  const role = grants.find(grant => grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial'))?.role;
+  return Object.hasOwn(roomStaffOperations, role) ? role : null;
+}
 const roomBrowser = shop => ({
   shop, name: shop.page.brand + ' CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
@@ -97,25 +114,16 @@ const roomBrowser = shop => ({
   // A shop translates its text fields between its two languages, and nothing else.
   translation: shop.page.danishOnly ? undefined
     : Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: textFields(shop).length }),
-  allowIdentity(identity, config) {
-    if (Object.hasOwn(identity, 'authy_kind')) return false;
-    if (identity.sub === config.owner) return true;
-    return Boolean(config.draftEditor) && identity.sub === config.draftEditor &&
-      Array.isArray(identity.authy_roles) && identity.authy_roles.some(grant =>
-        grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial') &&
-        (grant.role === 'employee' || grant.role === 'admin'));
-  },
+  allowIdentity: (identity, config) => roomRole(identity, config, shop) !== null,
   settings(env) {
     const config = platformCmsSettings(env);
-    // A bad optional designation must never grant editor access or lock the owner out.
-    const candidate = env.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID;
-    const draftEditor = uuid(candidate) && candidate !== shop.owner ? candidate : undefined;
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== shop.shopClient ||
         config.clientId !== shop.client || config.clientId === websiteCmsClient ||
         config.target.organizationId !== shop.organization || config.target.installationId !== shop.installation ||
-        config.catalogueVersion !== shop.catalogueVersion || env.ROOM_CMS_OWNER_OBJECT_ID !== shop.owner) return null;
+        config.catalogueVersion !== shop.catalogueVersion || env.ROOM_CMS_OWNER_OBJECT_ID !== shop.owner ||
+        [config.clientId, shop.shopClient, websiteCmsClient, shop.organization].includes(config.target.installationId)) return null;
     try { roomShopOrigin(env); } catch { return null; }
-    return { ...config, owner: shop.owner, draftEditor, target: { ...config.target, applicationId: 'shoppy' } };
+    return { ...config, owner: shop.owner, target: { ...config.target, applicationId: 'shoppy' } };
   },
 });
 
@@ -676,9 +684,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       }
 
       const operation = url.pathname.slice(browser.api.length);
-      const draftOnly = shop && identity.sub !== config.owner;
-      if (draftOnly && ![...moduleReads, 'open', 'draft', 'preview', 'translate', 'room-modules-draft'].includes(operation))
-        return error('forbidden', 403);
+      const role = shop ? roomRole(identity, config, shop) : null;
+      if (shop && (!role || (role !== 'owner' && !roomStaffOperations[role].includes(operation)))) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
       const roomRelease = shop && (operation === 'publish-room' || operation === 'rollback-room');
@@ -805,8 +812,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           context: { ...config.target, catalogueVersion: config.catalogueVersion },
           domain: shop ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
-          ...(shop && { canReviewLocales: !draftOnly && twoLanguages && site.permissions.includes('edit') }),
-          canPublish: shop ? !draftOnly && site.permissions.includes('publish')
+          ...(shop && { canReviewLocales: role === 'owner' && twoLanguages && site.permissions.includes('edit') }),
+          canPublish: shop ? role !== 'employee' && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });

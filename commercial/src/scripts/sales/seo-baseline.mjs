@@ -30,6 +30,14 @@ export function readSearchConsolePages(input, tracked) {
   const fields = ['top pages', 'clicks', 'impressions'];
   if (fields.some(field => keys.filter(key => key === field).length !== 1)) throw invalid();
   const [page, clicks, impressions] = fields.map(field => keys.indexOf(field));
+  // Search Console also exports CTR ("2.5%") and Position ("13.4"). A file without
+  // them, or a value in another form, leaves the measurement unknown.
+  const optional = field => keys.filter(key => key === field).length === 1 ? keys.indexOf(field) : -1;
+  const rate = optional('ctr'), rank = optional('position');
+  const decimal = (s, suffix, min, max) => {
+    const match = new RegExp('^(\\d{1,4}(?:\\.\\d{1,6})?)' + suffix + '$').exec(s);
+    return match && Number(match[1]) >= min && Number(match[1]) <= max ? Number(match[1]) : null;
+  };
   const results = new Map(), wanted = new Set(tracked);
   const number = s => /^\d+$/.test(s) && Number.isSafeInteger(Number(s));
   for (const row of rows) {
@@ -38,7 +46,11 @@ export function readSearchConsolePages(input, tracked) {
     if (!wanted.has(url)) continue;
     const c = row[clicks].trim(), i = row[impressions].trim();
     if (results.has(url) || !number(c) || !number(i) || Number(c) > Number(i)) throw invalid();
-    results.set(url, { clicks: Number(c), impressions: Number(i) });
+    results.set(url, {
+      clicks: Number(c), impressions: Number(i),
+      ctr: rate < 0 ? null : decimal(row[rate].trim(), '%', 0, 100),
+      position: rank < 0 ? null : decimal(row[rank].trim(), '', 1, 1000),
+    });
   }
   return results;
 }

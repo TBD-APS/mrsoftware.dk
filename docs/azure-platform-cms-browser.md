@@ -186,6 +186,15 @@ stays the existing Shoppy audience `07f7a70a-bb65-47a9-9bb1-267d20a82461` and
 is refused as the CMS audience. The Room uses its own host cookies and
 callback. The public relay, publisher and provider suggestions are refused.
 
+Authy decides who gets in, from the person's role in the whole shop
+organization `1f6cd8b0-dff1-4f38-94b0-073cc61c93eb`. An employee may save
+drafts, and an administrator may also publish and roll back. A role in one
+branch or another organization gives nothing. Keep the Authy app Managed: the
+token then carries the role only while The Room CMS is allowed for the person,
+so access is given and removed in Authy, without a setting or a release here.
+The CMS service checks the same role on every call. The private language
+reviews stay with the account in `ROOM_CMS_OWNER_OBJECT_ID`.
+
 The Room image packages that two-field editor for `page-room-home`, with a
 private hero preview. Danish and English update as you type. The preview
 action is not a link, and saving does not publish. It does not register
@@ -211,7 +220,7 @@ The Room editor can also translate. **Oversæt til engelsk** sends the
 filled-in Danish headline and lead to `POST /api/cms/room/translate`. The
 origin forwards only `from`, `to` and the texts to the CMS operation
 `translate`, and the CMS asks Argos (`services/argos-translation` in
-TBD-APS/platformy). Only the owner, with edit permission, may translate, only
+TBD-APS/platformy). Anyone who may save drafts may translate, only
 from Danish to English or back, and at most the two fields. The origin gives
 the whole request 95 seconds, sign-in and site lookup included, and passes
 what is left to the CMS, which waits up to 90 for Argos, which may start
@@ -219,7 +228,7 @@ from zero replicas. Cloudflare waits 100 for this origin, and the editor
 gives up after 105, so a request that never settles still unlocks it. Translating writes
 nothing. The English fields fill in, the Danish fields stay locked until the
 answer arrives, an answer for Danish text that has changed is dropped, and
-the owner saves and publishes as before. The button needs the CMS image that
+the draft is saved and published as before. The button needs the CMS image that
 accepts `translate` for The Room and the Argos queues from platformy
 (`infra/room-cms-host`, `infra/shared-storage`); release those before this
 editor image.
@@ -242,7 +251,10 @@ editor serves exactly one of them. `PLATFORM_CMS_INSTALLATION_ID` picks the entr
 settings above must repeat that entry's values, so settings mixed from two shops are refused. The
 private backend is then `ca-<site>-cms-prod` for the entry's own site key. A second shop therefore
 runs as a container of its own, from the same image, with its own Authy client, address, database
-and private CMS. HER NORDIC is the only entry today.
+and private CMS. HER NORDIC is the only entry today. The organization-wide
+staff role policy above is reviewed only for HER NORDIC. A new shop remains
+owner-only even when it shares that organization; extending staff access requires
+its own reviewed policy in both the editor and CMS service.
 
 To add a shop, copy the values of its own file in TBD-APS/platformy
 (`services/cms/src/Shared/shops`) into a new entry. No other code changes. The entry holds:

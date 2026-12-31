@@ -50,7 +50,7 @@ const at = (page, part) => page.evaluate(async part => {
 }, part);
 
 // The cookie question covers the page until it is answered. These tests are about the page, so it is answered before.
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('mr-software-consent-5', 'necessary')));
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('mr-software-consent-6', 'necessary')));
 
 test('the parcel goes from packed to handed over', async ({ page }) => {
   await page.goto(origin + '/da/');
