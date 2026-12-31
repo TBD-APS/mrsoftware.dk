@@ -220,11 +220,11 @@ test('consent: the question fits a small phone in every language', async ({ page
 
 // A container that tries what the real one could: Google Analytics' report, the LinkedIn tag's script and page view, and
 // Google Ads' report. Each try that the browser lets through reaches a stand-in here, so nothing leaves the machine.
-const tries = { analytics: 'https://region1.google-analytics.com/g/collect', linkedIn: 'https://px.ads.linkedin.com/collect', googleAds: 'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/' };
+const tries = { analytics: 'https://region1.google-analytics.com/g/collect', analyticsHost: 'https://analytics.google.com/g/collect', linkedIn: 'https://px.ads.linkedin.com/collect', googleAds: 'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/' };
 const tryingContainer = `window.gtmStandIn = true; window.reached = {};
   const tryFetch = (name, url) => fetch(url, { method: 'POST', mode: 'no-cors' }).then(() => { window.reached[name] = true; }, () => { window.reached[name] = false; });
   window.tried = Promise.all([
-    tryFetch('analytics', ${JSON.stringify(tries.analytics)}), tryFetch('googleAds', ${JSON.stringify(tries.googleAds)}),
+    tryFetch('analytics', ${JSON.stringify(tries.analytics)}), tryFetch('analyticsHost', ${JSON.stringify(tries.analyticsHost)}), tryFetch('googleAds', ${JSON.stringify(tries.googleAds)}),
     new Promise(done => { const image = new Image(); image.onload = () => { window.reached.linkedIn = true; done(); }; image.onerror = () => { window.reached.linkedIn = false; done(); }; image.src = ${JSON.stringify(tries.linkedIn)}; }),
     new Promise(done => { const tag = document.createElement('script'); tag.onload = () => { window.reached.linkedInTag = true; done(); }; tag.onerror = () => { window.reached.linkedInTag = false; done(); }; tag.src = 'https://snap.licdn.com/li.lms-analytics/insight.min.js'; document.head.append(tag); }),
   ]);`;
@@ -234,7 +234,7 @@ async function watchTries(page) {
   // What got past the browser. A request the page's policy stops is still announced by the browser, but never sent.
   const sent = [];
   const answer = reply => route => { sent.push(route.request().url()); return route.fulfill(reply); };
-  for (const host of ['https://*.google-analytics.com/**', 'https://googleads.g.doubleclick.net/**']) await page.route(host, answer({ status: 204 }));
+  for (const host of ['https://*.google-analytics.com/**', 'https://analytics.google.com/**', 'https://googleads.g.doubleclick.net/**']) await page.route(host, answer({ status: 204 }));
   await page.route('https://px.ads.linkedin.com/**', answer({ contentType: 'image/gif', body: Buffer.from(pixel, 'base64') }));
   await page.route('https://snap.licdn.com/**', answer({ contentType: 'text/javascript', body: '' }));
   return { ...seen, sent };
@@ -276,8 +276,8 @@ for (const [locale, path, labels] of [
     expect(await queue(page)).toBeNull();
     expect(await dataLayer(page)).toEqual(start(['statistics']));
     // Whatever the container holds, the page lets Google Analytics report and closes the ad tags' hosts.
-    expect(await reached(page)).toEqual({ analytics: true, googleAds: false, linkedIn: false, linkedInTag: false });
-    expect(sent).toEqual([tries.analytics]);
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
+    expect(sent.toSorted()).toEqual([tries.analytics, tries.analyticsHost].toSorted());
     expect(external.some(url => url.startsWith('https://connect.facebook.net/'))).toBe(false);
     // A sent form is told to no ad company, and the container gets no event for its Google Ads tag.
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
@@ -290,7 +290,7 @@ for (const [locale, path, labels] of [
     await expect(banner).toBeHidden();
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     expect(await queue(page)).toBeNull();
-    expect(await reached(page)).toEqual({ analytics: true, googleAds: false, linkedIn: false, linkedInTag: false });
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
     await page.context().addCookies([
       { name: '_ga', value: 'a', url: origin }, { name: '_ga_ABC123', value: 'b', url: origin }, { name: 'kept', value: '1', url: origin },
     ]);
@@ -303,7 +303,7 @@ for (const [locale, path, labels] of [
     expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('allow');
     await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['track', 'ViewContent', { content_name: 'Shippy' }]]);
     expect(await dataLayer(page)).toEqual(started);
-    expect(await reached(page)).toEqual({ analytics: true, googleAds: true, linkedIn: true, linkedInTag: true });
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, linkedIn: true, linkedInTag: true });
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(0);
 
     // Taking statistics away again removes its cookies only, and the page starts again with ads alone.
@@ -317,7 +317,7 @@ for (const [locale, path, labels] of [
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     expect(await dataLayer(page)).toEqual(start(['marketing']));
-    expect(await reached(page)).toEqual({ analytics: false, googleAds: true, linkedIn: true, linkedInTag: true });
+    expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, linkedIn: true, linkedInTag: true });
   });
 }
 
@@ -331,8 +331,8 @@ test('consent: ads can be accepted without statistics, and then Google Analytics
   expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('marketing');
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
   expect(await dataLayer(page)).toEqual(start(['marketing']));
-  expect(await reached(page)).toEqual({ analytics: false, googleAds: true, linkedIn: true, linkedInTag: true });
-  expect(sent.some(url => url.includes('google-analytics'))).toBe(false);
+  expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, linkedIn: true, linkedInTag: true });
+  expect(sent.some(url => /google-analytics\.com|analytics\.google\.com/.test(url))).toBe(false);
   expect(sent.toSorted()).toEqual([tries.googleAds, tries.linkedIn, 'https://snap.licdn.com/li.lms-analytics/insight.min.js'].toSorted());
   // A sent form is told to the ad companies as before.
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
@@ -488,6 +488,29 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   await button.click();
   expect(await events(page)).toEqual([['consent', 'revoke'], ['consent', 'grant'], ['track', 'Contact']]);
   expect(errors).toEqual([]);
+});
+
+test('consent: in a browser that refuses storage, accepting ads after statistics alone starts the page again', async ({ page }) => {
+  const { sent } = await watchTries(page);
+  await page.addInitScript(() => {
+    for (const name of ['getItem', 'setItem']) Storage.prototype[name] = () => { throw new DOMException('Refused', 'SecurityError'); };
+  });
+  await page.goto(origin + '/');
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  await banner.getByRole('button', { name: 'Choose yourself', exact: true }).click();
+  await banner.getByRole('checkbox', { name: /^Statistics\./ }).check();
+  await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
+  // This page closed the ad tags' hosts and cannot open them again. It starts again instead of leaving the pixel
+  // blocked behind an answer that says yes. The browser kept nothing, so the new page asks.
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Accept', exact: true }).click()]);
+  await expect(banner).toBeVisible();
+  expect(await queue(page)).toBeNull();
+  expect(await dataLayer(page)).toBeNull();
+  await banner.getByRole('button', { name: 'Accept', exact: true }).click();
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, linkedIn: true, linkedInTag: true });
+  expect(sent.some(url => url.startsWith('https://px.ads.linkedin.com/'))).toBe(true);
 });
 
 test('consent: withdrawing works in a browser that refuses storage', async ({ page }) => {

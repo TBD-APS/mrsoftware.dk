@@ -50,7 +50,7 @@ function remember(value) {
 // A browser adds a policy from a meta element to the one the page came with: it can close hosts, never open them.
 // tests/azure-public-origin.test.mjs checks that the two together name exactly the hosts of the site's policy.
 const locks = {
-  statistics: "script-src 'self' https://www.googletagmanager.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://saley.mrsoftware.dk https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+  statistics: "script-src 'self' https://www.googletagmanager.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://saley.mrsoftware.dk https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
   marketing: "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk",
 };
 function lock(purpose) {
@@ -175,8 +175,9 @@ function choose(value) {
       location.reload();
       return;
     }
-  } else if (locked && next.some(purpose => purpose !== locked) && answer() === value) {
-    // This page closed the hosts of what the visitor accepts now, so it starts again with the new answer.
+  } else if (locked && next.some(purpose => purpose !== locked)) {
+    // This page closed the hosts of what the visitor accepts now, and a policy cannot be taken back, so the page
+    // starts again. A browser that kept the new answer loads it there; one that keeps nothing asks again.
     location.reload();
     return;
   }
