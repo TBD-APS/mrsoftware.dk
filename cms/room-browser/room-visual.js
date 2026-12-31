@@ -1,4 +1,4 @@
-import { roomLabelKeys, validRoomLabel } from './room-contract.js';
+import { incoming, pageShop, roomGroupText, roomLabelKeys, shopLanguages, validRoomGroups, validRoomLabel } from './room-contract.js';
 
 // The address selects a private view only. Neither text nor a permission lives in the URL.
 export function mountVisualView(change, resizeSections) {
@@ -16,7 +16,8 @@ export function mountVisualView(change, resizeSections) {
   }
   function show() {
     const match = /^#butik\/([a-z]+)\/(da|en)$/.exec(location.hash);
-    const route = match && Array.from(page.options).some(option => option.value === match[1]) ? match : null;
+    const route = match && Array.from(page.options).some(option => option.value === match[1]) &&
+      shopLanguages.some(([code]) => code === match[2]) ? match : null;
     bar.hidden = !route;
     entry.hidden = Boolean(route);
     if (!route) {
@@ -199,12 +200,7 @@ export function visualSection(section, {index, count, name, allowed, move}) {
 
 // These are the storefront's existing five editable labels, in display order.
 // The links themselves stay in Shoppy. Saving an unrelated section must not pin the defaults.
-const defaults = {
-  da: {menuProducts:'Produkter', menuUniverse:'Inspiration', footerProducts:'Blenderen',
-    footerArticles:'Artikler og gode idéer', footerContact:'Kontakt'},
-  en: {menuProducts:'Products', menuUniverse:'Inspiration', footerProducts:'Blender',
-    footerArticles:'Articles and ideas', footerContact:'Contact'},
-};
+const defaults = pageShop.labels;
 const names = {menuProducts:'Menu · Produkter', menuUniverse:'Menu · Univers', footerProducts:'Sidefod · Produkter',
   footerArticles:'Sidefod · Artikler', footerContact:'Sidefod · Kontakt'};
 
@@ -217,7 +213,7 @@ export function mountLinkLabels(root, saved, change, save) {
   document.querySelector('[data-shop-page] option[value="links"]').hidden = false;
   fields.hidden = false;
   const inputs = [];
-  for (const [locale, language] of [['da', 'Dansk'], ['en', 'English']]) {
+  for (const [locale, language] of shopLanguages) {
     const group = document.createElement('fieldset');
     const legend = document.createElement('legend');
     legend.textContent = language;
@@ -262,18 +258,18 @@ export function mountLinkLabels(root, saved, change, save) {
       for (const input of document.querySelectorAll('.shop-links .shop-text')) input.disabled = busy;
     },
     values() {
-      const labels = {da:{}, en:{}};
+      const labels = Object.fromEntries(shopLanguages.map(([locale]) => [locale, {}]));
       for (const {input, key, locale} of inputs) labels[locale][key] = input.value.trim();
-      return labels;
+      return incoming(labels);
     },
     invalid() {
       const bad = inputs.find(({input}) => !validRoomLabel(input.value.trim()));
-      return bad && names[bad.key] + ' · ' + bad.language;
+      return bad && inLanguage(names[bad.key], bad.language);
     },
     review(container, labels) {
       for (const {key, locale, language} of inputs) {
         const row = document.createElement('p');
-        row.textContent = language + ' · ' + names[key];
+        row.textContent = pageShop.danishOnly ? names[key] : language + ' · ' + names[key];
         const value = document.createElement('strong');
         value.lang = locale;
         value.textContent = labels[locale][key];
@@ -281,6 +277,102 @@ export function mountLinkLabels(root, saved, change, save) {
         container.append(row);
       }
     },
+  };
+}
+
+// A shop that writes only Danish does not need to be told which language a field is in.
+export const inLanguage = (text, language) => pageShop.danishOnly ? text : text + ' · ' + language;
+
+// The product groups in the menu and on the front page, in the order customers meet them. The CMS says which groups
+// the shop has, so all of them stay on the list, also those that are shown nowhere.
+export function mountGroups(root, keys, saved, change) {
+  const area = root.querySelector('#shop-groups');
+  const list = area.querySelector('[data-group-list]');
+  const summary = area.querySelector('[data-group-summary]');
+  const own = (key, shown) => incoming({key, inMenu:shown, onHome:shown, ...Object.fromEntries(shopLanguages.map(([locale]) =>
+    [locale, {name:pageShop.groups?.[key]?.[locale] ?? key, text:''}]))});
+  // Until somebody saves, the shop shows its own groups. A group that joins later waits for somebody to choose it.
+  const known = structuredClone(saved ?? []).filter(group => keys.includes(group.key));
+  const groups = [...known, ...keys.filter(key => !known.some(group => group.key === key)).map(key => own(key, !known.length))];
+  let locked = false;
+  const nameOf = group => group.da.name.trim() || group.key;
+  const values = () => incoming(groups.map(group => ({...group, ...Object.fromEntries(shopLanguages.map(([locale]) =>
+    [locale, {name:group[locale].name.trim(), text:group[locale].text.replace(/\s+/g, ' ').trim()}]))})));
+  const shown = place => values().filter(group => group[place]).map(nameOf).join(', ') || 'ingen grupper';
+  const lines = () => ['I menuen: ' + shown('inMenu') + '.', 'På forsiden: ' + shown('onHome') + '.'];
+  const make = (tag, text) => Object.assign(document.createElement(tag), {textContent:text ?? ''});
+  const tell = message => { summary.textContent = lines().join(' '); change(message); };
+
+  function draw(focus) {
+    list.replaceChildren(...groups.map((group, index) => {
+      const row = make('fieldset');
+      const title = make('legend');
+      const tools = make('div');
+      tools.className = 'actions';
+      for (const [text, step] of [['Op', -1], ['Ned', 1]]) {
+        const button = make('button', text);
+        button.type = 'button';
+        button.className = 'quiet';
+        button.dataset.edge = String(!groups[index + step]);
+        button.addEventListener('click', () => {
+          groups.splice(index, 1);
+          groups.splice(index + step, 0, group);
+          draw({at:index + step, text});
+          tell(nameOf(group) + ' er flyttet til plads ' + (index + step + 1) + ' af ' + groups.length + '.');
+        });
+        tools.append(button);
+      }
+      const rename = () => {
+        title.textContent = (index + 1) + '. ' + nameOf(group);
+        for (const button of tools.children) button.setAttribute('aria-label', 'Flyt ' + nameOf(group) + ' ' + button.textContent.toLowerCase());
+      };
+      rename();
+      const places = make('div');
+      places.className = 'shop-group-places';
+      for (const [place, text] of [['inMenu', 'Vis i menuen'], ['onHome', 'Vis på forsiden']]) {
+        const label = make('label');
+        const input = Object.assign(make('input'), {type:'checkbox', checked:group[place]});
+        input.addEventListener('change', () => { group[place] = input.checked; tell(); });
+        label.append(input, text);
+        places.append(label);
+      }
+      row.append(title, tools, places);
+      for (const [locale, language] of shopLanguages) for (const [key, text, limit] of
+        [['name', 'Navn', 32], ['text', 'Kort tekst (kan være tom)', roomGroupText]]) {
+        const label = make('label', inLanguage(text, language));
+        const input = Object.assign(make(key === 'name' ? 'input' : 'textarea'), {lang:locale, maxLength:limit, value:group[locale][key]});
+        input.addEventListener('input', () => {
+          group[locale][key] = input.value;
+          rename();
+          tell();
+        });
+        label.append(input);
+        row.append(label);
+      }
+      return row;
+    }));
+    controls();
+    if (!focus) return;
+    // The button that was pressed keeps the focus, or the other one when the group has reached an end.
+    const buttons = [...list.children[focus.at].querySelectorAll('button')];
+    (buttons.find(button => button.textContent === focus.text && !button.disabled) ?? buttons.find(button => !button.disabled))?.focus();
+  }
+  function controls(busy = locked) {
+    locked = busy;
+    for (const input of list.querySelectorAll('input, textarea, button')) input.disabled = busy || input.dataset.edge === 'true';
+  }
+
+  area.hidden = false;
+  document.querySelector('[data-shop-page] option[value="links"]').textContent = 'Menu, grupper og sidefod';
+  draw();
+  summary.textContent = lines().join(' ');
+  return {
+    values, controls,
+    invalid() {
+      const bad = values().find(group => !validRoomGroups([group]));
+      return bad && 'Produktgruppen ' + nameOf(bad);
+    },
+    review: container => container.append(...lines().map(line => make('p', line))),
   };
 }
 

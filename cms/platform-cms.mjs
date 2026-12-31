@@ -2,7 +2,8 @@ import { AuthyUnavailable, authyAdapter, identitySettings, readCookie } from '..
 import { createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
-import { isRoomAsset, roomBlockLimit, roomDraftFrameSource, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomLabels } from './room-browser/room-contract.js';
+import { danishAlone, danishTwice, hasEnglish, isRoomAsset, roomBlockLimit, roomDraftFrameSource, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomGroups, validRoomLabels } from './room-browser/room-contract.js';
+import { theRoom, websiteCmsClient } from './room-shops.mjs';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
@@ -41,14 +42,17 @@ const websiteTranslation = Object.freeze({ pairs: [['da', 'en']], limit: Math.mi
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
   translation: websiteTranslation };
-export const roomCmsOrigin = 'https://cms.hernordic.com';
-export const roomCmsClient = 'cc51da09-446d-462a-9c52-5f4d23bd2752';
-export const roomInstallationId = '0cf85498-bd8b-5a2e-8d7a-41f971d13909';
-export const roomOwnerId = '98a546a2-9df6-4dc9-8099-43c68de799e3';
-// App ingress is internal, so Azure inserts .internal. before the environment
-// label. The label itself is not pinned. The website CMS name has no extra
-// label because that environment is internal as a whole.
-export const roomPrivateBackendPattern = /^https:\/\/ca-the-room-cms-prod\.internal\.[a-z][a-z0-9-]+\.swedencentral\.azurecontainerapps\.io$/;
+export const roomCmsOrigin = theRoom.cmsOrigin;
+export const roomCmsClient = theRoom.client;
+export const roomInstallationId = theRoom.installation;
+export const roomOwnerId = theRoom.owner;
+// The shop an editor serves comes with its environment, like its bundle. Without one it is HER NORDIC.
+const shopOf = env => env?.ROOM_SHOP ?? theRoom;
+// Each shop has a private CMS app of its own. App ingress is internal, so Azure inserts
+// .internal. before the environment label. The label itself is not pinned. The website CMS
+// name has no extra label because that environment is internal as a whole.
+export const roomPrivateBackendPattern = (shop = theRoom) =>
+  new RegExp('^https://ca-' + shop.page.site + '-cms-prod\\.internal\\.[a-z][a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$');
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
@@ -59,9 +63,8 @@ const roomStaffOperations = {
   employee: roomDraftOperations,
   admin: [...roomDraftOperations, 'publish-room', 'rollback-room', 'room-modules-publish', 'room-modules-rollback'],
 };
-// One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the default; the previous shop host stays accepted.
-export const roomShopLegacyOrigin = 'https://theroom.mrsoftware.dk';
-const roomPublicOriginDefault = 'https://hernordic.com';
+// One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the shop's own; the previous shop host stays accepted.
+export const [roomShopLegacyOrigin] = theRoom.formerOrigins;
 const httpsOrigin = value => {
   try {
     const url = new URL(value);
@@ -70,13 +73,13 @@ const httpsOrigin = value => {
 };
 export function roomShopOrigin(env = process.env) {
   const raw = env?.ROOM_PUBLIC_ORIGIN;
-  if (raw == null || raw === '') return roomPublicOriginDefault;
+  if (raw == null || raw === '') return shopOf(env).page.origin;
   const origin = httpsOrigin(raw);
   if (!origin) throw new Error('ROOM_PUBLIC_ORIGIN must be an https origin.');
   return origin;
 }
 export function roomShopOrigins(env = process.env) {
-  return [...new Set([roomShopOrigin(env), roomShopLegacyOrigin])];
+  return [...new Set([roomShopOrigin(env), ...(shopOf(env).formerOrigins ?? [])])];
 }
 export function roomCorsOrigin(requestOrigin, env = process.env) {
   return roomShopOrigins(env).includes(requestOrigin) ? requestOrigin : roomShopOrigin(env);
@@ -86,41 +89,43 @@ function roomSiteBound(site, env) {
   const hosts = roomShopOrigins(env).map(roomShopHost);
   return Array.isArray(site?.domains) && site.domains.some(domain => hosts.includes(domain));
 }
-const roomCatalogue = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';
-const roomTextFields = ['cms_2b3zvb6f', 'cms_a6d8pmjn'];
+const textFields = shop => Object.values(shop.page.text);
+const shopLocales = shop => shop.page.danishOnly ? ['da'] : ['da', 'en'];
+// The rules keep two languages. A shop that writes only Danish may not send or receive an English text at all.
+const inBothLanguages = (shop, value) => !shop.page.danishOnly ? value : hasEnglish(value) ? null : danishTwice(value);
 const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
 const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
-const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
-const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
-const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
 // Authy decides who works in the Room's CMS, through the person's role in the whole shop organization: an employee
 // saves drafts and an administrator also releases them. The Authy app must stay Managed, so that a token carries the
 // role only while the app is allowed for that person there. The CMS service checks the same role on every call.
-function roomRole(identity, config) {
+function roomRole(identity, config, shop) {
   if (Object.hasOwn(identity, 'authy_kind')) return null;
   if (identity.sub === config.owner) return 'owner';
+  // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
+  if (shop !== theRoom) return null;
   const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
   const role = grants.find(grant => grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial'))?.role;
   return Object.hasOwn(roomStaffOperations, role) ? role : null;
 }
-const roomBrowser = {
-  name: 'HER NORDIC CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
+const roomBrowser = shop => ({
+  shop, name: shop.page.brand + ' CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
-  document: 'page-room-home', domain: roomShopHost(roomPublicOriginDefault),
-  // The Room translates its two text fields between its two languages, and nothing else.
-  translation: Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: roomTextFields.length }),
-  allowIdentity: (identity, config) => roomRole(identity, config) !== null,
+  document: shop.page.document,
+  // A shop translates its text fields between its two languages, and nothing else.
+  translation: shop.page.danishOnly ? undefined
+    : Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: textFields(shop).length }),
+  allowIdentity: (identity, config) => roomRole(identity, config, shop) !== null,
   settings(env) {
     const config = platformCmsSettings(env);
-    if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
-        config.clientId !== roomCmsClient || config.clientId === websiteCmsClient ||
-        config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||
-        config.catalogueVersion !== roomCatalogue || env.ROOM_CMS_OWNER_OBJECT_ID !== roomOwnerId ||
-        [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
+    if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== shop.shopClient ||
+        config.clientId !== shop.client || config.clientId === websiteCmsClient ||
+        config.target.organizationId !== shop.organization || config.target.installationId !== shop.installation ||
+        config.catalogueVersion !== shop.catalogueVersion || env.ROOM_CMS_OWNER_OBJECT_ID !== shop.owner ||
+        [config.clientId, shop.shopClient, websiteCmsClient, shop.organization].includes(config.target.installationId)) return null;
     try { roomShopOrigin(env); } catch { return null; }
-    return { ...config, owner: roomOwnerId, target: { ...config.target, applicationId: 'shoppy' } };
+    return { ...config, owner: shop.owner, target: { ...config.target, applicationId: 'shoppy' } };
   },
-};
+});
 
 class CmsProblem extends Error {
   constructor(code, status) { super(code); this.code = code; this.status = status; }
@@ -201,7 +206,7 @@ const exactKeys = (value, keys) => Boolean(value) && typeof value === 'object' &
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 // This read-only result is not a publishable locale map. Only the exact
 // backend-generated source-bound job may be displayed in an owner review.
-function roomLocaleProposalResult(result, input) {
+function roomLocaleProposalResult(result, input, roomTextFields) {
   const sha = value => typeof value === 'string' && hex.test(value);
   if (!exactKeys(result, ['reviewOnly', 'reviewRequired', 'document', 'catalogueVersion', 'expectedVersion',
     'sourceRevision', 'sourceLocale', 'locale', 'provider', 'providerJobId', 'requestSha256', 'resultSha256', 'fields']) ||
@@ -225,7 +230,7 @@ function roomReviewReceipt(result, sourceRevision = null) {
     uuid(result.version) && uuid(result.revision) && uuid(result.sourceRevision) &&
     (sourceRevision === null || sourceRevision === result.sourceRevision) ? result : null;
 }
-function roomReviewResult(result, input) {
+function roomReviewResult(result, input, roomTextFields) {
   if (!exactKeys(result, ['version', 'draft', 'stale', 'reviewOnly', 'reviewRequired']) ||
       result.reviewOnly !== true || result.reviewRequired !== true || typeof result.stale !== 'boolean') return null;
   if (result.draft === null) return result.version === null && result.stale === false ? result : null;
@@ -252,19 +257,19 @@ function publishedRoomText(value) {
     ? { kind: 'plain', text: value.text } : null;
 }
 
-function projectRoomPublished(body) {
+function projectRoomPublished(body, shop) {
   if (!exactKeys(body, ['schemaVersion', 'target', 'document', 'revision', 'catalogueVersion', 'publishedAt', 'locales'])) return null;
-  if (body.schemaVersion !== 'v2' || body.document !== 'page-room-home' || body.catalogueVersion !== roomCatalogue) return null;
+  if (body.schemaVersion !== 'v2' || body.document !== shop.page.document || body.catalogueVersion !== shop.catalogueVersion) return null;
   if (!uuid(body.revision) || !publishedAtPattern.test(body.publishedAt ?? '')) return null;
   if (!exactKeys(body.target, ['organizationId', 'applicationId', 'installationId'])) return null;
-  if (body.target.organizationId !== roomOrg || body.target.applicationId !== 'shoppy' || body.target.installationId !== roomInstallationId) return null;
-  if (!exactKeys(body.locales, ['da', 'en'])) return null;
+  if (body.target.organizationId !== shop.organization || body.target.applicationId !== 'shoppy' || body.target.installationId !== shop.installation) return null;
+  if (!exactKeys(body.locales, shopLocales(shop))) return null;
   const locales = {};
-  for (const locale of ['da', 'en']) {
+  for (const locale of shopLocales(shop)) {
     const row = body.locales[locale];
-    if (!exactKeys(row, ['fields']) || !exactKeys(row.fields, roomTextFields)) return null;
+    if (!exactKeys(row, ['fields']) || !exactKeys(row.fields, textFields(shop))) return null;
     const fields = {};
-    for (const id of roomTextFields) {
+    for (const id of textFields(shop)) {
       const field = publishedRoomText(row.fields[id]);
       if (!field) return null;
       fields[id] = field;
@@ -273,20 +278,26 @@ function projectRoomPublished(body) {
   }
   return {
     schemaVersion: 'v2',
-    target: { organizationId: roomOrg, applicationId: 'shoppy', installationId: roomInstallationId },
-    document: 'page-room-home', revision: body.revision, catalogueVersion: roomCatalogue, publishedAt: body.publishedAt, locales,
+    target: { organizationId: shop.organization, applicationId: 'shoppy', installationId: shop.installation },
+    document: shop.page.document, revision: body.revision, catalogueVersion: shop.catalogueVersion, publishedAt: body.publishedAt, locales,
   };
 }
 
 
-export function projectRoomModules(body) {
-  const version = ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4', 'room-modules-v5'].indexOf(body?.schemaVersion) + 1;
+export function projectRoomModules(body, shop = theRoom) {
+  // A shop with product groups, or with Danish alone, always publishes v6. No other shop does.
+  const { danishOnly, groups } = shop.page;
+  const version = danishOnly || groups ? Number(body?.schemaVersion === 'room-modules-v6') * 6
+    : ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4', 'room-modules-v5'].indexOf(body?.schemaVersion) + 1;
   // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
   const keys = ['schemaVersion', 'installationId', 'document', 'revision', 'blocks'];
-  if (version === 4 || version === 5 && Object.hasOwn(body, 'labels')) keys.push('labels');
-  if (!version || !exactKeys(body, keys) || keys.includes('labels') && !validRoomLabels(body.labels) ||
-      body.installationId !== roomInstallationId || body.document !== roomBrowser.document || !uuid(body.revision) ||
-      !validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) > version) return null;
+  if (version === 4 || version >= 5 && Object.hasOwn(body, 'labels')) keys.push('labels');
+  if (groups) keys.push('groups');
+  const layout = version && inBothLanguages(shop, body);
+  if (!layout || !exactKeys(layout, keys) || keys.includes('labels') && !validRoomLabels(layout.labels) ||
+      groups && !validRoomGroups(layout.groups) ||
+      body.installationId !== shop.installation || body.document !== shop.page.document || !uuid(body.revision) ||
+      !validRoomBlocks(layout.blocks) || roomModulesVersion(layout.blocks) > version) return null;
   return body;
 }
 
@@ -301,7 +312,7 @@ export async function readRoomModulesPublished(fetcher, backendOrigin, signal, a
     return parameters.length === 1 && weight && Number(weight[1]) > 0;
   });
   const response = await readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, body => {
-    const layout = projectRoomModules(body);
+    const layout = projectRoomModules(body, shopOf(env));
     if (!layout || supports(5) || !['room-modules-v4', 'room-modules-v5'].includes(layout.schemaVersion)) return layout;
     const {installationId, document, revision, labels} = layout;
     const blocks = layout.blocks.filter(block => roomModulesVersion([block]) <= 3).slice(0, roomBlockLimit);
@@ -316,15 +327,15 @@ const mediaUnavailable = () => new CmsProblem('platform_unavailable', 503);
 
 // Shoppy owns the buy box. Only this public product can supply the locked context around a private draft.
 // The two calls to the shop never carry the editor's session, request body, or any draft text.
-const roomShopApi = env => new URL('/api/shop/the-room/', roomShopOrigin(env));
+const roomShopApi = env => new URL('/api/shop/' + shopOf(env).page.site + '/', roomShopOrigin(env));
 const shopUrl = (path, env) => new URL(path, roomShopApi(env));
 const productKey = key => typeof key === 'string' && hex.test(key);
 const productImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const words = value => typeof value === 'string' ? value.trim() : '';
 
-function productSummary(shop, sku, locale = 'da') {
-  if (shop?.site !== 'the-room' || shop.currency !== 'DKK' || !Array.isArray(shop.catalogue)) return null;
+function productSummary(shop, site, sku, locale = 'da') {
+  if (shop?.site !== site || shop.currency !== 'DKK' || !Array.isArray(shop.catalogue)) return null;
   const offers = shop.catalogue.filter(item => item?.sku === sku);
   if (offers.length !== 1) return null;
   const {name, priceMinor, sale, available, productId, version, media, imageKey, mediaAlt} = offers[0];
@@ -387,20 +398,28 @@ function relatedArticles(feed, locale, productId, site) {
     .slice(0, 3).map(item => ({title: words(item.title), intro: words(item.intro), image: articleImage(item, site)}));
 }
 
+// The storefront's description of its own pages. A shop that writes only Danish shows no English here either.
+function shopProfile(profile, env) {
+  const { danishOnly, site } = shopOf(env).page;
+  const read = danishOnly ? danishTwice(profile) : profile;
+  return validSiteProfile(read, site) ? read : null;
+}
+
 // Fixed public reads only. The site binding above owns both the API origin and the
 // installation. A private draft is never transmitted to the storefront.
 async function sitePreview(fetcher, body, signal, env) {
   if (!exactKeys(body, ['context', 'document'])) return error('invalid_request', 400);
   const get = path => publicShopJson(fetcher, shopUrl(path, env), signal, env).catch(() => null);
   const [site, feed, catalogue, english, promos, flags, club] = await Promise.all([
-    get('cms/site'), get('editorial'), get('storefront'), get('storefront?locale=en'), get('banner'),
+    get('cms/site').then(profile => shopProfile(profile, env)), get('editorial'), get('storefront'),
+    shopLocales(shopOf(env)).includes('en') ? get('storefront?locale=en') : null, get('banner'),
     get('/api/room-newsletter-enabled'), get('/api/room-club-enabled'),
   ]);
-  if (!validSiteProfile(site, 'the-room')) throw mediaUnavailable();
+  if (!site) throw mediaUnavailable();
   const productsFor = shop => shop?.site === site.site && Array.isArray(shop.catalogue)
     ? shop.catalogue.slice(0, 100).flatMap(item => {
       if (!words(item?.sku)) return [];
-      const offer = productSummary({...shop, catalogue:[item]}, item.sku);
+      const offer = productSummary({...shop, catalogue:[item]}, site.site, item.sku);
       if (!offer) return [];
       return [{featured:item.sku === site.featuredSku, name:offer.name, priceMinor:offer.priceMinor,
         image:offer.images[0], canBuy:offer.canBuy && offer.available > 0}];
@@ -422,17 +441,18 @@ async function sitePreview(fetcher, body, signal, env) {
       link:banner.options.link ? {da:words(banner.options.link.da), en:words(banner.options.link.en) || fallback} : null,
     } : null;
   const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
-  return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
+  const answer = {profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
     productVideos:site.productVideos, shopOrigin: roomShopOrigin(env), presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
     pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
     products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
-    newsletter:flags?.enabled === true, club:club?.enabled === true});
+    newsletter:flags?.enabled === true, club:club?.enabled === true};
+  return json(shopOf(env).page.danishOnly ? danishAlone(answer) : answer);
 }
 
 const articleSlug = value => typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 async function articlePreview(fetcher, body, signal, env) {
   if (!exactKeys(body, ['context', 'document', 'slug', 'locale']) || !articleSlug(body.slug) ||
-      !['da', 'en'].includes(body.locale)) return error('invalid_request', 400);
+      !shopLocales(shopOf(env)).includes(body.locale)) return error('invalid_request', 400);
   const url = shopUrl('editorial/articles/' + body.slug, env);
   if (body.locale === 'en') url.searchParams.set('locale', body.locale);
   const {article} = await publicShopJson(fetcher, url, signal, env);
@@ -446,17 +466,19 @@ async function articlePreview(fetcher, body, signal, env) {
 
 async function roomProductPreview(fetcher, body, signal, env) {
   const useProfile = body.useProfile === true;
-  if (!exactKeys(body, ['context', 'document', 'locale', ...(useProfile ? ['useProfile'] : [])]) || !['da', 'en'].includes(body.locale))
+  const bound = shopOf(env);
+  if (!exactKeys(body, ['context', 'document', 'locale', ...(useProfile ? ['useProfile'] : [])]) || !shopLocales(bound).includes(body.locale))
     return error('invalid_request', 400);
   // Existing editors still use their original bound SKU. Current editors select no SKU or host.
-  const site = useProfile ? await publicShopJson(fetcher, shopUrl('cms/site', env), signal, env) : null;
-  if (useProfile && (!validSiteProfile(site, 'the-room') || !site.locales.includes(body.locale))) throw mediaUnavailable();
-  const sku = site?.featuredSku ?? '100001';
+  const site = useProfile ? shopProfile(await publicShopJson(fetcher, shopUrl('cms/site', env), signal, env), env) : null;
+  if (useProfile && !site?.locales.includes(body.locale)) throw mediaUnavailable();
+  const sku = site?.featuredSku ?? bound.page.blender?.sku;
+  if (!sku) throw mediaUnavailable();
   const url = shopUrl('storefront', env);
   if (body.locale === 'en') url.searchParams.set('locale', 'en');
   url.searchParams.set('productSku', sku);
   const shop = await publicShopJson(fetcher, url, signal, env).catch(() => null);
-  const summary = productSummary(shop, sku, body.locale);
+  const summary = productSummary(shop, bound.page.site, sku, body.locale);
   if (!summary) throw mediaUnavailable();
   const feed = await publicShopJson(fetcher, shopUrl('editorial', env), signal, env).catch(() => null);
   return json({...summary, shopOrigin: roomShopOrigin(env),
@@ -578,7 +600,7 @@ export async function readRoomPublished(fetcher = (...args) => globalThis.fetch(
   let payload;
   try { payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); }
   catch { return notPublished(); }
-  const projected = validate(payload);
+  const projected = validate(payload, shopOf(env));
   return projected ? projectJson(projected, 200, requestOrigin, env) : notPublished();
 }
 
@@ -609,16 +631,19 @@ export function withPlatformCms(next, options = {}) {
 
 // Only a separately provisioned Azure origin may opt in. Never call this from
 // the MR Software Worker, its editor origin, or the public Shoppy storefront.
-export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher } = {}) {
-  if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern.test(backendOrigin))
+export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom } = {}) {
+  if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern(shop).test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
-  return withScopedCms(next, roomBrowser, { origin: roomCmsOrigin, backendOrigin, fetcher, authy });
+  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy });
+  return (request, env, context) => handle(request, { ...env, ROOM_SHOP: shop }, context);
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
   origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
+  // Only the shop editor has a shop.
+  const { shop } = browser;
   const scopedSignIn = createAuthySite({
-    name: browser.name, home: browser.page, returnPattern: browser === roomBrowser ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
+    name: browser.name, home: browser.page, returnPattern: shop ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
     settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth, allowIdentity: browser.allowIdentity,
   });
   return async (request, env, context) => {
@@ -654,20 +679,21 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (browser === roomBrowser ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env)) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
       const operation = url.pathname.slice(browser.api.length);
-      const role = browser === roomBrowser ? roomRole(identity, config) : null;
-      if (role && role !== 'owner' && !roomStaffOperations[role].includes(operation)) return error('forbidden', 403);
+      const role = shop ? roomRole(identity, config, shop) : null;
+      if (shop && (!role || (role !== 'owner' && !roomStaffOperations[role].includes(operation)))) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
-      const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
+      const roomRelease = shop && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
-      const roomModules = browser === roomBrowser && moduleOperations.includes(operation);
-      const roomProposal = browser === roomBrowser && operation === 'locale-proposal';
-      const roomReview = browser === roomBrowser && roomReviewOperations.includes(operation);
+      const roomModules = shop && moduleOperations.includes(operation);
+      const twoLanguages = shop && !shop.page.danishOnly;
+      const roomProposal = twoLanguages && operation === 'locale-proposal';
+      const roomReview = twoLanguages && roomReviewOperations.includes(operation);
       if (!['open', 'draft', 'preview'].includes(operation) && !(operation === 'suggest' && suggest) &&
           !(['publish-preview', 'publish-status'].includes(operation) && verifyPublication) && !roomRelease && !translation &&
           !roomModules && !roomProposal && !roomReview)
@@ -682,7 +708,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
       const matching = directory.sites.filter(site => exact(site?.target, config.target) &&
-        (browser === roomBrowser ? roomSiteBound(site, env) : site?.domains?.includes(browser.domain)));
+        (shop ? roomSiteBound(site, env) : site?.domains?.includes(browser.domain)));
       if (matching.length !== 1 || !matching[0].permissions?.includes('read')) return error('forbidden', 403);
       const site = matching[0];
       if (site.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
@@ -728,10 +754,17 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (body.includesV5 === true) input.includesV5 = true;
         }
         if (operation === 'room-modules-draft') {
-          if (!validRoomBlocks(body.blocks) || roomModulesVersion(body.blocks) === 5 && !input.includesV5) return error('invalid_content', 400);
+          const draft = inBothLanguages(shop, { blocks: body.blocks, labels: body.labels, groups: body.groups });
+          // A save that leaves the groups out would take the menu away, so the CMS refuses it from a shop that has them.
+          if (!draft || Object.hasOwn(body, 'groups') !== Boolean(shop.page.groups)) return error('invalid_request', 400);
+          if (!validRoomBlocks(draft.blocks) || roomModulesVersion(draft.blocks) === 5 && !input.includesV5) return error('invalid_content', 400);
           if (Object.hasOwn(body, 'labels')) {
-            if (!validRoomLabels(body.labels)) return error('invalid_content', 400);
+            if (!validRoomLabels(draft.labels)) return error('invalid_content', 400);
             input.labels = body.labels;
+          }
+          if (shop.page.groups) {
+            if (!validRoomGroups(draft.groups)) return error('invalid_content', 400);
+            input.groups = body.groups;
           }
           input.blocks = body.blocks;
         }
@@ -758,24 +791,29 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           } else if (operation === 'room-modules-publish') {
             blocks = (await call('room-modules-read', {}))?.draft?.blocks;
           }
+          blocks = inBothLanguages(shop, blocks);
           if (!validRoomBlocks(blocks)) return error('stale_version', 409);
           if (roomModulesVersion(blocks) === 5) {
-            const profile = await publicShopJson(fetcher, shopUrl('cms/site', env), request.signal, env);
-            if (!validSiteProfile(profile, 'the-room')) throw mediaUnavailable();
+            const profile = shopProfile(await publicShopJson(fetcher, shopUrl('cms/site', env), request.signal, env), env);
+            if (!profile) throw mediaUnavailable();
             if (!validSiteBlocks(profile, blocks)) return error('invalid_content', 400);
           }
         }
-        return json(await call(operation, input));
+        const answer = await call(operation, input);
+        // The CMS and this editor must know the same shop. Otherwise a save could lose a language or the menu.
+        if (operation === 'room-modules-read' && (Boolean(answer?.danishOnly) !== Boolean(shop.page.danishOnly) ||
+            Boolean(answer?.groupKeys) !== Boolean(shop.page.groups))) return error('stale_installation', 409);
+        return json(answer);
       }
       if (operation === 'open') {
         const record = await call('read', bound);
         if (record?.catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         return json({
           context: { ...config.target, catalogueVersion: config.catalogueVersion },
-          domain: browser === roomBrowser ? roomShopHost(roomShopOrigin(env)) : browser.domain,
+          domain: shop ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
-          ...(browser === roomBrowser && { canReviewLocales: role === 'owner' && site.permissions.includes('edit') }),
-          canPublish: browser === roomBrowser ? role !== 'employee' && site.permissions.includes('publish')
+          ...(shop && { canReviewLocales: role === 'owner' && twoLanguages && site.permissions.includes('edit') }),
+          canPublish: shop ? role !== 'employee' && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });
@@ -850,7 +888,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
             expectedReviewVersion: body.expectedReviewVersion, key: body.key });
         } else if (operation === 'locale-review-edit') {
           if (!uuid(body.expectedReviewVersion) || !uuid(body.reviewRevision) || !reviewKey(body.key) ||
-              !exactKeys(body.edited, roomTextFields) || !Object.values(body.edited).every(reviewText))
+              !exactKeys(body.edited, textFields(shop)) || !Object.values(body.edited).every(reviewText))
             return error('invalid_request', 400);
           Object.assign(input, { expectedReviewVersion: body.expectedReviewVersion, reviewRevision: body.reviewRevision,
             key: body.key, edited: body.edited });
@@ -865,7 +903,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
           throw failure;
         }
-        const reviewed = operation === 'locale-review-read' ? roomReviewResult(result, input)
+        const reviewed = operation === 'locale-review-read' ? roomReviewResult(result, input, textFields(shop))
           : roomReviewReceipt(result, input.revision ?? null);
         return reviewed ? json(reviewed) : error('platform_unavailable', 503);
       }
@@ -887,7 +925,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (failure?.name === 'TimeoutError') return error('translation_timeout', 504);
           throw failure;
         }
-        const proposed = roomLocaleProposalResult(result, input);
+        const proposed = roomLocaleProposalResult(result, input, textFields(shop));
         return proposed ? json(proposed) : error('translation_unavailable', 503);
       }
       if (operation === 'translate') {

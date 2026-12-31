@@ -951,6 +951,12 @@ test('Room section-only edits keep the old projection and the field list shares 
     await expect(page.locator('[data-module-status]')).toContainText('Sektioner og links er gemt');
     expect(writes[1].input.labels.en.footerContact).toBe('Talk to us');
     expect(writes[1].input.blocks[0].da.heading).toBe('En ny dag');
+    // This shop has no product groups, so it neither shows nor sends any.
+    for (const {input} of writes) expect(input).not.toHaveProperty('groups');
+    await page.locator('[data-shop-page]').selectOption('links');
+    await expect(page.locator('[data-shop-page] option:checked')).toHaveText('Menu og sidefod');
+    await expect(page.locator('#shop-menu')).toBeVisible();
+    await expect(page.locator('#shop-groups')).toBeHidden();
   } finally { server.close(); }
 });
 

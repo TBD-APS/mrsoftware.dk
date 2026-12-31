@@ -1,5 +1,6 @@
 // Fixed parts of Shoppy's ProductDisplay, on either side of the published product sections.
 // They have no editable fields and never participate in a draft. The films use stills.
+import {pageShop} from './room-contract.js';
 const element = (tag, text) => Object.assign(document.createElement(tag), {textContent: text ?? ''});
 const picture = (name, alt = '') => Object.assign(element('img'), {src: new URL(name, import.meta.url).href, alt});
 function fixed(name) {
@@ -30,7 +31,7 @@ const legacyVideos = [
 ];
 
 function videos(locale, profile, image) {
-  const entries = profile ? profile.productVideos : legacyVideos;
+  const entries = profile ? profile.productVideos : pageShop.blender && legacyVideos;
   if (!entries?.length) return null;
   const section = fixed('Produktvideoer');
   const clips = element('div');
@@ -40,7 +41,8 @@ function videos(locale, profile, image) {
     card.append(element('h3', clip[locale]), profile ? image(clip, '') : picture(clip.poster));
     clips.append(card);
   }
-  section.append(element('h2', locale === 'da' ? 'Se blenderen i brug' : 'See the blender in use'), clips);
+  section.append(element('h2', pageShop.blender ? locale === 'da' ? 'Se blenderen i brug' : 'See the blender in use'
+    : locale === 'da' ? 'Se produktet i brug' : 'See the product in use'), clips);
   return section;
 }
 
@@ -105,7 +107,7 @@ function buybox(offer, da, load) {
 }
 
 export function productContext(context, call, loadMedia) {
-  const request = {context, document: 'page-room-home'};
+  const request = {context, document: pageShop.document};
   const pictures = new Map();
   function load({source, key}) {
     const id = source + key;
@@ -114,25 +116,25 @@ export function productContext(context, call, loadMedia) {
     return pictures.get(id);
   }
   return (locale, profile, image) => {
-    const sku = profile?.featuredSku ?? '100001';
+    const sku = profile?.featuredSku ?? pageShop.blender?.sku;
+    const path = profile ? encodeURIComponent(sku.toLowerCase()) : pageShop.blender?.path;
     const da = locale === 'da';
-    const product = fixed('Produkt, køb og levering · ' + sku);
+    const product = fixed('Produkt, køb og levering' + (sku ? ' · ' + sku : ''));
     const link = element('a', 'Åbn produktsiden ↗');
     link.lang = 'da';
     const productHref = origin => {
       try {
         const base = new URL(origin);
-        if (base.protocol !== 'https:' || base.origin !== origin) return '';
+        if (!path || base.protocol !== 'https:' || base.origin !== origin) return '';
       } catch { return ''; }
-      return origin + '/' + (da ? 'produkter' : 'en/products') + '/' +
-        (profile ? encodeURIComponent(sku.toLowerCase()) : 'create-blender-100001');
+      return origin + '/' + (da ? 'produkter' : 'en/products') + '/' + path;
     };
     const href = productHref(profile?.shopOrigin);
     if (href) link.href = href;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     product.firstChild.append(link);
-    const loading = element('p', 'Henter varen fra ' + (profile?.brand ?? 'HER NORDIC') + '…');
+    const loading = element('p', 'Henter varen fra ' + (profile?.brand ?? pageShop.brand) + '…');
     loading.lang = 'da';
     product.append(loading);
     const articles = fixed('Relaterede artikler');
@@ -158,8 +160,9 @@ export function productContext(context, call, loadMedia) {
       articles.hidden = false;
     }).catch(() => { loading.textContent = 'Varen kunne ikke hentes. Du kan stadig redigere sektionerne.'; });
     const clips = videos(locale, profile, image);
+    const steps = pageShop.blender && demonstration(da);
     return profile
-      ? {before: [product, clips, demonstration(da)].filter(Boolean), after: [articles]}
-      : {before: [product, demonstration(da)], after: [clips, articles]};
+      ? {before: [product, clips, steps].filter(Boolean), after: [articles]}
+      : {before: [product, steps].filter(Boolean), after: [clips, articles].filter(Boolean)};
   };
 }

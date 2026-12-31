@@ -244,6 +244,38 @@ prints the digest. It changes no app. `infra/room-cms-browser` in
 TBD-APS/platformy takes that digest in a reviewed plan, with the same
 cloudflared digest and tunnel secret version.
 
+### Several shops, one editor image
+
+`cms/room-shops.mjs` describes every shop the shop editor may serve, one entry each. A running
+editor serves exactly one of them. `PLATFORM_CMS_INSTALLATION_ID` picks the entry, and the other
+settings above must repeat that entry's values, so settings mixed from two shops are refused. The
+private backend is then `ca-<site>-cms-prod` for the entry's own site key. A second shop therefore
+runs as a container of its own, from the same image, with its own Authy client, address, database
+and private CMS. HER NORDIC is the only entry today. The organization-wide
+staff role policy above is reviewed only for HER NORDIC. A new shop remains
+owner-only even when it shares that organization; extending staff access requires
+its own reviewed policy in both the editor and CMS service.
+
+To add a shop, copy the values of its own file in TBD-APS/platformy
+(`services/cms/src/Shared/shops`) into a new entry. No other code changes. The entry holds:
+
+- the editor's address, the Authy client, the organization, the installation, the storefront's
+  client, the owner and the catalogue version. An installation, a client or an address that another
+  shop already uses stops the editor from starting.
+- `page`, which is all the browser gets: the site key, the brand, the storefront's address, the
+  document, the two text fields and the menu's own captions.
+- `danishOnly: true` in `page` for a shop that writes no English. The editor then shows one field
+  for each text, sends no `en`, and the broker refuses a request that has one. Translation and
+  language candidates are off for that shop.
+- `groups` in `page` for a shop with product groups, such as `{ grooming: { da: 'Grooming' } }`.
+  The keys and their order repeat the shop's file in platformy.
+
+The CMS reports `danishOnly` and `groupKeys` when the editor opens. If only one of the two knows the
+shop as Danish only, or as a shop with groups, the broker answers `stale_installation` and the
+sections stay closed. Correct the entry or the CMS before anyone writes. The CMS decides which
+groups there are, so a group that only the CMS knows is listed under its key until somebody names it.
+`tests/helpers/room-second-shop.mjs` is a made-up second shop with both.
+
 ## Private full-layout homepage preview
 
 The Azure editor packages Danish and English markup from the **same homepage
@@ -367,6 +399,22 @@ The private editor fetches previews through `room-site-picture` and
 `room-media-preview`. Device uploads and arbitrary remote URLs are unsupported.
 
 Release this image before `room_modules_enabled` is switched on.
+
+### Product groups and a Danish-only shop
+
+A shop with product groups edits them under **Menu, grupper og sidefod** (`#butik/links/da`). Each
+group has a place in the order, a choice for the menu, a choice for the front page, a name and an
+optional short text of at most 240 characters. The shop decides which products a group holds. The
+groups are part of the same draft and publication as the sections, and the publish dialog lists them.
+
+- Until the first save, the editor shows the shop's own order and names with everything shown.
+- A group that joins the shop later is last on the list and shown nowhere until somebody chooses it.
+- The front page preview shows the chosen groups where the site profile has the section `groups`.
+- `room-draft` and `room-edit-draft` carry the groups to the shop's own page.
+
+Such a shop, and a shop that writes only Danish, always publishes `room-modules-v6`, whatever the
+visitor's `Accept` says. No other shop can. The example is `tests/fixtures/room-modules-v6.json`, a
+copy of the contract in TBD-APS/platformy (`services/cms/contracts`). Keep the two in step.
 
 ### Private candidate-language proposal bridge
 

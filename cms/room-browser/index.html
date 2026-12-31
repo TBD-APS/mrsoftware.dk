@@ -24,7 +24,7 @@
       <nav id="room-view" aria-label="Redigér på siden" hidden>
         <a href="#main">Tilbage til felterne</a>
         <select data-shop-page aria-label="Vælg side"><option value="home">Forside</option><option value="product">Produktside</option><option value="links" hidden>Menu og sidefod</option></select>
-        <select data-shop-language aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
+        <select data-shop-language data-bilingual aria-label="Vælg sprog"><option value="da">Dansk</option><option value="en">English</option></select>
         <select data-shop-width aria-label="Vælg bredde"><option value="wide">Computer</option><option value="phone">Mobil</option></select>
         <button id="room-real-edit" type="button" class="quiet" hidden aria-pressed="false">Redigér på rigtig side</button>
       </nav>
@@ -36,8 +36,8 @@
         <h1><span>Redigér forsiden</span><span class="shop-note">Privat kladde</span></h1>
         <a id="room-enter" href="#butik/home/da" hidden>Redigér på siden</a>
       </div>
-      <p class="shop-note">Tryk på tekst og billeder for at rette dem. Flyt sektioner op og ned. Rækkefølgen gælder begge sprog. Kun Udgiv ændrer butikken.</p>
-      <p>Ret teksten og gem kladden. Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. Den udgivne tekst ændres først, når du trykker Udgiv.</p>
+      <p class="shop-note">Tryk på tekst og billeder for at rette dem. Flyt sektioner op og ned. <span data-bilingual>Rækkefølgen gælder begge sprog. </span>Kun Udgiv ændrer butikken.</p>
+      <p>Ret teksten og gem kladden. <span data-bilingual>Oversæt til engelsk fylder de engelske felter ud fra den danske tekst. </span>Den udgivne tekst ændres først, når du trykker Udgiv.</p>
       <p id="cms-status" role="status">Henter kladden…</p>
       <p id="cms-error" role="alert" hidden></p>
       <a id="cms-signin" href="/auth/room-cms/sign-in" hidden>Log ind</a>
@@ -66,7 +66,7 @@
             <p data-preview="body" data-locale="da"></p>
             <span class="cta" aria-disabled="true" data-preview="action" data-locale="da"></span>
           </article>
-          <article class="hero" lang="en" aria-label="Forhåndsvisning på engelsk">
+          <article class="hero" lang="en" data-bilingual aria-label="Forhåndsvisning på engelsk">
             <p class="eyebrow" data-preview="eyebrow" data-locale="en"></p>
             <h2 data-preview="headline" data-locale="en"></h2>
             <p class="lead" data-preview="lead" data-locale="en"></p>
@@ -77,7 +77,7 @@
       </section>
       <form id="cms-draft" hidden>
         <div id="cms-fields"></div>
-        <p class="shop-note">Forsidetekst · Dansk og engelsk</p>
+        <p class="shop-note">Forsidetekst<span data-bilingual> · Dansk og engelsk</span></p>
         <div class="actions">
           <button id="cms-translate" class="quiet" type="button" hidden>Oversæt til engelsk</button>
           <button id="cms-save" type="submit">Gem kladden</button>
@@ -104,7 +104,7 @@
       <section id="room-modules" aria-labelledby="room-modules-title" hidden>
         <h2 id="room-modules-title">Indholdsmoduler</h2>
         <p>Tilføj sektioner på butikkens sider. En gemt kladde er kun synlig i editoren.</p>
-        <p class="shop-note">Sektioner · Begge sider og begge sprog</p>
+        <p class="shop-note">Sektioner<span data-bilingual> · Begge sider og begge sprog</span></p>
         <p role="status" data-module-status></p>
         <div data-module-controls>
           <div class="shop-tools" hidden>
@@ -120,7 +120,7 @@
           <div class="actions" data-module-choices aria-label="Tilføj et modul"></div>
           <p data-module-media-note></p>
           <div class="module-toolbar">
-            <label>Sprog <select data-module-language><option value="da">Dansk</option><option value="en">English</option></select></label>
+            <label data-bilingual>Sprog <select data-module-language><option value="da">Dansk</option><option value="en">English</option></select></label>
             <label>Visning <select data-module-width><option value="wide">Computer</option><option value="phone">Mobil</option></select></label>
           </div>
           <div class="module-workspace">
@@ -130,6 +130,12 @@
               <div data-module-preview></div>
             </div>
           </div>
+          <section id="shop-groups" aria-labelledby="shop-groups-title" hidden>
+            <h3 id="shop-groups-title">Produktgrupper</h3>
+            <p>Vælg rækkefølgen, og hvor hver gruppe vises. Butikken styrer, hvilke varer der er i en gruppe.</p>
+            <p data-group-summary></p>
+            <div data-group-list></div>
+          </section>
           <section class="shop-links" id="shop-footer" aria-label="Sidefod" hidden>
             <div class="shop-link-heading"><strong>HER NORDIC</strong><span>Sidefod</span></div>
             <div data-link-row></div>
@@ -152,15 +158,15 @@
         </dialog>
         <dialog id="shop-add" aria-labelledby="add-title">
           <h3 id="add-title">Tilføj sektion</h3>
-          <p>Tekst og billedbeskrivelser skal udfyldes på begge sprog. Kampagnebaren er fælles for sider med butiksmenu.</p>
+          <p>Tekst og billedbeskrivelser skal udfyldes<span data-bilingual> på begge sprog</span>. Kampagnebaren er fælles for sider med butiksmenu.</p>
           <button type="button" class="quiet" data-close-add>Annuller</button>
         </dialog>
         <dialog id="shop-picture" aria-labelledby="picture-title">
           <h3 id="picture-title">Skift billede</h3>
-          <p>Det samme billede vises på begge sprog.</p>
+          <p data-bilingual>Det samme billede vises på begge sprog.</p>
           <div data-picture-options></div>
-          <label>Beskrivelse · Dansk<input lang="da" maxlength="240" /></label>
-          <label>Beskrivelse · English<input lang="en" maxlength="240" /></label>
+          <label>Beskrivelse<span data-bilingual> · Dansk</span><input lang="da" maxlength="240" /></label>
+          <label data-bilingual>Beskrivelse · English<input lang="en" maxlength="240" /></label>
           <div class="actions">
             <button type="button" class="quiet" data-picture-cancel>Annuller</button>
             <button type="button" data-picture-use>Brug billedet</button>
