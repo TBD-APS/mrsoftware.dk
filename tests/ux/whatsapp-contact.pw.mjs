@@ -29,7 +29,7 @@ async function watchOutside(page) {
     outside.push({ url: route.request().url(), referer: route.request().headers().referer });
     return route.fulfill({ contentType: 'text/html', body: 'WhatsApp' });
   });
-  await page.addInitScript(() => localStorage.setItem('mr-software-consent-5', 'necessary'));
+  await page.addInitScript(() => localStorage.setItem('mr-software-consent-6', 'necessary'));
   return outside;
 }
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

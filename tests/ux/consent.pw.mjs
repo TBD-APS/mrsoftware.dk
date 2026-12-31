@@ -41,10 +41,10 @@ async function watch(page) {
   });
   return { external, errors };
 }
-// What the container is told before it starts: ads allowed, statistics not, no details about the visitor, and
+// What the container is told before it starts: ads and statistics allowed, no details about the visitor, and
 // LinkedIn's click reports off.
-const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value });
-const started = [['consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' }], ['set', 'user_data', {}], 'gtm.js'];
+const tagConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value });
+const started = [['consent', 'default', tagConsent('granted')], ['set', 'user_data', {}], 'gtm.js'];
 const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => entry.event ?? [...entry]) ?? null);
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
@@ -118,6 +118,8 @@ for (const [locale, path, labels] of [
       { name: 'li_adsId', value: 'c', url: origin },
       { name: '_gcl_au', value: 'd', url: origin },
       { name: '_gcl_aw', value: 'e', url: origin },
+      { name: '_ga', value: 'f', url: origin },
+      { name: '_ga_ABC123', value: 'g', url: origin },
       { name: 'kept', value: '1', url: origin },
     ]);
     await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime']) localStorage.setItem(name, 'c'); });
@@ -134,7 +136,7 @@ for (const [locale, path, labels] of [
     expect(await queue(page)).toBeNull();
     expect(await dataLayer(page)).toBeNull();
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
-    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-5']);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-6']);
     expect(external).toEqual([]);
 
     // Opening the settings and allowing again returns focus to the footer.
@@ -147,8 +149,8 @@ for (const [locale, path, labels] of [
 }
 
 // Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
-// only, the third not about the contact form, and the fourth said that only Meta hears about it.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4'];
+// only, the third not about the contact form, the fourth said that only Meta hears about it, and the fifth named no statistics.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5'];
 async function answeredBefore(page, name, value) {
   await page.addInitScript(([key, answer]) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -244,7 +246,7 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   // Storage only reads, so the page stays with the pixel switched off instead of starting again.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-5', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
@@ -291,7 +293,7 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-5', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
@@ -315,7 +317,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-5', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
@@ -330,7 +332,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
   // The page stays, because a reload would read the old Allow and load the pixel again. Meta's and Google's own switches turn them off here.
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke']]);
-  expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', adConsent('denied')]]);
+  expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', tagConsent('denied')]]);
   await page.waitForLoadState('networkidle');
   expect(reloaded).toBe(false);
   expect(await page.context().cookies()).toEqual([]);
@@ -339,7 +341,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await page.getByRole('region', { name: 'Cookies' }).getByRole('button', { name: 'Allow', exact: true }).click();
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke'], ['consent', 'grant']]);
-  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', adConsent('granted')]);
+  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent('granted')]);
   expect(reloaded).toBe(false);
   expect(errors).toEqual([]);
 });

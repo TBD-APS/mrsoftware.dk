@@ -1,15 +1,16 @@
-// Every public page asks once whether the visitor allows our ad tags, and loads them only after Allow: the Meta Pixel,
-// and Google Tag Manager with the LinkedIn Insight Tag and Google Ads. The answer stays in this browser's local
+// Every public page asks once whether the visitor allows our statistics and ad tags, and loads them only after Allow:
+// the Meta Pixel, and Google Tag Manager with the LinkedIn Insight Tag, Google Ads and Google Analytics. The answer stays in this browser's local
 // storage and is sent nowhere. Until Allow, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy
 // in tools/azure-site-copy.mjs says so: change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
 // LinkedIn's number for the conversion "mrsoftware.dk - contact form sent" in Campaign Manager.
 const linkedInConversion = 33307010;
-const key = 'mr-software-consent-5';
-// The first question named Meta only, the second only page views, the third not the contact form, and the fourth said
-// that only Meta hears about it. A no still counts; an old Allow does not cover the rest, so the page asks again.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4'];
+const key = 'mr-software-consent-6';
+// The first question named Meta only, the second only page views, the third not the contact form, the fourth said
+// that only Meta hears about it, and the fifth named no statistics. A no still counts; an old Allow does not cover the
+// rest, so the page asks again.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5'];
 const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
 // A product page names its product on <main>. The other pages have none.
@@ -71,11 +72,11 @@ document.addEventListener('enquiry-sent', event => {
   window.dataLayer.push({ event: 'demo_enquiry_submitted' });
 });
 
-// Google Tag Manager holds the LinkedIn Insight Tag and Google Ads. Each tag there names the consent it needs. The
-// visitor allowed ads only, so analytics_storage stays denied and the container's Google Analytics tag never starts:
-// statistics are another purpose and need a question of their own. A tag added in the container also needs its hosts
-// in the content security policy and its own lines in the privacy policy.
-const adConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value });
+// Google Tag Manager holds the LinkedIn Insight Tag, Google Ads and Google Analytics. Each tag there names the consent
+// it needs. The question names ads and statistics, so an Allow grants both and the container's Google Analytics tag
+// starts with the ad tags. A tag added in the container also needs its hosts in the content security policy and its
+// own lines in the privacy policy.
+const tagConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value });
 
 function loadTagManager() {
   if (window.gtag) return;
@@ -89,7 +90,7 @@ function loadTagManager() {
   window.lintrk.q = [];
   window.dataLayer = [];
   window.gtag = function () { window.dataLayer.push(arguments); };
-  window.gtag('consent', 'default', { ...adConsent('granted'), analytics_storage: 'denied' });
+  window.gtag('consent', 'default', tagConsent('granted'));
   // Google's tag would otherwise look for an email address, a phone number and a postal address on the page and send
   // them hashed when the visitor sends the form. Naming the visitor's details here, as none, stops that search.
   window.gtag('set', 'user_data', {});
@@ -106,14 +107,14 @@ function loadTags() {
 }
 
 // The tags' first-party cookies, on this host and on each parent domain they may have been set for, and what
-// LinkedIn, Google Ads and Meta keep in local storage.
+// LinkedIn, Google Ads and Meta keep in local storage. Google Analytics keeps _ga and one cookie per property, _ga_<id>.
 function forgetTags() {
   ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime'].forEach(forget);
   const parts = location.hostname.split('.');
   const domains = [''];
   for (let i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));
   const names = document.cookie.split('; ').map(cookie => cookie.split('=')[0]);
-  for (const name of names.filter(name => /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+)$/.test(name))) {
+  for (const name of names.filter(name => /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+|_ga(_\w+)?)$/.test(name))) {
     for (const domain of domains) document.cookie = name + '=; Max-Age=0; path=/' + domain;
   }
 }
@@ -129,7 +130,7 @@ function choose(value) {
     // Meta's and Google's own switches stop the loaded tags from sending anything more from this page. The LinkedIn
     // tag sent its one page view when it loaded and sends nothing more by itself.
     window.fbq?.('consent', 'revoke');
-    window.gtag?.('consent', 'update', adConsent('denied'));
+    window.gtag?.('consent', 'update', tagConsent('denied'));
     forgetTags();
     // A loaded tag cannot be unloaded, so the page starts again without them. A browser that still holds the
     // old Allow would load them again on that new page, so this page stays, with the tags switched off.
@@ -143,7 +144,7 @@ function choose(value) {
     if (window.fbq) {
       window.fbq('consent', 'grant');
       measuring = true;
-      window.gtag('consent', 'update', adConsent('granted'));
+      window.gtag('consent', 'update', tagConsent('granted'));
     } else {
       loadTags();
     }

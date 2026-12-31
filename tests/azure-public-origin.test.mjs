@@ -232,10 +232,11 @@ test('minimum public website has only supported routes, without auth, CMS or the
   const consentSource = await consent.text();
   assert.deepEqual([...consentSource.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://www.googletagmanager.com/gtm.js?id=']);
   assert.match(consentSource, /const containerId = 'GTM-NXM5QX56';/);
-  // Before the container loads: statistics are denied, and LinkedIn's click and dwell reports are switched off.
-  const analyticsOff = consentSource.indexOf("analytics_storage: 'denied'");
-  assert.ok(analyticsOff > 0 && analyticsOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js denies statistics first');
-  assert.doesNotMatch(consentSource, /analytics_storage: 'granted'/);
+  // The question names statistics and ads, so one answer covers both: consent.js never grants one without the other.
+  assert.match(consentSource, /const tagConsent = value => \(\{ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value \}\);/);
+  assert.deepEqual([...consentSource.matchAll(/\b(?:ad|analytics)_\w+: (\w+|'\w+')/g)].map(match => match[1]), ['value', 'value', 'value', 'value']);
+  assert.match(consentSource, /const key = 'mr-software-consent-6';/);
+  // Before the container loads, LinkedIn's click and dwell reports are switched off.
   const clicksOff = consentSource.indexOf('window.ORIBILI = { scriptInitialized: true };');
   assert.ok(clicksOff > 0 && clicksOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js switches Website Actions off first');
   assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
@@ -258,7 +259,7 @@ test('minimum public website has only supported routes, without auth, CMS or the
   // for the contact form.
   // No LinkedIn host is in connect-src: the tag would report clicks that way.
   assert.equal(minimumContentSecurityPolicy, "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; upgrade-insecure-requests; " +
-    "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk");
+    "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://*.analytics.google.com");
   const imports = {
     '/js/agent-tools.js': ['./webmcp/index.js'], '/js/webmcp/index.js': [],
     '/js/homepage.js': ['./shipment-hero.js', './shipment-route.js'], '/js/shipment-hero.js': [], '/js/shipment-route.js': [],
