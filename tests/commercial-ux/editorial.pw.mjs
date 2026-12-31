@@ -431,10 +431,22 @@ test.describe('page translation drafts', () => {
     await expect(page.getByText('har ingen valgte sprog og vises ikke')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(testInfo.project.use.viewport.width);
 
+    // A retry made while the table is being fetched is followed by a fresh fetch,
+    // so the answer from before the retry is never the last one shown.
+    let reads = 0;
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    page.on('request', request => { if (request.url().endsWith('/api/cms/v1/languages')) reads++; });
+    await page.route('**/api/cms/v1/languages', async route => { await held; await route.fallback(); }, { times: 1 });
+    await page.getByRole('button', { name: 'Hent seneste' }).click();
+    const retried = page.waitForResponse(response => response.url().endsWith('/api/cms/v1/languages-retry'));
     await page.getByRole('button', { name: 'Prøv fransk for Forsidens top igen' }).click();
+    expect((await retried).status()).toBe(200);
+    release();
     await expect(status).toHaveText('fransk for Forsidens top er sat i kø igen. 2 af 49 sprog er valgt · 1 klar · 1 venter · 4 ikke startet');
     await expect(page.getByText('Køen sender højst 6 tekststykker ad gangen: 0 er sendt, og 1 venter.', { exact: false })).toBeVisible();
     await expect(hero.getByRole('button')).toHaveCount(0);
+    expect(reads).toBe(2);
     await dispatchLocaleDrafts(env, queue);
     expect(messages).toHaveLength(3);
 
@@ -445,9 +457,12 @@ test.describe('page translation drafts', () => {
     await expect(page.getByLabel('Sprog', { exact: true })).toHaveValue('draft:de');
 
     // A publisher sees the same table but cannot put a translation back in line.
+    await acceptLocaleDraftReply(env, { jobId: messages[2].jobId, translations: ['x'.repeat(121), 'chaîne', 'Demander'] });
     cms.signInAsPublisher();
     await page.goto(browserOrigin + '/backoffice/cms/languages/');
-    await expect(status).toContainText('2 af 49 sprog er valgt');
+    await expect(status).toHaveText('2 af 49 sprog er valgt · 1 klar · 1 mislykket · 4 ikke startet');
+    await expect(hero.getByRole('cell')).toHaveText(['Mislykket', 'Klar']);
+    await expect(hero.getByRole('button')).toHaveCount(0);
   });
 });
 

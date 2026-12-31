@@ -50,7 +50,8 @@ export function mountLanguages(root, { call, entries, canRetry }) {
   const unchosenNote = root.querySelector('[data-languages-unchosen]');
   const help = root.querySelector('[data-languages-help]');
   const title = id => entries[id]?.title ?? id;
-  let loading = false;
+  let loading;
+  let stale = false;
 
   function fail(text) {
     error.textContent = text;
@@ -123,9 +124,7 @@ export function mountLanguages(root, { call, entries, canRetry }) {
       : `${matrix.unchosen} dele af webstedet har ingen valgte sprog og vises ikke.`;
   }
 
-  async function load() {
-    if (loading) return;
-    loading = refresh.disabled = true;
+  async function read() {
     error.hidden = true;
     status.textContent = 'Henter sprog…';
     try {
@@ -136,9 +135,26 @@ export function mountLanguages(root, { call, entries, canRetry }) {
       fail(failure.status === 401 ? 'Log ind igen for at se sprogene.'
         : failure.code === 'feature_disabled' ? 'Oversættelseskøen er ikke slået til, så der er ingen oversættelseskladder at vise.'
           : failure.status === 403 ? 'Din konto har ikke adgang til sprogene.' : 'Sprogene kunne ikke hentes. Prøv igen.');
-    } finally {
-      loading = refresh.disabled = false;
     }
+  }
+
+  // An answer that was on its way when something changed is read once more,
+  // so a retried cell never shows the state from before the retry.
+  function load() {
+    if (loading) {
+      stale = true;
+      return loading;
+    }
+    refresh.disabled = true;
+    loading = (async () => {
+      do {
+        stale = false;
+        await read();
+      } while (stale);
+      loading = undefined;
+      refresh.disabled = false;
+    })();
+    return loading;
   }
 
   refresh.addEventListener('click', load);
