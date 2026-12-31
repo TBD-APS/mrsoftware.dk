@@ -54,6 +54,11 @@ export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
 const moduleReads = ['room-modules-read', 'room-media-list', 'room-media-preview', 'room-product-preview', 'room-product-picture', 'room-site-preview', 'room-site-picture', 'room-article-preview'];
 const moduleOperations = [...moduleReads, 'room-modules-draft', 'room-modules-publish', 'room-modules-rollback'];
+const roomDraftOperations = [...moduleReads, 'open', 'draft', 'preview', 'translate', 'room-modules-draft'];
+const roomStaffOperations = {
+  employee: roomDraftOperations,
+  admin: [...roomDraftOperations, 'publish-room', 'rollback-room', 'room-modules-publish', 'room-modules-rollback'],
+};
 // One public storefront origin. ROOM_PUBLIC_ORIGIN overrides the default; the previous shop host stays accepted.
 export const roomShopLegacyOrigin = 'https://theroom.mrsoftware.dk';
 const roomPublicOriginDefault = 'https://hernordic.com';
@@ -88,32 +93,32 @@ const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const roomOrg = '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb';
 const roomShopClient = '07f7a70a-bb65-47a9-9bb1-267d20a82461';
 const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
+// Authy decides who works in the Room's CMS, through the person's role in the whole shop organization: an employee
+// saves drafts and an administrator also releases them. The Authy app must stay Managed, so that a token carries the
+// role only while the app is allowed for that person there. The CMS service checks the same role on every call.
+function roomRole(identity, config) {
+  if (Object.hasOwn(identity, 'authy_kind')) return null;
+  if (identity.sub === config.owner) return 'owner';
+  const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
+  const role = grants.find(grant => grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial'))?.role;
+  return Object.hasOwn(roomStaffOperations, role) ? role : null;
+}
 const roomBrowser = {
   name: 'HER NORDIC CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
   document: 'page-room-home', domain: roomShopHost(roomPublicOriginDefault),
   // The Room translates its two text fields between its two languages, and nothing else.
   translation: Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: roomTextFields.length }),
-  allowIdentity(identity, config) {
-    if (Object.hasOwn(identity, 'authy_kind')) return false;
-    if (identity.sub === config.owner) return true;
-    return Boolean(config.draftEditor) && identity.sub === config.draftEditor &&
-      Array.isArray(identity.authy_roles) && identity.authy_roles.some(grant =>
-        grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial') &&
-        (grant.role === 'employee' || grant.role === 'admin'));
-  },
+  allowIdentity: (identity, config) => roomRole(identity, config) !== null,
   settings(env) {
     const config = platformCmsSettings(env);
-    // A bad optional designation must never grant editor access or lock the owner out.
-    const candidate = env.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID;
-    const draftEditor = uuid(candidate) && candidate !== roomOwnerId ? candidate : undefined;
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
         config.clientId !== roomCmsClient || config.clientId === websiteCmsClient ||
         config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||
         config.catalogueVersion !== roomCatalogue || env.ROOM_CMS_OWNER_OBJECT_ID !== roomOwnerId ||
         [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
     try { roomShopOrigin(env); } catch { return null; }
-    return { ...config, owner: roomOwnerId, draftEditor, target: { ...config.target, applicationId: 'shoppy' } };
+    return { ...config, owner: roomOwnerId, target: { ...config.target, applicationId: 'shoppy' } };
   },
 };
 
@@ -654,9 +659,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       }
 
       const operation = url.pathname.slice(browser.api.length);
-      const draftOnly = browser === roomBrowser && identity.sub !== config.owner;
-      if (draftOnly && ![...moduleReads, 'open', 'draft', 'preview', 'translate', 'room-modules-draft'].includes(operation))
-        return error('forbidden', 403);
+      const role = browser === roomBrowser ? roomRole(identity, config) : null;
+      if (role && role !== 'owner' && !roomStaffOperations[role].includes(operation)) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
@@ -770,8 +774,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           context: { ...config.target, catalogueVersion: config.catalogueVersion },
           domain: browser === roomBrowser ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
-          ...(browser === roomBrowser && { canReviewLocales: !draftOnly && site.permissions.includes('edit') }),
-          canPublish: browser === roomBrowser ? !draftOnly && site.permissions.includes('publish')
+          ...(browser === roomBrowser && { canReviewLocales: role === 'owner' && site.permissions.includes('edit') }),
+          canPublish: browser === roomBrowser ? role !== 'employee' && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });

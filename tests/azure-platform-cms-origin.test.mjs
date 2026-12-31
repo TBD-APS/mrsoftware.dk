@@ -289,7 +289,7 @@ test('Room Azure origin refuses the MR bundle and pins the Room origin and backe
   const roomBackend = 'https://ca-the-room-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   const env = {
     ...settings,
-    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId, ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: fixtureOwner,
+    ROOM_CMS_BROWSER: 'true', ROOM_CMS_OWNER_OBJECT_ID: roomOwnerId,
     PLATFORM_CMS_AUTHY_CLIENT_ID: roomCmsClient, PLATFORM_CMS_INSTALLATION_ID: roomInstallationId,
     PLATFORM_CMS_ORGANIZATION_ID: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
     PLATFORM_CMS_CATALOGUE_VERSION: 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63',
