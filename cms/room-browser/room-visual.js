@@ -306,7 +306,7 @@ export function mountGroups(root, keys, saved, change) {
   function draw(focus) {
     list.replaceChildren(...groups.map((group, index) => {
       const row = make('fieldset');
-      const title = make('legend', (index + 1) + '. ' + nameOf(group));
+      const title = make('legend');
       const tools = make('div');
       tools.className = 'actions';
       for (const [text, step] of [['Op', -1], ['Ned', 1]]) {
@@ -314,7 +314,6 @@ export function mountGroups(root, keys, saved, change) {
         button.type = 'button';
         button.className = 'quiet';
         button.dataset.edge = String(!groups[index + step]);
-        button.setAttribute('aria-label', 'Flyt ' + nameOf(group) + ' ' + text.toLowerCase());
         button.addEventListener('click', () => {
           groups.splice(index, 1);
           groups.splice(index + step, 0, group);
@@ -323,6 +322,11 @@ export function mountGroups(root, keys, saved, change) {
         });
         tools.append(button);
       }
+      const rename = () => {
+        title.textContent = (index + 1) + '. ' + nameOf(group);
+        for (const button of tools.children) button.setAttribute('aria-label', 'Flyt ' + nameOf(group) + ' ' + button.textContent.toLowerCase());
+      };
+      rename();
       const places = make('div');
       places.className = 'shop-group-places';
       for (const [place, text] of [['inMenu', 'Vis i menuen'], ['onHome', 'Vis på forsiden']]) {
@@ -339,7 +343,7 @@ export function mountGroups(root, keys, saved, change) {
         const input = Object.assign(make(key === 'name' ? 'input' : 'textarea'), {lang:locale, maxLength:limit, value:group[locale][key]});
         input.addEventListener('input', () => {
           group[locale][key] = input.value;
-          title.textContent = (index + 1) + '. ' + nameOf(group);
+          rename();
           tell();
         });
         label.append(input);

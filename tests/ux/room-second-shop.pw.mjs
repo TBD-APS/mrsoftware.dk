@@ -67,7 +67,7 @@ test('an editor orders the product groups, hides one and publishes them with the
     await row('Grooming').getByLabel('Vis på forsiden').uncheck();
     await row('Hår').getByLabel('Kort tekst').fill('Klip hjemme\nuden rod.');
     await row('Hår').getByLabel('Navn').fill('Hår og styling');
-    await expect(row('Hår og styling')).toBeVisible();
+    await expect(row('Hår og styling').getByRole('button', { name: 'Flyt Hår og styling ned' })).toBeVisible();
     await expect(summary).toHaveText('I menuen: Hår og styling, Grooming. På forsiden: Hår og styling.');
     for (const target of await groups.locator('button, label:has([type=checkbox])').all())
       expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(44);

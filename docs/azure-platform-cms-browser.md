@@ -258,9 +258,11 @@ To add a shop, copy the values of its own file in TBD-APS/platformy
 - `groups` in `page` for a shop with product groups, such as `{ grooming: { da: 'Grooming' } }`.
   The keys and their order repeat the shop's file in platformy.
 
-The CMS reports `danishOnly` and `groupKeys` when the editor opens. If they differ from the entry,
-the broker answers `stale_installation` and the editor stays closed. Correct the entry or the CMS
-before anyone writes. `tests/helpers/room-second-shop.mjs` is a made-up second shop with both.
+The CMS reports `danishOnly` and `groupKeys` when the editor opens. If only one of the two knows the
+shop as Danish only, or as a shop with groups, the broker answers `stale_installation` and the
+sections stay closed. Correct the entry or the CMS before anyone writes. The CMS decides which
+groups there are, so a group that only the CMS knows is listed under its key until somebody names it.
+`tests/helpers/room-second-shop.mjs` is a made-up second shop with both.
 
 ## Private full-layout homepage preview
 
