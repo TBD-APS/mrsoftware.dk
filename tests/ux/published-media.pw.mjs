@@ -35,6 +35,9 @@ test.afterAll(async () => {
   if (temp) await rm(temp, { recursive: true, force: true });
 });
 
+// The cookie question covers the page until it is answered. These tests are about the page, so it is answered before.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('mr-software-consent-5', 'necessary')));
+
 for (const page_ of Object.keys(mediaPages)) {
   test('every filled place loads on the page ' + mediaPages[page_], async ({ page, isMobile }) => {
     const failed = [];
@@ -91,7 +94,6 @@ test('the top of the front page changes between the owner\'s own pictures, witho
   page.on('pageerror', error => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(origin + '/da/');
-  await page.locator('[data-consent="necessary"]').click();
   const hero = page.locator('#hero'), shown = hero.locator('picture img'), next = hero.locator('.shipment-switch button').last();
   for (const [frame, slot] of [['received', 'home-hero'], ['ready', 'home-ready'], ['ramp', 'home-ramp'], ['transit', 'home-underway'], ['received', 'home-hero']]) {
     await expect(hero).toHaveAttribute('data-frame', frame);
