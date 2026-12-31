@@ -1,22 +1,34 @@
-// Every public page asks once whether the visitor allows our statistics and ad tags, and loads them only after Accept:
-// the Meta Pixel, and Google Tag Manager with the LinkedIn Insight Tag, Google Ads and Google Analytics. The answer
-// stays in this browser's local storage and is sent nowhere. Until Accept, nothing on the page talks to Meta, LinkedIn
-// or Google. The privacy policy in tools/azure-site-copy.mjs says so: change it with this file.
+// Every public page asks once whether the visitor allows statistics, ads or both, and loads only what was accepted: for
+// ads the Meta Pixel and, in Google Tag Manager, the LinkedIn Insight Tag and Google Ads; for statistics Google
+// Analytics, in the same container. The answer stays in this browser's local storage and is sent nowhere. Until an
+// answer, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy in tools/azure-site-copy.mjs says so:
+// change it with this file.
 const pixelId = '1581741323220105';
 const containerId = 'GTM-NXM5QX56';
 // LinkedIn's number for the conversion "mrsoftware.dk - contact form sent" in Campaign Manager.
 const linkedInConversion = 33307010;
 const key = 'mr-software-consent-6';
+// The answer is 'allow' for both purposes, 'statistics' or 'marketing' for one of them, or 'necessary' for none.
+const purposesOf = value => value === 'allow' ? ['statistics', 'marketing'] : value === 'statistics' || value === 'marketing' ? [value] : [];
 // The first question named Meta only, the second only page views, the third not the contact form, the fourth said
 // that only Meta hears about it, and the fifth named no statistics. A no still counts; an old Allow does not cover the
 // rest, so the page asks again.
 const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5'];
 const banner = document.getElementById('consent');
 const settings = document.querySelector('[data-consent="open"]');
+// The two purposes as boxes, the button that shows them, and the answer that then accepts the ticked ones only.
+const choices = document.getElementById('consent-choices');
+const boxes = [...choices.querySelectorAll('input')];
+const chooser = banner.querySelector('[data-consent="choose"]');
+const accept = banner.querySelector('[data-all]');
 // A product page names its product on <main>. The other pages have none.
 const product = document.querySelector('main[data-product]')?.dataset.product;
-// True while the visitor's Allow holds and the pixel is loaded.
+// True while the visitor's yes to ads holds and the pixel is loaded.
 let measuring = false;
+// The purposes whose tags this page has switched on, or null while it has loaded none.
+let on = null;
+// The one purpose this page is locked to, when the visitor accepted one only.
+let locked = null;
 
 function stored(name) {
   try { return localStorage.getItem(name); } catch { return null; }
@@ -31,6 +43,22 @@ function remember(value) {
   // Without room for the new answer, an old Allow must not outlive it: forget it, so the next page asks again.
   try { localStorage.setItem(key, value); } catch { forget(key); }
   olderKeys.forEach(forget);
+}
+
+// The site's policy lets in the hosts of every tag. A visitor who accepted one purpose gets a second, narrower policy
+// here before anything loads, so the other purpose's tags can neither load nor report, whatever the container holds.
+// A browser adds a policy from a meta element to the one the page came with: it can close hosts, never open them.
+// tests/azure-public-origin.test.mjs checks that the two together name exactly the hosts of the site's policy.
+const locks = {
+  statistics: "script-src 'self' https://www.googletagmanager.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://saley.mrsoftware.dk https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+  marketing: "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk",
+};
+function lock(purpose) {
+  const policy = document.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy';
+  policy.content = locks[purpose];
+  document.head.append(policy);
+  locked = purpose;
 }
 
 // Meta's own Pixel base code (with Meta's n.push=n). The noscript image from the same
@@ -72,12 +100,15 @@ document.addEventListener('enquiry-sent', event => {
 });
 
 // Google Tag Manager holds the LinkedIn Insight Tag, Google Ads and Google Analytics. Each tag there names the consent
-// it needs. The question names ads and statistics, so an Accept grants both and the container's Google Analytics tag
-// starts with the ad tags. A tag added in the container also needs its hosts in the content security policy and its
-// own lines in the privacy policy.
-const tagConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value });
+// it needs: the ad consents follow the visitor's answer about ads, and analytics_storage the answer about statistics.
+// A tag added in the container also needs its hosts in the content security policy and in the locks above, and its own
+// lines in the privacy policy.
+const tagConsent = purposes => {
+  const ads = purposes.includes('marketing') ? 'granted' : 'denied';
+  return { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: purposes.includes('statistics') ? 'granted' : 'denied' };
+};
 
-function loadTagManager() {
+function loadTagManager(purposes) {
   if (window.gtag) return;
   // The LinkedIn tag would also report clicks and time on the page (LinkedIn's Website Actions). The visitor allowed
   // LinkedIn page views and sent forms only, and LinkedIn has no documented switch, so this marks that part as already
@@ -89,7 +120,7 @@ function loadTagManager() {
   window.lintrk.q = [];
   window.dataLayer = [];
   window.gtag = function () { window.dataLayer.push(arguments); };
-  window.gtag('consent', 'default', tagConsent('granted'));
+  window.gtag('consent', 'default', tagConsent(purposes));
   // Google's tag would otherwise look for an email address, a phone number and a postal address on the page and send
   // them hashed when the visitor sends the form. Naming the visitor's details here, as none, stops that search.
   window.gtag('set', 'user_data', {});
@@ -100,69 +131,108 @@ function loadTagManager() {
   document.head.append(script);
 }
 
-function loadTags() {
-  loadMetaPixel();
-  loadTagManager();
+function loadTags(purposes) {
+  if (purposes.length === 1) lock(purposes[0]);
+  if (purposes.includes('marketing')) loadMetaPixel();
+  loadTagManager(purposes);
+  on = purposes;
 }
 
 // The tags' first-party cookies, on this host and on each parent domain they may have been set for, and what
 // LinkedIn, Google Ads and Meta keep in local storage. Google Analytics keeps _ga and one cookie per property, _ga_<id>.
-function forgetTags() {
-  ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime'].forEach(forget);
+const kept = { marketing: /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+)$/, statistics: /^_ga(_\w+)?$/ };
+function forgetTags(purposes) {
+  if (purposes.includes('marketing')) ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime'].forEach(forget);
   const parts = location.hostname.split('.');
   const domains = [''];
   for (let i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));
   const names = document.cookie.split('; ').map(cookie => cookie.split('=')[0]);
-  for (const name of names.filter(name => /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+|_ga(_\w+)?)$/.test(name))) {
+  for (const name of names.filter(name => purposes.some(purpose => kept[purpose].test(name)))) {
     for (const domain of domains) document.cookie = name + '=; Max-Age=0; path=/' + domain;
   }
 }
 
 function choose(value) {
-  // A browser that refuses storage forgets the earlier Allow, but the loaded pixel shows it.
-  const allowed = [key, ...olderKeys].some(name => stored(name) === 'allow') || Boolean(window.fbq);
-  const withdrawn = allowed && value !== 'allow';
+  const next = purposesOf(value);
+  // What an earlier answer or this page switched on. An Allow from an earlier question was about ads. A browser that
+  // refuses storage forgets the answer, but the page knows what it loaded.
+  const had = [...purposesOf(stored(key)), ...(olderKeys.some(name => stored(name) === 'allow') ? ['marketing'] : []), ...(on ?? [])];
+  const withdrawn = ['statistics', 'marketing'].filter(purpose => had.includes(purpose) && !next.includes(purpose));
   remember(value);
   banner.close();
-  if (withdrawn) {
-    measuring = false;
+  if (withdrawn.length) {
     // Meta's and Google's own switches stop the loaded tags from sending anything more from this page. The LinkedIn
     // tag sent its one page view when it loaded and sends nothing more by itself.
-    window.fbq?.('consent', 'revoke');
-    window.gtag?.('consent', 'update', tagConsent('denied'));
-    forgetTags();
-    // A loaded tag cannot be unloaded, so the page starts again without them. A browser that still holds the
-    // old Allow would load them again on that new page, so this page stays, with the tags switched off.
-    if (answer() !== 'allow') {
+    if (withdrawn.includes('marketing')) {
+      measuring = false;
+      window.fbq?.('consent', 'revoke');
+    }
+    window.gtag?.('consent', 'update', tagConsent(next));
+    forgetTags(withdrawn);
+    // A loaded tag cannot be unloaded, so the page starts again without it. A browser that still holds the old
+    // answer would load it again on that new page, so this page stays, with the tag switched off.
+    if (!purposesOf(answer()).some(purpose => withdrawn.includes(purpose))) {
       location.reload();
       return;
     }
+  } else if (locked && next.some(purpose => purpose !== locked) && answer() === value) {
+    // This page closed the hosts of what the visitor accepts now, so it starts again with the new answer.
+    location.reload();
+    return;
   }
-  if (value === 'allow') {
-    // Tags this page switched off on withdrawal are switched on again; otherwise they load now.
+  if (!next.length) return;
+  if (!on) {
+    loadTags(next);
+    return;
+  }
+  // Tags this page switched off on withdrawal are switched on again; a pixel it never loaded loads now.
+  if (next.includes('marketing')) {
     if (window.fbq) {
       window.fbq('consent', 'grant');
       measuring = true;
-      window.gtag('consent', 'update', tagConsent('granted'));
     } else {
-      loadTags();
+      loadMetaPixel();
     }
   }
+  window.gtag('consent', 'update', tagConsent(next));
+  on = next;
+}
+
+// The two boxes are away until the visitor asks to choose. With them in view, the first answer accepts the ticked ones.
+function showChoices(open) {
+  choices.hidden = !open;
+  chooser.setAttribute('aria-expanded', String(open));
+  accept.dataset.consent = open ? 'selected' : 'allow';
+  accept.textContent = open ? accept.dataset.selected : accept.dataset.all;
+  // On a low screen the words scroll under the answers, so the boxes are brought into view.
+  if (open) choices.scrollIntoView({ block: 'start' });
+}
+// The question opens as the visitor last answered it: someone who accepted one purpose sees the two boxes, with that
+// one ticked. Nothing is ticked before the visitor has said yes to it.
+function ask() {
+  const held = purposesOf(answer());
+  for (const box of boxes) box.checked = held.includes(box.value);
+  banner.showModal();
+  showChoices(held.length === 1);
 }
 
 banner.addEventListener('click', event => {
   const value = event.target.closest('[data-consent]')?.dataset.consent;
-  if (value === 'allow' || value === 'necessary') choose(value);
+  if (value === 'choose') showChoices(choices.hidden);
+  else if (value === 'selected') {
+    const picked = boxes.filter(box => box.checked).map(box => box.value);
+    choose(picked.length === 2 ? 'allow' : picked[0] ?? 'necessary');
+  } else if (value === 'allow' || value === 'necessary') choose(value);
 });
 // The question stands in the middle of the screen, over a page that waits for the answer. Escape closes it without one:
 // nothing loads, an earlier answer stays, and without one the next page asks again. The browser then puts the focus
 // back where it was.
 // The focus starts on the heading (autofocus), not on an answer: a focused button changes colour, and the two answers
 // must look the same.
-settings.addEventListener('click', () => banner.showModal());
+settings.addEventListener('click', ask);
 settings.hidden = false;
 
 const current = answer();
-if (current === 'allow') loadTags();
+if (purposesOf(current).length) loadTags(purposesOf(current));
 // The question links to the privacy policy, so it must not cover that page. There the footer's Cookie settings asks.
-else if (current !== 'necessary' && !document.getElementById('cookies')) banner.showModal();
+else if (current !== 'necessary' && !document.getElementById('cookies')) ask();

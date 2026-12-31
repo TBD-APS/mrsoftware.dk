@@ -165,9 +165,19 @@ html:has(.minimum-consent[open]) { overflow: hidden; }
 .minimum-consent p { margin: 0; font-size: 1rem; line-height: 1.5; }
 .minimum-consent a { text-decoration: underline; }
 /* Both answers get the same size and look: refusing must be as easy as accepting, or the consent is not valid. */
-.minimum-consent div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s1); margin-block-start: var(--s3); }
+.minimum-consent div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--s1); margin-block-start: var(--s2); padding-block: var(--s1) var(--s2); }
+/* On a screen too low for the whole question the words scroll, and the answers stay in view under them. */
+.minimum-consent { padding-block-end: 0; }
+.minimum-consent div { position: sticky; bottom: 0; background: var(--paper); }
 .minimum-consent .button { width: 100%; min-height: 52px; margin: 0; justify-content: center; font-size: 1.05rem; }
-@media (max-width: 39rem) { .minimum-consent { padding: var(--s3); } }
+/* Statistics and ads can be accepted each on its own. The two boxes show when the visitor asks to choose. */
+.minimum-consent fieldset:not([hidden]) { display: grid; gap: var(--s1); margin: var(--s2) 0 0; padding: 0; border: 0; }
+.minimum-consent label { display: grid; grid-template-columns: auto 1fr; gap: .65rem; align-items: start; min-height: 44px; font-size: 1rem; line-height: 1.4; cursor: pointer; }
+.minimum-consent input { width: 1.3rem; height: 1.3rem; margin: .1rem 0 0; accent-color: var(--ink); }
+.minimum-consent button.minimum-consent-choose { grid-column: 1 / -1; justify-self: center; min-height: 44px; padding: 0 var(--s1); border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+@media (max-width: 39rem) { .minimum-consent { padding: var(--s3) var(--s3) 0; } }
+/* A line over the answers shows that the words go on under them. */
+@media (max-height: 40rem) { .minimum-consent div { border-block-start: 1px solid var(--hairline-light); } }
 .minimum-footer button[data-consent]:not([hidden]) { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 
 .minimum-bullets { margin: var(--s1) 0 0; padding: 0; list-style: none; }

@@ -27,14 +27,14 @@ test.afterAll(async () => {
 
 // Records every request that leaves the site and every blocked resource. Both loaders are answered
 // here with a stand-in, so the test never talks to Meta or Google and still sees what the real ones would be sent.
-async function watch(page) {
+async function watch(page, { containerBody = 'window.gtmStandIn = true;' } = {}) {
   const external = [];
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (/Content Security Policy/i.test(message.text())) errors.push(message.text()); });
   page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await page.route('https://connect.facebook.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.fbeventsStandIn = true;' }));
-  await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.gtmStandIn = true;' }));
+  await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: containerBody }));
   await page.route('https://www.facebook.com/**', route => route.fulfill({ status: 204 }));
   await page.addInitScript(() => {
     window.cspViolations = [];
@@ -42,10 +42,15 @@ async function watch(page) {
   });
   return { external, errors };
 }
-// What the container is told before it starts: ads and statistics allowed, no details about the visitor, and
-// LinkedIn's click reports off.
-const tagConsent = value => ({ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value });
-const started = [['consent', 'default', tagConsent('granted')], ['set', 'user_data', {}], 'gtm.js'];
+// What the container is told before it starts: the ad consents follow the answer about ads and analytics_storage the
+// answer about statistics, no details about the visitor, and LinkedIn's click reports off.
+const both = ['statistics', 'marketing'];
+const tagConsent = purposes => {
+  const ads = purposes.includes('marketing') ? 'granted' : 'denied';
+  return { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: purposes.includes('statistics') ? 'granted' : 'denied' };
+};
+const start = purposes => [['consent', 'default', tagConsent(purposes)], ['set', 'user_data', {}], 'gtm.js'];
+const started = start(both);
 const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => entry.event ?? [...entry]) ?? null);
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
 
@@ -189,14 +194,180 @@ test('consent: the question fits a small phone in every language', async ({ page
     await page.goto(origin + localeHome(locale));
     const banner = page.locator('#consent');
     await expect(banner).toBeVisible();
-    const buttons = await banner.getByRole('button').evaluateAll(nodes => nodes.map(node => {
+    const measure = nodes => nodes.map(node => {
       const { width, height, bottom } = node.getBoundingClientRect();
       return { width: Math.round(width), height: Math.round(height), inView: bottom <= innerHeight, whole: node.scrollWidth <= node.clientWidth };
-    }));
+    });
+    const buttons = await banner.locator('.button').evaluateAll(measure);
     expect(buttons, locale).toHaveLength(2);
     expect(buttons[0], locale).toEqual(buttons[1]);
     expect(buttons[0], locale).toMatchObject({ inView: true, whole: true });
+    // The way to the two separate choices is in view too, and pressing it brings both boxes into view over the answers.
+    const choose = banner.locator('[data-consent="choose"]');
+    expect((await choose.evaluateAll(measure))[0], locale).toMatchObject({ inView: true, whole: true });
+    expect((await choose.boundingBox()).height, locale).toBeGreaterThanOrEqual(44);
+    await choose.click();
+    const answers = await banner.locator('div').boundingBox();
+    for (const box of await banner.getByRole('checkbox').all()) {
+      await expect(box, locale).not.toBeChecked();
+      const label = await box.locator('xpath=..').boundingBox();
+      expect(label.y, locale).toBeGreaterThanOrEqual((await banner.boundingBox()).y);
+      expect(label.y + label.height, locale).toBeLessThanOrEqual(answers.y + 1);
+    }
+    expect((await banner.locator('.button').evaluateAll(measure)).every(button => button.inView && button.whole), locale).toBe(true);
   }
+});
+
+// A container that tries what the real one could: Google Analytics' report, the LinkedIn tag's script and page view, and
+// Google Ads' report. Each try that the browser lets through reaches a stand-in here, so nothing leaves the machine.
+const tries = { analytics: 'https://region1.google-analytics.com/g/collect', linkedIn: 'https://px.ads.linkedin.com/collect', googleAds: 'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/' };
+const tryingContainer = `window.gtmStandIn = true; window.reached = {};
+  const tryFetch = (name, url) => fetch(url, { method: 'POST', mode: 'no-cors' }).then(() => { window.reached[name] = true; }, () => { window.reached[name] = false; });
+  window.tried = Promise.all([
+    tryFetch('analytics', ${JSON.stringify(tries.analytics)}), tryFetch('googleAds', ${JSON.stringify(tries.googleAds)}),
+    new Promise(done => { const image = new Image(); image.onload = () => { window.reached.linkedIn = true; done(); }; image.onerror = () => { window.reached.linkedIn = false; done(); }; image.src = ${JSON.stringify(tries.linkedIn)}; }),
+    new Promise(done => { const tag = document.createElement('script'); tag.onload = () => { window.reached.linkedInTag = true; done(); }; tag.onerror = () => { window.reached.linkedInTag = false; done(); }; tag.src = 'https://snap.licdn.com/li.lms-analytics/insight.min.js'; document.head.append(tag); }),
+  ]);`;
+async function watchTries(page) {
+  const seen = await watch(page, { containerBody: tryingContainer });
+  const pixel = 'R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  // What got past the browser. A request the page's policy stops is still announced by the browser, but never sent.
+  const sent = [];
+  const answer = reply => route => { sent.push(route.request().url()); return route.fulfill(reply); };
+  for (const host of ['https://*.google-analytics.com/**', 'https://googleads.g.doubleclick.net/**']) await page.route(host, answer({ status: 204 }));
+  await page.route('https://px.ads.linkedin.com/**', answer({ contentType: 'image/gif', body: Buffer.from(pixel, 'base64') }));
+  await page.route('https://snap.licdn.com/**', answer({ contentType: 'text/javascript', body: '' }));
+  return { ...seen, sent };
+}
+const reached = async page => { await page.evaluate(() => window.tried); return page.evaluate(() => window.reached); };
+
+for (const [locale, path, labels] of [
+  ['en', '/', { choose: 'Choose yourself', selected: 'Accept selected', statistics: 'Statistics', ads: 'Ads', allow: 'Accept', necessary: 'Only necessary', settings: 'Cookie settings' }],
+  ['da', '/da/', { choose: 'Vælg selv', selected: 'Accepter valgte', statistics: 'Statistik', ads: 'Annoncer', allow: 'Accepter', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger' }],
+]) {
+  test(`consent: on the ${locale} site statistics can be accepted without ads, and then no ad tag loads or reports`, async ({ page }) => {
+    const { external, sent } = await watchTries(page);
+    await page.goto(origin + path);
+    const banner = page.getByRole('dialog', { name: 'Cookies' });
+    // The two boxes are away until the visitor asks for them, and nothing is ticked for them.
+    await expect(banner.getByRole('checkbox')).toHaveCount(0);
+    const choose = banner.getByRole('button', { name: labels.choose, exact: true });
+    await expect(choose).toHaveAttribute('aria-expanded', 'false');
+    await choose.click();
+    await expect(choose).toHaveAttribute('aria-expanded', 'true');
+    const statistics = banner.getByRole('checkbox', { name: new RegExp('^' + labels.statistics + '\\.') });
+    const ads = banner.getByRole('checkbox', { name: new RegExp('^' + labels.ads + '\\.') });
+    await expect(statistics).not.toBeChecked();
+    await expect(ads).not.toBeChecked();
+    // The first answer now accepts the ticked boxes only, and still looks like the refusal next to it.
+    await expect(banner.getByRole('button', { name: labels.allow, exact: true })).toHaveCount(0);
+    const selected = banner.getByRole('button', { name: labels.selected, exact: true });
+    const [a, b] = [await selected.boundingBox(), await banner.getByRole('button', { name: labels.necessary, exact: true }).boundingBox()];
+    expect([Math.round(a.width), Math.round(a.height)]).toEqual([Math.round(b.width), Math.round(b.height)]);
+    expect(await banner.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true);
+    expect(external).toEqual([]);
+    await statistics.check();
+    await selected.click();
+    await expect(banner).toBeHidden();
+
+    // Only the container loads, told that statistics are accepted and ads are not. The pixel never loads.
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('statistics');
+    await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
+    expect(await queue(page)).toBeNull();
+    expect(await dataLayer(page)).toEqual(start(['statistics']));
+    // Whatever the container holds, the page lets Google Analytics report and closes the ad tags' hosts.
+    expect(await reached(page)).toEqual({ analytics: true, googleAds: false, linkedIn: false, linkedInTag: false });
+    expect(sent).toEqual([tries.analytics]);
+    expect(external.some(url => url.startsWith('https://connect.facebook.net/'))).toBe(false);
+    // A sent form is told to no ad company, and the container gets no event for its Google Ads tag.
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
+    expect(await dataLayer(page)).toEqual(start(['statistics']));
+    expect(await page.evaluate(() => window.lintrk.q)).toEqual([]);
+
+    // The next page loads the same and asks nothing. Cookie settings shows the choice as it stands.
+    external.length = 0;
+    await page.goto(origin + path + 'products/shippy/');
+    await expect(banner).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
+    expect(await queue(page)).toBeNull();
+    expect(await reached(page)).toEqual({ analytics: true, googleAds: false, linkedIn: false, linkedInTag: false });
+    await page.context().addCookies([
+      { name: '_ga', value: 'a', url: origin }, { name: '_ga_ABC123', value: 'b', url: origin }, { name: 'kept', value: '1', url: origin },
+    ]);
+    await page.getByRole('button', { name: labels.settings, exact: true }).click();
+    await expect(statistics).toBeChecked();
+    await expect(ads).not.toBeChecked();
+    // Accepting ads as well starts the page again, now with both and without the narrower policy.
+    await ads.check();
+    await Promise.all([page.waitForEvent('load'), selected.click()]);
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('allow');
+    await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['track', 'ViewContent', { content_name: 'Shippy' }]]);
+    expect(await dataLayer(page)).toEqual(started);
+    expect(await reached(page)).toEqual({ analytics: true, googleAds: true, linkedIn: true, linkedInTag: true });
+    expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(0);
+
+    // Taking statistics away again removes its cookies only, and the page starts again with ads alone.
+    await page.getByRole('button', { name: labels.settings, exact: true }).click();
+    await choose.click();
+    await expect(statistics).toBeChecked();
+    await expect(ads).toBeChecked();
+    await statistics.uncheck();
+    await Promise.all([page.waitForEvent('load'), selected.click()]);
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('marketing');
+    expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
+    await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
+    expect(await dataLayer(page)).toEqual(start(['marketing']));
+    expect(await reached(page)).toEqual({ analytics: false, googleAds: true, linkedIn: true, linkedInTag: true });
+  });
+}
+
+test('consent: ads can be accepted without statistics, and then Google Analytics cannot report', async ({ page }) => {
+  const { external, sent } = await watchTries(page);
+  await page.goto(origin + '/');
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  await banner.getByRole('button', { name: 'Choose yourself', exact: true }).click();
+  await banner.getByRole('checkbox', { name: /^Ads\./ }).check();
+  await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('marketing');
+  await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
+  expect(await dataLayer(page)).toEqual(start(['marketing']));
+  expect(await reached(page)).toEqual({ analytics: false, googleAds: true, linkedIn: true, linkedInTag: true });
+  expect(sent.some(url => url.includes('google-analytics'))).toBe(false);
+  expect(sent.toSorted()).toEqual([tries.googleAds, tries.linkedIn, 'https://snap.licdn.com/li.lms-analytics/insight.min.js'].toSorted());
+  // A sent form is told to the ad companies as before.
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
+  expect((await dataLayer(page)).at(-1)).toBe('demo_enquiry_submitted');
+  // Withdrawing removes the ad tags' cookies and leaves the rest, and the page starts again with nothing.
+  await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }, { name: '_gcl_au', value: 'd', url: origin }, { name: 'kept', value: '1', url: origin }]);
+  external.length = 0;
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await expect(banner.getByRole('checkbox', { name: /^Ads\./ })).toBeChecked();
+  await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('necessary');
+  expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
+  expect(await queue(page)).toBeNull();
+  expect(await dataLayer(page)).toBeNull();
+  expect(external).toEqual([]);
+});
+
+test('consent: accepting the selection with nothing ticked is a no, and pressing Choose yourself again puts the first answer back', async ({ page }) => {
+  const { external, errors } = await watch(page);
+  await page.goto(origin + '/');
+  const banner = page.getByRole('dialog', { name: 'Cookies' });
+  const choose = banner.getByRole('button', { name: 'Choose yourself', exact: true });
+  await choose.click();
+  await choose.click();
+  await expect(banner.getByRole('checkbox')).toHaveCount(0);
+  await expect(banner.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
+  await choose.click();
+  await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
+  await expect(banner).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('necessary');
+  await page.reload();
+  await expect(banner).toBeHidden();
+  expect(await queue(page)).toBeNull();
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 // Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
@@ -385,7 +556,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: 'Only necessary', exact: true }).click();
   // The page stays, because a reload would read the old Allow and load the pixel again. Meta's and Google's own switches turn them off here.
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke']]);
-  expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', tagConsent('denied')]]);
+  expect(await dataLayer(page)).toEqual([...started, ['consent', 'update', tagConsent([])]]);
   await page.waitForLoadState('networkidle');
   expect(reloaded).toBe(false);
   expect(await page.context().cookies()).toEqual([]);
@@ -394,7 +565,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await page.getByRole('dialog', { name: 'Cookies' }).getByRole('button', { name: 'Accept', exact: true }).click();
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['consent', 'revoke'], ['consent', 'grant']]);
-  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent('granted')]);
+  expect((await dataLayer(page)).at(-1)).toEqual(['consent', 'update', tagConsent(both)]);
   expect(reloaded).toBe(false);
   expect(errors).toEqual([]);
 });

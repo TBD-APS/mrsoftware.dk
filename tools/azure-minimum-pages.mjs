@@ -618,7 +618,11 @@ ${nav ? homepageScript : ''}${script ? `  <script type="module" src="/js/${scrip
 ${preview ? '' : `  <dialog class="minimum-consent" id="consent" aria-label="${c.consent}">
     <h2 tabindex="-1" autofocus>${c.consentTitle}</h2>
     <p>${c.consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
-    <div><button type="button" class="button" data-kind="nav" data-consent="allow">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button></div>
+    <fieldset id="consent-choices" aria-label="${c.choose}" hidden>
+      <label><input type="checkbox" value="statistics"><span><b>${c.statistics}.</b> ${c.statisticsText}</span></label>
+      <label><input type="checkbox" value="marketing"><span><b>${c.ads}.</b> ${c.adsText}</span></label>
+    </fieldset>
+    <div><button type="button" class="button" data-kind="nav" data-consent="allow" data-all="${c.allow}" data-selected="${c.selected}">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button><button type="button" class="minimum-consent-choose" data-mr-button="plain" data-consent="choose" aria-expanded="false" aria-controls="consent-choices">${c.choose}</button></div>
   </dialog>
 `}</body>
 </html>

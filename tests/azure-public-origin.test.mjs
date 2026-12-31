@@ -230,12 +230,26 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal(consent.status, 200);
   assert.equal(consent.headers.get('content-type'), 'text/javascript; charset=utf-8');
   const consentSource = await consent.text();
-  assert.deepEqual([...consentSource.matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://www.googletagmanager.com/gtm.js?id=']);
+  // Outside the two narrower policies, which name hosts in order to close them, it holds those two addresses only.
+  const locksSource = consentSource.match(/const locks = \{\n  statistics: "([^"]+)",\n  marketing: "([^"]+)",\n\};/);
+  assert.ok(locksSource, 'consent.js holds one narrower policy for each purpose');
+  assert.deepEqual([...consentSource.replace(locksSource[0], '').matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://www.googletagmanager.com/gtm.js?id=']);
   assert.match(consentSource, /const containerId = 'GTM-NXM5QX56';/);
-  // The question names statistics and ads, so one answer covers both: consent.js never grants one without the other.
-  assert.match(consentSource, /const tagConsent = value => \(\{ ad_storage: value, ad_user_data: value, ad_personalization: value, analytics_storage: value \}\);/);
-  assert.deepEqual([...consentSource.matchAll(/\b(?:ad|analytics)_\w+: (\w+|'\w+')/g)].map(match => match[1]), ['value', 'value', 'value', 'value']);
+  // Statistics and ads are answered apart: the three ad consents follow the answer about ads, and analytics_storage
+  // the answer about statistics. Nothing in consent.js grants one of them outright.
+  assert.ok(consentSource.includes("const ads = purposes.includes('marketing') ? 'granted' : 'denied';\n"
+    + "  return { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: purposes.includes('statistics') ? 'granted' : 'denied' };"));
+  assert.deepEqual(consentSource.match(/'granted'/g), ["'granted'", "'granted'"]);
   assert.match(consentSource, /const key = 'mr-software-consent-6';/);
+  // A visitor who accepted one purpose gets that purpose's hosts only. Together the two policies name exactly the hosts
+  // of the site's policy, so a host added there must be given to a purpose here; neither names a host of the other's tags.
+  const sources = policy => Object.fromEntries(['script-src', 'img-src', 'connect-src'].map(name =>
+    [name, policy.match(new RegExp(name + ' ([^;]+)'))[1].split(' ')]));
+  const [site, statistics, marketing] = [minimumContentSecurityPolicy, locksSource[1], locksSource[2]].map(sources);
+  for (const name of Object.keys(site))
+    assert.deepEqual([...new Set([...statistics[name], ...marketing[name]])].toSorted(), site[name].toSorted(), name);
+  assert.doesNotMatch(locksSource[1], /facebook|linkedin|licdn|doubleclick|googleadservices|www\.google\./);
+  assert.doesNotMatch(locksSource[2], /analytics/);
   // Before the container loads, LinkedIn's click and dwell reports are switched off.
   const clicksOff = consentSource.indexOf('window.ORIBILI = { scriptInitialized: true };');
   assert.ok(clicksOff > 0 && clicksOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js switches Website Actions off first');
@@ -436,12 +450,18 @@ test('the minimum privacy policy describes the minimum site, not the former one'
     const locale = path === '/unknown/' ? 'en' : localeFromPath(path);
     const labels = copy[locale];
     assert.match(page, new RegExp('<dialog class="minimum-consent" id="consent" aria-label="' + labels.consent + '">'), path);
+    // Statistics and ads are two boxes, away and unticked until the visitor asks to choose.
+    assert.ok(page.includes(`<fieldset id="consent-choices" aria-label="${labels.choose}" hidden>`), path);
+    assert.deepEqual([...page.matchAll(/<input type="checkbox" value="(\w+)">/g)].map(match => match[1]), ['statistics', 'marketing'], path);
+    assert.ok(page.includes(`<b>${labels.statistics}.</b> ${labels.statisticsText}`) && page.includes(`<b>${labels.ads}.</b> ${labels.adsText}`), path);
+    assert.ok(page.includes(`data-consent="choose" aria-expanded="false" aria-controls="consent-choices">${labels.choose}</button>`), path);
+    assert.ok(page.includes(`data-all="${labels.allow}" data-selected="${labels.selected}">${labels.allow}</button>`), path);
     // The banner and the footer speak the page's language.
     const home = localeHome(locale);
     assert.ok(page.includes(`<a href="${home}privacy-policy/#cookies">${labels.consentMore}</a>`), path);
     assert.ok(page.includes(`<button type="button" data-mr-button="plain" data-consent="open" hidden>${labels.settings}</button>`), path);
     assert.ok(page.includes(`<h2 tabindex="-1" autofocus>${labels.consentTitle}</h2>`), path);
-    assert.ok(page.includes(`data-consent="allow">${labels.allow}</button>`), path);
+    assert.ok(page.includes(`data-consent="allow" data-all="${labels.allow}"`), path);
     assert.ok(page.includes(`data-consent="necessary">${labels.necessary}</button>`), path);
     const html = page.replace('<script type="module" src="/js/consent.js"></script>', '').replace('<script type="module" src="/js/motion.js"></script>', '')
       .replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
