@@ -1,6 +1,6 @@
 import { apiJson } from '../api.mjs';
 import { answerQuestion, metric, periodDays, periodLabel, reportLink, subjectLabel } from './search-report.mjs';
-import { clickRate, pageTrend, publicationLabels, publicationsByPage, trendPages } from './page-trend.mjs';
+import { activityReach, clickRate, pageTrend, publicationLabels, publicationsByPage, trendPages } from './page-trend.mjs';
 
 const element = id => document.getElementById('analytics-' + id);
 const select = element('period'), question = element('question'), answer = element('answer');
@@ -9,7 +9,8 @@ const microphone = element('dictation');
 let dataset = [], rows = [], sessionScope = '', sequence = 0, stopVoice, voiceVersion = 0;
 let lastSpoken = '', utterance;
 // The CMS publications by page address: undefined while they are fetched, null when they could not be.
-let publications;
+// `reach` is the day the CMS activity was cut off at, when it was.
+let publications, reach = null;
 const trend = element('trend'), trendPage = element('trend-page'), entryPages = JSON.parse(trend.dataset.entryPages);
 const day = new Intl.DateTimeFormat('da-DK', { dateStyle: 'long', timeZone: 'UTC' });
 function textElement(tag, value) { const result = document.createElement(tag); result.textContent = value; return result; }
@@ -55,7 +56,7 @@ function render() {
 // Every stored period of the chosen page, with the days its text changed on the site.
 function renderTrend() {
   const subject = trendPage.value;
-  const { items, sameLength } = pageTrend(dataset, subject, publications?.get(subject));
+  const { items, sameLength, overlapping } = pageTrend(dataset, subject, publications?.get(subject));
   const periods = items.filter(item => item.kind === 'period').length;
   element('trend-rows').replaceChildren(...items.map(item => {
     const tr = document.createElement('tr');
@@ -70,14 +71,19 @@ function renderTrend() {
     }
     return tr;
   }));
+  // The activity was cut off after the first stored period began, so an older publication may be missing.
+  const first = items.find(item => item.kind === 'period')?.row.start;
+  const cut = reach && first && reach > first ? reach : null;
   const known = Object.values(entryPages).some(pages => pages.includes(subject));
   element('trend-note').textContent = [
     periods < 2 ? 'Der er kun gemt én periode for siden. Gem en periode mere for at se en udvikling.' : '',
     sameLength ? '' : 'Perioderne er ikke lige lange, så tallene kan ikke sammenlignes direkte.',
+    overlapping ? 'Nogle af perioderne overlapper, så de samme dage tæller med i flere rækker.' : '',
     !known ? 'Siden redigeres ikke i CMS’et, så der er ingen udgivelsesdage at vise.'
       : publications === undefined ? 'Henter udgivelsesdage fra CMS’et …'
         : publications === null ? 'Udgivelsesdagene kunne ikke hentes fra CMS’et. Tabellen viser kun målingerne.'
-          : (items.length === periods ? 'CMS’et har ingen udgivelser for denne side efter starten på den første gemte periode. ' : '')
+          : (cut ? `CMS’ets aktivitet rækker kun tilbage til ${day.format(new Date(cut + 'T00:00:00Z'))}, så ældre udgivelser af siden mangler måske. `
+            : items.length === periods ? 'CMS’et har ingen udgivelser for denne side efter starten på den første gemte periode. ' : '')
             + 'Udgivelsesdagene kommer fra CMS’ets aktivitet, som rækker de 50 nyeste handlinger tilbage for hver del. En udgivelse gælder sidens tekst på alle sprog.',
   ].filter(Boolean).join(' ');
 }
@@ -89,15 +95,18 @@ function fillTrend() {
   if (pages.length) renderTrend();
 }
 async function loadPublications(attempt) {
-  let found = null;
-  try { found = publicationsByPage((await apiJson('/api/cms/v1/activity', { method: 'POST', body: {} })).events, entryPages); } catch {}
+  let found = null, since = null;
+  try {
+    const activity = await apiJson('/api/cms/v1/activity', { method: 'POST', body: {} });
+    found = publicationsByPage(activity.events, entryPages); since = activityReach(activity);
+  } catch {}
   if (attempt !== sequence) return;
-  publications = found;
+  publications = found; reach = since;
   if (!trend.hidden) renderTrend();
 }
 async function load() {
   const attempt = ++sequence;
-  dataset = []; rows = []; publications = undefined; resetInteraction(); element('report').hidden = true; element('period-picker').hidden = true;
+  dataset = []; rows = []; publications = undefined; reach = null; resetInteraction(); element('report').hidden = true; element('period-picker').hidden = true;
   element('retry').hidden = true; element('status').textContent = 'Henter den gemte måling …';
   try {
     const report = await apiJson('/api/backoffice/seo/reports');
@@ -152,6 +161,6 @@ trendPage.addEventListener('change', renderTrend);
 element('retry').addEventListener('click', load);
 // The import form on the page saves a period; show it here at once.
 document.addEventListener('seo:period-saved', () => void load());
-window.addEventListener('pagehide', () => { ++sequence; dataset = []; rows = []; publications = undefined; resetInteraction(); element('report').hidden = true; });
+window.addEventListener('pagehide', () => { ++sequence; dataset = []; rows = []; publications = undefined; reach = null; resetInteraction(); element('report').hidden = true; });
 window.addEventListener('pageshow', event => { if (event.persisted) void load(); });
 void load();

@@ -30,7 +30,7 @@ export function publicationsByPage(events, entryPages) {
 export function pageTrend(dataset, subject, publications = []) {
   const periods = dataset.filter(row => row.scope === 'page' && row.subject === subject)
     .sort((a, b) => a.end.localeCompare(b.end) || a.start.localeCompare(b.start));
-  if (!periods.length) return { items: [], sameLength: true };
+  if (!periods.length) return { items: [], sameLength: true, overlapping: false };
   const marks = publications.map(mark => ({ ...mark, day: mark.at.slice(0, 10) }))
     .filter(mark => mark.day >= periods[0].start).sort((a, b) => a.at.localeCompare(b.at));
   const items = [];
@@ -42,8 +42,17 @@ export function pageTrend(dataset, subject, publications = []) {
     items.push({ kind: 'period', row });
   }
   items.push(...marks.map(({ action, day }) => ({ kind: 'publication', action, day, during: false })));
-  return { items, sameLength: periods.every(row => periodDays(row) === periodDays(periods[0])) };
+  return {
+    items, sameLength: periods.every(row => periodDays(row) === periodDays(periods[0])),
+    // Two periods that share days count those days twice, so the rows are not a clean before and after.
+    overlapping: periods.some((row, index) => index > 0 && row.start <= periods[index - 1].end),
+  };
 }
+
+// The CMS activity holds only its newest actions across the whole website. When
+// it was cut off, this is the day of the oldest action it still returned; an
+// older publication is not in it. Null when nothing was cut off.
+export const activityReach = ({ events, truncated }) => truncated && events.length ? events.at(-1).at.slice(0, 10) : null;
 
 // Search Console's click rate is clicks per impression, so a row without a
 // stored rate still has one when it was shown at least once.

@@ -1,12 +1,15 @@
 ---
 import { editorialPages, homePageEntry } from '../../../cms/editorial-pages.mjs';
+import { choicesEntry, choicesPaths } from '../../../cms/editorial-choices.mjs';
 
 // The public addresses each CMS entry is shown on, so a publication can be put
-// next to the measurements of its page. The two homepage parts are entries of their own.
+// next to the measurements of its page. The two homepage parts are entries of their own,
+// and so is the Choices template, which is shown on the Choices story.
 const site = 'https://mrsoftware.dk';
-const home = Object.values(editorialPages[homePageEntry].paths).map(path => site + path);
+const addresses = paths => Object.values(paths).map(path => site + path);
+const home = addresses(editorialPages[homePageEntry].paths);
 const entryPages = {
-  'home-hero': home, 'workslip-case': home,
+  'home-hero': home, 'workslip-case': home, [choicesEntry]: addresses(choicesPaths),
   ...Object.fromEntries(Object.entries(editorialPages).map(([entry, page]) => [entry, Object.values(page.paths).map(path => site + path)])),
 };
 ---

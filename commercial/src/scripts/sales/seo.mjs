@@ -21,10 +21,11 @@ save.addEventListener('click', async () => {
   status.textContent = 'Gemmer perioden…';
   try {
     const saved = await apiJson('/api/backoffice/seo/reports', { method: 'POST', body: { end, rows } });
+    // The period is stored even when another file was loaded meanwhile, so Analytics Space always reads it.
+    document.dispatchEvent(new CustomEvent('seo:period-saved'));
     if (attempt !== sequence) return;
     pending = null; save.hidden = true;
     status.textContent = `Gemt: ${saved.saved} ${saved.saved === 1 ? 'side' : 'sider'} for 28 dage til og med ${dayLabel(saved.end)}. Perioden står nu under Analytics Space.`;
-    document.dispatchEvent(new CustomEvent('seo:period-saved'));
   } catch (error) {
     if (attempt !== sequence) return;
     status.textContent = error.status === 400 ? 'Perioden blev ikke gemt. Slutdatoen skal være en afsluttet dag, og filen skal være en Pages.csv fra Search Console.'

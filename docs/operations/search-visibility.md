@@ -170,10 +170,14 @@ Analytics Space then shows **Udvikling pr. side**: every stored period of one
 page, oldest first, with the days its text changed on the site through the CMS
 (published, put back or taken off). Those days come from the CMS activity
 (`docs/editorial-cms.md`), so they reach 50 actions back for each part, need
-the CMS read permission and count for every language of the page. A day inside
+the CMS read permission and count for every language of the page. The activity
+also holds at most the 200 newest actions of the whole website; when it was cut
+off after the first stored period began, the table names the day it reaches
+back to instead of saying there were no publications. A day inside
 a period is marked as such, because that period covers the text both before and
 after. The table shows what followed a publication, not that the publication
-caused it. The API returns the latest 12 periods.
+caused it. Periods that share days are named as overlapping. The API returns
+the latest 12 periods.
 
 Next: confirm the actual Domain property and indexing observations, compare
 equal completed 28-day periods, then evaluate the read-only Search Console API.

@@ -75,10 +75,11 @@ test('a loaded export is saved as a period and the page trend marks when its tex
     const sent = [];
     await page.route('**/api/cms/v1/activity', route => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ json: { truncated: false, events: [
+      // Newest first and cut off, as the operation answers when the website has more than 200 actions.
+      return route.fulfill({ json: { truncated: true, events: [
+        { entry: 'product-roady-page', action: 'publish', revision: 'r1', at: day(10) + 'T09:30:00.000Z', reason: null, email: null, account: 'abcd' },
         { entry: 'product-shippy-page', action: 'publish', revision: 'r2', at: day(20) + 'T09:30:00.000Z', reason: null, email: null, account: 'abcd' },
         { entry: 'product-shippy-page', action: 'draft', revision: 'r2', at: day(21) + 'T09:30:00.000Z', reason: null, email: null, account: 'abcd' },
-        { entry: 'product-roady-page', action: 'publish', revision: 'r1', at: day(10) + 'T09:30:00.000Z', reason: null, email: null, account: 'abcd' },
       ] } });
     });
     await page.goto(app.privateBase + 'backoffice/seo/');
@@ -104,6 +105,8 @@ test('a loaded export is saved as a period and the page trend marks when its tex
     await expect(rows.nth(1)).toContainText('midt i perioden nedenfor');
     await expect(rows.nth(2).getByRole('cell')).toHaveText([/–/, '9', '180', '5 %', '13,5']);
     await expect(space.locator('#analytics-trend-note')).toContainText('En udgivelse gælder sidens tekst på alle sprog');
+    await expect(space.locator('#analytics-trend-note')).toContainText('CMS’ets aktivitet rækker kun tilbage til');
+    await expect(space.locator('#analytics-trend-note')).not.toContainText('har ingen udgivelser');
     expect(sent.at(-1)).toEqual({});
     await page.reload();
     await space.getByLabel('Vælg side').selectOption({ label: 'Shippy på dansk' });
