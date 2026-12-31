@@ -56,6 +56,15 @@ test('offers every earlier publication the server will put back, newest first', 
   assert.equal(restored.audit.at(-1).reason, 'Forkert pris');
 });
 
+test('a revision published again is listed by its latest publication', () => {
+  const publish = (revision, minute) => ({ action: 'publish', revision, at: `2026-01-01T12:0${minute}:00.000Z` });
+  const record = { publishedRevision: 'c', audit: [publish('a', 1), publish('b', 2), publish('a', 3), publish('c', 4)] };
+  assert.deepEqual(earlierPublications(record), [
+    { revision: 'a', at: '2026-01-01T12:03:00.000Z' },
+    { revision: 'b', at: '2026-01-01T12:02:00.000Z' },
+  ]);
+});
+
 test('a withdrawn publication is never offered again and nothing is offered while the entry is off the site', async () => {
   const cms = engine();
   const first = await cms.publish('Første');

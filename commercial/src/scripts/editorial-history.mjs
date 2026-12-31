@@ -17,7 +17,10 @@ export function earlierPublications(record) {
   if (!record?.publishedRevision) return [];
   const latest = new Map();
   for (const { action, revision, at } of record.audit ?? []) {
-    if (action === 'publish' && revision !== record.publishedRevision && !wasWithdrawn(record, revision)) latest.set(revision, at);
+    if (action !== 'publish' || revision === record.publishedRevision || wasWithdrawn(record, revision)) continue;
+    // A Map keeps the place of the first insert, so a revision published again moves to the end.
+    latest.delete(revision);
+    latest.set(revision, at);
   }
   return Array.from(latest, ([revision, at]) => ({ revision, at })).reverse();
 }
