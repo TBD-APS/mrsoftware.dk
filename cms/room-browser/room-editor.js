@@ -1,5 +1,7 @@
 import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
+import { mountShopFrame } from './shop-frame.js';
+import { roomPreviewTextFields } from './site-preview.js';
 
 const languages = [['da', 'Dansk'], ['en', 'English']];
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
@@ -372,7 +374,7 @@ function boot() {
   const preview = document.getElementById('cms-preview');
   const main = document.getElementById('main');
   let textBusy = false;
-  let view, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
+  let view, live = false, shop, context, record, texts = [], canEdit = false, canPublish = false, pendingDraft, pendingRelease;
 
   function fail(code, fallback = 'Kladden kunne ikke hentes eller gemmes. Prøv igen om lidt.') {
     failure.hidden = false;
@@ -410,7 +412,20 @@ function boot() {
     }));
   }
 
+  // The front page's two texts, as the shop's own page takes them.
+  function heroPart() {
+    const input = id => view && form.querySelector(`[data-field="${id}"][data-locale="${view.locale}"]`);
+    const hero = roomPreviewTextFields(id => input(id)?.value), copy = {};
+    if (canEdit && !textBusy) for (const [part, value] of Object.entries(hero)) {
+      const id = roomHeroFields[part], field = texts.find(text => text.id === id), source = input(id);
+      if (!field || !source) continue;
+      copy['hero ' + part] = { value, label: field.label, max: source.maxLength, line: true };
+    }
+    return { hero, fields: copy };
+  }
+
   function paint() {
+    if (live) return shop.update('hero', heroPart());
     const values = currentValues();
     for (const [locale] of languages) {
       const copy = roomPreviewCopy(texts, values, locale);
@@ -433,8 +448,9 @@ function boot() {
     for (const hero of preview.querySelectorAll('.hero')) hero.classList.toggle('is-active', hero.lang === locale);
   }
 
+  let canReviewLocales = false;
   const localeReview=mountLocaleReview(document.getElementById('room-locale-review'), {
-    allowed:()=>canEdit, source:()=>canEdit&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
+    allowed:()=>canReviewLocales, source:()=>canReviewLocales&&isRevision(record?.version)&&roomDraftRevision(record)&&!dirty()&&
       candidateIds.every(id=>texts.some(text=>text.id===id)) ? {context,version:record.version,revision:roomDraftRevision(record),texts,values:currentValues()} : null,
     request:(operation,body)=>roomCmsRequest(operation,body,fetch,{timeout:translationWaitMs,timeoutCode:'translation_timeout'}),
   });
@@ -452,6 +468,7 @@ function boot() {
 
   function setBusy(busy) {
     textBusy = busy;
+    if (live) paint();
     main.setAttribute('aria-busy', busy ? 'true' : 'false');
     for (const input of main.querySelectorAll('#cms-fields textarea, #cms-preview .shop-text')) input.disabled = busy || !canEdit;
     if (busy) {
@@ -470,15 +487,52 @@ function boot() {
     context = info.context;
     record = info.record;
     canEdit = info.canEdit === true;
+    // The Room broker grants private locale review only to the owner. Draft editing alone is insufficient.
+    canReviewLocales = canEdit && info.canReviewLocales === true;
     canPublish = info.canPublish === true;
-    const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest });
+    const simple = document.getElementById('shop-simple');
+    const on = {
+      text: ({ field, value }) => {
+        const [block, part] = String(field).split(' ');
+        if (block !== 'hero') return modules.live.text(field, value);
+        const input = view && Object.hasOwn(roomHeroFields, part) &&
+          form.querySelector(`[data-field="${roomHeroFields[part]}"][data-locale="${view.locale}"]`);
+        if (!input || input.disabled || typeof value !== 'string') return;
+        input.value = value.slice(0, input.maxLength);
+        input.dispatchEvent(new Event('input'));
+      },
+      picture: message => modules.live.picture(message),
+      section: message => modules.live.section(message),
+      close: () => modules.live.close(),
+    };
+    const real = document.getElementById('room-real-edit');
+    let realEdit = false;
+    function look(next) {
+      view = next;
+      const supports = !!view && ['home','product'].includes(view.page) && canEdit;
+      if (!supports) realEdit = false;
+      real.hidden = !supports;
+      real.textContent = realEdit ? 'Forenklet editor' : 'Redigér på rigtig side';
+      real.setAttribute('aria-pressed',String(realEdit));
+      live = Boolean(shop?.open(realEdit ? view : null));
+      if (view) activate(view.locale);
+      paint();
+      modules.setView(view, live);
+    }
+    real.addEventListener('click', () => { realEdit = !realEdit; simple.hidden = true; look(view); });
+    if (canEdit) shop = mountShopFrame({ on,
+      gone: () => {
+        realEdit = false;
+        simple.textContent = 'Butikkens egen side kan ikke vises lige nu. Her er en forenklet visning, hvor du kan rette det samme. Du kan prøve igen med “Redigér på rigtig side”.';
+        simple.hidden = false;
+        look(view);
+      } });
+    const modules = mountRoomModules(document.getElementById('room-modules'), { context, canEdit, canPublish, call, loadMedia: roomMediaRequest, shop });
     function enableView() {
-      if (canEdit) mountVisualView(next => {
-        view = next;
-        if (view) activate(view.locale);
-        paint();
-        modules.setView(view);
-      }, modules.setWidth);
+      if (canEdit) mountVisualView(look, value => {
+        modules.setWidth(value);
+        shop.fit();
+      });
     }
     texts = roomTexts(record);
     fields.replaceChildren();

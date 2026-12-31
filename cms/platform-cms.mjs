@@ -94,15 +94,26 @@ const roomBrowser = {
   document: 'page-room-home', domain: roomShopHost(roomPublicOriginDefault),
   // The Room translates its two text fields between its two languages, and nothing else.
   translation: Object.freeze({ pairs: [['da', 'en'], ['en', 'da']], limit: roomTextFields.length }),
+  allowIdentity(identity, config) {
+    if (Object.hasOwn(identity, 'authy_kind')) return false;
+    if (identity.sub === config.owner) return true;
+    return Boolean(config.draftEditor) && identity.sub === config.draftEditor &&
+      Array.isArray(identity.authy_roles) && identity.authy_roles.some(grant =>
+        grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial') &&
+        (grant.role === 'employee' || grant.role === 'admin'));
+  },
   settings(env) {
     const config = platformCmsSettings(env);
+    // A bad optional designation must never grant editor access or lock the owner out.
+    const candidate = env.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID;
+    const draftEditor = uuid(candidate) && candidate !== roomOwnerId ? candidate : undefined;
     if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== roomShopClient ||
         config.clientId !== roomCmsClient || config.clientId === websiteCmsClient ||
         config.target.organizationId !== roomOrg || config.target.installationId !== roomInstallationId ||
         config.catalogueVersion !== roomCatalogue || env.ROOM_CMS_OWNER_OBJECT_ID !== roomOwnerId ||
         [config.clientId, roomShopClient, websiteCmsClient, roomOrg].includes(config.target.installationId)) return null;
     try { roomShopOrigin(env); } catch { return null; }
-    return { ...config, owner: roomOwnerId, target: { ...config.target, applicationId: 'shoppy' } };
+    return { ...config, owner: roomOwnerId, draftEditor, target: { ...config.target, applicationId: 'shoppy' } };
   },
 };
 
@@ -406,7 +417,7 @@ async function sitePreview(fetcher, body, signal, env) {
       link:banner.options.link ? {da:words(banner.options.link.da), en:words(banner.options.link.en) || fallback} : null,
     } : null;
   const {version, brand, featuredSku, locales, theme, defaults, presets, pages} = site;
-  return json({editInShop:true, profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
+  return json({profile:{version, brand, featuredSku, site:site.site, locales, theme, defaults, heroImage:site.heroImage,
     productVideos:site.productVideos, shopOrigin: roomShopOrigin(env), presets:Object.fromEntries(Object.keys(presets).map(key => [key, true])),
     pages:pages.map(({id, title, sections, locales, standalone}) => ({id, title, sections, locales, standalone:standalone === true}))},
     products:{da:productsFor(catalogue), en:productsFor(english)}, articles, promotion,
@@ -596,25 +607,14 @@ export function withPlatformCms(next, options = {}) {
 export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher } = {}) {
   if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern.test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
-  return withScopedCms(next, roomBrowser, { origin: roomCmsOrigin, backendOrigin, fetcher,
-    authy: {
-      get server() { return authy.server; },
-      active(...args) { return authy.active(...args); },
-      redeem(...args) { return authy.redeem(...args); },
-      verify(...args) { return authy.verify(...args); },
-      async validate(token, settings) {
-        const identity = await authy.validate(token, settings);
-        return settings.owner === identity?.sub ? identity : null;
-      },
-    },
-  });
+  return withScopedCms(next, roomBrowser, { origin: roomCmsOrigin, backendOrigin, fetcher, authy });
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
   origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
   const scopedSignIn = createAuthySite({
     name: browser.name, home: browser.page, returnPattern: browser === roomBrowser ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
-    settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth,
+    settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth, allowIdentity: browser.allowIdentity,
   });
   return async (request, env, context) => {
     const started = Date.now();
@@ -638,7 +638,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
 
     const token = readCookie(request, browser.cookies.session);
     try {
-      if (!token || !await authy.validate(token, config) || !await authy.active(token, config))
+      const identity = token && await authy.validate(token, config);
+      if (!identity || (browser.allowIdentity && !browser.allowIdentity(identity, config)) || !await authy.active(token, config))
         return page && wantsSignInPage(request, url.pathname) ? scopedSignIn.signInRedirect(url) : error('sign_in_required', 401);
       if (page) {
         const asset = await env.ASSETS?.fetch(new Request(new URL(browser.page, origin), { method: request.method }));
@@ -653,6 +654,9 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       }
 
       const operation = url.pathname.slice(browser.api.length);
+      const draftOnly = browser === roomBrowser && identity.sub !== config.owner;
+      if (draftOnly && ![...moduleReads, 'open', 'draft', 'preview', 'translate', 'room-modules-draft'].includes(operation))
+        return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
       const roomRelease = browser === roomBrowser && (operation === 'publish-room' || operation === 'rollback-room');
@@ -766,7 +770,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           context: { ...config.target, catalogueVersion: config.catalogueVersion },
           domain: browser === roomBrowser ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
-          canPublish: browser === roomBrowser ? site.permissions.includes('publish')
+          ...(browser === roomBrowser && { canReviewLocales: !draftOnly && site.permissions.includes('edit') }),
+          canPublish: browser === roomBrowser ? !draftOnly && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });

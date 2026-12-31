@@ -12,6 +12,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
   ['/cms/assets/_astro/site-preview.js', ['site-preview.js', 'text/javascript']],
+  ['/cms/assets/_astro/shop-frame.js', ['shop-frame.js', 'text/javascript']],
   ['/cms/assets/_astro/room-product.js', ['room-product.js', 'text/javascript']],
 ]);
 const catalogueVersion = 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63';

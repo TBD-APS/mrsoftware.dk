@@ -49,6 +49,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     BACKOFFICE_HOST: siteOrigin.host,
     ROOM_CMS_BROWSER: settings.ROOM_CMS_BROWSER,
     ROOM_CMS_OWNER_OBJECT_ID: settings.ROOM_CMS_OWNER_OBJECT_ID,
+    ROOM_CMS_DRAFT_EDITOR_OBJECT_ID: settings.ROOM_CMS_DRAFT_EDITOR_OBJECT_ID,
     ROOM_PUBLIC_ORIGIN: settings.ROOM_PUBLIC_ORIGIN,
     ASSETS: { fetch: async request => new URL(request.url).pathname === editorPage
       ? new Response(request.method === 'HEAD' ? null : page) : missing() },
@@ -155,6 +156,9 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     // is a transport to the public HTML renderer, not a cacheable public page.
     // Apply this policy last, preserving the route's type, CSP and separate Authy cookies.
     const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
+    // The access-denied page posts to sign-out. Under no-referrer its Origin would be null.
+    if (room && result.status === 403 && result.headers.get('content-type')?.startsWith('text/html') &&
+        result.headers.get('referrer-policy') === 'same-origin') headers['referrer-policy'] = 'same-origin';
     const cookies = result.headers.getSetCookie();
     delete headers['set-cookie'];
     if (cookies.length) headers['set-cookie'] = cookies;

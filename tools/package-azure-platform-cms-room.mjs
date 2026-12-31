@@ -13,6 +13,7 @@ const assets = Object.freeze([
   ['/cms/assets/_astro/room-visual.js', 'room-visual.js', '_astro/room-visual.js'],
   ['/cms/assets/_astro/site-preview.js', 'site-preview.js', '_astro/site-preview.js'],
   ['/cms/assets/_astro/room-product.js', 'room-product.js', '_astro/room-product.js'],
+  ['/cms/assets/_astro/shop-frame.js', 'shop-frame.js', '_astro/shop-frame.js'],
 ]);
 const refused = ['Udgiv forsiden', 'Redigér webstedet', '/backoffice/cms/platform/', '/api/cms/platform/', 'cms_jdkypb8x'];
 

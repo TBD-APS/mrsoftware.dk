@@ -397,3 +397,18 @@ source invalidates the displayed review and
 requires a new proposal. Existing bilingual preview, text publish/rollback,
 media and content module controls stay unchanged. There is no candidate
 publication action. This does not switch on the capability or any public locale.
+
+### Real guest renderer editing
+
+The editor keeps the draft and alone saves and publishes. `shop-frame.js` opens the shop's own page for both uses, in a cross-origin
+frame that cannot reach the editor's document, cookies or requests: "Vis uden værktøjer" shows any page, and "Redigér på rigtig
+side" also takes edit intents on the front page and the product page. The editor checks the frame, its origin, the version, the
+current field or section and the action before it changes the draft. Private files go along as approved Blob bytes and stay in memory.
+There is no copy of the shop on the CMS origin and no relay for its requests.
+
+- A new section is on the page at once, also before its words and pictures are in. Saving still asks for both languages.
+- When the shop cannot show a change, the page keeps the draft from before and a note says so. Nothing can be changed on the page
+  until the draft is put right in the fields and shown again.
+- When the page does not open, staff get the simple editor with the same draft and can try again with the same button.
+
+Release the shop first. An older shop does not know the edit messages, and the editor then stays with the simple view.

@@ -506,7 +506,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
   assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
-    'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'site-preview.js', 'source-sans-3-variable.woff2',
+    'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'shop-frame.js', 'site-preview.js', 'source-sans-3-variable.woff2',
     'the-room-green-blender-jump-poster.webp', 'the-room-mango-pudding-poster.webp', 'the-room-tour-base.webp',
     'the-room-tour-cup.webp', 'the-room-tour-ring.webp'].map(file => '_astro/' + file));
   // Pinned from TBD-APS/boney@4add4cf2231342dcc37d954661eb76d31dd27d64 contracts/cms/v2/sections/v1/templates.js.

@@ -15,6 +15,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
   ['/cms/assets/_astro/site-preview.js', ['site-preview.js', 'text/javascript']],
+  ['/cms/assets/_astro/shop-frame.js', ['shop-frame.js', 'text/javascript']],
   ['/cms/assets/_astro/room-product.js', ['room-product.js', 'text/javascript']],
   ['/cms/assets/_astro/source-sans-3-variable.woff2', ['source-sans-3-variable.woff2', 'font/woff2']],
   ...['mango-pudding-poster', 'green-blender-jump-poster', 'tour-base', 'tour-cup', 'tour-ring'].map(name =>
@@ -510,7 +511,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
   await page.route('**/api/cms/room/*', async route => {
     const operation = route.request().url().split('/').at(-1);
     const input = route.request().postDataJSON();
-    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit,
+    if (operation === 'open') return route.fulfill({json: {context: {catalogueVersion}, canEdit, canPublish: withLabels && canEdit, canReviewLocales: false,
       record: {catalogueVersion, fields: [fixtureField, lead], version: randomUUID()}}});
     if (operation === 'room-media-list') return route.fulfill({json: {assets: ids.map(assetId => ({assetId, type: 'image/svg+xml'}))}});
     if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
@@ -544,6 +545,10 @@ test('Room visual editor changes the right language and page inline without publ
   const {server, url, writes} = await visualEditor(page);
   try {
     await page.goto(url);
+    await expect(page.getByRole('button', {name: 'Gem kladden'})).toBeEnabled();
+    await expect(page.locator('#room-locale-review')).toBeHidden();
+    await expect(page.locator('#cms-publish')).toBeHidden();
+    await expect(page.locator('[data-module-publish]')).toBeHidden();
     await page.getByRole('link', {name: 'Redigér på siden'}).click();
     const hero = page.locator('#cms-preview');
     const heading = hero.getByRole('textbox', {name: 'Overskrift'});
@@ -1232,8 +1237,15 @@ test('site profile drives one editor for every page and stores only changed slot
     await page.locator('[data-clean]').click();
     await expect(canvas.locator('iframe')).toHaveAttribute('src',roomShopOrigin()+'/?cms-preview#article/da/test-2');
     await expect(canvas.frameLocator('iframe').locator('body')).toHaveText('pictureGrid');
+    // Keep the article chooser in the clean frame, and keep the same selection when returning to field editing.
+    const previewArticle = canvas.getByRole('combobox',{name:'Vis artikel'});
+    await expect(previewArticle).toHaveValue('test-2');
+    await previewArticle.selectOption('test-1');
+    await expect(canvas.locator('iframe')).toHaveAttribute('src',roomShopOrigin()+'/?cms-preview#article/da/test-1');
+    await expect(canvas.frameLocator('iframe').locator('body')).toHaveText('pictureGrid');
     await page.locator('[data-clean]').click();
-    await expect(canvas).toContainText('Indhold test-2');
+    await expect(canvas.getByRole('combobox',{name:'Vis artikel'})).toHaveValue('test-1');
+    await expect(canvas).toContainText('Indhold test-1');
     for (const id of ['club','about','newsletter','product','tour','products']){
       await change(id);
       const standalone = id === 'about' || id === 'newsletter';
@@ -1299,48 +1311,82 @@ test('site profile drives one editor for every page and stores only changed slot
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
 
-test('the shop frame selects existing inputs and previews typing without saving', async ({page}) => {
+test('staff write on the shop’s real page, keep it through an unfinished section and can open it again', async ({page, hasTouch}) => {
   const {server, url, writes} = await visualEditor(page, true, [], true);
-  const profile = {version:1, site:'the-room', brand:'Eksempelbutik', featuredSku:'A1', locales:['da','en'],
-    shopOrigin:roomShopOrigin(), theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'},
-    presets:{}, defaults:[], pages:[{id:'home',title:'Forside',sections:['hero','modules']}]};
-  await page.route('**/api/cms/room/room-site-preview', route => route.fulfill({json:{
-    editInShop:true, profile, products:{da:[],en:[]}, articles:[],
-  }}));
-  await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{
-    supportsLabels:true, supportsV5:true, version:null, draft:{revision:randomUUID(),blocks:[]},
-  }}));
-  await page.route(roomShopOrigin() + '/?cms-preview*', route => route.fulfill({contentType:'text/html', body:`
-    <button hidden style="width:90%;min-height:80px"></button><script>
-      const field = document.querySelector('button');
-      onmessage = ({data,origin}) => {
-        if (data === 'room-edit') {
-          field.hidden = false;
-          field.onclick = () => parent.postMessage({type:'room-select',key:'headline'}, origin);
-          parent.postMessage('room-editing', origin);
-        } else if (data.type === 'room-draft') {
-          field.textContent = data.headline;
-          parent.postMessage(field.hidden ? 'room-rendered' : 'room-updated', origin);
-        }
+  const slot = {id:randomUUID(), page:'home', slot:'offer', kind:'story', da:{heading:'Butikkens egen', body:'Tekst'}, en:{heading:'The shop’s own', body:'Text'}};
+  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],shopOrigin:roomShopOrigin(),
+    theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'}, presets:{}, defaults:[slot], productVideos:[],
+    pages:[{id:'home',title:'Forside',sections:['hero','grid','modules'],standalone:false},{id:'product',title:'Produktside',sections:['product','modules'],standalone:false}]};
+  await page.route('**/api/cms/room/room-site-preview', route => route.fulfill({json:{profile,articles:[],products:{da:[],en:[]},promotion:null}}));
+  await page.route('**/api/cms/room/room-modules-read', route => route.fulfill({json:{supportsLabels:true,supportsV5:true,
+    version:null,draft:{revision:randomUUID(),blocks:[]},publishedRevision:null,canRollback:false}}));
+  // Stands in for the shop's page: it answers as Shoppy's room-draft-frame.tsx does, and `say` is what staff do on it.
+  let refuseFirst = true;
+  await page.route(roomShopOrigin() + '/?cms-preview*', route => {
+    const refused = refuseFirst;
+    refuseFirst = false;
+    return route.fulfill({contentType:'text/html', body:`<body><h1></h1><script>
+      const answer = message => parent.postMessage(message, '*');
+      let draft,lastRejected;
+      window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
+      window.lateRefusal = () => answer('room-invalid');
+      onmessage = event => {
+        if (event.data.type === 'room-edit-show') { document.body.dataset.shown = event.data.block; return; }
+        if (${refused} || JSON.stringify(event.data).includes('<')){lastRejected={type:'room-edit-rejected',route:event.data.route,version:event.data.version};return answer(lastRejected);}
+        if(lastRejected)answer(lastRejected); // a delayed repeat arrives while the new version is still in flight
+        draft = event.data;
+        document.querySelector('h1').textContent = draft.headline;
+        document.body.dataset.draft = JSON.stringify({...draft, media:Object.keys(draft.media)});
+        answer({type:'room-edit-rendered', route:draft.route, version:draft.version});
       };
-      parent.postMessage('room-ready','*');
-    </script>`}));
+      answer('room-ready');
+    </script></body>`});
+  });
+  const press = target => hasTouch ? target.tap() : target.click();
+  const live = page.locator('#shop-live'), simple = page.locator('#shop-simple'), real = page.locator('#room-real-edit');
+  const shop = page.frameLocator('#shop-live iframe'), note = page.locator('.shop-stage-note');
+  const drawn = async () => JSON.parse(await shop.locator('body').getAttribute('data-draft'));
+  const say = intent => page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(sent => window.say(sent), intent);
+  const headline = page.locator('[data-field="cms_2b3zvb6f"][data-locale="da"]');
   try {
-    await page.goto(url+'#butik/home/da');
-    const canvas = page.locator('[data-module-preview]');
-    const frame = canvas.frameLocator('iframe');
-    // The child unhides its target before the parent acknowledges editing and lays out the status line.
-    await expect(canvas.getByText('Tryk på et markeret felt', {exact:false})).toBeVisible();
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await canvas.locator('iframe').scrollIntoViewIfNeeded();
-    await frame.getByRole('button', {name:'Den eksisterende hero'}).click();
-    const inspector = page.locator('.shop-inspector');
-    await expect(inspector).toBeVisible();
-    await inspector.locator('textarea').fill('Min kladde');
-    await expect(frame.getByRole('button')).toHaveText('Min kladde');
-    await inspector.getByText('Færdig').click();
-    await page.getByText('Alle felter',{exact:true}).click();
-    await expect(page.locator('[data-preview="headline"][data-locale=da] textarea')).toHaveValue('Min kladde');
+    await page.goto(url + '#butik/home/da');
+    await press(real);
+    // The shop refused the draft. The simple editor has the same draft, and the page can be opened again.
+    await expect(simple).toContainText('Du kan prøve igen');
+    await expect(live).toBeHidden();
+    await press(real);
+    await expect(shop.locator('h1')).toHaveText('Den eksisterende hero');
+    await expect(simple).toBeHidden();
+    await expect(note).toBeHidden();
+    await page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(() => window.lateRefusal());
+    // The shop knows its installed text, also while nobody has changed it.
+    const before = await drawn();
+    expect(before.slots.map(block => block.id)).toEqual([slot.id]);
+    expect(before.blocks.some(block => block.id === slot.id)).toBe(false);
+    expect(before.fields[slot.id + ' heading']).toMatchObject({value:'Butikkens egen', line:true});
+    await say({action:'text', field:'hero headline', value:'Skrevet på siden'});
+    await expect(headline).toHaveValue('Skrevet på siden');
+    await expect(shop.locator('h1')).toHaveText('Skrevet på siden');
+
+    // A section without words yet is part of the page at once.
+    await press(page.getByRole('button', {name:'Tilføj sektion'}));
+    await press(page.locator('#shop-add [data-kind=story]'));
+    await expect.poll(async () => (await drawn()).blocks.length).toBe(before.blocks.length + 1);
+    const added = (await drawn()).blocks.at(-1);
+    expect(added.da).toEqual({heading:'', body:''});
+    await expect(live).toBeVisible();
+    await expect(shop.locator('body')).toHaveAttribute('data-shown', added.id);
+    await say({action:'text', field:added.id + ' heading', value:'Ny sektion'});
+    await expect.poll(async () => (await drawn()).blocks.at(-1).da.heading).toBe('Ny sektion');
+
+    // What the shop cannot show is explained, and the page stays with what it had.
+    await headline.evaluate(input => { input.value = 'a < b'; input.dispatchEvent(new Event('input')); });
+    await expect(note).toContainText('viser den forrige kladde');
+    await expect(shop.locator('h1')).toHaveText('Skrevet på siden');
+    // A line break has no place in the shop's own texts, so it becomes a space there.
+    await headline.evaluate(input => { input.value = 'To\nlinjer'; input.dispatchEvent(new Event('input')); });
+    await expect(shop.locator('h1')).toHaveText('To linjer');
+    await expect(note).toBeHidden();
     expect(writes).toEqual([]);
-  } finally {server.closeAllConnections();server.close();}
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
