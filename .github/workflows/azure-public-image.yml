@@ -220,12 +220,24 @@ jobs:
             "$base/a2a" > "$RUNNER_TEMP/a2a.json"
           jq -e '.result.message.role == "ROLE_AGENT" and .result.message.parts[1].data.email == "wp@mrsoftware.dk"' "$RUNNER_TEMP/a2a.json"
           curl -fsS -o "$RUNNER_TEMP/agent-card.json" "$base/.well-known/agent-card.json"
-          jq -e '.supportedInterfaces[0] == {"url":"https://mrsoftware.dk/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"} and (.skills | length) == 2' "$RUNNER_TEMP/agent-card.json"
+          jq -e '.supportedInterfaces[0] == {"url":"https://mrsoftware.dk/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"} and [.skills[].id] == ["public-knowledge","products","contact"]' "$RUNNER_TEMP/agent-card.json"
           jq -e 'any(.entries[]; .type == "application/a2a-agent-card+json" and .url == "https://mrsoftware.dk/.well-known/agent-card.json")' "$RUNNER_TEMP/catalog.json"
-          # The RFC 9727 API catalog lists both agent endpoints, and the front page links to both catalogs.
+          # The public knowledge corpus is a canonical, read-only snapshot and the A2A agent cites it.
+          knowledge="/.well-known/mrsoftware-public-knowledge.json"
+          curl -fsS -H 'Host: mrsoftware.dk' -D "$RUNNER_TEMP/knowledge-headers.txt" -o "$RUNNER_TEMP/knowledge.json" "$base$knowledge"
+          grep -qi '^cache-control: no-store' "$RUNNER_TEMP/knowledge-headers.txt"
+          jq -e ' .schemaVersion == "mrsoftware-public-knowledge.v1" and .locales == ["da","en"] and .unmeasuredLocales == ["sv","nb","de","fi","nl"] and (.revision | test("^[a-f0-9]{64}$")) and (.entries | length > 0 and length <= 128) and any(.entries[]; .id == "company.team" and .locale == "da")' "$RUNNER_TEMP/knowledge.json"
+          jq -e 'any(.entries[]; .type == "application/json" and .url == "https://mrsoftware.dk/.well-known/mrsoftware-public-knowledge.json")' "$RUNNER_TEMP/catalog.json"
+          test "$(curl -sS -H 'Host: mrsoftware.dk' -o /dev/null -w '%{http_code}' "$base$knowledge?draft=true")" = 404
+          test "$(curl -sS -H 'Host: mrsoftware.dk' -X POST -o /dev/null -w '%{http_code}' "$base$knowledge")" = 405
+          curl -fsS -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"metadata":{"language":"da"},"message":{"messageId":"ci","role":"ROLE_USER","parts":[{"text":"Hvem stiftede MR Software?"}]}}}' \
+            "$base/a2a" > "$RUNNER_TEMP/grounded-a2a.json"
+          jq -e --arg revision "$(jq -r .revision "$RUNNER_TEMP/knowledge.json")" ' .result.message.metadata.knowledge.status == "partial" and .result.message.metadata.knowledge.revision == $revision and any(.result.message.metadata.knowledge.sources[]; .id == "company.team" and .sourceUrl == "https://mrsoftware.dk/da/#holdet")' "$RUNNER_TEMP/grounded-a2a.json"
+          # The RFC 9727 API catalog lists the agent endpoints and corpus, and the front page links to both catalogs.
           curl -fsS -D "$RUNNER_TEMP/api-catalog-headers.txt" -o "$RUNNER_TEMP/api-catalog.json" "$base/.well-known/api-catalog"
           grep -qi '^content-type: application/linkset+json' "$RUNNER_TEMP/api-catalog-headers.txt"
-          jq -e '[.linkset[].anchor] == ["https://mrsoftware.dk/mcp","https://mrsoftware.dk/a2a"]' "$RUNNER_TEMP/api-catalog.json"
+          jq -e '[.linkset[].anchor] == ["https://mrsoftware.dk/mcp","https://mrsoftware.dk/a2a","https://mrsoftware.dk/.well-known/mrsoftware-public-knowledge.json"]' "$RUNNER_TEMP/api-catalog.json"
           curl -fsS -D "$RUNNER_TEMP/front-headers.txt" -o /dev/null "$base/"
           grep -qiF '</.well-known/api-catalog>; rel="api-catalog"' "$RUNNER_TEMP/front-headers.txt"
           grep -qiF '</.well-known/ai-catalog.json>; rel="ai-catalog"' "$RUNNER_TEMP/front-headers.txt"

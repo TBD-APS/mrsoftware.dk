@@ -12,7 +12,7 @@ export const publicKnowledgePath = '/.well-known/mrsoftware-public-knowledge.jso
 const unmeasuredLocales = publicLocales.filter(locale=>!knowledgeLocales.includes(locale));
 const sha = text => createHash('sha256').update(text,'utf8').digest('hex');
 const ordinal = (a,b) => a < b ? -1 : a > b ? 1 : 0;
-const controls = /\p{Cc}/u;
+const controls = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 const maxEntryBytes = 16*1024, maxEntries = 128;
 export const maxPublicKnowledgeBytes = 512*1024;
 const homeIds = ['company.about','company.products','company.workflow-transit','company.workflow-arrival','company.workflow-example','company.team','company.start','company.demo','company.pricing','company.contact'];

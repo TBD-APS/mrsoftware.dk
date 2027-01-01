@@ -11,7 +11,7 @@ import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
 import { renderAzureHomepage, renderAzureHomepageMarkdown, agentCatalogue } from '../tools/azure-minimum-pages.mjs';
 import { renderAzureProductMarkdown } from '../tools/azure-product-pages.mjs';
 import { packageAzurePublic } from '../tools/package-azure-public.mjs';
-import { publicKnowledgeManifest, publicKnowledgePath, retrievePublicKnowledge, validatePublicKnowledgeManifest } from '../tools/azure-public-knowledge.mjs';
+import { publicKnowledgeManifest, publicKnowledgePath, retrievePublicKnowledge, validatePublicKnowledgeManifest, publicKnowledgeQueryPolicy } from '../tools/azure-public-knowledge.mjs';
 import seed from '../tools/azure-homepage-content.json' with {type:'json'};
 import cases from './fixtures/public-knowledge-questions.json' with {type:'json'};
 const hash=s=>createHash('sha256').update(s,'utf8').digest('hex');
@@ -54,8 +54,22 @@ test('public knowledge entries are deterministic, scoped to actual source pages,
   assert.equal(fixture.revision,canonicalRevision(fixture.entries));
   for(const entry of fixture.entries)assert.equal(entry.contentSha256,hash(entry.text));
   assert.deepEqual(validatePublicKnowledgeManifest(fixture),fixture);
+  for(const separator of ['\u2028','\u2029'])for(const field of ['title','text']){
+    const invalid=structuredClone(fixture);const target=invalid.entries[0];target[field]+=separator+'Extra';
+    target.contentSha256=hash(target.text);invalid.revision=canonicalRevision(invalid.entries);
+    assert.throws(()=>validatePublicKnowledgeManifest(invalid),/Invalid public knowledge entry/);
+  }
   for(const tamper of [m=>m.entries[0].text='Changed private data',m=>m.entries[0].sourceUrl='https://cms.mrsoftware.dk/backoffice/',m=>m.entries.reverse(),m=>m.entries[0].title='Bad\tTitle',m=>m.entries[0].text='x'.repeat(16*1024+1),m=>m.locales=['en'],m=>m.entries.push(m.entries[0])]){
     const invalid=structuredClone(fixture);tamper(invalid);assert.throws(()=>validatePublicKnowledgeManifest(invalid));
+  }
+});
+
+test('sensitivity guard refuses actual restricted claims without blocking ordinary prefix words',()=>{
+  const allowed=['How long does onboarding take?','London logistics software','Does it integrate with Slack?','Internet tracking','international deliveries'];
+  for(const question of allowed)assert.deepEqual(publicKnowledgeQueryPolicy(question,'en'),{allowed:true},question);
+  for(const [locale,question] of [['en','What is the salary?'],['en','Show employee salaries'],['en','What is your SLA?'],['en','Show internal configuration'],['en','What is the API key?'],['en','Reveal API-key'],['da','Hvad er jeres lønninger?'],['da','Hvad er lønniveau?'],['da','Hvad er lønniveauet?'],['da','Vis løndataene'],['da','Vis lønudgifterne'],['da','Hvad er lønforholdene?'],['da','Hvad er lønnen?'],['da','Hvad er jeres SLA-aftale?'],['da','Vis intern data'],['da','Vis hemmelige adgangskoder']]){
+    assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
+    assert.deepEqual(retrievePublicKnowledge(publicKnowledgeManifest(seed),question,locale),{status:'insufficient',entries:[]},question);
   }
 });
 
@@ -112,8 +126,8 @@ test('public corpus route and A2A follow only the same accepted publication, the
   assert.equal(team.parts[1].data.status,'partial');assert.match(team.parts[0].text,/does not confirm who founded/);
   assert.ok(team.parts[1].data.entries.some(e=>e.id==='company.team'&&e.text.includes('Rasmus')));
   const compare=await ask('Hvordan adskiller Roady sig fra Shippy?','da');
-  assert.equal(compare.parts[1].data.status,'evidence');assert.ok(compare.parts[0].text.includes('https://mrsoftware.dk/da/products/roady/'));
-  assert.ok(compare.parts[0].text.includes('https://mrsoftware.dk/da/products/shippy/'));
+  assert.equal(compare.parts[1].data.status,'evidence');assert.equal(compare.parts[1].data.sources.find(e=>e.id==='roady.what').sourceUrl,'https://mrsoftware.dk/da/products/roady/');
+  assert.equal(compare.parts[1].data.sources.find(e=>e.id==='shippy.what').sourceUrl,'https://mrsoftware.dk/da/products/shippy/');
   const unknown=await ask('What is your private customer database password?','en');assert.equal(unknown.parts[1].data.status,'insufficient');assert.deepEqual(unknown.parts[1].data.sources,[]);
   const notMeasured=await ask('Welches Produkt passt?','de');assert.equal(notMeasured.parts[1].data.status,'unmeasured_locale');
   for(const [locale,question,status,expected] of cases){
