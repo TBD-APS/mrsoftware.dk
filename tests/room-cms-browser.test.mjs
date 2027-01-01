@@ -615,6 +615,8 @@ test('the Room image build stays separate from the MR Software editor image', as
     assert.match(image, /^COPY .*cms\/shop-installations\.mjs.* cms\/$/m);
     assert.match(image, /^COPY .*cms\/read-shop-installation\.mjs.* cms\/$/m);
   }
+  assert.match(room, /read-shop-installation\.mjs --write \/srv\/cms-browser shoppy\/the-room-prod \|\| true/);
+  assert.doesNotMatch(await readFile(new URL('../cms/read-shop-installation.mjs', import.meta.url), 'utf8'), /room-shops/);
   const workflow = await readFile(new URL('../.github/workflows/cms-room-browser-azure.yml', import.meta.url), 'utf8');
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);

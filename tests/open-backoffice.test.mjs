@@ -33,6 +33,7 @@ test('the backoffice link follows the selected shop installation', async () => {
   assert.equal(openBackoffice({ name: 'Uden adresse', installation: {} }), null);
   assert.equal(openBackoffice({ name: 'Eget link', installation: { backoffice: 'https://books.example/backoffice/' } }), null);
   assert.equal(roomShopInstallation(await resolveRoomShop(theRoom, async () => null)), null);
+  assert.equal(roomShopInstallation(await resolveRoomShop(theRoom, async () => { throw new Error('platformy unavailable'); })), null);
   assert.doesNotMatch(roomShopPage(html, await resolveRoomShop(theRoom, async () => null)), /data-room-installation=/);
 
   const first = installationOf(roomShopPage(html, nordicShop));

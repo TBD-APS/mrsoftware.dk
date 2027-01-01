@@ -7,7 +7,6 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { publicInstallation, roomShopInstallation } from './shop-installations.mjs';
-import { roomShops } from './room-shops.mjs';
 
 const run = promisify(execFile);
 const keyPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*-(?:prod|test)$/;
@@ -67,33 +66,40 @@ const readGithub = async (key, fetcher, gh) => {
 };
 
 export async function readPlatformyInstallation(key, { fetch, gh, bundle } = {}) {
-  if (!keyPattern.test(key ?? '')) return null;
-  if (fetch) return readGithub(key, fetch, false);
-  const cached = !bundle && cache.get(key);
-  if (cached) return cached;
-  const record = await readLocal(key) ?? await readBundled(bundle, key) ?? await readGithub(key, globalThis.fetch, gh !== false);
-  if (record && !bundle) cache.set(key, record);
-  return record;
+  try {
+    if (!keyPattern.test(key ?? '')) return null;
+    if (fetch) return await readGithub(key, fetch, false);
+    const cached = !bundle && cache.get(key);
+    if (cached) return cached;
+    const record = await readLocal(key) ?? await readBundled(bundle, key) ?? await readGithub(key, globalThis.fetch, gh !== false);
+    if (record && !bundle) cache.set(key, record);
+    return record;
+  } catch { return null; }
 }
 
 export async function resolveRoomShop(shop, read = readPlatformyInstallation) {
-  if (!shop || roomShopInstallation(shop)) return shop;
-  const record = shop.installationKey ? await read(shop.installationKey) : null;
-  return record ? { ...shop, installationRecord: record } : shop;
+  try {
+    if (!shop || roomShopInstallation(shop)) return shop;
+    const record = shop.installationKey ? await read(shop.installationKey) : null;
+    return publicInstallation(record) ? { ...shop, installationRecord: publicInstallation(record) } : shop;
+  } catch { return shop; }
 }
 
-export async function writeBundledInstallations(bundle, read = readPlatformyInstallation) {
-  const records = [];
-  for (const shop of roomShops) {
-    const record = shop.installationKey ? await read(shop.installationKey) : null;
-    if (record) records.push(record);
-  }
-  if (records.length !== 1) return null;
-  await writeFile(resolve(bundle, 'shop-installation.json'), JSON.stringify(records[0]) + '\n');
-  return records[0];
+export async function writeBundledInstallations(bundle, keys, read = readPlatformyInstallation) {
+  try {
+    const records = [];
+    for (const key of keys) {
+      const record = publicInstallation(await read(key));
+      if (record) records.push(record);
+    }
+    if (records.length !== 1) return null;
+    await writeFile(resolve(bundle, 'shop-installation.json'), JSON.stringify(records[0]) + '\n');
+    return records[0];
+  } catch { return null; }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href && process.argv[2] === '--write') {
-  const written = await writeBundledInstallations(process.argv[3] ?? '.');
-  if (!written) process.exitCode = 0;
+  try { await writeBundledInstallations(process.argv[3] ?? '.', process.argv.slice(4)); }
+  catch {}
+  process.exitCode = 0;
 }
