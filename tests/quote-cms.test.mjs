@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {withRoomTextCms} from '../cms/platform-cms.mjs';
+import {withRoomTextCms,roomShopOrigin} from '../cms/platform-cms.mjs';
 import {reviewedShops,roomShops,theRoom} from '../cms/room-shops.mjs';
 import {settingsFor} from './helpers/room-second-shop.mjs';
 
@@ -70,6 +70,14 @@ test('quote is a reviewed distinct installation, never a shipped identity',()=>{
     assert.throws(()=>reviewedShops([theRoom,{...quote,...change}]));
   for (const change of [{danishOnly:false},{origin:'https://evil.test'},{document:'page-room-home'},{groups:{x:{}}}])
     assert.throws(()=>reviewedShops([theRoom,{...quote,page:{...quote.page,...change}}]));
+});
+test('quote origin distinguishes malformed configuration from a valid unreviewed host',()=>{
+  const env={ROOM_SHOP:quote};
+  for (const value of ['not-an-origin','http://shop.mrsoftware.dk','https://shop.mrsoftware.dk/path'])
+    assert.throws(()=>roomShopOrigin({...env,ROOM_PUBLIC_ORIGIN:value}), /ROOM_PUBLIC_ORIGIN must be an https origin/);
+  assert.throws(()=>roomShopOrigin({...env,ROOM_PUBLIC_ORIGIN:'https://another.example.test'}), /Quote origin must repeat its reviewed address/);
+  assert.equal(roomShopOrigin({...env,ROOM_PUBLIC_ORIGIN:quote.page.origin}),quote.page.origin);
+  assert.equal(roomShopOrigin(env),quote.page.origin);
 });
 test('private quote open, save, reopen, preview only',async()=>{
   const {send,calls}=fixture();

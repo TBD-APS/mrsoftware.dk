@@ -76,8 +76,8 @@ export function roomShopOrigin(env = process.env) {
   const raw = env?.ROOM_PUBLIC_ORIGIN;
   if (raw == null || raw === '') return shopOf(env).page.origin;
   const origin = httpsOrigin(raw);
-  if (shopOf(env).quoteOnly && origin !== shopOf(env).page.origin) throw new Error('Quote origin must repeat its reviewed address.');
   if (!origin) throw new Error('ROOM_PUBLIC_ORIGIN must be an https origin.');
+  if (shopOf(env).quoteOnly && origin !== shopOf(env).page.origin) throw new Error('Quote origin must repeat its reviewed address.');
   return origin;
 }
 export function roomShopOrigins(env = process.env) {
