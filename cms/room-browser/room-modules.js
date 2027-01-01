@@ -486,7 +486,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
           if (blob && files.get(id) !== blob) { files.set(id, blob); send(); }
         });
       }
-      if (!open) continue;
+      // On the menu and footer page the campaign bar is only shown. The five link texts are all staff can write there.
+      if (!open || view.page === 'links') continue;
       const place = peers.indexOf(block);
       sections[block.id] = {name: types[block.kind], ...(place < 0 ? {} : {place: place + 1, count: peers.length})};
       for (const [path, holder, key] of texts(block, locale)) {

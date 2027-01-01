@@ -16,7 +16,7 @@ export function mountVisualView(change, resizeSections) {
   }
   function show() {
     const match = /^#butik\/([a-z]+)\/(da|en)$/.exec(location.hash);
-    const route = match && Array.from(page.options).some(option => option.value === match[1] && !option.hidden) &&
+    const route = match && Array.from(page.options).some(option => option.value === match[1]) &&
       shopLanguages.some(([code]) => code === match[2]) ? match : null;
     bar.hidden = !route;
     entry.hidden = Boolean(route);
