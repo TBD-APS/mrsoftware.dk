@@ -6,9 +6,10 @@ const readSql = `SELECT version, state FROM editorial_documents_v1
 const insertSql = `INSERT INTO editorial_documents_v1 (product, tenant, site, entry, version, state)
   VALUES (?, ?, ?, ?, ?, ?)
   ON CONFLICT (product, tenant, site, entry) DO NOTHING`;
-// Only the audit trail of each entry in one site, not its revisions.
+// Only the audit trail of each entry in one site, not its revisions. A row
+// without one has nothing to list and is left out, so it cannot hide the rest.
 const auditSql = `SELECT entry, json_extract(state, '$.audit') AS audit FROM editorial_documents_v1
-  WHERE product = ? AND tenant = ? AND site = ? ORDER BY entry`;
+  WHERE product = ? AND tenant = ? AND site = ? AND json_type(state, '$.audit') = 'array' ORDER BY entry`;
 const updateSql = `UPDATE editorial_documents_v1 SET version = ?, state = ?
   WHERE product = ? AND tenant = ? AND site = ? AND entry = ? AND version = ?`;
 
