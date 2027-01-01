@@ -3,6 +3,7 @@ import { mountRoomModules } from './room-modules.js';
 import { mountShopFrame, shopPages } from './shop-frame.js';
 import { roomPreviewTextFields } from './site-preview.js';
 import { incoming, outgoing, pageShop, shopLanguages as languages } from './room-contract.js';
+import { mountOpenBackoffice } from './open-backoffice.js';
 
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
 const messages = {
@@ -357,6 +358,9 @@ function mountLocaleReview(root, { source, allowed, request }) {
 
 
 function boot() {
+  let installation = null;
+  try { installation = JSON.parse(document.body.dataset.roomInstallation ?? 'null'); } catch { installation = null; }
+  mountOpenBackoffice(document.getElementById('open-backoffice'), { name: pageShop.brand, installation });
   const form = document.getElementById('cms-draft');
   const fields = document.getElementById('cms-fields');
   const status = document.getElementById('cms-status');

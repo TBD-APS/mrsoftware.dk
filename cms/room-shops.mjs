@@ -1,9 +1,10 @@
 import { danishTwice, hasEnglish, herNordic, siteKey, validRoomLabel, validRoomLabels } from './room-browser/room-contract.js';
+import { roomShopInstallation } from './shop-installations.mjs';
 
 // Every shop the shop editor may serve, one entry each. A running editor serves exactly one of them: its installation
 // setting picks the entry, and the other settings must repeat the entry's values. Adding a shop is one entry here and
 // no code. The values repeat the shop's own file in TBD-APS/platformy (services/cms/src/Shared/shops).
-// The browser gets `page` and nothing else of an entry.
+// The browser gets `page` and the installation's public address, nothing else of an entry.
 export const websiteCmsClient = '26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
 export const theRoom = Object.freeze({
   cmsOrigin: 'https://cms.hernordic.com',
@@ -13,6 +14,7 @@ export const theRoom = Object.freeze({
   client: 'cc51da09-446d-462a-9c52-5f4d23bd2752',
   organization: '1f6cd8b0-dff1-4f38-94b0-073cc61c93eb',
   installation: '0cf85498-bd8b-5a2e-8d7a-41f971d13909',
+  installationKey: 'shoppy/the-room-prod',
   shopClient: '07f7a70a-bb65-47a9-9bb1-267d20a82461',
   owner: '98a546a2-9df6-4dc9-8099-43c68de799e3',
   catalogueVersion: 'dff828e197c75e55bfe0280a8f771ae709afad1cc8ea84fe6bc81cd043a27c63',
@@ -61,11 +63,18 @@ export const roomShopFor = (settings, shops = roomShops) =>
   shops.find(shop => shop.installation === settings.PLATFORM_CMS_INSTALLATION_ID) ?? theRoom;
 
 // index.html is HER NORDIC's page. Another shop gets the same page with its own name and description in it.
-export function roomShopPage(html, { page }) {
-  if (page === herNordic) return html;
+// The selected shop's installation address goes on the body so the backoffice link can follow that shop.
+export function roomShopPage(html, shop) {
+  const { page } = shop;
   const safe = text => text.replace(/[&<>"]/g, sign => '&#' + sign.charCodeAt(0) + ';');
-  const start = `<body data-site="${herNordic.site}">`;
-  if (html.split(start).length !== 2) throw new Error('The shop editor page does not name its shop.');
-  return html.replaceAll(herNordic.brand, () => safe(page.brand)).replace(start, () =>
-    `<body data-site="${page.site}"${page.danishOnly ? ' data-danish-only' : ''} data-room-shop="${safe(JSON.stringify(page))}">`);
+  let next = html;
+  if (page !== herNordic) {
+    const start = `<body data-site="${herNordic.site}">`;
+    if (html.split(start).length !== 2) throw new Error('The shop editor page does not name its shop.');
+    next = html.replaceAll(herNordic.brand, () => safe(page.brand)).replace(start, () =>
+      `<body data-site="${page.site}"${page.danishOnly ? ' data-danish-only' : ''} data-room-shop="${safe(JSON.stringify(page))}">`);
+  }
+  const installation = roomShopInstallation(shop);
+  if (!installation || !next.includes('<body')) return next;
+  return next.replace('<body', () => `<body data-room-installation="${safe(JSON.stringify(installation))}"`);
 }
