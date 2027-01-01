@@ -532,7 +532,7 @@ const productBullets = {
 };
 
 // previewAsset turns on the private CMS preview: it shows the places that wait for a picture, and no link works.
-export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber, previewAsset, media = {} } = {}) {
+export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number = whatsappNumber, previewAsset, media = {}, openAi } = {}) {
   const preview = Boolean(previewAsset);
   const place = name => {
     const slot = id + '-' + name;
@@ -571,7 +571,7 @@ export function renderAzureProductPage(locale, id, snapshot, { whatsapp: number 
     </div>
   </main>`;
   return page(locale, 'products/' + id, `${name}: ${escapeText(text.tagline)}`, main, {
-    previewAsset, description: text.description,
+    previewAsset, description: text.description, openAi,
     jsonLd: [{
       '@type': 'SoftwareApplication', '@id': url + '#software', name, url, description: text.description, inLanguage: locale,
       applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser', featureList: text.features.map(([title]) => title),

@@ -119,6 +119,15 @@ public homepage copy. It does not forward credentials or expose arbitrary
 document reads. The browser authoring/API routes still require the existing
 Authy owner and installation protections.
 
+All 21 editorial fields in both languages are included, even fields that
+were not edited in the current session. In the first release, compare the
+private preview in Danish and English with the current public pages (the
+editor links to both), since the stored catalogue defaults may differ from
+the website's serving bundled copy. Never publish an existing draft simply
+to turn the integration on. First establish the read-only projection and
+verify the website remains unchanged; then review the exact saved version
+and revision, and confirm the owner publication only as a separate action.
+Follow Platformy's [owner release and rollback runbook](https://github.com/TBD-APS/platformy/tree/main/infra/cms-rebuild-host#owner-homepage-publication-reviewed-separate-from-media).
 Media is a separate follow-up: Filey can supply versioned, explicitly approved
 images or videos for named CMS slots. Never project Filey credentials or private
 originals. Text preview and publication do not depend on Filey availability.

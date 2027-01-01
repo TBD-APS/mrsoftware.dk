@@ -225,35 +225,40 @@ test('minimum public website has only supported routes, without auth, CMS or the
   assert.equal((await get('/de/contact/')).status, 200);
   assert.equal((await get('/contact/', { method: 'HEAD' })).status, 200);
   assert.equal((await get('/contact/', { method: 'POST' })).status, 405);
-  // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code and our Tag Manager container.
+  // The consent banner talks to nobody until Allow, and then only loads Meta's own Pixel code and our Tag Manager
+  // container, and OpenAI's pixel where the question names it (tests/azure-openai-pixel.test.mjs).
   const consent = await get('/js/consent.js');
   assert.equal(consent.status, 200);
   assert.equal(consent.headers.get('content-type'), 'text/javascript; charset=utf-8');
   const consentSource = await consent.text();
-  // Outside the two narrower policies, which name hosts in order to close them, it holds those two addresses only.
-  const locksSource = consentSource.match(/const locks = \{\n  statistics: "([^"]+)",\n  marketing: "([^"]+)",\n\};/);
+  // Outside the two narrower policies, which name hosts in order to close them, it holds those three addresses only.
+  const locksSource = consentSource.match(/const locks = \{\n  statistics: "([^"]+)",\n  marketing: `([^`]+)`,\n\};/);
   assert.ok(locksSource, 'consent.js holds one narrower policy for each purpose');
-  assert.deepEqual([...consentSource.replace(locksSource[0], '').matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://www.googletagmanager.com/gtm.js?id=']);
+  assert.deepEqual([...consentSource.replace(locksSource[0], '').matchAll(/https?:\/\/[^'"\s]+/g)].map(match => match[0]), ['https://connect.facebook.net/en_US/fbevents.js', 'https://bzrcdn.openai.com/sdk/oaiq.min.js', 'https://www.googletagmanager.com/gtm.js?id=']);
   assert.match(consentSource, /const containerId = 'GTM-NXM5QX56';/);
   // Statistics and ads are answered apart: the three ad consents follow the answer about ads, and analytics_storage
   // the answer about statistics. Nothing in consent.js grants one of them outright.
   assert.ok(consentSource.includes("const ads = purposes.includes('marketing') ? 'granted' : 'denied';\n"
     + "  return { ad_storage: ads, ad_user_data: ads, ad_personalization: ads, analytics_storage: purposes.includes('statistics') ? 'granted' : 'denied' };"));
   assert.deepEqual(consentSource.match(/'granted'/g), ["'granted'", "'granted'"]);
-  assert.match(consentSource, /const key = 'mr-software-consent-6';/);
+  assert.ok(consentSource.includes("const [key, otherKey] = openAi ? ['mr-software-consent-7', 'mr-software-consent-6'] : ['mr-software-consent-6', 'mr-software-consent-7'];"));
   // A visitor who accepted one purpose gets that purpose's hosts only. Together the two policies name exactly the hosts
   // of the site's policy, so a host added there must be given to a purpose here; neither names a host of the other's tags.
   const sources = policy => Object.fromEntries(['script-src', 'img-src', 'connect-src'].map(name =>
     [name, policy.match(new RegExp(name + ' ([^;]+)'))[1].split(' ')]));
-  const [site, statistics, marketing] = [minimumContentSecurityPolicy, locksSource[1], locksSource[2]].map(sources);
+  // The parts the OpenAI pixel needs are empty while it is off.
+  const adsLock = locksSource[2].replaceAll(/\$\{openAi \? '[^']+' : ''\}/g, '');
+  const [site, statistics, marketing] = [minimumContentSecurityPolicy, locksSource[1], adsLock].map(sources);
   for (const name of Object.keys(site))
     assert.deepEqual([...new Set([...statistics[name], ...marketing[name]])].toSorted(), site[name].toSorted(), name);
-  assert.doesNotMatch(locksSource[1], /facebook|linkedin|licdn|doubleclick|googleadservices|www\.google\./);
-  assert.doesNotMatch(locksSource[2], /analytics/);
+  assert.doesNotMatch(locksSource[1], /facebook|linkedin|licdn|doubleclick|googleadservices|www\.google\.|openai/);
+  assert.doesNotMatch(adsLock, /analytics|openai|\$/);
   // Before the container loads, LinkedIn's click and dwell reports are switched off.
   const clicksOff = consentSource.indexOf('window.ORIBILI = { scriptInitialized: true };');
   assert.ok(clicksOff > 0 && clicksOff < consentSource.indexOf('https://www.googletagmanager.com/'), 'consent.js switches Website Actions off first');
-  assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|<noscript/);
+  assert.doesNotMatch(consentSource, /\bimport\b|\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|indexedDB|<noscript/);
+  // Session storage is only cleared of the OpenAI pixel's own note, never written or read.
+  assert.deepEqual(consentSource.match(/sessionStorage[^(]*\(/g), ['sessionStorage.removeItem(']);
   // Meta's base code says n.push=n; a pasted copy that says n.push=n.loaded=!0 replaces the queue's push with true.
   assert.match(consentSource, /n\.push=n;n\.loaded=!0;/);
   // Automatic events (button clicks, page details) stay off: they are set off before init, which Meta requires.
@@ -264,7 +269,9 @@ test('minimum public website has only supported routes, without auth, CMS or the
   const autoConfigLine = consentLines.indexOf("window.fbq('set', 'autoConfig', false, pixelId);");
   assert.ok(autoConfigLine > 0, 'consent.js sets autoConfig off');
   assert.deepEqual(codeLinesNaming(/autoConfig/), [autoConfigLine]);
-  assert.deepEqual(codeLinesNaming(/\binit\b/), [autoConfigLine + 1]);
+  const openAiStart = consentLines.indexOf("if (openAiState === 'loaded') window.oaiq('init', { pixelId: openAiPixelId });");
+  assert.equal(consentLines[openAiStart - 1], "window.oaiq('consent', true);");
+  assert.deepEqual(codeLinesNaming(/\binit\b/), [autoConfigLine + 1, openAiStart]);
   assert.deepEqual(consentLines.slice(autoConfigLine + 1, autoConfigLine + 3), ["window.fbq('init', pixelId);", "window.fbq('track', 'PageView');"]);
   assert.match(consentSource, /const pixelId = '1581741323220105';/);
   // The question and the privacy policy name everything the pixel reports. Another event needs new text and a new key.
