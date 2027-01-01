@@ -285,10 +285,11 @@ const journeyCopy = {
 const bullets = items => `<ul class="minimum-bullets">${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul>`;
 
 // media holds what the owner has published for each place. It takes the place of the picture in the image, or fills an empty one.
-function renderHome(locale, modules, { preview = false, asset = path => path, whatsapp = '', media = {} } = {}) {
+function renderHome(locale, modules, { preview = false, livePreview = false, asset = path => path, whatsapp = '', media = {} } = {}) {
   const shown = (id, bundled) => (media[id] ? mediaElement(id, media[id], { locale }) : bundled);
   const local = localeHome(locale);
   const field = (module, key) => escapeText(modules[module][key]);
+  const previewRef = (module, key) => livePreview ? ` data-cms-id="${homeFieldIds.get(module + '.' + key)}"` : '';
   const editable = (tag, module, key, attrs = '') =>
     `<${tag}${attrs} data-home-field="${module}.${key}" data-cms-id="${homeFieldIds.get(module + '.' + key)}">${field(module, key)}</${tag}>`;
   const section = (module, styles, body, aliases = []) =>
@@ -308,12 +309,12 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
   const team = teamCopy[locale];
   const nav = `<nav class="minimum-nav" aria-label="${copy[locale].nav}">
     <details class="minimum-products-menu">
-      <summary>${field('products', 'title')}</summary>
+      <summary${previewRef('products', 'title')}>${field('products', 'title')}</summary>
       <ul>${productIds.map(id => `<li><a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a></li>`).join('')}
         <li><a${navigationHref(local + '#products', preview)}>${copy[locale].allProducts}</a></li></ul>
     </details>
     <a${navigationHref(local + '#holdet', preview)}>${team.title}</a>
-    <a${navigationHref(local + '#contact', preview)}>${field('contact', 'title')}</a>
+    <a${navigationHref(local + '#contact', preview)}${previewRef('contact', 'title')}>${field('contact', 'title')}</a>
   </nav>`;
   const story = journeyCopy[locale];
   const example = shipmentExample[locale];
@@ -352,8 +353,8 @@ function renderHome(locale, modules, { preview = false, asset = path => path, wh
         <h1 id="home-hero-title" data-home-field="hero.title" data-cms-id="${homeFieldIds.get('hero.title')}">${heading}</h1>
         ${editable('p', 'hero', 'intro')}
         <p class="minimum-hero-actions">
-          <a class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}>${field('contact', 'cta')}</a>
-          <a class="button" data-kind="nav" data-mr-delight="press" data-variant="outline"${navigationHref('#products', preview)}>${field('products', 'title')}</a>
+          <a class="button button-primary" data-kind="nav" data-mr-delight="press"${navigationHref(whatsapp ? '#contact' : local + 'contact/', preview)}${previewRef('contact', 'cta')}>${field('contact', 'cta')}</a>
+          <a class="button" data-kind="nav" data-mr-delight="press" data-variant="outline"${navigationHref('#products', preview)}${previewRef('products', 'title')}>${field('products', 'title')}</a>
         </p>
       </div>
       ${shown('home-hero', `<picture>
@@ -635,8 +636,8 @@ ${preview ? '' : `  <dialog class="minimum-consent" id="consent"${openAi ? ' dat
 `;
 }
 
-function homepage(locale, content, whatsapp, { previewAsset, media, openAi } = {}) {
-  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp, media });
+function homepage(locale, content, whatsapp, { previewAsset, livePreview, media, openAi } = {}) {
+  const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), livePreview, asset: previewAsset, whatsapp, media });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
     nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website], openAi,
   });
@@ -649,10 +650,10 @@ export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumbe
 }
 
 // Preview is generated without browser actions, never stripped from rendered public HTML.
-export function renderAzureHomepagePreview(locale, snapshot, assetUrl, { whatsapp = whatsappNumber } = {}) {
+export function renderAzureHomepagePreview(locale, snapshot, assetUrl, { whatsapp = whatsappNumber, media, livePreview } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale) || typeof assetUrl !== 'function') throw new Error('Unsupported homepage preview');
-  return homepage(locale, home[locale], whatsappLink(whatsapp), { previewAsset: assetUrl });
+  return homepage(locale, home[locale], whatsappLink(whatsapp), { previewAsset: assetUrl, media, livePreview });
 }
 
 export function renderAzureHomepageMarkdown(locale, snapshot, { whatsapp = whatsappNumber } = {}) {

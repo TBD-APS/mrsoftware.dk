@@ -126,15 +126,16 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
       // During a rolling update the previous relay may omit age; it only served fresh snapshots.
       const age = response.headers.get(sourceAgeHeader) ?? '0';
       if (!/^\d{1,15}$/.test(age)) throw new Error('Invalid public projection age');
-      return {status: response.status, body: await json(response), sourceAgeMs: Number(age)};
+      const sourceAgeMs = Number(age);
+      return {status: response.status, body: {projection: await json(response), sourceAgeMs}, sourceAgeMs};
     },
-    validate(body) {
+    validate({projection: body, sourceAgeMs}) {
       if (!exact(body, ['revision', 'catalogueVersion', 'snapshot']) || body.catalogueVersion !== catalogueVersion ||
           !homeRevision(body.revision)) throw new Error('Invalid public projection');
       const snapshot = {version: 1, locales: completeAzureHomepageContent(body.snapshot)};
       const pages = Object.fromEntries(publicLocales.map(locale => [locale, renderAzureHomepage(locale, snapshot)]));
       const markdown = Object.fromEntries(publicLocales.map(locale => [locale, renderAzureHomepageMarkdown(locale, snapshot)]));
-      return {revision: body.revision, snapshot, pages, markdown, catalogue: agentCatalogue(snapshot)};
+      return {revision: body.revision, snapshot, pages, markdown, catalogue: agentCatalogue(snapshot), sourceAgeMs};
     },
   });
   return async locale => {
@@ -146,6 +147,9 @@ export function createPublicHomeReader(catalogueVersion, fetcher = (...args) => 
     return {
       revision: result.revision, html: result.document.pages[locale], markdown: result.document.markdown[locale],
       catalogue: result.document.catalogue[locale], snapshot: result.document.snapshot,
+      // A relay can serve its bounded stale snapshot with 200. Its propagated age
+      // prevents the public editor from labelling that earlier content as fresh.
+      source: result.stale || result.document.sourceAgeMs > (options?.ttl ?? 3000) ? 'stale' : 'published',
     };
   };
 }

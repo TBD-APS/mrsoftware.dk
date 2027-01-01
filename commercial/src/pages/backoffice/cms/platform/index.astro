@@ -47,6 +47,23 @@ import '../../../../styles/editorial.css';
             <select id="cms-visual-lang"><option value="da">Dansk</option><option value="en">English</option></select>
           </div>
           <p>Vælg en tekst for at redigere den. Knappernes links ændres ikke.</p>
+          <section id="cms-layout" data-layout-preview="unpackaged" hidden>
+            <div class="editorial-toolbar">
+              <button id="cms-layout-toggle" type="button" class="button secondary" aria-expanded="false" aria-controls="cms-layout-frame">Vis i sitets layout</button>
+              <label id="cms-layout-width-label" hidden>Bredde
+                <select id="cms-layout-width"><option value="desktop">Desktop</option><option value="mobile">Mobil</option></select>
+              </label>
+            </div>
+            <p id="cms-layout-status" role="status" hidden></p>
+            <p id="cms-layout-hint" hidden>Klik på teksten på forsiden. Kun felter i CMS er redigerbare, og intet udgives her.</p>
+            <div class="cms-preview-canvas">
+              <aside id="cms-layout-selection" aria-label="Redigér valgt tekst" hidden>
+                <button id="cms-layout-close" class="button secondary" type="button">Luk felt</button>
+                <div id="cms-layout-field"></div>
+              </aside>
+              <iframe id="cms-layout-frame" title="Privat forhåndsvisning af forsiden" sandbox="allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+            </div>
+          </section>
           <fieldset id="cms-suggestion" hidden>
             <legend>Beskriv en ændring</legend>
             <p>Kun dit ønske og teksten i den valgte sektion sendes til tekstassistenten. Skriv ikke personoplysninger. Forslaget gemmes først, når du selv vælger at gemme kladden.</p>
@@ -57,17 +74,6 @@ import '../../../../styles/editorial.css';
             <button id="cms-suggestion-run" type="button" class="button secondary">Vis forslag i preview</button>
             <p id="cms-suggestion-status" role="status"></p>
           </fieldset>
-          <section id="cms-layout" data-layout-preview="unpackaged" hidden>
-            <div class="editorial-toolbar">
-              <button id="cms-layout-toggle" type="button" class="button secondary" aria-expanded="false" aria-controls="cms-layout-frame">Vis i sitets layout</button>
-              <label id="cms-layout-width-label" hidden>Bredde
-                <select id="cms-layout-width"><option value="desktop">Desktop</option><option value="mobile">Mobil</option></select>
-              </label>
-            </div>
-            <p id="cms-layout-hint" hidden>Klik på teksten på forsiden. Kun felter i CMS er redigerbare, og intet udgives her.</p>
-            <div id="cms-layout-field"></div>
-            <iframe id="cms-layout-frame" title="Privat forhåndsvisning af forsiden" sandbox="allow-same-origin" hidden></iframe>
-          </section>
           <div class="editorial-hero">
             <div id="cms-visual-hero">
               <h3><button type="button" data-hero-field="cms_jdkypb8x"></button> <em><button type="button" data-hero-field="cms_rynpf8hf"></button></em></h3>
@@ -110,10 +116,23 @@ import '../../../../styles/editorial.css';
   #cms-draft, #cms-preview { display: grid; gap: var(--s2); margin-top: var(--s3); padding: var(--s3); overflow: visible; }
   #cms-draft > button { justify-self: start; }
   #cms-draft > button[hidden], #cms-visual[hidden], #cms-fields[hidden], .cms-page-picker[hidden] { display: none; }
-  #cms-layout-frame { display: block; width: 100%; height: 66vh; border: 1px solid currentColor; margin: 0 auto; background: white; }
+  #cms-layout-frame { display: block; width: 100%; height: min(78vh, 1050px); min-height: 390px; border: 1px solid var(--line); margin: 0 auto; background: white; }
+  .cms-preview-canvas { display: grid; gap: var(--s2); min-width: 0; align-items: start; }
+  #cms-layout-selection { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s2); background: var(--paper); display:grid; gap:var(--s1); }
+  #cms-layout-close { justify-self:end; }
+  @media(min-width: 1080px) {
+    .cms-preview-canvas { position:relative; }
+    #cms-layout-selection { position:absolute; z-index:2; inset-block-start:var(--s2); inset-inline-end:var(--s2); width:min(340px,100%); box-shadow:0 12px 30px #18233026; }
+  }
   #cms-layout-frame[data-width="mobile"] { max-width: 390px; }
+  @media(max-width:600px) {
+    .cms-preview-canvas { width:100vw; margin-inline-start:calc(50% - 50vw); }
+    #cms-layout-frame { border-inline:0; }
+    #cms-layout-selection { margin-inline:var(--gutter); }
+  }
   #cms-layout-frame[hidden], #cms-layout[hidden], #cms-layout-width-label[hidden] { display: none; }
   #cms-visual .editorial-toolbar { justify-content: flex-start; }
+  #cms-visual:has(#cms-layout-frame:not([hidden])) > .editorial-hero:has(#cms-visual-hero[hidden]) { display:none; }
   #cms-visual-lang { width: auto; }
   #cms-suggestion:not([hidden]) { display: grid; gap: var(--s2); margin-block: var(--s2); }
   #cms-visual .editorial-hero { grid-template-columns: minmax(0, 1fr); background: var(--paper-raised); border-radius: var(--radius); }

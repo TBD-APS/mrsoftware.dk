@@ -45,9 +45,11 @@ on:
       - 'tools/azure-site-copy.mjs'
       - 'tools/azure-security-copy.mjs'
       - 'cms/azure-homepage-fields.mjs'
+      - 'cms/corporate-home-preview.mjs'
       - 'cms/site-media-slots.mjs'
       - 'tests/azure-public-media.test.mjs'
       - 'tests/azure-public-origin.test.mjs'
+      - 'tests/corporate-home-preview.test.mjs'
       - 'tests/parcel-reader.test.mjs'
       - 'tests/ux/parcel.pw.mjs'
       - 'tests/azure-mcp.test.mjs'
@@ -106,6 +108,7 @@ on:
       - 'tools/azure-site-copy.mjs'
       - 'tools/azure-security-copy.mjs'
       - 'cms/azure-homepage-fields.mjs'
+      - 'cms/corporate-home-preview.mjs'
       - 'cms/site-media-slots.mjs'
       - 'css/**'
       - 'assets/fonts/**'
@@ -248,6 +251,18 @@ jobs:
           done
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/backoffice/")" = 404
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/demos/shippy/")" = "301 $base/da/#shippy"
+          # The corporate editor frames the real layout without any visitor scripts or draft transport.
+          for locale in da en; do
+            curl -fsS -H 'Host: mrsoftware.dk' -D "$RUNNER_TEMP/preview-headers.txt" "$base/cms-preview/$locale/" > "$RUNNER_TEMP/preview.html"
+            grep -qi 'frame-ancestors https://cms.mrsoftware.dk' "$RUNNER_TEMP/preview-headers.txt"
+            grep -qi '^cache-control: private, no-store' "$RUNNER_TEMP/preview-headers.txt"
+            ! grep -qi '^x-frame-options:' "$RUNNER_TEMP/preview-headers.txt" || exit 1
+            test "$(grep -o '<script' "$RUNNER_TEMP/preview.html" | wc -l | tr -d ' ')" = 1
+            grep -q 'src="/cms-preview/bridge.js"' "$RUNNER_TEMP/preview.html"
+            ! grep -Eq '<form|<a[^>]*href=|data-consent=' "$RUNNER_TEMP/preview.html" || exit 1
+          done
+          curl -fsS -H 'Host: mrsoftware.dk' "$base/cms-preview/bridge.js" | grep -q 'postMessage'
+          test "$(curl -sS -H 'Host: mrsoftware.dk' -o /dev/null -w '%{http_code}' "$base/cms-preview/da/?draft=refused")" = 404
           # www leads to the canonical name with the same path and query.
           test "$(curl -sS -H 'Host: www.mrsoftware.dk' -o /dev/null -w '%{http_code} %{redirect_url}' "$base/robots.txt?a=1")" = "308 https://mrsoftware.dk/robots.txt?a=1"
           test "$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/da/data-deletion/")" = "301 $base/da/privacy-policy/"

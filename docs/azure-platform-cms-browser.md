@@ -295,22 +295,11 @@ by quote needs no product list for the editor.
 
 ## Private full-layout homepage preview
 
-The Azure editor packages Danish and English markup from the **same homepage
-renderer and stylesheet sources** as the public Azure site. It uses bundled
-defaults only; the HTML bundle never contains a production draft. After Authy
-and the existing installation/catalogue checks, the editor applies the
-owner's current inputs to the matching stable `data-cms-id` elements as text.
-Switching between mobile and desktop changes the actual frame width. Editing
-from the frame opens the existing inline field; saving still uses the original
-draft operation and revision checks.
+The MR Software corporate owner opens the current public renderer by default in a dedicated inert iframe, not a second mock of the homepage. The exact `https://mrsoftware.dk/cms-preview/{da,en}/` routes render the same homepage layout and already-public media, with only the preview bridge script; no consent/analytics scripts, forms, navigation or outbound requests beyond the same-origin public assets. They serve no private data, are no-store/noindex, and permit framing only by `https://cms.mrsoftware.dk`. The authenticated owner editor sends the current 21 plain text values via a nonce/version/sequence-bound `postMessage` to that exact iframe origin; they are never in a public URL, server request, cache or storage. The frame accepts only its actual parent and returns only a selected field ID. The editor keeps session checking even while fields are dirty, and clears the frame on sign-in or scope denial. The editor labels the source underneath the draft: published CMS, intentional bundled copy, last confirmed but stale, or CMS unavailable. The old packaged layout remains a labelled fallback when the new public path is unavailable. The exact preview endpoints deliberately refuse www and other aliases, queries and non-GET/HEAD methods; unlike visitor links they do not redirect to another origin.
 
-The sandboxed frame has no scripts, links, forms, analytics, public publishing
-or external asset requests. The public website and The Room routes are not
-changed. The current catalogue covers 21 text fields across all six homepage
-sections in both languages; the header/footer labels, fixed brand/product
-names, and other pages are not yet editable in this layout. Expanding that
-scope needs additional versioned catalogue fields and an independently
-reviewed activation; do not silently change the live catalogue.
+Release the compatible public image first, with the existing catalogue/publication configuration unchanged. Verify the inert route and canonical public homepage content; then publish/deploy the private editor image and verify exact owner access, responsive direct editing and no public text revision change. Refresh the editor after the deployment. Saving and publishing still use the existing exact-version workflow and explicit owner confirmation.
+
+The current catalogue covers 21 text fields across all six homepage sections in both languages; fixed header/footer labels, brand names, and other pages are not yet editable in this layout. Expanding that scope needs additional versioned catalogue fields and an independently reviewed activation.
 
 ## Pictures and films
 
