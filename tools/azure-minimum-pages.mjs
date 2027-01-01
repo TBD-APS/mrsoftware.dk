@@ -471,6 +471,12 @@ const agentSkill = {
   name: 'mr-software',
   description: 'Find MR Software\'s products (Tradey, Producey, Shippy and Roady) on mrsoftware.dk and contact the company. Use when a person asks about MR Software, one of its products, a demo or how to reach it.',
 };
+// Also used by the public knowledge corpus, drawn from the existing public JSON-LD.
+export function publicCompanyFacts() {
+  const {legalName, vatID, address, email} = organization;
+  return [legalName, vatID, `${address.streetAddress}, ${address.postalCode} ${address.addressLocality}, ${address.addressCountry}`, email].join('\n');
+}
+
 function companyLine() {
   return 'MR software I/S, Ceresbyen 66, st. 1., 8000 Aarhus C';
 }
@@ -504,7 +510,8 @@ ${productIds.map(id => `- ${productNames[id]}: ${publicLocales.map(locale => `${
 - Request a front-page address with \`Accept: text/markdown\` to get the page as Markdown. The same copies are at ${markdown}.
 - In a browser that supports WebMCP, the front page offers three read-only tools: \`list_products\`, \`get_product\` and \`get_contact\`.
 - The same three tools are on a read-only MCP server at ${origin}/mcp (Streamable HTTP, no sign-in).
-- An A2A agent at ${origin}/a2a (A2A 1.0, JSON-RPC) answers a message with the products or the contact details. Its Agent Card is ${origin}/.well-known/agent-card.json.
+- Read the versioned public company and product knowledge corpus at ${origin}/.well-known/mrsoftware-public-knowledge.json (Danish and English; other locales not yet measured). It is made from the public pages, never a draft.
+- An A2A agent at ${origin}/a2a (A2A 1.0, JSON-RPC) retrieves and cites that corpus, or says that it has insufficient evidence. Its Agent Card is ${origin}/.well-known/agent-card.json.
 
 ## Contact
 

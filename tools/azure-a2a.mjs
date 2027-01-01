@@ -1,8 +1,10 @@
-// A small A2A agent (A2A 1.0, JSON-RPC binding) that answers with the products and contact details on the
-// front page. It is read-only and keeps nothing: it reads a message only to pick the language and whether the
-// person asks about contact, a demo or a price, and answers at once with a message, never a task.
+// A read-only A2A agent with deterministic extractive retrieval over the public
+// knowledge corpus. It cites the published pages; it never invents or generates facts,
+// executes a task, or retains the person's question.
 import { randomUUID } from 'node:crypto';
-import { isPublicLocale } from './azure-locales.mjs';
+import { isPublicLocale, localeHome } from './azure-locales.mjs';
+import { publicKnowledgePath } from './azure-public-knowledge.mjs';
+import { retrievePublicKnowledge, knowledgeLocales } from './azure-public-knowledge-query.mjs';
 
 const site = 'https://mrsoftware.dk';
 const maxBody = 64 * 1024;
@@ -15,7 +17,7 @@ const cors = {
 
 export const a2aAgentCard = {
   name: 'MR Software',
-  description: 'Answers with MR Software\'s products and how to contact the company, from mrsoftware.dk. Read-only.',
+  description: 'Retrieves and cites public company and product knowledge from mrsoftware.dk. Read-only, no generated answers.',
   version: '1.0.0',
   provider: { organization: 'MR software I/S', url: site + '/' },
   documentationUrl: site + '/.well-known/agent-skills/mr-software/SKILL.md',
@@ -24,6 +26,9 @@ export const a2aAgentCard = {
   defaultInputModes: ['text/plain'],
   defaultOutputModes: ['text/plain', 'application/json'],
   skills: [
+    {id:'public-knowledge',name:'Public company knowledge',tags:['company','team','product details','sources'],
+      description:'Returns cited Danish/English public knowledge excerpts or an explicit insufficient-evidence result.',
+      examples:['Who is on the MR Software team?','Hvordan adskiller Roady sig fra Shippy?']},
     {
       id: 'products', name: 'Products', tags: ['products', 'software'],
       description: 'Lists the four MR Software products with a one-line summary and a link to each, in the site languages.',
@@ -74,7 +79,7 @@ function detectLocale(asked, text) {
 }
 
 // The answer: the same data as the MCP and WebMCP tools, and a short text version of it.
-function answer(text, page, locale) {
+function legacyAnswer(text, page, locale) {
   const w = words[locale];
   if (contactTopic.test(text)) {
     const subject = decodeURIComponent(page.contact.demoLink.split('subject=')[1] ?? '');
@@ -90,6 +95,48 @@ function answer(text, page, locale) {
     text: [w.products, ...page.products.map(product => `- ${product.name}: ${product.summary} ${product.url}`),
       `${w.contact}: ${page.contact.email}`].join('\n'),
   };
+}
+
+const listingTopic = /(?:\b(?:products?|produkter|produkten|produits|tuotteet|tuotteita|make|lager|laver|g\u00f6r|tekee)\b)/iu;
+const notice = {
+  da: {evidence:'Her er de relevante uddrag fra det offentlige websted.',insufficient:'Jeg kan ikke bekræfte et svar ud fra MR Softwares offentlige viden. Spørg os direkte, hvis du vil vide mere.',
+    notMeasured:'Denne viden er endnu ikke målt på det valgte sprog. Dansk og engelsk er tilgængelige.',
+    founders_not_verified:'Webstedet beskriver holdet og deres roller, men bekræfter ikke, hvem der stiftede virksomheden.',
+    case_not_verified:'Webstedet beskriver dette eksempel; det er ikke i sig selv dokumentation for en navngiven kundecase eller et målt resultat.',
+    price_not_listed:'Jeg kan kun henvise til den aktuelt publicerede pristekst, ikke beregne eller bekræfte et tilbud.'},
+  en: {evidence:'Here are the relevant excerpts from the public website.',insufficient:'I cannot confirm an answer from MR Software’s public knowledge. Please contact the company for more information.',
+    notMeasured:'Knowledge coverage is not yet measured in the requested language. Danish and English are available.',
+    founders_not_verified:'The website names the team and their roles, but does not confirm who founded the company.',
+    case_not_verified:'The website describes this example; it is not itself proof of a named customer case or a measured outcome.',
+    price_not_listed:'I can only cite the currently published pricing text, not calculate or confirm a quote.'},
+};
+function groundedAnswer(text, page, locale, manifest) {
+  if (!manifest || !knowledgeLocales.includes(locale)) {
+    // Existing public catalogue really is available in all seven site languages,
+    // but no unmeasured knowledge answer may masquerade as a measured locale.
+    if (contactTopic.test(text) || listingTopic.test(text)) return {...legacyAnswer(text,page,locale),knowledge:{status:'unmeasured_locale',revision:manifest?.revision,sources:[]}};
+    return {skill:'public-knowledge',text:notice.en.notMeasured,data:{language:locale,status:'unmeasured_locale',sources:[],availableLanguages:knowledgeLocales}};
+  }
+  const found=retrievePublicKnowledge(manifest,text,locale), messages=notice[locale];
+  const sources=found.entries.map(({id,title,sourceUrl,contentSha256})=>({id,title,sourceUrl,contentSha256}));
+  const knowledge={status:found.status,revision:manifest.revision,sources};
+  // Preserve the established contact and product-list structured payloads; include
+  // source references in A2A metadata. Detailed questions get actual excerpts.
+  const ids=found.entries.map(e=>e.id);
+  if (found.status==='evidence' && ids.length===1 && ids[0]==='company.products')
+    return {...legacyAnswer('products',page,locale),knowledge};
+  if (ids.length && ids.every(id=>['company.contact','company.demo','company.pricing'].includes(id))) {
+    const legacy=legacyAnswer('contact',page,locale);
+    const references=found.entries.map(e=>e.sourceUrl).filter((url,i,urls)=>urls.indexOf(url)===i).join('\n');
+    return {...legacy,text:[...(found.note?[messages[found.note]]:[]),legacy.text,references].join('\n'),knowledge};
+  }
+  const intro=found.note?messages[found.note]:found.status==='insufficient'?messages.insufficient:messages.evidence;
+  const excerpt=found.entries.map((e,i)=>`[${i+1}] ${e.title}\n${e.text}\n${e.sourceUrl}`);
+  if (ids.length&&ids.every(id=>id.endsWith('.pricing'))) {
+    const legacy=legacyAnswer('contact',page,locale);
+    return {...legacy,text:[intro,...excerpt].join('\n\n'),knowledge};
+  }
+  return {skill:'public-knowledge',text:[intro,...excerpt].join('\n\n'),data:{language:locale,...knowledge,entries:found.entries.map(e=>({id:e.id,title:e.title,text:e.text,sourceUrl:e.sourceUrl,contentSha256:e.contentSha256}))},knowledge};
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } });
@@ -109,7 +156,7 @@ const invalid = (id, message) => failure(id, [-32602, message]);
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 // read(locale) gives { products, contact } for one page language, like the MCP server.
-export function createA2aHandler({ read }) {
+export function createA2aHandler({ read, readKnowledge }) {
   return async function a2a({ method, headers, url, body }) {
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST, OPTIONS', ...cors } });
@@ -138,12 +185,13 @@ export function createA2aHandler({ read }) {
       if (sent.parts.some(part => part.raw !== undefined || part.url !== undefined)) return failure(id, errors.contentType);
       const text = sent.parts.map(part => typeof part.text === 'string' ? part.text : '').join('\n').slice(0, 4000);
       const locale = detectLocale(params.metadata?.language, text);
-      const reply = answer(text, await read(locale), locale);
+      const knowledge = readKnowledge ? await readKnowledge(locale) : null;
+      const reply = groundedAnswer(text, knowledge?.page ?? await read(locale), locale, knowledge?.manifest);
       return json({ jsonrpc: '2.0', id, result: { message: {
         messageId: randomUUID(), contextId: typeof sent.contextId === 'string' && sent.contextId ? sent.contextId : randomUUID(),
         role: 'ROLE_AGENT',
         parts: [{ text: reply.text, mediaType: 'text/plain' }, { data: reply.data, mediaType: 'application/json' }],
-        metadata: { skill: reply.skill },
+        metadata: { skill: reply.skill, ...(reply.knowledge?{knowledge:reply.knowledge,corpus:site+publicKnowledgePath}:{}) },
       } } });
     }
     // The agent answers at once and keeps no tasks.

@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { once } from 'node:events';
+import { request } from 'node:http';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import test from 'node:test';
+import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
+import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
+import { renderAzureHomepage, renderAzureHomepageMarkdown, agentCatalogue } from '../tools/azure-minimum-pages.mjs';
+import { renderAzureProductMarkdown } from '../tools/azure-product-pages.mjs';
+import { packageAzurePublic } from '../tools/package-azure-public.mjs';
+import { publicKnowledgeManifest, publicKnowledgePath, retrievePublicKnowledge, validatePublicKnowledgeManifest } from '../tools/azure-public-knowledge.mjs';
+import seed from '../tools/azure-homepage-content.json' with {type:'json'};
+import cases from './fixtures/public-knowledge-questions.json' with {type:'json'};
+const hash=s=>createHash('sha256').update(s,'utf8').digest('hex');
+const canonicalRevision=entries=>hash(entries.map(({locale,id,title,sourceUrl,contentSha256})=>`${locale}\t${id}\t${title}\t${sourceUrl}\t${contentSha256}`).join('\n'));
+
+// Contract is stable across independent renderer invocations; hashes are
+// portable UTF-8 bytes, not VM-specific JSON serialization or string ordering.
+test('public knowledge entries are deterministic, scoped to actual source pages, and portable', async()=>{
+  const a=publicKnowledgeManifest(seed), b=publicKnowledgeManifest(structuredClone(seed));
+  assert.deepEqual(a,b);
+  assert.equal(a.schemaVersion,'mrsoftware-public-knowledge.v1');
+  assert.deepEqual(a.locales,['da','en']);
+  assert.deepEqual(a.unmeasuredLocales,['sv','nb','de','fi','nl']);
+  assert.equal(a.entries.length,72);
+  assert.equal(a.revision,canonicalRevision(a.entries));
+  assert.deepEqual(a.entries.map(e=>e.locale+'\t'+e.id),a.entries.map(e=>e.locale+'\t'+e.id).sort());
+  for(const entry of a.entries){
+    const {id,locale,title,text,sourceUrl,contentSha256}=entry;
+    assert.equal(contentSha256,hash(text));
+    assert.match(id,/^[a-z0-9][a-z0-9.-]{0,99}$/);
+    assert.ok(title.length<=200 && Buffer.byteLength(text,'utf8')<=16*1024);
+    const u=new URL(sourceUrl);
+    assert.equal(u.origin,'https://mrsoftware.dk');
+    assert.equal(u.search,'');
+    if(locale==='da') assert.ok(u.pathname.startsWith('/da/'));
+    else assert.ok(!u.pathname.startsWith('/da/')&&!u.pathname.startsWith('/en/'));
+    if(id==='company.legal'){
+      const html=renderAzureHomepage(locale,seed);
+      assert.match(text,/DK46743091/);assert.ok(html.includes('DK46743091'));
+    }else{
+      const product=/\/products\/([a-z]+)\/$/.exec(u.pathname)?.[1];
+      const markdown=product?renderAzureProductMarkdown(locale,product,seed):renderAzureHomepageMarkdown(locale,seed);
+      assert.ok(markdown.includes(text),id);
+      assert.ok(markdown.includes(title),title);
+    }
+    if(u.hash)assert.ok(renderAzureHomepage(locale,seed).includes(`id="${u.hash.slice(1)}"`));
+  }
+  assert.ok(Buffer.byteLength(JSON.stringify(a),'utf8')<512*1024);
+  const fixture=JSON.parse(await readFile(new URL('./fixtures/public-knowledge-contract-v1.json',import.meta.url),'utf8'));
+  assert.equal(fixture.revision,canonicalRevision(fixture.entries));
+  for(const entry of fixture.entries)assert.equal(entry.contentSha256,hash(entry.text));
+  assert.deepEqual(validatePublicKnowledgeManifest(fixture),fixture);
+  for(const tamper of [m=>m.entries[0].text='Changed private data',m=>m.entries[0].sourceUrl='https://cms.mrsoftware.dk/backoffice/',m=>m.entries.reverse(),m=>m.entries[0].title='Bad\tTitle',m=>m.entries[0].text='x'.repeat(16*1024+1),m=>m.locales=['en'],m=>m.entries.push(m.entries[0])]){
+    const invalid=structuredClone(fixture);tamper(invalid);assert.throws(()=>validatePublicKnowledgeManifest(invalid));
+  }
+});
+
+test('fifty bilingual evaluation questions return cited expected sections or explicitly abstain',()=>{
+  const m=publicKnowledgeManifest(seed);
+  assert.equal(cases.length,50);
+  for(const [locale,question,status,expected] of cases){
+    const result=retrievePublicKnowledge(m,question,locale);
+    assert.equal(result.status,status,question);
+    assert.ok(expected.every(id=>result.entries.some(e=>e.id===id)),question);
+    if(status==='insufficient')assert.deepEqual(result.entries,[],question);
+    assert.ok(result.entries.every(e=>e.locale===locale),question);
+  }
+  assert.deepEqual(retrievePublicKnowledge(m,'Welches Produkt passt?', 'de'),{status:'unmeasured_locale',entries:[]});
+});
+
+async function start(t, options={}){
+  const temp=await mkdtemp(join(tmpdir(),'public-knowledge-'));
+  const bundle=join(temp,'bundle');t.after(()=>rm(temp,{recursive:true,force:true}));
+  await packageAzurePublic(bundle,undefined,{profile:'minimum',homepageSnapshot:options.bundled});
+  const server=createAzurePublicOrigin(bundle,{profile:'minimum',indexPublic:true,homepage:options.homepage});
+  server.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
+  const base='http://127.0.0.1:'+server.address().port;
+  return {get:(path=publicKnowledgePath,opts={})=>new Promise((resolve,reject)=>{
+    request(base+path,{method:opts.method??'GET',headers:{Host:'mrsoftware.dk',...opts.headers}},res=>{
+      const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>{const body=Buffer.concat(chunks).toString('utf8');resolve({status:res.statusCode,headers:new Headers(res.headers),text:async()=>body,json:async()=>JSON.parse(body)});});
+    }).on('error',reject).end();
+  }),
+    async ask(text,locale){const response=await fetch(base+'/a2a',{method:'POST',headers:{Host:'mrsoftware.dk','Content-Type':'application/json','A2A-Version':'1.0'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'SendMessage',params:{metadata:{language:locale},message:{role:'ROLE_USER',messageId:'synthetic-question',parts:[{text}]}}})});assert.equal(response.status,200);return (await response.json()).result.message;}};
+}
+
+test('public corpus route and A2A follow only the same accepted publication, then exact bundled fallback',async t=>{
+  const bundled=structuredClone(seed);bundled.locales.da.hero.intro='Bundled public Danish fixture.';
+  const published=structuredClone(seed);published.locales.da.hero.intro='Published public Danish fixture.';
+  let phase='bundled',reads=0;
+  const {get,ask}=await start(t,{bundled,homepage:async locale=>{
+    reads++;
+    if(phase==='outage')throw new PublicHomeUnavailable();
+    if(phase==='bundled'||phase==='withdrawn')return null;
+    return {snapshot:published,revision:'12345678-4321-4678-8765-123456789012',source:phase==='stale'?'stale':'published',
+      catalogue:agentCatalogue(published)[locale],html:renderAzureHomepage(locale,published),markdown:renderAzureHomepageMarkdown(locale,published)};
+  }});
+  const before=await get();assert.equal(before.status,200);assert.equal(before.headers.get('cache-control'),'no-store');
+  assert.match(before.headers.get('x-robots-tag'),/noindex/);assert.equal(before.headers.get('access-control-allow-origin'),'*');
+  const manifest=await before.json();assert.deepEqual(manifest,publicKnowledgeManifest(bundled));
+  const head=await get(publicKnowledgePath,{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+  assert.equal((await get(publicKnowledgePath,{method:'POST'})).status,405);
+  assert.equal((await get(publicKnowledgePath+'?draft=true')).status,404);
+  assert.equal((await get(publicKnowledgePath,{headers:{Host:'other.example'}})).status,404);
+  assert.equal((await get(publicKnowledgePath,{headers:{Host:'www.mrsoftware.dk'},redirect:'manual'})).status,404);
+  assert.equal((await get('/.agent/public-knowledge.json')).status,404);
+  const team=await ask('Who founded MR Software?','en');
+  assert.equal(team.parts[1].data.status,'partial');assert.match(team.parts[0].text,/does not confirm who founded/);
+  assert.ok(team.parts[1].data.entries.some(e=>e.id==='company.team'&&e.text.includes('Rasmus')));
+  const compare=await ask('Hvordan adskiller Roady sig fra Shippy?','da');
+  assert.equal(compare.parts[1].data.status,'evidence');assert.ok(compare.parts[0].text.includes('https://mrsoftware.dk/da/products/roady/'));
+  assert.ok(compare.parts[0].text.includes('https://mrsoftware.dk/da/products/shippy/'));
+  const unknown=await ask('What is your private customer database password?','en');assert.equal(unknown.parts[1].data.status,'insufficient');assert.deepEqual(unknown.parts[1].data.sources,[]);
+  const notMeasured=await ask('Welches Produkt passt?','de');assert.equal(notMeasured.parts[1].data.status,'unmeasured_locale');
+  for(const [locale,question,status,expected] of cases){
+    const answer=await ask(question,locale);const actual=answer.metadata.knowledge;
+    assert.equal(actual.status,status,question);assert.ok(expected.every(id=>actual.sources.some(e=>e.id===id)),question);
+  }
+  phase='published';const current=await (await get()).json();assert.deepEqual(current,publicKnowledgeManifest(published));assert.notEqual(current.revision,manifest.revision);
+  const count=reads;const answer=await ask('Who is MR Software?','en');assert.equal(reads-count,1,'one accepted snapshot per answer');
+  assert.equal(answer.metadata.knowledge.revision,current.revision);
+  assert.equal((await get('/da/',{headers:{Accept:'text/markdown'}})).headers.get('x-mr-home-revision'),'12345678-4321-4678-8765-123456789012');
+  phase='stale';assert.deepEqual(await (await get()).json(),current);
+  phase='withdrawn';assert.deepEqual(await (await get()).json(),manifest);
+  phase='outage';assert.deepEqual(await (await get()).json(),manifest);
+});
