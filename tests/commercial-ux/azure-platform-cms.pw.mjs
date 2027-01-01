@@ -230,7 +230,7 @@ test('owner publishes the exact bilingual preview, including an unsaved change, 
   }
 });
 
-test('corporate owner edits the actual inert storefront in both languages and revokes a dirty frame on expiry', async ({ context, page }) => {
+test('an administrator edits the actual inert storefront in both languages and revokes a dirty frame on expiry', async ({ context, page }) => {
   const temp=await mkdtemp(join(tmpdir(),'corporate-real-preview-'));
   const root=join(temp,'browser'), web=join(temp,'public');
   const scope={organizationId:'6d8403bf-21cb-41bd-aa31-e92a9a035235',applicationId:'website',installationId:'4b8cf329-ed78-4bbc-93ef-c678899f85a6'};
@@ -239,10 +239,12 @@ test('corporate owner edits the actual inert storefront in both languages and re
   const platform=platformFixture(specs,{scope,catalogue:corporatePreviewCatalogue,canPublish:true});
   const settingsForOwner={...settings,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId,
     PLATFORM_CMS_CATALOGUE_VERSION:corporatePreviewCatalogue,PLATFORM_CMS_PRIVATE_BACKEND:privateBackend,MR_CMS_BROWSER_PUBLISH:'true'};
+  const administrator={...fakeAuthy,validate:async(...args)=>await fakeAuthy.validate(...args)&&
+    {sub:'66666666-6666-4666-8666-666666666602',authy_roles:[{org:scope.organizationId,role:'admin'}]}};
   const traffic=[];let editorServer,publicServer,sourceMode='bundled';
   try{
     await packageAzurePlatformCms('.commercial-dist',root);await packageAzurePublic(web,undefined,{profile:'minimum'});
-    editorServer=await createAzurePlatformCmsOrigin(root,settingsForOwner,{authy:fakeAuthy,ownerSubject:fixtureOwner,fetcher:platform.fetcher,
+    editorServer=await createAzurePlatformCmsOrigin(root,settingsForOwner,{authy:administrator,fetcher:platform.fetcher,
       backendFingerprint:createHash('sha256').update(privateBackend).digest('hex')});
     publicServer=createAzurePublicOrigin(web,{profile:'minimum',indexPublic:true,homepage:async()=>{
       if(sourceMode==='unavailable')throw new PublicHomeUnavailable();
