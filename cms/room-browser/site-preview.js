@@ -11,6 +11,13 @@ export function roomPreviewTextFields(readField) {
   return fields;
 }
 
+export function roomSectionPreviewUrl(configuredOrigin, kind, locale, shop, ground) {
+  if (!roomDraftPreviewAllowed(configuredOrigin) || !/^[a-z][a-zA-Z]+$/.test(kind) ||
+      (locale !== 'da' && locale !== 'en') || (shop !== 'her-nordic' && shop !== 'he-nordic') ||
+      (ground !== 'white' && ground !== 'ivory')) return null;
+  return new URL('/?cms-preview#section/' + kind + '/' + locale + '/' + shop + '/' + ground, roomDraftPreviewOrigin);
+}
+
 export function roomDraftPreviewUrl(configuredOrigin, page, locale, slug = '') {
   if (!roomDraftPreviewAllowed(configuredOrigin)) return null;
   // An article without a selected published slug cannot be rendered by the preview protocol.

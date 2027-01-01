@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roomDraftFrameSource, roomDraftPreviewAllowed, roomDraftPreviewOrigin, roomDraftPreviewPeer } from '../cms/room-browser/room-contract.js';
-import { roomDraftPreviewUrl, roomPreviewTextFields, roomPreviewHandshake } from '../cms/room-browser/site-preview.js';
+import { roomDraftPreviewUrl, roomPreviewTextFields, roomPreviewHandshake, roomSectionPreviewUrl } from '../cms/room-browser/site-preview.js';
+import { roomSectionHasPreview, roomSectionKinds } from '../cms/room-browser/room-contract.js';
 
 test('unsaved draft preview allows only the exact canonical storefront origin', () => {
   const canonical = 'https://hernordic.com';
@@ -16,6 +17,17 @@ test('unsaved draft preview allows only the exact canonical storefront origin', 
     assert.equal(roomDraftFrameSource(origin), "'none'", String(origin));
     assert.equal(roomDraftPreviewUrl(origin, 'home', 'da'), null, String(origin));
   }
+});
+
+test('every picker kind has a preview address on the canonical shop', () => {
+  assert.equal(roomSectionKinds.length, 14);
+  for (const kind of roomSectionKinds) {
+    assert.equal(roomSectionHasPreview(kind), true);
+    assert.equal(roomSectionPreviewUrl(roomDraftPreviewOrigin, kind, 'da', 'her-nordic', 'ivory').href,
+      roomDraftPreviewOrigin + '/?cms-preview#section/' + kind + '/da/her-nordic/ivory');
+  }
+  assert.equal(roomSectionHasPreview('ghost'), false);
+  assert.equal(roomSectionPreviewUrl('https://preview.example.invalid', 'story', 'da', 'her-nordic', 'ivory'), null);
 });
 
 test('the parent accepts messages only from the actual canonical preview iframe', () => {

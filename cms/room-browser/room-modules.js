@@ -2,8 +2,8 @@ import { inLanguage, mountGroups, mountLinkLabels, sameLabels, showSectionBar, v
 import { sectionStarter, sectionLimits } from './section-templates.js';
 import { productContext } from './room-product.js';
 import { openShopPage } from './shop-frame.js';
-import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake } from './site-preview.js';
-import { incoming, isRoomImage, outgoing, pageShop, pictureId, roomBlockLimit, roomModulesVersion, shopLanguages, siteBlockLimit, validRoomBlock,
+import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake, roomSectionPreviewUrl } from './site-preview.js';
+import { incoming, isRoomImage, outgoing, pageShop, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomModulesVersion, roomSectionHasPreview, shopLanguages, siteBlockLimit, validRoomBlock,
   validRoomBlocks, validRoomGroups, validRoomLabels } from './room-contract.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
@@ -143,10 +143,26 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     [['home', 'Forsiden'], ['product', 'Produktsiden']];
   const savedBlocks = () => template?.saved() ?? blocks;
   const blockLimit = () => profile ? siteBlockLimit : roomBlockLimit;
-  const available = kind => (kind !== 'pictureGrid' || Boolean(profile)) &&
+  const available = kind => roomSectionHasPreview(kind) && (kind !== 'pictureGrid' || Boolean(profile)) &&
     !(view?.page === 'product' && kind === 'cta') && !(fixed?.standalone && kind === 'announcement');
+  const previewShop = () => pageShop.brand === 'HE NORDIC' ? 'he-nordic' : 'her-nordic';
+  const previewGround = () => previewShop() === 'he-nordic' ? 'white' : 'ivory';
+  const previewLocale = () => document.querySelector('[data-shop-language]')?.value === 'en' ||
+    document.querySelector('[data-module-language]')?.value === 'en' ? 'en' : 'da';
+  function paintChoicePreviews() {
+    for (const add of choices.children) {
+      const frame = add.querySelector('iframe');
+      if (!frame) continue;
+      const url = chooser.open && !add.hidden
+        ? roomSectionPreviewUrl(roomDraftPreviewOrigin, add.dataset.kind, previewLocale(), previewShop(), previewGround())
+        : null;
+      if (url) frame.src = url.href;
+      else frame.removeAttribute('src');
+    }
+  }
   function filterChoices() {
     for (const add of choices.children) add.hidden = !available(add.dataset.kind);
+    paintChoicePreviews();
   }
   const preset = id => presets.some(p => p.assetId === id);
   const chooseImage = (image, id) => {
@@ -169,7 +185,21 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     chooser.insertBefore(choices, closeAdd);
     chooser.insertBefore(mediaNote, closeAdd);
     chooser.showModal();
+    paintChoicePreviews();
+    choices.querySelector('button:not([hidden])')?.focus();
   };
+  chooser.addEventListener('keydown', event => {
+    if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const cards = [...choices.querySelectorAll('button:not([hidden])')];
+    const index = cards.indexOf(document.activeElement);
+    if (index < 0 || !cards.length) return;
+    event.preventDefault();
+    const columns = window.matchMedia('(max-width: 640px)').matches ? 1 : 2;
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1
+      : event.key === 'ArrowRight' ? index + 1 : event.key === 'ArrowLeft' ? index - 1
+      : event.key === 'ArrowDown' ? index + columns : index - columns;
+    cards[(next + cards.length) % cards.length]?.focus();
+  });
   function restoreChoices() {
     root.querySelector('.module-toolbar').before(choices, mediaNote);
   }
@@ -1028,7 +1058,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   }
 
   for (const [kind, label] of Object.entries(types)) {
-    const add = button(label, () => {
+    if (!roomSectionHasPreview(kind)) continue;
+    const add = button('', () => {
       if (!editable() || add.disabled || add.hidden) return;
       const block = create(kind, profile?.brand);
       if (view) {
@@ -1054,10 +1085,21 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }
     }, 'Tilføj ' + label.toLocaleLowerCase('da-DK'));
     add.dataset.kind = kind;
+    add.className = 'shop-add-card';
     add.hidden = !available(kind);
+    const frame = document.createElement('iframe');
+    frame.title = '';
+    frame.tabIndex = -1;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.setAttribute('inert', '');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+    const preview = node('div');
+    preview.className = 'shop-add-preview';
+    preview.append(frame);
+    add.append(preview, node('span', label));
     choices.append(add);
   }
-  localeInput.addEventListener('change', () => { fields(); paint(); });
+  localeInput.addEventListener('change', () => { fields(); paint(); paintChoicePreviews(); });
   widthInput.addEventListener('change', paint);
   save.addEventListener('click', () => { void update('draft'); });
   publish.addEventListener('click', () => confirm('publish'));
