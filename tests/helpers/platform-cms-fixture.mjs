@@ -48,6 +48,7 @@ export function platformFixture(specs, {canPublish = false, media, scope = targe
 export const fixtureOwner = '66666666-6666-4666-8666-666666666601';
 export const fakeAuthy = {
   server: 'https://authy.mrsoftware.dk',
-  validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === authyClientId ? { sub: fixtureOwner } : null,
+  validate: async (token, config) => token === 'cms-fixture-token' && config.clientId === authyClientId
+    ? { sub: fixtureOwner, authy_roles: [{ org: target.organizationId, role: 'admin' }] } : null,
   active: async () => true,
 };

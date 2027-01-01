@@ -539,7 +539,7 @@ translateButton.addEventListener('click', async () => {
     for (const row of inputs) {
       if (row.locale !== 'en' || !english.has(row.id)) continue;
       row.input.value = english.get(row.id);
-      // The changed field shows Annullér and Gem, so the owner saves the draft as usual.
+      // The changed field shows Annullér and Gem, so the person saves the draft as usual.
       row.input.dispatchEvent(new Event('input', { bubbles: true }));
       if (row.input.maxLength > 0 && row.input.value.length > row.input.maxLength) tooLong.push(row.label);
     }

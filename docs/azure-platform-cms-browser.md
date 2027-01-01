@@ -102,22 +102,35 @@ MCP edit appears in that same view on the next check; the browser never
 replaces unsaved local edits with another client's draft.
 
 
-## Owner publication from preview
+## Who gets in
+
+Authy decides, through the person's role in the whole MR Software organization. An
+**administrator** opens the editor for mrsoftware.dk, saves drafts, translates, fills the
+picture places and publishes. Every other role, a role in one branch only and a role in
+another organization get "No access to Platform CMS" with a button to sign out.
+
+The Authy app Platform CMS must stay Managed: then a token carries the role only while the
+app is allowed for that person in MR Software. So access is given and removed in Authy,
+not here. The CMS service (`services/cms` in TBD-APS/platformy) checks the same role on
+every call. An older CMS image answers `forbidden` to everybody but the one owner, so
+release the CMS image before this editor.
+
+## Publication from preview
 
 For the versioned homepage catalogue, a separately enabled button can save the
 currently displayed bilingual copy, verify the returned preview matches the
-same text, and publish that exact draft after the owner confirms the public
+same text, and publish that exact draft after the administrator confirms the public
 action. It does not publish a later draft after a race. The browser reports
 “verified on the website” only after the canonical public homepage and Danish
 homepage both return the immutable published content revision.
 
-This needs the reviewed Platformy owner-only publish capability (no grant to
+This needs the reviewed Platformy publish capability (no grant to
 MCP) plus an explicitly enabled published projection on the private backend,
 `MR_CMS_BROWSER_PUBLISH=true` and `MR_CMS_PUBLIC_HOME_RELAY=true` on this
 browser origin. The relay exposes only a fixed, validated snapshot of already
 public homepage copy. It does not forward credentials or expose arbitrary
 document reads. The browser authoring/API routes still require the existing
-Authy owner and installation protections.
+Authy role and installation protections.
 
 All 21 editorial fields in both languages are included, even fields that
 were not edited in the current session. In the first release, compare the
@@ -126,7 +139,7 @@ editor links to both), since the stored catalogue defaults may differ from
 the website's serving bundled copy. Never publish an existing draft simply
 to turn the integration on. First establish the read-only projection and
 verify the website remains unchanged; then review the exact saved version
-and revision, and confirm the owner publication only as a separate action.
+and revision, and confirm the publication only as a separate action.
 Follow Platformy's [owner release and rollback runbook](https://github.com/TBD-APS/platformy/tree/main/infra/cms-rebuild-host#owner-homepage-publication-reviewed-separate-from-media).
 Media is a separate follow-up: Filey can supply versioned, explicitly approved
 images or videos for named CMS slots. Never project Filey credentials or private
@@ -138,7 +151,7 @@ originals. Text preview and publication do not depend on Filey availability.
 filled-in Danish fields of the open page to `POST /api/cms/platform/translate`.
 The origin forwards only `from`, `to` and the texts to the Platform CMS
 operation `translate`, and the CMS asks Argos (`services/argos-translation` in
-TBD-APS/platformy). Only the owner, with edit permission, may translate, only
+TBD-APS/platformy). Only an administrator, with edit permission, may translate, only
 from Danish to English, and only for a page this editor may open. One request
 carries 1 to 21 texts (one per homepage field in
 `cms/azure-homepage-fields.mjs`, never more than 128) of at most 1,200
@@ -155,7 +168,7 @@ characters is refused as `translation_unavailable`.
 Translating writes nothing. While it runs, the text fields and the page picker
 are locked. The English fields fill in only if the Danish text is still the
 text that was sent, and a blank answer is refused. The preview switches to
-English, and every changed field shows its own Save, so the owner reads the
+English, and every changed field shows its own Save, so the editor reads the
 English text and saves the draft as usual. A translation longer than its field
 is named in the status before saving.
 
@@ -305,14 +318,14 @@ The current catalogue covers 21 text fields across all six homepage sections in 
 
 "Billeder og film" lists every place in `cms/site-media-slots.mjs`. When the CMS
 behind it has a store for files (`site_media` in Platformy's
-`infra/cms-rebuild-host`), the owner can also fill a place, save a draft, publish
+`infra/cms-rebuild-host`), an administrator can also fill a place, save a draft, publish
 it and take it back. Without a store the CMS answers `unknown_operation`, and the
 list stays a list. There is no switch in this image.
 
 - The browser calls `media-read`, `-upload`, `-save`, `-publish`, `-undo` and
   `-file` under `/api/cms/platform/`. `cms/site-media-gateway.mjs` checks each
   call and each answer; Platform's `site-media-*` operations do the work and
-  decide who the owner is.
+  decide who gets in.
 - `media-upload` is the only call that is not JSON. It carries one WebP or JPEG of
   at most 4 MB, or one MP4 of at most 24 MB, and passes it on as it arrives.
 - The editor draws every picture again, at most 2240 pixels wide with a 900 pixel
@@ -322,8 +335,8 @@ list stays a list. There is no switch in this image.
   `blob:` pictures and films.
 
 Release in this order: the CMS image with the store, this editor, the public site
-with `published_media`, and last `site_media.publish`. Before the last step the
-owner can save drafts, and nothing can be published that the site does not show.
+with `published_media`, and last `site_media.publish`. Before the last step an
+administrator can save drafts, and nothing can be published that the site does not show.
 
 ## The Room's content modules
 

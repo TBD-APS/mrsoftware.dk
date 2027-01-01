@@ -11,7 +11,7 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { PublicHomeUnavailable } from '../../tools/azure-home-publication.mjs';
 import { corporatePreviewCatalogue } from '../../cms/corporate-home-preview.mjs';
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
-import { fakeAuthy, fixtureOwner, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
+import { fakeAuthy, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
 const privateBackend = 'https://ca-platform-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
@@ -46,7 +46,7 @@ test('the Azure-only browser bundle saves and reopens a private bilingual draft'
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+      { authy: fakeAuthy, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     await routeOnlyToLocalOrigin(context, server.address().port);
@@ -94,7 +94,7 @@ test('the modular homepage catalogue opens the six private sections and saves th
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, suggest: async input => {
+      { authy: fakeAuthy, fetcher: platform.fetcher, suggest: async input => {
         suggestions.push(input);
         return {changes: [{id: spec.id, text: 'Ny privat tekst til kundecasen.'}]};
       }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
@@ -185,7 +185,7 @@ test('owner publishes the exact bilingual preview, including an unsaved change, 
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, verifyPublication: async revision => {
+      { authy: fakeAuthy, fetcher: platform.fetcher, verifyPublication: async revision => {
         verified.push(revision);
         return true;
       }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
