@@ -109,11 +109,16 @@ Authy decides, through the person's role in the whole MR Software organization. 
 picture places and publishes. Every other role, a role in one branch only and a role in
 another organization get "No access to Platform CMS" with a button to sign out.
 
-The Authy app Platform CMS must stay Managed: then a token carries the role only while the
-app is allowed for that person in MR Software. So access is given and removed in Authy,
-not here. The CMS service (`services/cms` in TBD-APS/platformy) checks the same role on
-every call. An older CMS image answers `forbidden` to everybody but the one owner, so
-release the CMS image before this editor.
+The Authy app Platform CMS must stay Managed, and the exact reviewed corporate
+client/installation requires the signed scalar `authy_corporate_cms_access =
+managed-explicit-admin-v1` as well as an active whole-organization administrator
+role. The proof establishes explicit app access (including bootstrap accounts,
+which cannot use their global recovery exception for this site). Authy rechecks
+that proof and the grant on current access; the CMS backend independently checks
+both. Unassigned, revoked, branch-only and unrelated roles remain excluded.
+Do not release this editor until the exact scoped Authy issuer and matching
+private CMS consumer are verified; missing proof fails closed. Keep other
+shops' existing access policies and the corporate public pages unchanged.
 
 ## Publication from preview
 
