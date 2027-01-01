@@ -1,5 +1,7 @@
+import { roomHasRichText, roomRichValue } from './room-rich-text.js';
+
 // The rules for a shop's content modules. The editor checks a draft with them before it saves, and the
-// origin checks every draft and every published layout with them. They mirror room-modules-v5 and -v6 in
+// origin checks every draft and every published layout with them. They mirror room-modules-v5, v6 and v7 in
 // TBD-APS/platformy (services/cms/contracts); the shop has its own reader.
 export const roomBlockLimit = 16;
 export const siteBlockLimit = 48;
@@ -58,6 +60,7 @@ const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4})
   value !== '00000000-0000-0000-0000-000000000000';
 const plain = (text, max, lines = false) => typeof text === 'string' && text.trim().length > 0 && text.length <= max &&
   !(lines ? /[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u : /[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u).test(text);
+const rich = (value, field, max, empty = false) => roomRichValue(value, field, max, empty);
 const many = (list, min, max, check) => Array.isArray(list) && list.length >= min && list.length <= max && list.every(check);
 const both = (value, check) => check(value.da) && check(value.en);
 
@@ -83,13 +86,13 @@ export const isRoomImage = image => (exact(image, ['assetId', 'alt']) && isRoomA
   exact(image, ['preset', 'alt']) && siteKey(image.preset)) &&
   exact(image.alt, ['da', 'en']) && both(image.alt, text => plain(text, 240));
 
-const story = copy => exact(copy, ['heading', 'body']) && plain(copy.heading, 100) && plain(copy.body, 500, true);
+const story = copy => exact(copy, ['heading', 'body']) && rich(copy.heading, 'heading', 100) && rich(copy.body, 'body', 500);
 const list = copy => exact(copy, ['items']) && many(copy.items, 1, 6, item =>
-  exact(item, ['heading', 'text']) && plain(item.heading, 80) && plain(item.text, 280));
-const button = copy => exact(copy, ['heading', 'label']) && plain(copy.heading, 80) && plain(copy.label, 80);
+  exact(item, ['heading', 'text']) && rich(item.heading, 'heading', 80) && rich(item.text, 'text', 280));
+const button = copy => exact(copy, ['heading', 'label']) && rich(copy.heading, 'heading', 80) && plain(copy.label, 80);
 // The section kinds may leave the body empty, never the heading.
-const section = max => copy => exact(copy, ['heading', 'body']) && plain(copy.heading, 100) &&
-  (copy.body === '' || plain(copy.body, max, true));
+const section = max => copy => exact(copy, ['heading', 'body']) && rich(copy.heading, 'heading', 100) &&
+  rich(copy.body, 'body', max, true);
 const link = value => exact(value, ['target', 'da', 'en']) && ['product', 'collection'].includes(value.target) &&
   both(value, text => plain(text, 80));
 const row = value => exact(value, ['da', 'en']) && both(value, pair =>
@@ -120,7 +123,7 @@ const kinds = {
     exact(item, ['da', 'en', 'icon']) && roomIcons.includes(item.icon) && both(item, section(160))) } },
   comparison: { version: 3, copy: section(500), required: { columns: row, rows: value => many(value, 2, 8, row) } },
   pictureGrid: { version: 5, copy: copy => exact(copy, ['heading', 'body']) &&
-    (copy.heading === '' || plain(copy.heading, 100)) && (copy.body === '' || plain(copy.body, 500, true)),
+    rich(copy.heading, 'heading', 100, true) && rich(copy.body, 'body', 500, true),
     required: { items: value => many(value, 0, 12, item =>
       exact(item, ['da', 'en', 'image']) && isRoomImage(item.image) && both(item, section(240))) } },
   included: { version: 3, copy: section(500), required: { items: value => many(value, 2, 12, item =>
@@ -151,6 +154,7 @@ export function validRoomBlocks(blocks) {
 
 /** The oldest version a reader must know to show these blocks. */
 export function roomModulesVersion(blocks) {
+  if (blocks.some(roomHasRichText)) return 7;
   if (blocks.length > roomBlockLimit || blocks.some(b => b.slot || b.kind === 'pictureGrid' ||
       (b.page && !['home', 'product'].includes(b.page)) ||
       b.images?.some(image => image.preset) || b.items?.some(item => item.image?.preset))) return 5;

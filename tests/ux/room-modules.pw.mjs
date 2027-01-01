@@ -9,6 +9,7 @@ import { roomShopOrigin } from '../../cms/platform-cms.mjs';
 const files = new Map([
   ['/cms/assets/_astro/section-templates.js', ['section-templates.js', 'text/javascript']],
   ['/cms/assets/_astro/room-contract.js', ['room-contract.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-rich-text.js', ['room-rich-text.js', 'text/javascript']],
   ['/cms/', ['index.html', 'text/html']],
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
@@ -156,6 +157,44 @@ test('Room CMS inserts bilingual modules, changes order, and saves without publi
     await expect(cms.getByRole('status')).toContainText('Din kladde er uændret');
     await expect(preview.getByText('Vis Mint')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('Room CMS shows formatting on a focused heading and saves italic as a document', async ({ page }) => {
+  let state = { version: null, draft: null, publishedRevision: null, canRollback: false };
+  const server = await serve();
+  try {
+    await page.route('**/api/cms/room/*', async route => {
+      const op = new URL(route.request().url()).pathname.split('/').at(-1);
+      const body = route.request().postDataJSON();
+      if (op === 'open') return route.fulfill({ json: {context: {catalogueVersion}, canEdit: true, canPublish: true,
+        record: {catalogueVersion, fields: [fixtureField]} } });
+      if (op === 'room-modules-read') return route.fulfill({ json: {...state, supportsV7: true} });
+      if (op === 'room-modules-draft') {
+        expect(body.includesV7).toBe(true);
+        state = {...state, version: randomUUID(), draft: {revision: randomUUID(), blocks: body.blocks}};
+        return route.fulfill({ json: {...state, supportsV7: true} });
+      }
+      return route.fulfill({status: 404});
+    });
+    await page.goto('http://127.0.0.1:' + server.address().port + '/cms/');
+    const cms = page.getByRole('region', {name:'Indholdsmoduler'});
+    await expect(cms.getByRole('toolbar', {name:'Tekstformatering'})).toHaveCount(0);
+    await cms.getByRole('button', {name:'Tilføj tekstsektion'}).click();
+    const heading = cms.getByLabel('Overskrift · Dansk', {exact:true});
+    await heading.fill('En enkel morgen');
+    await expect(cms.getByRole('toolbar', {name:'Tekstformatering'})).toBeVisible();
+    await expect(cms.getByRole('button', {name:'Fed'})).toHaveCount(0);
+    await cms.getByRole('button', {name:'Kursiv'}).click();
+    await expect(cms.locator('[data-module-preview] em')).toHaveText('En enkel morgen');
+    await cms.getByLabel('Tekst · Dansk', {exact:true}).fill('Vores morgenrutine begynder her.');
+    await cms.getByLabel('Sprog').selectOption('en');
+    await cms.getByLabel('Overskrift · English', {exact:true}).fill('A simple morning');
+    await cms.getByLabel('Tekst · English', {exact:true}).fill('Our morning routine starts here.');
+    await cms.getByRole('button', {name:'Gem modulkladde'}).click();
+    await expect(cms.getByRole('status')).toContainText('Butikken er uændret');
+    expect(state.draft.blocks[0].da.heading).toEqual({type:'doc', content:[{type:'paragraph', content:[{type:'text', text:'En enkel morgen', marks:[{type:'italic'}]}]}]});
+    expect(typeof state.draft.blocks[0].da.body).toBe('string');
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 

@@ -5,6 +5,7 @@ import { openShopPage } from './shop-frame.js';
 import { mountSite, templateState, fingerprint, roomPreviewTextFields, roomPreviewHandshake, roomSectionPreviewUrl } from './site-preview.js';
 import { incoming, isRoomImage, outgoing, pageShop, pictureId, roomBlockLimit, roomDraftPreviewOrigin, roomModulesVersion, roomSectionHasPreview, shopLanguages, siteBlockLimit, validRoomBlock,
   validRoomBlocks, validRoomGroups, validRoomLabels } from './room-contract.js';
+import { paintRoomRichText, readRoomRichEditor, roomHasRichText, roomRichField, roomRichPlain } from './room-rich-text.js';
 
 // The editor owns the order and translations; the public shop only receives a published revision.
 const types = Object.freeze({ imageText: 'Billede og tekst', gallery: 'Billedgalleri', announcement: 'Kampagnebar', hero: 'Stort banner', trust: 'Tryghedsrække',
@@ -85,6 +86,7 @@ const localTime = iso => {
   return new Date(time - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 };
 const trimmed = value => typeof value === 'string' ? value.trim() : Array.isArray(value) ? value.map(trimmed)
+  : value && typeof value === 'object' && value.type === 'doc' ? value
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, trimmed(inner)])) : value;
 // One spelling per layout, so an unchanged draft never looks changed: the front page is the default and is left out.
 export const canonical = blocks => incoming(blocks).map(({id, kind, da, en, page, endsAt, ...rest}) => ({id, kind, da: trimmed(da), en: trimmed(en),
@@ -95,7 +97,7 @@ const pictures = block => [...(block.images ?? []), ...(block.items ?? []).flatM
 
 // Every text a visitor can read in a section, under the name the shop's page gives it, with the object that holds it.
 function texts(block, locale) {
-  const own = (path, copy) => Object.keys(copy).filter(key => typeof copy[key] === 'string').map(key => [path + key, copy, key]);
+  const own = (path, copy) => Object.keys(copy).filter(key => typeof copy[key] === 'string' || copy[key]?.type === 'doc').map(key => [path + key, copy, key]);
   const items = paired(block.kind) ? block[locale].items : (block.items ?? []).map(item => item[locale]);
   return [...own('', block[locale]), ...items.flatMap((item, i) => own('items.' + i + '.', item)),
     ...(block.columns ? own('columns.', block.columns[locale]) : []),
@@ -349,9 +351,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
 
   // The field list binds each piece of copy by object identity, including repeated rows and their translations.
   function showText(tag, copy, key, fallback = '…') {
-    const shown = node(tag, copy[key] || fallback);
+    const shown = node(tag);
+    const field = roomRichField(key);
+    if (field && copy[key]?.type === 'doc') paintRoomRichText(shown, copy[key], field);
+    else shown.textContent = roomRichPlain(copy[key]) || fallback;
     const source = editing() && sources.get(copy)?.get(key);
-    if (source) visualText(shown, source.input, source.label);
+    if (source && typeof copy[key] === 'string') visualText(shown, source.input, source.label);
     return shown;
   }
   // The shop leaves out a button to the page the customer is already on.
@@ -765,6 +770,86 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (id) follow(id);
   });
 
+  function mountRichField(label, input, copy, key, field, max) {
+    const shell = node('div');
+    shell.className = 'shop-rich';
+    shell.hidden = true;
+    const toolbar = node('div');
+    toolbar.className = 'shop-rich-toolbar';
+    toolbar.setAttribute('role', 'toolbar');
+    toolbar.setAttribute('aria-label', 'Tekstformatering');
+    const surface = node('div');
+    surface.className = 'shop-rich-surface';
+    surface.contentEditable = 'true';
+    surface.setAttribute('role', 'textbox');
+    surface.lang = input.lang;
+    const fieldName = label.childNodes[0]?.textContent ?? '';
+    input.setAttribute('aria-label', fieldName);
+    const showSurface = () => {
+      paintRoomRichText(surface, copy[key], field);
+      input.hidden = true;
+      input.setAttribute('aria-hidden', 'true');
+      surface.hidden = false;
+      surface.setAttribute('aria-label', fieldName);
+      surface.focus();
+    };
+    const commit = () => {
+      const next = readRoomRichEditor(surface, field, max);
+      if (next == null) return;
+      copy[key] = next;
+      input.dataset.rich = typeof next === 'string' ? '' : 'doc';
+      input.value = roomRichPlain(next);
+      input.dispatchEvent(new Event('input'));
+    };
+    const command = name => {
+      if (input.hidden !== true) showSurface();
+      else surface.focus();
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !surface.contains(selection.anchorNode)) {
+        const range = document.createRange();
+        range.selectNodeContents(surface);
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+      if (name === 'link') {
+        const path = window.prompt('Intern sti, der starter med /');
+        if (path?.startsWith('/') && !path.startsWith('//')) document.execCommand('createLink', false, path);
+      } else document.execCommand(name);
+      commit();
+    };
+    for (const [name, text] of field === 'heading' ? [['italic', 'Kursiv']] : [['bold', 'Fed'], ['italic', 'Kursiv'], ['link', 'Link'], ['insertUnorderedList', 'Liste']]) {
+      const control = button(text, () => command(name), text);
+      control.type = 'button';
+      toolbar.append(control);
+    }
+    surface.addEventListener('input', commit);
+    let closing = 0;
+    const close = event => {
+      if (shell.contains(event.relatedTarget) || event.relatedTarget === input) return;
+      // Hide after the next click lands. Collapsing the toolbar on blur moves the control under the pointer.
+      clearTimeout(closing);
+      closing = setTimeout(() => {
+        if (shell.contains(document.activeElement) || document.activeElement === input) return;
+        shell.hidden = true;
+        surface.hidden = true;
+        surface.removeAttribute('aria-label');
+        input.hidden = false;
+        input.removeAttribute('aria-hidden');
+      }, 200);
+    };
+    surface.addEventListener('focusout', close);
+    input.addEventListener('focusout', close);
+    input.addEventListener('focus', () => {
+      clearTimeout(closing);
+      shell.hidden = false;
+      if (copy[key]?.type === 'doc') showSurface();
+      else surface.hidden = true;
+    });
+    surface.hidden = true;
+    shell.append(toolbar, surface);
+    label.append(shell);
+  }
+
   function fields(focusId, focusControl) {
     list.replaceChildren();
     const locale = localeInput.value;
@@ -812,21 +897,23 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       field.append(title, tools);
       function edit(parent, copy, key, labelText, max, control = key) {
         const label = node('label', inLanguage(labelText, languages[locale]));
+        const rich = roomRichField(key);
         const input = node(key === 'body' || key === 'text' ? 'textarea' : 'input');
         input.dataset.control = control;
-        input.value = copy[key];
+        input.value = roomRichPlain(copy[key]);
         input.maxLength = max;
         input.lang = locale;
         if (!sources.has(copy)) sources.set(copy, new Map());
         sources.get(copy).set(key, {input, label: label.textContent});
         input.addEventListener('input', () => {
-          copy[key] = input.value;
+          if (input.dataset.rich !== 'doc') copy[key] = input.value;
           if (view) {
             changed();
             controls();
           } else paint();
         });
         label.append(input);
+        if (rich) mountRichField(label, input, copy, key, rich, max);
         parent.append(label);
       }
       function choose(parent, labelText, options, value, change) {
@@ -995,6 +1082,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     if (kind === 'draft' && save.disabled || kind === 'publish' && publish.disabled || kind === 'rollback' && rollback.disabled) return;
     const input = { context, document: pageShop.document, expectedVersion: state.version };
     if (profile) input.includesV5 = true;
+    if (state?.supportsV7 === true) input.includesV7 = true;
     if (kind === 'draft') {
       if (links) {
         const invalid = links.invalid();
@@ -1008,6 +1096,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         input.groups = groups.values();
       }
       input.blocks = canonical(savedBlocks());
+      if (input.blocks.some(roomHasRichText) && state?.supportsV7 !== true)
+        return report('Formateret tekst kan gemmes, når butikkens CMS kan tage imod den.');
       if (input.blocks.length > blockLimit()) return report('Der er for mange sektioner. Fjern en sektion, før du gemmer.');
       const duplicate = input.blocks.findIndex(block => block.kind === 'gallery' &&
         block.images.some((image, i) => pictureId(image) && block.images.findIndex(other => pictureId(other) === pictureId(image)) !== i));
@@ -1186,7 +1276,8 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     live: {
       text(field, value) {
         const [id, path] = String(field).split(' ');
-        if (!live || !editable() || typeof value !== 'string') return;
+        if (!live || !editable() || typeof value !== 'string' && value?.type !== 'doc') return;
+        if (id === 'labels' && typeof value !== 'string') return;
         const locale = localeInput.value;
         let input;
         if (id === 'labels') input = links?.fields(locale).find(item => item.key === path)?.input;
@@ -1196,7 +1287,13 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
           input = found && sources.get(found[1])?.get(found[2])?.input;
         }
         if (!input || input.disabled) return;
-        input.value = value.slice(0, input.maxLength);
+        if (typeof value === 'string') input.value = value.slice(0, input.maxLength);
+        else {
+          const holder = texts(byId(String(field).split(' ')[0]), localeInput.value).find(([name]) => name === String(field).split(' ')[1]);
+          if (holder) holder[1][holder[2]] = value;
+          input.dataset.rich = 'doc';
+          input.value = roomRichPlain(value).slice(0, input.maxLength);
+        }
         input.dispatchEvent(new Event('input'));
       },
       picture({block, path}) {

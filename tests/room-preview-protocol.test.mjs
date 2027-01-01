@@ -137,6 +137,10 @@ test('editable renderer replies cannot mutate anything beyond the current, confi
   assert.equal(roomEditReply({...refusal,route:'product/da'},sent,false),null);
   assert.equal(roomEditReply(intent,sent,false),null);
   assert.deepEqual(roomEditReply(intent,sent,true),{type:'text',field:'hero headline',value:'Ny kladde'});
+  const heading={type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Rolig',marks:[{type:'italic'}]}]}]};
+  const rich={...sent,fields:{[id+' heading']:{max:100,line:true}}};
+  assert.deepEqual(roomEditReply({...intent,field:id+' heading',value:heading},rich,true),{type:'text',field:id+' heading',value:heading});
+  assert.equal(roomEditReply({...intent,field:id+' heading',value:{type:'doc',content:[{type:'paragraph',content:[{type:'text',text:'Fed',marks:[{type:'bold'}]}]}]}},rich,true),null);
   for(const change of [{route:'product/da'},{version:2},{field:'hidden field'},{value:'<script>'},{value:'a'.repeat(101)},{action:'publish'},{extra:'unknown'}])
     assert.equal(roomEditReply({...intent,...change},sent,true),null);
   assert.equal(roomEditReply(intent,{...sent,tools:false},true),null);
