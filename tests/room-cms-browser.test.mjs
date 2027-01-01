@@ -505,7 +505,7 @@ test('the packaged Room bundle is marked and is not the MR Software editor', asy
   const manifest = JSON.parse(await readFile(join(output, 'assets.json'), 'utf8'));
   assert.match(html, /data-room-cms-bundle="text-v1"/);
   assert.doesNotMatch(html, /Redigér webstedet|Udgiv forsiden|\/backoffice\/cms\/platform\//);
-  assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'room-contract.js', 'room-editor.css',
+  assert.deepEqual(manifest, ['geist-variable.woff2', 'newsreader.woff2', 'open-backoffice.js', 'room-contract.js', 'room-editor.css',
     'room-editor.js', 'room-modules.js', 'room-product.js', 'room-visual.js', 'section-templates.js', 'shop-frame.js', 'site-preview.js', 'source-sans-3-variable.woff2',
     'the-room-green-blender-jump-poster.webp', 'the-room-mango-pudding-poster.webp', 'the-room-tour-base.webp',
     'the-room-tour-cup.webp', 'the-room-tour-ring.webp'].map(file => '_astro/' + file));
@@ -610,7 +610,10 @@ test('the Room image build stays separate from the MR Software editor image', as
   const rules = 'COPY cms/room-browser/room-contract.js cms/room-browser/\n';
   assert.ok(room.includes(rules) && website.includes(rules));
   assert.doesNotMatch(website.replace(rules, ''), /package-azure-platform-cms-room|cms\/room-browser/);
-  for (const image of [room, website]) assert.match(image, /^COPY .*cms\/room-shops\.mjs.* cms\/$/m);
+  for (const image of [room, website]) {
+    assert.match(image, /^COPY .*cms\/room-shops\.mjs.* cms\/$/m);
+    assert.match(image, /^COPY .*cms\/shop-installations\.mjs.* cms\/$/m);
+  }
   const workflow = await readFile(new URL('../.github/workflows/cms-room-browser-azure.yml', import.meta.url), 'utf8');
   assert.match(workflow, /Dockerfile\.azure-platform-cms-room/);
   assert.match(workflow, /the-room-cms-browser-\$\{\{ github\.sha \}\}/);

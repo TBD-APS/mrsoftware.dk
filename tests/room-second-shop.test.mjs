@@ -101,14 +101,17 @@ test('one image serves each shop its own editor, and HER NORDIC gets its page un
   };
   const first = await open(theRoom), second = await open(secondShop);
   const before = await first('/cms/');
-  assert.deepEqual(before.body, await readFile(join(source, 'index.html')));
+  const nordic = before.body.toString('utf8');
+  assert.match(nordic, /data-room-installation="/);
+  assert.match(nordic, /https:\/\/theroom\.mrsoftware\.dk/);
+  assert.doesNotMatch(nordic, /data-room-shop=/);
   assert.match(before.headers['content-security-policy'], /frame-src https:\/\/hernordic\.com;/);
 
   const page = await second('/cms/');
   const html = page.body.toString('utf8');
   assert.equal(page.status, 200);
   assert.match(html, /<title>Anden Butik kladde<\/title>/);
-  assert.match(html, /<body data-site="second-shop" data-danish-only data-room-shop="/);
+  assert.match(html, /<body data-room-installation="[^"]*" data-site="second-shop" data-danish-only data-room-shop="/);
   assert.doesNotMatch(html, /HER NORDIC|hernordic|the-room"/);
   const [, described] = /data-room-shop="([^"]*)"/.exec(html);
   assert.deepEqual(JSON.parse(described.replace(/&#(\d+);/g, (_, sign) => String.fromCharCode(sign))), secondShop.page);

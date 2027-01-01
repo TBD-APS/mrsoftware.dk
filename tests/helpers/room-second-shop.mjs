@@ -8,6 +8,7 @@ export const secondShop = Object.freeze({
   client: '44444444-4444-4444-8444-444444444402',
   organization: theRoom.organization,
   installation: '44444444-4444-4444-8444-444444444401',
+  installationRecord: Object.freeze({ hosting: Object.freeze({ origin: 'https://second-shop.test' }) }),
   shopClient: '44444444-4444-4444-8444-444444444403',
   owner: theRoom.owner,
   catalogueVersion: 'c'.repeat(64),

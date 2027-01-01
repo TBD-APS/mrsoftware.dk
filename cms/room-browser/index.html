@@ -12,13 +12,17 @@
     <link rel="modulepreload" href="/cms/assets/_astro/room-product.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/site-preview.js" />
     <link rel="modulepreload" href="/cms/assets/_astro/shop-frame.js" />
+    <link rel="modulepreload" href="/cms/assets/_astro/open-backoffice.js" />
     <link rel="stylesheet" href="/cms/assets/_astro/room-editor.css" />
   </head>
   <body data-site="the-room">
     <a class="skip" href="#main">Spring til indhold</a>
     <header>
       <p>HER NORDIC</p>
-      <a href="/auth/room-cms/sign-out">Log ud</a>
+      <nav aria-label="Butik">
+        <a id="open-backoffice" hidden></a>
+        <a href="/auth/room-cms/sign-out">Log ud</a>
+      </nav>
     </header>
     <main id="main">
       <nav id="room-view" aria-label="Redigér på siden" hidden>
