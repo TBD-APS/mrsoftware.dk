@@ -6,6 +6,7 @@ on:
       - 'Dockerfile.azure-platform-cms-room*'
       - 'cms/room-browser/**'
       - 'cms/platform-cms.mjs'
+      - 'cms/quote-cms-contract.mjs'
       - 'cms/room-shops.mjs'
       - 'cms/platform-cms-suggestion.mjs'
       - 'cms/azure-homepage-fields.mjs'
