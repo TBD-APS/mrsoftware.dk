@@ -495,7 +495,7 @@ test('owner creates image sections, reorders the gallery by keyboard and reopens
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
 
-async function visualEditor(page, canEdit = true, extra = [], withLabels = false) {
+async function visualEditor(page, canEdit = true, extra = [], withLabels = false, profile) {
   const ids = ['a', 'b'].map(char => 'ast_' + char.repeat(64));
   const lead = {id: 'cms_a6d8pmjn', label: 'Indledning', kind: 'plain', maxLength: 240,
     defaults: {da: {text: 'Lidt plads'}, en: {text: 'A little room'}}};
@@ -506,7 +506,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
   const steps = {id: randomUUID(), kind: 'steps', page: 'product',
     da: {items: [{heading: 'Ét', text: 'Start'}, {heading: 'To', text: 'Stop'}]},
     en: {items: [{heading: 'One', text: 'Start'}, {heading: 'Two', text: 'Stop'}]}};
-  let state = {supportsLabels: withLabels, version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
+  let state = {supportsLabels: withLabels, ...(profile ? {supportsV5: true} : {}), version: randomUUID(), draft: {revision: randomUUID(), blocks: [story, faq, steps, ...extra]}, publishedRevision: null, canRollback: false};
   const writes = [];
   await page.route('**/api/cms/room/*', async route => {
     const operation = route.request().url().split('/').at(-1);
@@ -517,6 +517,7 @@ async function visualEditor(page, canEdit = true, extra = [], withLabels = false
     if (operation === 'room-media-preview') return route.fulfill({contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="25" cy="25" r="20"/></svg>'});
     if (operation === 'room-modules-read') return route.fulfill({json: state});
+    if (profile && operation === 'room-site-preview') return route.fulfill({json: {profile, articles: [], products: {da: [], en: []}, promotion: null}});
     if (operation === 'room-product-preview') return route.fulfill({json: {name: 'Create Blender', priceMinor: 39900,
       available: 2, description: input.locale === 'da' ? 'Lille blender' : 'Small blender', shopOrigin: roomShopOrigin(),
       images: [{key:'a'.repeat(64), alt:'Mint', source:'media'}, {key:'b'.repeat(64), alt:'Berry', source:'media'}]}});
@@ -1394,5 +1395,75 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
     await expect(shop.locator('h1')).toHaveText('To linjer');
     await expect(note).toBeHidden();
     expect(writes).toEqual([]);
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+test('staff change menu and footer labels on the links route of the shop’s real page', async ({page, hasTouch}) => {
+  const profile = {version:1,site:'the-room',brand:'Eksempelbutik',featuredSku:'A1',locales:['da','en'],shopOrigin:roomShopOrigin(),
+    theme:{ink:'#153721', muted:'#255537', edge:'#cccccc', action:'#154461',mint:'#ccddee',surface:'#fbfbfb'}, presets:{}, defaults:[], productVideos:[],
+    pages:[{id:'home',title:'Forside',sections:['hero','modules'],standalone:false},{id:'product',title:'Produktside',sections:['product','modules'],standalone:false}]};
+  // The campaign bar stands above every page of the shop, but it is no menu link.
+  const campaign = {id:randomUUID(), kind:'announcement', da:{heading:'Fri fragt', body:''}, en:{heading:'Free delivery', body:''}};
+  const {server, url, writes} = await visualEditor(page, true, [campaign], true, profile);
+  let refuseFirst = true;
+  await page.route(roomShopOrigin() + '/?cms-preview*', route => {
+    const refused = refuseFirst;
+    refuseFirst = false;
+    return route.fulfill({contentType:'text/html', body:`<body><h1></h1><script>
+    const answer = message => parent.postMessage(message, '*');
+    let draft;
+    window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
+    onmessage = event => {
+      if (event.data.type === 'room-edit-show') return;
+      if (${refused} || JSON.stringify(event.data).includes('<')) {
+        return answer({type:'room-edit-rejected', route:event.data.route, version:event.data.version});
+      }
+      draft = event.data;
+      document.body.dataset.draft = JSON.stringify({route:draft.route, fields:draft.fields, sections:draft.sections, labels:draft.labels});
+      answer({type:'room-edit-rendered', route:draft.route, version:draft.version});
+    };
+    answer('room-ready');
+  </script></body>`});
+  });
+  const press = target => hasTouch ? target.tap() : target.click();
+  const live = page.locator('#shop-live'), real = page.locator('#room-real-edit'), note = page.locator('.shop-stage-note');
+  const drawn = async () => JSON.parse(await page.frameLocator('#shop-live iframe').locator('body').getAttribute('data-draft'));
+  const say = intent => page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(sent => window.say(sent), intent);
+  try {
+    await page.goto(url + '#butik/links/da');
+    await press(real);
+    // The shop refused the draft. Staff are told, and can open the page again.
+    await expect(page.locator('#shop-simple')).toBeVisible();
+    await expect(page.locator('#shop-simple')).toContainText('Du kan prøve igen');
+    await press(real);
+    await expect(live).toBeVisible();
+    // The front page's own text has its own save and publish. They have no place beside the links.
+    await expect(page.locator('#cms-draft')).toBeHidden();
+    await expect(page.locator('#shop-live iframe')).toHaveAttribute('src', roomShopOrigin() + '/?cms-preview#links/da');
+    const before = await drawn();
+    expect(before.route).toBe('links/da');
+    expect(Object.keys(before.fields)).toEqual(['labels menuProducts','labels menuUniverse','labels footerProducts',
+      'labels footerArticles','labels footerContact']);
+    expect(before.sections).toEqual({});
+    expect(before.fields['labels menuProducts']).toMatchObject({value:'Produkter',max:32,line:true});
+    await say({action:'text', field:'labels menuProducts', value:'Alle varer'});
+    await expect.poll(async () => (await drawn()).fields['labels menuProducts'].value).toBe('Alle varer');
+    await say({action:'text', field:'labels footerTerms', value:'Låst'});
+    await say({action:'text', field:campaign.id + ' heading', value:'Låst'});
+    await say({action:'text', field:'labels menuProducts', value:'Denne menu tekst er alt for lang til feltet'});
+    await say({action:'text', field:'labels footerContact', value:'Skriv <til> os'});
+    await expect(note).toBeHidden();
+    expect((await drawn()).fields['labels menuProducts'].value).toBe('Alle varer');
+    expect((await drawn()).fields['labels footerContact'].value).toBe('Kontakt');
+    await press(real);
+    await expect(live).toBeHidden();
+    // The simple editor has the same draft.
+    await expect(page.getByRole('textbox', {name:'Menu · Produkter', exact:true})).toHaveValue('Alle varer');
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('Sektioner og links er gemt');
+    expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
+    expect(writes[0].input.labels.da.menuProducts).toBe('Alle varer');
+    expect(writes[0].input.labels.en.menuProducts).toBe('Products');
+    expect(writes[0].input.blocks.find(block => block.id === campaign.id).da.heading).toBe('Fri fragt');
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });

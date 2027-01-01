@@ -135,6 +135,23 @@ test('editable renderer replies cannot mutate anything beyond the current, confi
   assert.equal(roomEditReply({...move,action:'picture',path:'items.0.token'},sent,true),null);
 });
 
+test('the real storefront frame admits menu and footer label edits on the links route', async () => {
+  const {roomEditReply,shopPages}=await import('../cms/room-browser/shop-frame.js');
+  assert.deepEqual(shopPages,['home','product','links']);
+  const sent={route:'links/da',version:2,tools:true,sections:{},fields:Object.fromEntries(
+    ['menuProducts','menuUniverse','footerProducts','footerArticles','footerContact']
+      .map(key=>['labels '+key,{max:32,line:true}]))};
+  const intent={type:'room-edit-intent',route:'links/da',version:2,action:'text',field:'labels menuProducts',value:'Varer'};
+  assert.deepEqual(roomEditReply(intent,sent,true),{type:'text',field:'labels menuProducts',value:'Varer'});
+  assert.deepEqual(roomEditReply({...intent,field:'labels footerContact',value:'Skriv til os'},sent,true),
+    {type:'text',field:'labels footerContact',value:'Skriv til os'});
+  assert.equal(roomEditReply({...intent,value:'a'.repeat(33)},sent,true),null);
+  assert.equal(roomEditReply({...intent,route:'home/da'},sent,true),null);
+  assert.equal(roomEditReply({...intent,field:'labels footerTerms'},sent,true),null);
+  assert.equal(roomEditReply({...intent,field:'hero headline'},sent,true),null);
+  assert.equal(roomEditReply({...intent,action:'settings',block:'11111111-1111-4111-8111-111111111111'},sent,true),null);
+});
+
 test('a later snapshot waits until the first committed acknowledgment, then sends only the newest queued version', async () => {
   const {roomEditFlight}=await import('../cms/room-browser/shop-frame.js');
   const flight=roomEditFlight();

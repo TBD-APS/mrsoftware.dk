@@ -1,7 +1,7 @@
 import {roomDraftPreviewOrigin,roomDraftPreviewPeer} from './room-contract.js';
 import {roomDraftPreviewUrl} from './site-preview.js';
 
-export const shopPages=['home','product'];
+export const shopPages=['home','product','links'];
 const exact=(value,keys)=>value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===keys.length && keys.every(key=>Object.hasOwn(value,key));
 const text=(value,max,line)=>typeof value==='string' && value.length<=max && !(line?/[<>\u0000-\u001f\u007f-\u009f\u2028\u2029]/u:/[<>\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/u).test(value);
 
