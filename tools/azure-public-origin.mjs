@@ -35,9 +35,12 @@ const origin = 'https://mrsoftware.dk';
 // The LinkedIn Insight Tag: its loader from snap.licdn.com and its page view, an image from px.ads.linkedin.com that
 // LinkedIn redirects through px4.ads.linkedin.com and www.linkedin.com. No LinkedIn host is in connect-src, on
 // purpose: the tag reports clicks and time on the page that way, and the visitor allowed page views and sent forms only.
+// The OpenAI pixel: its loader from bzrcdn.openai.com and its reports to bzr.openai.com. The loader's host is not in
+// connect-src, on purpose: the pixel would fetch there whether to look for the visitor's email address, phone number and
+// name on the page ("automatic advanced matching" in Ads Manager), and the visitor did not allow that.
 // The contact form (js/contact.js) sends the enquiry to Saley, our own sales system. Nothing else may load or send.
 export const minimumContentSecurityPolicy = securityHeaders['Content-Security-Policy'] +
-  "; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com";
+  "; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com https://bzrcdn.openai.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com https://bzr.openai.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://bzr.openai.com";
 const legacyPolicyPages = new Map([
   ['/privacy', '/privacy-policy/'],
   ['/security', '/sikkerhed-og-dataprivatliv/'],
