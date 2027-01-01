@@ -71,7 +71,7 @@ const text = {
 };
 const mail = `<a href="mailto:${contact}">${contact}</a>`;
 
-export function renderAzureContactPage(locale) {
+export function renderAzureContactPage(locale, { openAi } = {}) {
   const t = text[locale];
   const home = localeHome(locale);
   const main = `<main id="main">
@@ -109,9 +109,9 @@ export function renderAzureContactPage(locale) {
     </div>
   </main>`;
   return page(locale, 'contact', t.title, main, {
-    script: 'contact.js', description: t.description, jsonLd: [breadcrumbs(locale, t.title, origin + home + 'contact/')],
+    script: 'contact.js', openAi, description: t.description, jsonLd: [breadcrumbs(locale, t.title, origin + home + 'contact/')],
   });
 }
 
-export const renderAzureContactPages = () => new Map(publicLocales.map(locale =>
-  [localeFolder(locale) + 'contact/index.html', renderAzureContactPage(locale)]));
+export const renderAzureContactPages = options => new Map(publicLocales.map(locale =>
+  [localeFolder(locale) + 'contact/index.html', renderAzureContactPage(locale, options)]));

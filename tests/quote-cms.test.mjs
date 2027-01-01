@@ -5,7 +5,7 @@ import {withRoomTextCms} from '../cms/platform-cms.mjs';
 import {reviewedShops,roomShops,theRoom} from '../cms/room-shops.mjs';
 import {settingsFor} from './helpers/room-second-shop.mjs';
 
-const quote = {quoteOnly:true,shopClient:null,deploymentKey:'mr-software',cmsOrigin:'https://cms.quote.fixture.test',
+const quote = {quoteOnly:true,shopClient:null,deploymentKey:'mr-software',installationKey:'shoppy/quote-fixture-test',cmsOrigin:'https://cms.quote.fixture.test',
   organization:'77777777-7777-4777-8777-777777777701',installation:'77777777-7777-4777-8777-777777777702',
   client:'77777777-7777-4777-8777-777777777703',owner:'77777777-7777-4777-8777-777777777704',
   catalogueVersion:'d819e2b61e96fd467efccf015d4fe74f1123303a78616f98ea80f51ebf6861e4',
@@ -115,7 +115,8 @@ test('exact quote bundle host serves no Room or public projection and refuses mi
   const html='<html data-quote-cms-bundle="text-v1"><body>Quote editor</body></html>';
   await writeFile(join(dir,'index.html'),html);
   await writeFile(join(dir,'assets.json'),'[]');
-  const options={shops:shopList,authy:{validate:async()=>owner,active:async()=>true},fetcher:async()=>assert.fail('Unapproved provider call')};
+  const lookup=[];
+  const options={shops:shopList,readInstallation:async key=> { lookup.push(key); return null; },authy:{validate:async()=>owner,active:async()=>true},fetcher:async()=>assert.fail('Unapproved provider call')};
   const server=await createAzurePlatformCmsOrigin(dir,env,options);
   server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
   function send(path,host=new URL(quote.cmsOrigin).host){
@@ -125,7 +126,7 @@ test('exact quote bundle host serves no Room or public projection and refuses mi
       }).on('error',reject).end());
   }
   const page=await send('/cms/');
-  assert.equal(page.status,200);assert.equal(page.body,html);assert.match(page.headers['content-security-policy'],/frame-src 'none';/);
+  assert.equal(page.status,200);assert.equal(page.body,html);assert.deepEqual(lookup,[]);assert.match(page.headers['content-security-policy'],/frame-src 'none';/);
   for(const path of ['/api/cms/room-published','/api/cms/room-modules-published','/cms-media/anything','/api/cms/room/open'])
     assert.equal((await send(path)).status,404);
   assert.equal((await send('/cms/',new URL(theRoom.cmsOrigin).host)).status,404);

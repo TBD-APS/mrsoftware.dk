@@ -109,7 +109,7 @@ function roomRole(identity, config, shop) {
   }
   if (identity.sub === config.owner) return 'owner';
   // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
-  if (shop !== theRoom) return null;
+  if (shop.installation !== theRoom.installation) return null;
   const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
   const role = grants.find(grant => grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial'))?.role;
   return Object.hasOwn(roomStaffOperations, role) ? role : null;
