@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { roomDraftFrameSource, roomDraftPreviewAllowed, roomDraftPreviewOrigin, roomDraftPreviewPeer } from '../cms/room-browser/room-contract.js';
+import { roomDraftFrameSource, roomDraftPreviewAllowed, roomDraftPreviewOrigin, roomDraftPreviewPeer, roomSectionHasPreview, roomSectionKinds } from '../cms/room-browser/room-contract.js';
 import { roomDraftPreviewUrl, roomPreviewTextFields, roomPreviewHandshake, roomSectionPreviewUrl } from '../cms/room-browser/site-preview.js';
-import { roomSectionHasPreview, roomSectionKinds } from '../cms/room-browser/room-contract.js';
 
 test('unsaved draft preview allows only the exact canonical storefront origin', () => {
   const canonical = 'https://hernordic.com';

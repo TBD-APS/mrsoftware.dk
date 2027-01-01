@@ -204,6 +204,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
   });
   function restoreChoices() {
     root.querySelector('.module-toolbar').before(choices, mediaNote);
+    paintChoicePreviews();
   }
   chooser.addEventListener('close', restoreChoices);
   toggle.onclick = () => {
@@ -1175,7 +1176,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }
     }, 'Tilføj ' + label.toLocaleLowerCase('da-DK'));
     add.dataset.kind = kind;
-    add.className = 'shop-add-card';
+    add.className = 'quiet shop-add-card';
     add.hidden = !available(kind);
     const frame = document.createElement('iframe');
     frame.title = '';
