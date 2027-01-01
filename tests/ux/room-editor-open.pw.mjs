@@ -9,6 +9,7 @@ const files = new Map([
   ['/cms/assets/_astro/room-editor.css', ['room-editor.css', 'text/css']],
   ['/cms/assets/_astro/room-editor.js', ['room-editor.js', 'text/javascript']],
   ['/cms/assets/_astro/room-contract.js', ['room-contract.js', 'text/javascript']],
+  ['/cms/assets/_astro/room-rich-text.js', ['room-rich-text.js', 'text/javascript']],
   ['/cms/assets/_astro/room-modules.js', ['room-modules.js', 'text/javascript']],
   ['/cms/assets/_astro/room-visual.js', ['room-visual.js', 'text/javascript']],
   ['/cms/assets/_astro/site-preview.js', ['site-preview.js', 'text/javascript']],

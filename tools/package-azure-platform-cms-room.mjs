@@ -7,6 +7,7 @@ const roomAsset = /^_astro\/[A-Za-z0-9._-]+\.(?:css|js|woff2|webp)$/;
 const assets = Object.freeze([
   ['/cms/assets/_astro/section-templates.js', 'section-templates.js', '_astro/section-templates.js'],
   ['/cms/assets/_astro/room-contract.js', 'room-contract.js', '_astro/room-contract.js'],
+  ['/cms/assets/_astro/room-rich-text.js', 'room-rich-text.js', '_astro/room-rich-text.js'],
   ['/cms/assets/_astro/room-editor.css', 'room-editor.css', '_astro/room-editor.css'],
   ['/cms/assets/_astro/room-editor.js', 'room-editor.js', '_astro/room-editor.js'],
   ['/cms/assets/_astro/room-modules.js', 'room-modules.js', '_astro/room-modules.js'],

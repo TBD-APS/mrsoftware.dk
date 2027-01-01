@@ -287,7 +287,8 @@ function projectRoomPublished(body, shop) {
 export function projectRoomModules(body, shop = theRoom) {
   // A shop with product groups, or with Danish alone, always publishes v6. No other shop does.
   const { danishOnly, groups } = shop.page;
-  const version = danishOnly || groups ? Number(body?.schemaVersion === 'room-modules-v6') * 6
+  const version = body?.schemaVersion === 'room-modules-v7' ? 7
+    : danishOnly || groups ? Number(body?.schemaVersion === 'room-modules-v6') * 6
     : ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4', 'room-modules-v5'].indexOf(body?.schemaVersion) + 1;
   // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
   const keys = ['schemaVersion', 'installationId', 'document', 'revision', 'blocks'];
@@ -313,6 +314,7 @@ export async function readRoomModulesPublished(fetcher, backendOrigin, signal, a
   });
   const response = await readRoomPublished(fetcher, backendOrigin, signal, roomModulesPublishedPath, body => {
     const layout = projectRoomModules(body, shopOf(env));
+    if (layout?.schemaVersion === 'room-modules-v7' && !supports(7)) return null;
     if (!layout || supports(5) || !['room-modules-v4', 'room-modules-v5'].includes(layout.schemaVersion)) return layout;
     const {installationId, document, revision, labels} = layout;
     const blocks = layout.blocks.filter(block => roomModulesVersion([block]) <= 3).slice(0, roomBlockLimit);

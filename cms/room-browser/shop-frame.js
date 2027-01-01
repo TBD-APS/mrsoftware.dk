@@ -1,4 +1,5 @@
 import {roomDraftPreviewOrigin,roomDraftPreviewPeer} from './room-contract.js';
+import {readRoomRichText, roomRichField, roomRichPlain} from './room-rich-text.js';
 import {roomDraftPreviewUrl} from './site-preview.js';
 
 export const shopPages=['home','product','links'];
@@ -13,7 +14,9 @@ export function roomEditReply(message,sent,confirmed) {
   if(!confirmed||!sent.tools||message?.type!=='room-edit-intent')return null;
   if(message.action==='text'&&exact(message,['type','route','version','action','field','value'])&&typeof message.field==='string'&&Object.hasOwn(sent.fields,message.field)){
     const field=sent.fields[message.field];
-    if(text(message.value,field.max,field.line))return {type:'text',field:message.field,value:message.value};
+    const rich=roomRichField(String(message.field).split(' ')[1]??'');
+    if(text(message.value,field.max,field.line)||rich&&typeof message.value==='object'&&readRoomRichText(message.value,rich,field.max)&&roomRichPlain(message.value).length<=field.max)
+      return {type:'text',field:message.field,value:message.value};
   }
   if(typeof message.block!=='string'||!Object.hasOwn(sent.sections,message.block))return null;
   const section=sent.sections[message.block];
