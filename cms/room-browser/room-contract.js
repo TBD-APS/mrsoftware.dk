@@ -17,9 +17,11 @@ export const hasEnglish = value => Boolean(value) && typeof value === 'object' &
 // What the editor's page knows about its shop. index.html is HER NORDIC's page as it stands. Every other shop is
 // described in cms/room-shops.mjs, and the origin writes that description into the page it serves.
 // `origin` is the shop's canonical address, `text` names the fields of its text catalogue, and `labels` are the
-// captions its menu and footer have until an editor changes them. `hero` holds the front page lines that the storefront
+// captions its menu and footer have until an editor changes them; a shop whose menu and footer are fixed leaves them out.
+// `hero` holds the front page lines that the storefront
 // owns, and `blender` is only for the shop whose product page is the blender's page; both can be left out.
-// A shop can also have `danishOnly: true`, and `groups` with a name for each product group.
+// A shop can also have `danishOnly: true`, and `groups` with a name for each product group. `realPage: false` is for a shop
+// whose own page cannot show a draft; its editor draws the page itself and never frames the shop.
 export const herNordic = Object.freeze({
   site: 'the-room', brand: 'HER NORDIC', origin: 'https://hernordic.com', document: 'page-room-home',
   text: { headline: 'cms_2b3zvb6f', lead: 'cms_a6d8pmjn' },
@@ -44,8 +46,9 @@ export const [outgoing, incoming] = pageShop.danishOnly ? [danishAlone, danishTw
 
 // Unsaved drafts may only cross to the canonical shop preview, never a configurable public origin.
 export const roomDraftPreviewOrigin = pageShop.origin;
-export const roomDraftPreviewAllowed = origin => origin === roomDraftPreviewOrigin;
-export const roomDraftFrameSource = (origin, shop = pageShop) => origin === shop.origin ? shop.origin : "'none'";
+export const showsDrafts = (shop = pageShop) => shop.realPage !== false;
+export const roomDraftPreviewAllowed = origin => showsDrafts() && origin === roomDraftPreviewOrigin;
+export const roomDraftFrameSource = (origin, shop = pageShop) => showsDrafts(shop) && origin === shop.origin ? shop.origin : "'none'";
 export const roomDraftPreviewPeer = (event, frameWindow) => Boolean(frameWindow) && roomDraftPreviewAllowed(event?.origin) && event.source === frameWindow;
 export const pageTypes = ['home', 'product', 'products', 'universe', 'article', 'club', 'tour', 'about', 'newsletter'];
 export const siteKey = key => typeof key === 'string' && /^[a-z][a-z0-9-]{0,47}$/.test(key);
@@ -156,7 +159,7 @@ export function roomModulesVersion(blocks) {
 // A template describes existing components. Neither editors nor the public descriptor
 // choose code, CSS, origins or asset paths. The installation selects the site.
 const components = ['hero', 'offer', 'grid', 'groups', 'latest', 'catalogue', 'product', 'articles', 'article',
-  'scenes', 'membership', 'intro', 'seller', 'signup', 'modules'];
+  'scenes', 'membership', 'intro', 'seller', 'signup', 'packages', 'modules'];
 export function validSiteProfile(profile, site) {
   const {version, brand, featuredSku, pages, presets, defaults, theme, locales} = profile ?? {};
   if (version !== 1 || profile.site !== site || !plain(brand, 60) || !plain(featuredSku, 64) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(featuredSku) ||

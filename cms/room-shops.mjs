@@ -30,7 +30,7 @@ export function reviewedShops(shops) {
   const sites = new Set();
   for (const shop of shops) {
     const refuse = problem => { throw new Error('Reviewed shop ' + shop.page?.site + ': ' + problem + '.'); };
-    const { site, brand, origin, document, text, labels, groups, danishOnly } = shop.page ?? {};
+    const { site, brand, origin, document, text, labels, groups, danishOnly, realPage } = shop.page ?? {};
     if (!siteKey(site) || sites.has(site)) refuse('its key must be its own');
     sites.add(site);
     for (const [name, kind] of Object.entries(roles)) {
@@ -47,9 +47,11 @@ export function reviewedShops(shops) {
     if (typeof brand !== 'string' || !brand.trim() || !siteKey(document) || !/^[a-f0-9]{64}$/.test(shop.catalogueVersion) ||
         !text?.headline || !text.lead || Object.values(text).some(id => !/^cms_[2-9a-hjkmnp-tv-z]{8}$/.test(id)))
       refuse('its name, page and text fields are required');
-    if (danishOnly && hasEnglish(shop.page) || !validRoomLabels(labels && page.labels) ||
+    if (danishOnly && hasEnglish(shop.page) || labels !== undefined && !validRoomLabels(page.labels) ||
         groups && (!Object.keys(groups).length || !Object.keys(groups).every(siteKey) || !Object.values(page.groups).every(names)))
       refuse('its captions and product groups must have a text in each of its languages');
+    // Groups are ordered beside the captions, so they need the page that holds both.
+    if (groups && !labels || realPage !== undefined && realPage !== false) refuse('its captions and its own page are set or left out');
   }
   return Object.freeze([...shops]);
 }

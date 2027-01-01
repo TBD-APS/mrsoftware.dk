@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { projectRoomModules, readRoomModulesPublished, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { reviewedShops, roomShopFor, roomShopPage, roomShops, theRoom, websiteCmsClient } from '../cms/room-shops.mjs';
-import { danishAlone, danishTwice, hasEnglish, validRoomGroups } from '../cms/room-browser/room-contract.js';
+import { danishAlone, danishTwice, hasEnglish, roomDraftFrameSource, validRoomGroups } from '../cms/room-browser/room-contract.js';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
 import { packageRoomCmsBrowser } from '../tools/package-azure-platform-cms-room.mjs';
-import { ownerAuthy, secondCms, secondShop, settingsFor, shops } from './helpers/room-second-shop.mjs';
+import { ownerAuthy, packageShop, secondCms, secondShop, settingsFor, shops } from './helpers/room-second-shop.mjs';
 
 const source = fileURLToPath(new URL('../cms/room-browser/', import.meta.url));
 const contract = JSON.parse(await readFile(new URL('./fixtures/room-modules-v6.json', import.meta.url), 'utf8'));
@@ -20,7 +20,7 @@ const document = secondShop.page.document;
 const context = { organizationId: secondShop.organization, applicationId: 'shoppy', installationId: secondShop.installation,
   catalogueVersion: secondShop.catalogueVersion };
 
-function editor(shop = secondShop, cms = secondCms(), env = settingsFor(shop), authy = ownerAuthy(shop)) {
+function editor(shop = secondShop, cms = secondCms(shop), env = settingsFor(shop), authy = ownerAuthy(shop)) {
   const handle = withRoomTextCms(() => new Response(null, { status: 404 }),
     { authy, backendOrigin: settingsFor(shop).PLATFORM_CMS_PRIVATE_BACKEND, fetcher: cms.fetcher, shop });
   const send = (operation, body = {}) => handle(new Request(shop.cmsOrigin + '/api/cms/room/' + operation, { method: 'POST', body: JSON.stringify(body),
@@ -32,7 +32,7 @@ const code = async response => [response.status, (await response.json()).error?.
 test('a shop never shares what decides whose drafts open', () => {
   const other = change => reviewedShops([theRoom, { ...secondShop, ...change }]);
   const page = change => other({ page: { ...secondShop.page, ...change } });
-  assert.equal(shops.length, 2);
+  assert.equal(shops.length, 3);
   assert.deepEqual(roomShops, [theRoom]);
   for (const change of [{ installation: theRoom.installation }, { client: theRoom.client }, { client: websiteCmsClient },
     { owner: theRoom.client }, { shopClient: theRoom.owner }, { organization: secondShop.installation }, { installation: 'not-an-id' }])
@@ -46,7 +46,11 @@ test('a shop never shares what decides whose drafts open', () => {
   assert.throws(() => page({ groups: { hair: { da: 'Hår', en: 'Hair' } } }), /captions and product groups/);
   assert.throws(() => page({ danishOnly: undefined }), /captions and product groups/);
   assert.throws(() => page({ groups: {} }), /captions and product groups/);
-  assert.throws(() => page({ labels: undefined }), /captions and product groups/);
+  assert.throws(() => page({ labels: { da: { menuProducts: 'Varer' } } }), /captions and product groups/);
+  assert.throws(() => page({ labels: null }), /captions and product groups/);
+  // The groups are ordered on the page that holds the captions.
+  assert.throws(() => page({ labels: undefined }), /set or left out/);
+  assert.throws(() => page({ realPage: true }), /set or left out/);
 });
 
 test('another shop sharing the Room organization stays owner-only until its own staff policy is reviewed', async () => {
@@ -201,6 +205,32 @@ test('the second shop is shown from its own address, in Danish', async () => {
   const count = cms.calls.length;
   assert.equal((await send('room-product-preview', { ...base, locale: 'da' })).status, 503);
   assert.equal(cms.calls.slice(count).some(call => call.shop?.includes('storefront')), false);
+});
+
+test('a shop with a fixed menu publishes sections alone, and its own page is never framed', async () => {
+  const { cms, send } = editor(packageShop);
+  const base = { context: { organizationId: packageShop.organization, applicationId: 'shoppy', installationId: packageShop.installation,
+    catalogueVersion: packageShop.catalogueVersion }, document: packageShop.page.document };
+  const blocks = [{ id: '33333333-3333-4333-8333-333333333333', kind: 'story', da: { heading: 'Ny', body: 'Tekst' } },
+    { id: '33333333-3333-4333-8333-333333333334', kind: 'imageText', da: { heading: 'Holdet', body: 'Tekst' },
+      images: [{ preset: 'team', alt: { da: 'To kolleger på lageret' } }] }];
+  const draft = { ...base, expectedVersion: null, includesV5: true, blocks };
+  assert.deepEqual(await code(await send('room-modules-draft', { ...draft, labels: secondShop.page.labels })), [400, 'invalid_content']);
+  assert.deepEqual(await code(await send('room-modules-draft', { ...draft, groups })), [400, 'invalid_request']);
+  assert.equal(cms.calls.some(call => call.operation === 'room-modules-draft'), false);
+  const saved = await (await send('room-modules-draft', draft)).json();
+  const live = await send('room-modules-publish', { ...base, includesV5: true, confirmed: true, expectedVersion: saved.version, revision: saved.draft.revision });
+  assert.equal(live.status, 200);
+  assert.deepEqual(cms.published().blocks, blocks);
+
+  const layout = { schemaVersion: 'room-modules-v6', installationId: packageShop.installation, document: packageShop.page.document,
+    revision: saved.draft.revision, blocks };
+  assert.deepEqual(projectRoomModules(layout, packageShop), layout);
+  assert.equal(projectRoomModules({ ...layout, labels: secondShop.page.labels }, packageShop), null);
+  const view = await (await send('room-site-preview', base)).json();
+  assert.deepEqual(view.profile.pages.map(page => page.sections), [['hero', 'packages', 'modules']]);
+  assert.equal(roomDraftFrameSource('https://package-shop.test', packageShop.page), "'none'");
+  assert.equal(roomDraftFrameSource('https://second-shop.test', secondShop.page), 'https://second-shop.test');
 });
 
 test('an editor stops when the CMS knows the shop differently', async () => {

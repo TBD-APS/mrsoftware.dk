@@ -4,31 +4,32 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { withRoomTextCms } from '../../cms/platform-cms.mjs';
 import { roomShopPage } from '../../cms/room-shops.mjs';
-import { ownerAuthy, secondCms, secondShop, settingsFor } from '../helpers/room-second-shop.mjs';
+import { roomDraftFrameSource } from '../../cms/room-browser/room-contract.js';
+import { ownerAuthy, packageShop, secondCms, secondShop, settingsFor } from '../helpers/room-second-shop.mjs';
 
 // The editor of a made-up second shop, in the browser and through the real gateway. Only the private CMS and the
 // shop's public API are stand-ins, and the CMS stand-in refuses every word of English as the real one does.
 const types = { js: 'text/javascript', css: 'text/css', woff2: 'font/woff2', webp: 'image/webp' };
-async function open(page, hash = '') {
-  const cms = secondCms(), refused = [], errors = [];
+async function open(page, hash = '', shop = secondShop) {
+  const cms = secondCms(shop), refused = [], errors = [];
   const gateway = withRoomTextCms(() => new Response(null, { status: 404 }),
-    { authy: ownerAuthy(secondShop), backendOrigin: settingsFor(secondShop).PLATFORM_CMS_PRIVATE_BACKEND, fetcher: cms.fetcher, shop: secondShop });
+    { authy: ownerAuthy(shop), backendOrigin: settingsFor(shop).PLATFORM_CMS_PRIVATE_BACKEND, fetcher: cms.fetcher, shop });
   const server = createServer(async (request, response) => {
     const name = /^\/cms\/assets\/_astro\/([a-z0-9-]+\.(js|css|woff2|webp))$/.exec(request.url);
     const read = path => readFile(new URL('../../' + path, import.meta.url));
     try {
-      const body = request.url === '/cms/' ? roomShopPage(await read('cms/room-browser/index.html').then(String), secondShop)
+      const body = request.url === '/cms/' ? roomShopPage(await read('cms/room-browser/index.html').then(String), shop)
         : name && await read('cms/room-browser/' + name[1]).catch(() => read('assets/fonts/' + name[1]));
       if (!body) return response.writeHead(404).end();
       response.writeHead(200, { 'content-type': name ? types[name[2]] : 'text/html; charset=utf-8', 'content-security-policy':
-        "default-src 'self'; img-src 'self' blob:; frame-src " + secondShop.page.origin + "; form-action 'none'" }).end(body);
+        "default-src 'self'; img-src 'self' blob:; frame-src " + roomDraftFrameSource(shop.page.origin, shop.page) + "; form-action 'none'" }).end(body);
     } catch { response.writeHead(404).end(); }
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   await page.route('**/api/cms/room/*', async route => {
-    const answer = await gateway(new Request(secondShop.cmsOrigin + new URL(route.request().url()).pathname, { method: 'POST',
-      body: route.request().postData(), headers: { Origin: secondShop.cmsOrigin, 'X-Requested-With': 'MRSoftware',
-        'Content-Type': 'application/json', Cookie: '__Host-room-cms=owner' } }), settingsFor(secondShop));
+    const answer = await gateway(new Request(shop.cmsOrigin + new URL(route.request().url()).pathname, { method: 'POST',
+      body: route.request().postData(), headers: { Origin: shop.cmsOrigin, 'X-Requested-With': 'MRSoftware',
+        'Content-Type': 'application/json', Cookie: '__Host-room-cms=owner' } }), settingsFor(shop));
     if (!answer.ok) refused.push([route.request().url().split('/').at(-1), await answer.clone().text()]);
     await route.fulfill({ status: answer.status, contentType: answer.headers.get('content-type') ?? undefined, body: Buffer.from(await answer.arrayBuffer()) });
   });
@@ -231,5 +232,40 @@ test('the front page shows its groups, and the shop’s own page gets them witho
     const draft = JSON.parse(await real.textContent());
     expect(draft.groups).toEqual(wanted);
     expect(JSON.stringify(draft)).not.toContain('"en":');
+  } finally { await editor.close(); }
+});
+
+test('a shop with a fixed menu and no framed page offers only what it has', async ({ page }) => {
+  const editor = await open(page, '#butik/home/da', packageShop);
+  const canvas = page.locator('[data-module-preview]'), status = page.locator('[data-module-status]');
+  try {
+    await expect(page).toHaveTitle('Pakkebutik kladde');
+    await expect(page.locator('[data-shop-page] option:not([hidden])')).toHaveText(['Forside']);
+    for (const hidden of ['#room-real-edit', '#shop-menu', '#shop-footer', '#shop-groups', '[data-link-fields]', '#shop-live'])
+      await expect(page.locator(hidden)).toBeHidden();
+    await expect(canvas.getByRole('heading', { name: 'Pakker' })).toBeVisible();
+    await expect(canvas).toContainText('Pakkernes navne, tekster og rækkefølge rettes i backoffice.');
+    await expect(canvas).not.toContainText('Intet udgivet indhold');
+    expect(await fits(page)).toBe(true);
+
+    await page.getByRole('button', { name: 'Tilføj sektion' }).click();
+    await page.locator('#shop-add [data-kind=story]').click();
+    for (const input of await canvas.locator('.room-content-story .shop-text').all()) await input.fill('Fri tekst');
+    await page.getByRole('button', { name: 'Gem modulkladde' }).click();
+    await expect(status).toHaveText('Modulkladden er gemt. Butikken er uændret.');
+    await page.getByRole('button', { name: 'Udgiv moduler' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Bekræft', exact: true }).click();
+    await expect(status).toHaveText('Modulerne er udgivet i butikken.');
+    expect(editor.cms.published().blocks.map(block => block.da)).toEqual([{ heading: 'Fri tekst', body: 'Fri tekst' }]);
+    expect(Object.keys(editor.cms.published())).toEqual(['revision', 'blocks']);
+
+    await page.locator('[data-clean]').click();
+    await expect(canvas.locator('.room-content-story')).toBeVisible();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    // An address from another shop's editor says that this one has no such page.
+    await page.goto(editor.url + '#butik/links/da');
+    await page.reload();
+    await expect(status).toHaveText('Menu og sidefod er ikke tilgængelige for denne butik.');
+    expect(editor.refused).toEqual([]);
   } finally { await editor.close(); }
 });

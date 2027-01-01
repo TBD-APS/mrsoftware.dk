@@ -263,18 +263,26 @@ To add a shop, copy the values of its own file in TBD-APS/platformy
   client, the owner and the catalogue version. An installation, a client or an address that another
   shop already uses stops the editor from starting.
 - `page`, which is all the browser gets: the site key, the brand, the storefront's address, the
-  document, the two text fields and the menu's own captions.
+  document, the two text fields and the menu's own captions. A shop whose menu and footer are fixed
+  leaves `labels` out. Its editor then has no page for them, and the broker refuses a layout with them.
 - `danishOnly: true` in `page` for a shop that writes no English. The editor then shows one field
   for each text, sends no `en`, and the broker refuses a request that has one. Translation and
   language candidates are off for that shop.
 - `groups` in `page` for a shop with product groups, such as `{ grooming: { da: 'Grooming' } }`.
-  The keys and their order repeat the shop's file in platformy.
+  The keys and their order repeat the shop's file in platformy. Such a shop also needs `labels`.
+- `realPage: false` in `page` for a shop whose own page cannot show a draft. The editor then draws the
+  page itself, hides **Redigér på rigtig side**, and its content policy allows no frame.
 
 The CMS reports `danishOnly` and `groupKeys` when the editor opens. If only one of the two knows the
 shop as Danish only, or as a shop with groups, the broker answers `stale_installation` and the
 sections stay closed. Correct the entry or the CMS before anyone writes. The CMS decides which
 groups there are, so a group that only the CMS knows is listed under its key until somebody names it.
-`tests/helpers/room-second-shop.mjs` is a made-up second shop with both.
+`tests/helpers/room-second-shop.mjs` has two made-up shops: one with groups and captions, and one with
+a single page of packages and a fixed menu.
+
+A shop's public description (`/api/shop/<site>/cms/site`) names the parts of each page. `packages` is a
+locked part that says the packages are edited in the backoffice. It shows no prices, so a shop that sells
+by quote needs no product list for the editor.
 
 ## Private full-layout homepage preview
 

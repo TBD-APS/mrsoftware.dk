@@ -1089,7 +1089,9 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       }
     }
     state = result;
-    if (canEdit && result.supportsLabels === true) {
+    // A shop whose menu and footer are fixed has no captions to edit, and none may come back from the CMS.
+    if (saved !== undefined && !pageShop.labels) throw new Error('invalid_content');
+    if (canEdit && result.supportsLabels === true && (pageShop.labels || result.groupKeys)) {
       const together = result.groupKeys ? 'sektioner og menu' : 'sektioner og links';
       const change = message => {
         status.textContent = [message, dirty() ? 'S' + together.slice(1) + ' er ikke gemt endnu.' : ''].filter(Boolean).join(' ');
@@ -1099,12 +1101,12 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
         groups = mountGroups(root, result.groupKeys, result.draft?.groups, change);
         savedGroups = JSON.stringify(groups.values());
       }
-      links = mountLinkLabels(root, saved, () => change(), () => void update('draft'));
+      if (pageShop.labels) links = mountLinkLabels(root, saved, () => change(), () => void update('draft'));
       document.querySelector('[data-links-save]').textContent = save.textContent = 'Gem ' + together;
       publish.textContent = 'Udgiv ' + together;
       rollback.textContent = 'Fortryd udgivelsen af ' + together;
       root.querySelector('.shop-note').textContent = 'Sektioner, menu og sidefod gemmes samlet' + onBoth + '.';
-      links.show(live ? null : view);
+      links?.show(live ? null : view);
     }
     blocks = template?.blocks ?? structuredClone(stored);
     baseline = JSON.stringify(canonical(savedBlocks()));

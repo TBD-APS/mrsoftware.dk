@@ -18,7 +18,21 @@ export const secondShop = Object.freeze({
     groups: { grooming: { da: 'Grooming' }, hair: { da: 'Hår' }, wellness: { da: 'Wellness' } },
   },
 });
-export const shops = reviewedShops([theRoom, secondShop]);
+// A made-up shop with one page, a fixed menu and footer, and packages with no price. Its own page cannot show a draft.
+export const packageShop = Object.freeze({
+  cmsOrigin: 'https://cms.package-shop.test',
+  client: '66666666-6666-4666-8666-666666666602',
+  organization: '66666666-6666-4666-8666-666666666604',
+  installation: '66666666-6666-4666-8666-666666666601',
+  shopClient: theRoom.shopClient,
+  owner: theRoom.owner,
+  catalogueVersion: 'd'.repeat(64),
+  page: {
+    site: 'package-shop', brand: 'Pakkebutik', origin: 'https://package-shop.test', document: 'page-package-home',
+    text: { headline: 'cms_5f6g7h8j', lead: 'cms_9k2m3n4p' }, danishOnly: true, realPage: false,
+  },
+});
+export const shops = reviewedShops([theRoom, secondShop, packageShop]);
 export const settingsFor = shop => {
   const backend = 'https://ca-' + shop.page.site + '-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
   return {
@@ -40,6 +54,8 @@ const profile = {
     { id: 'product', title: 'Produktside', sections: ['product', 'modules'] }],
   defaults: [],
 };
+const packageProfile = { ...profile, site: 'package-shop', brand: 'Pakkebutik', featuredSku: 'PACKAGE-1', presets: { team: 'team' },
+  pages: [{ id: 'home', title: 'Forside', sections: ['hero', 'packages', 'modules'] }] };
 const offer = { sku: 'TRIMMER-1', productId: '11111111-1111-4111-8111-111111111111', version: 1, name: 'Skægtrimmer',
   priceMinor: 39900, available: 3, media: [], sale: null };
 const english = value => JSON.stringify(value).includes('"en":');
@@ -49,11 +65,11 @@ const english = value => JSON.stringify(value).includes('"en":');
 export function secondCms(shop = secondShop) {
   const calls = [], target = { organizationId: shop.organization, applicationId: 'shoppy', installationId: shop.installation };
   const refused = code => Response.json({ error: { code } }, { status: 400 });
-  const groupKeys = Object.keys(shop.page.groups);
+  const groupKeys = shop.page.groups && Object.keys(shop.page.groups);
   const field = (id, label, text) => ({ id, label, kind: 'plain', maxLength: 1200, defaults: { da: { kind: 'plain', text } } });
   const text = { catalogueVersion: shop.catalogueVersion, version: null, draft: null, publishedRevision: null, audit: [],
     fields: [field(shop.page.text.headline, 'Overskrift', 'Klar på fem minutter'), field(shop.page.text.lead, 'Indledning', 'Udstyr til hverdagen.')] };
-  const layout = { supportsLabels: true, supportsV5: true, danishOnly: true, groupKeys, version: null, draft: null,
+  const layout = { supportsLabels: true, supportsV5: true, danishOnly: true, ...(groupKeys && { groupKeys }), version: null, draft: null,
     publishedRevision: null, canRollback: false };
   let previous = null, published = null;
   const operations = {
@@ -68,9 +84,9 @@ export function secondCms(shop = secondShop) {
     'room-media-list': () => ({ assets: [] }),
     'room-modules-read': input => input.reviewRollback ? { ...layout, previous } : layout,
     'room-modules-draft'(input) {
-      if (!Array.isArray(input.groups) || input.groups.some(group => !groupKeys.includes(group.key))) return refused('invalid_request');
       const { blocks, labels, groups } = input;
-      return Object.assign(layout, { version: randomUUID(), draft: { revision: randomUUID(), blocks, groups, ...(labels && { labels }) } });
+      if (groupKeys ? !Array.isArray(groups) || groups.some(group => !groupKeys.includes(group.key)) : groups) return refused('invalid_request');
+      return Object.assign(layout, { version: randomUUID(), draft: { revision: randomUUID(), blocks, ...(groups && { groups }), ...(labels && { labels }) } });
     },
     'room-modules-publish'(input) {
       if (input.revision !== layout.draft.revision) return refused('stale_revision');
@@ -83,7 +99,7 @@ export function secondCms(shop = secondShop) {
       return Object.assign(layout, { version: randomUUID(), publishedRevision: published?.revision ?? null, canRollback: false });
     },
   };
-  const pages = {
+  const pages = shop === packageShop ? { 'cms/site': packageProfile } : {
     'cms/site': profile, storefront: { site: 'second-shop', currency: 'DKK', catalogue: [offer], payment: 'stripe', paymentMode: 'live',
       product: { sku: offer.sku, language: 'da', description: 'Trimmer til skæg.', specifications: '' } },
     editorial: { items: [] }, banner: {},
@@ -94,7 +110,7 @@ export function secondCms(shop = secondShop) {
       const address = new URL(url), operation = address.pathname.split('/').at(-1);
       if (address.origin === shop.page.origin) {
         calls.push({ shop: address.pathname + address.search });
-        const found = pages[address.pathname.replace('/api/shop/second-shop/', '')];
+        const found = pages[address.pathname.replace('/api/shop/' + shop.page.site + '/', '')];
         return found ? Response.json(found) : new Response(null, { status: 404 });
       }
       const input = JSON.parse(init.body);
