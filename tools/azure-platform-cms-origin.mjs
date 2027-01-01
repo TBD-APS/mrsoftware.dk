@@ -14,8 +14,6 @@ import { authyAdapter } from '../commercial/server/identity.mjs';
 
 // Keep the Azure editor separate from the public website and legacy backoffice.
 const origin = new URL('https://cms.mrsoftware.dk');
-// Authy's workforce subject for the closed MR Software pilot. No email or proxy header grants access.
-const cmsPilotOwner = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 const rebuiltPrivateBackend = 'https://ca-platform-cms-prod.internal.livelyground-7b7407c4.swedencentral.azurecontainerapps.io';
 // Reviewed separately from the allowed URL so a URL-only edit fails closed.
 const privateBackendFingerprint = '7d78614e5ffe8c48fd842dec3e0391847eae79a48136434c88002dbcabcaf0fe';
@@ -29,7 +27,7 @@ const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
-  authy = authyAdapter(), ownerSubject = cmsPilotOwner, shops, readInstallation, ...dependencies } = {}) {
+  authy = authyAdapter(), shops, readInstallation, ...dependencies } = {}) {
   const room = settings.ROOM_CMS_BROWSER === 'true';
   // One image serves every reviewed shop, and one running editor serves one of them.
   const shop = room ? await resolveRoomShop(roomShopFor(settings, shops),
@@ -69,18 +67,6 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   if ((room || env.PLATFORM_CMS_ENABLED === 'true') && (typeof backend !== 'string' ||
       !allowedBackend || createHash('sha256').update(backend).digest('hex') !== expectedFingerprint))
     throw new Error('The Azure editor requires the exact private CMS origin.');
-  // The same adapter is used for callback, refresh, and every editor/API request.
-  // Active token and bound-installation checks still happen in the CMS gateway.
-  const ownerAuthy = {
-    get server() { return authy.server; },
-    active(...args) { return authy.active(...args); },
-    redeem(...args) { return authy.redeem(...args); },
-    verify(...args) { return authy.verify(...args); },
-    async validate(token, authSettings) {
-      const identity = await authy.validate(token, authSettings);
-      return identity?.sub === ownerSubject ? identity : null;
-    },
-  };
   if (room && (settings.MR_CMS_PUBLIC_HOME_RELAY === 'true' || settings.MR_CMS_BROWSER_PUBLISH === 'true' ||
       settings.MR_CMS_SUGGEST_ENABLED === 'true')) throw new Error('Room text preview must not enable release or suggestion controls.');
   const relay = !room && env.PLATFORM_CMS_ENABLED === 'true' && settings.MR_CMS_PUBLIC_HOME_RELAY === 'true'
@@ -89,7 +75,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   const handleCms = room
     ? withRoomTextCms(missing, { ...dependencies, authy, backendOrigin: backend, shop })
     : withPlatformCms(missing,
-      { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend, homepageLayout: true });
+      { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy, origin: siteOrigin.origin, backendOrigin: backend, homepageLayout: true });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
     if (room && (pathname === roomPublishedPath || pathname === roomModulesPublishedPath)) {
@@ -163,7 +149,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
     // Apply this policy last, preserving the route's type, CSP and separate Authy cookies.
     const headers = { ...Object.fromEntries(result.headers), ...privateHeaders };
     // The access-denied page posts to sign-out. Under no-referrer its Origin would be null.
-    if (room && result.status === 403 && result.headers.get('content-type')?.startsWith('text/html') &&
+    if (result.status === 403 && result.headers.get('content-type')?.startsWith('text/html') &&
         result.headers.get('referrer-policy') === 'same-origin') headers['referrer-policy'] = 'same-origin';
     const cookies = result.headers.getSetCookie();
     delete headers['set-cookie'];

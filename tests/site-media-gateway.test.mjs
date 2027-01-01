@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { siteMediaView } from '../cms/site-media-gateway.mjs';
 import { createAzurePlatformCmsOrigin } from '../tools/azure-platform-cms-origin.mjs';
-import { fakeAuthy, fixtureOwner, platformFixture, settings } from './helpers/platform-cms-fixture.mjs';
+import { fakeAuthy, fixtureOwner, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
 import { picture, siteMediaBackend } from './helpers/site-media-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
@@ -17,13 +17,13 @@ const film = await readFile(new URL('fixtures/room-clip.mp4', import.meta.url));
 const image = await readFile(new URL('../assets/images/stories/shipment/ready-mobile.webp', import.meta.url));
 const version = 'b'.repeat(64);
 
-async function editor(t, media, { fetcher, ownerSubject = fixtureOwner } = {}) {
+async function editor(t, media, { fetcher, authy = fakeAuthy } = {}) {
   const bundle = await mkdtemp(join(tmpdir(), 'media-gateway-'));
   t.after(() => rm(bundle, { recursive: true, force: true }));
   await mkdir(bundle, { recursive: true });
   await writeFile(join(bundle, 'index.html'), '<h1>CMS</h1>');
   await writeFile(join(bundle, 'assets.json'), '[]');
-  const server = await createAzurePlatformCmsOrigin(bundle, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: backend }, { authy: fakeAuthy, ownerSubject,
+  const server = await createAzurePlatformCmsOrigin(bundle, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: backend }, { authy,
     fetcher: fetcher ?? platformFixture(undefined, { media }).fetcher, backendFingerprint: createHash('sha256').update(backend).digest('hex') });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -82,7 +82,7 @@ test('only a complete change to a place on the site reaches the CMS', async t =>
   assert.deepEqual(cms.calls, []);
 });
 
-test('the CMS\'s own refusals reach the owner, and nothing else it says', async t => {
+test('the CMS\'s own refusals reach the editor, and nothing else it says', async t => {
   const cms = siteMediaBackend(), call = await editor(t, cms);
   for (const [code, status] of [['unsupported_file', 400], ['film_not_approved', 400], ['location_in_file', 400], ['file_too_large', 413]]) {
     cms.refuse('site-media-upload', code, status);
@@ -96,7 +96,7 @@ test('the CMS\'s own refusals reach the owner, and nothing else it says', async 
   assert.deepEqual([(await off('media-read')).status, (await off('media-read')).json], [404, { error: { code: 'unknown_operation' } }]);
 });
 
-test('an upload needs the owner, the editor\'s own page and a file type the site shows', { timeout: 20_000 }, async t => {
+test('an upload needs an administrator, the editor\'s own page and a file type the site shows', { timeout: 20_000 }, async t => {
   const cms = siteMediaBackend(), call = await editor(t, cms), type = { 'Content-Type': 'image/webp' };
   assert.equal((await call('media-upload', image, { ...type, Origin: 'https://evil.example' })).status, 403);
   assert.equal((await call('media-upload', image, { ...type, 'X-Requested-With': 'other' })).status, 403);
@@ -107,7 +107,7 @@ test('an upload needs the owner, the editor\'s own page and a file type the site
   // The server refuses by the announced size and reads nothing. Sending the file as well would race with its answer: on macOS
   // the closed connection then fails the request (EPIPE) before the 413 is read.
   assert.equal((await call('media-upload', Buffer.alloc(0), { ...type, 'Content-Length': 4 * 1024 * 1024 + 1 })).status, 413);
-  const stranger = await editor(t, cms, { ownerSubject: '66666666-6666-4666-8666-666666666602' });
+  const stranger = await editor(t, cms, { authy: { ...fakeAuthy, validate: async () => ({ sub: fixtureOwner, authy_roles: [{ org: target.organizationId, role: 'employee' }] }) } });
   assert.equal((await stranger('media-read')).status, 401);
   assert.deepEqual(cms.calls, []);
   const page = await call.send('/backoffice/cms/platform/', undefined, {}, 'GET');

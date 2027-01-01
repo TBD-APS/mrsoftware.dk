@@ -19,9 +19,9 @@ function post(operation, body, extraHeaders = signed, requestOrigin = origin) {
   });
 }
 
-function setup() {
+function setup(authy = fakeAuthy) {
   const peer = platformFixture();
-  return { request: withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher: peer.fetcher }), peer };
+  return { request: withPlatformCms(() => new Response('legacy'), { authy, fetcher: peer.fetcher }), peer };
 }
 
 test('reads the bound catalogue, saves both languages and previews that exact revision', async () => {
@@ -121,9 +121,14 @@ test('suggests, publishes and verifies the homepage, and refuses all three for a
 });
 
 test('refuses a stale tab for both a sibling installation and a different organization', async () => {
-  const { request, peer } = setup();
+  // An administrator of both organizations, so that only the tab is wrong.
+  const otherOrganization = '22222222-2222-4222-8222-222222222202';
+  const { request, peer } = setup({ ...fakeAuthy, validate: async (...args) => {
+    const identity = await fakeAuthy.validate(...args);
+    return identity && { ...identity, authy_roles: [...identity.authy_roles, { org: otherOrganization, role: 'admin' }] };
+  } });
   for (const change of [{ PLATFORM_CMS_INSTALLATION_ID: otherInstallation },
-    { PLATFORM_CMS_ORGANIZATION_ID: '22222222-2222-4222-8222-222222222202' }]) {
+    { PLATFORM_CMS_ORGANIZATION_ID: otherOrganization }]) {
     const response = await request(post('draft', draft), { ...env, ...change });
     assert.equal(response.status, 409);
     assert.deepEqual(await response.json(), { error: { code: 'stale_installation' } });

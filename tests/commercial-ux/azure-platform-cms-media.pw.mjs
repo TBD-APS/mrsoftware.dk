@@ -9,7 +9,7 @@ import { mediaPages, mediaSlots } from '../../cms/site-media-slots.mjs';
 import { createAzurePlatformCmsOrigin } from '../../tools/azure-platform-cms-origin.mjs';
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
 import { buildAzureHomeCatalogue } from '../../tools/platform-azure-home-catalogue.mjs';
-import { fakeAuthy, fixtureOwner, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
+import { fakeAuthy, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
 import { siteMediaBackend } from '../helpers/site-media-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
@@ -28,7 +28,7 @@ const test = base.extend({
     try {
       await packageAzurePlatformCms('.commercial-dist', join(temp, 'bundle'));
       server = await createAzurePlatformCmsOrigin(join(temp, 'bundle'), { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-        { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+        { authy: fakeAuthy, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
       server.listen(0, '127.0.0.1');
       await once(server, 'listening');
       await context.route('**/*', async route => {
