@@ -110,6 +110,8 @@ export function secondCms(shop = secondShop) {
       const address = new URL(url), operation = address.pathname.split('/').at(-1);
       if (address.origin === shop.page.origin) {
         calls.push({ shop: address.pathname + address.search });
+        // The gateway passes a theme picture on by its type, and the browser draws nothing of this one.
+        if (/\/cms\/images\/team$/.test(address.pathname)) return new Response('picture', { headers: { 'content-type': 'image/webp' } });
         const found = pages[address.pathname.replace('/api/shop/' + shop.page.site + '/', '')];
         return found ? Response.json(found) : new Response(null, { status: 404 });
       }

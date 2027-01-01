@@ -210,7 +210,8 @@ export function mountSite(data, expected, {call, request, photo, product, groups
     // The slot factories never interpret HTML, selectors, URLs or JavaScript from a profile.
     for (const name of page.sections) {
       if (name === 'hero') {
-        const stage = element('div', '', 'site-hero');
+        // Without a picture of its own, the page shows the headline as plain words, so no room is kept for one.
+        const stage = element('div', '', profile.heroImage ? 'site-hero' : 'site-hero is-words');
         if (profile.heroImage) stage.append(photo(profile.heroImage, ''), element('small', 'Film · Stillbillede'));
         before.push(() => { stage.append(hero); return stage; });
       } else if (name === 'product') {

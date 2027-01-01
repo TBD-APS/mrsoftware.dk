@@ -246,17 +246,31 @@ test('a shop with a fixed menu and no framed page offers only what it has', asyn
     await expect(canvas.getByRole('heading', { name: 'Pakker' })).toBeVisible();
     await expect(canvas).toContainText('Pakkernes navne, tekster og rækkefølge rettes i backoffice.');
     await expect(canvas).not.toContainText('Intet udgivet indhold');
+    // The headline is plain words over the packages, not a large empty picture.
+    expect((await canvas.locator('.site-hero').boundingBox()).height).toBeLessThan(300);
     expect(await fits(page)).toBe(true);
 
     await page.getByRole('button', { name: 'Tilføj sektion' }).click();
     await page.locator('#shop-add [data-kind=story]').click();
     for (const input of await canvas.locator('.room-content-story .shop-text').all()) await input.fill('Fri tekst');
+    // A picture needs its one Danish description, and nothing in a language the shop does not have.
+    await page.getByRole('button', { name: 'Tilføj sektion' }).click();
+    await page.locator('#shop-add [data-kind=imageText]').click();
+    for (const input of await canvas.locator('.room-content-imageText .shop-text').all()) await input.fill('Holdet');
+    await canvas.locator('.room-content-imageText .shop-picture').click();
+    const picker = page.getByRole('dialog'), use = picker.getByRole('button', { name: 'Brug billedet' });
+    await picker.getByRole('button', { name: 'Billede 1' }).click();
+    await expect(use).toBeDisabled();
+    await expect(picker.locator('input:visible')).toHaveCount(1);
+    await picker.locator('input:visible').fill('To kolleger på lageret');
+    await use.click();
     await page.getByRole('button', { name: 'Gem modulkladde' }).click();
     await expect(status).toHaveText('Modulkladden er gemt. Butikken er uændret.');
     await page.getByRole('button', { name: 'Udgiv moduler' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Bekræft', exact: true }).click();
     await expect(status).toHaveText('Modulerne er udgivet i butikken.');
-    expect(editor.cms.published().blocks.map(block => block.da)).toEqual([{ heading: 'Fri tekst', body: 'Fri tekst' }]);
+    expect(editor.cms.published().blocks.map(block => block.da)).toEqual([{ heading: 'Fri tekst', body: 'Fri tekst' }, { heading: 'Holdet', body: 'Holdet' }]);
+    expect(editor.cms.published().blocks[1].images).toEqual([{ preset: 'team', alt: { da: 'To kolleger på lageret' } }]);
     expect(Object.keys(editor.cms.published())).toEqual(['revision', 'blocks']);
 
     await page.locator('[data-clean]').click();

@@ -291,7 +291,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
     }, null, false);
     for (const input of descriptions) {
       input.value = image.alt[input.lang];
-      input.oninput = () => { next.alt[input.lang] = input.value; refresh(); };
+      input.oninput = () => { next.alt = incoming({...next.alt, [input.lang]: input.value}); refresh(); };
     }
     refresh();
     picker.querySelector('[data-picture-cancel]').onclick = () => picker.close();
