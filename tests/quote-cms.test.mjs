@@ -94,3 +94,35 @@ test('wrong role, cookie, legacy client or host denied and no outbound fetch',as
   const opened=await (await fixture({catalog:malformed}).send('open')).json();
   assert.equal(opened.canEdit,true);assert.equal(opened.catalogue,null);
 });
+import {request} from 'node:http';
+import {once} from 'node:events';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createAzurePlatformCmsOrigin} from '../tools/azure-platform-cms-origin.mjs';
+test('exact quote bundle host serves no Room or public projection and refuses mixed bundles',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'quote-browser-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const shopList=reviewedShops([theRoom,quote]),env=settingsFor(quote);
+  const html='<html data-quote-cms-bundle="text-v1"><body>Quote editor</body></html>';
+  await writeFile(join(dir,'index.html'),html);
+  await writeFile(join(dir,'assets.json'),'[]');
+  const options={shops:shopList,authy:{validate:async()=>owner,active:async()=>true},fetcher:async()=>assert.fail('Unapproved provider call')};
+  const server=await createAzurePlatformCmsOrigin(dir,env,options);
+  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  function send(path,host=new URL(quote.cmsOrigin).host){
+    return new Promise((resolve,reject)=>request({host:'127.0.0.1',port:server.address().port,path,
+      headers:{Host:host,Cookie:'__Host-quote-cms=owner',Accept:'application/json'}},response=>{
+        const parts=[];response.on('data',part=>parts.push(part));response.on('end',()=>resolve({status:response.statusCode,headers:response.headers,body:Buffer.concat(parts).toString()}));
+      }).on('error',reject).end());
+  }
+  const page=await send('/cms/');
+  assert.equal(page.status,200);assert.equal(page.body,html);assert.match(page.headers['content-security-policy'],/frame-src 'none';/);
+  for(const path of ['/api/cms/room-published','/api/cms/room-modules-published','/cms-media/anything','/api/cms/room/open'])
+    assert.equal((await send(path)).status,404);
+  assert.equal((await send('/cms/',new URL(theRoom.cmsOrigin).host)).status,404);
+  await assert.rejects(createAzurePlatformCmsOrigin(dir,settingsFor(theRoom),options),/isolated bundle/);
+  await assert.rejects(createAzurePlatformCmsOrigin(dir,{...env,PLATFORM_CMS_PRIVATE_BACKEND:'https://ca-other.internal.fixture1.swedencentral.azurecontainerapps.io'},options),/exact private CMS origin/);
+  await writeFile(join(dir,'index.html'),html.replace('data-quote-','data-room-'));
+  await assert.rejects(createAzurePlatformCmsOrigin(dir,env,options),/isolated bundle/);
+});
