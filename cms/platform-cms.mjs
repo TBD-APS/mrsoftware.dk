@@ -295,7 +295,7 @@ function projectRoomPublished(body, shop) {
 
 export function projectRoomModules(body, shop = theRoom) {
   // A shop with product groups, or with Danish alone, always publishes v6. No other shop does.
-  const { danishOnly, groups } = shop.page;
+  const { danishOnly, groups, labels } = shop.page;
   const version = danishOnly || groups ? Number(body?.schemaVersion === 'room-modules-v6') * 6
     : ['room-modules-v1', 'room-modules-v2', 'room-modules-v3', 'room-modules-v4', 'room-modules-v5'].indexOf(body?.schemaVersion) + 1;
   // The rules refuse every field they do not name, so a layout that passes them carries nothing else.
@@ -303,7 +303,7 @@ export function projectRoomModules(body, shop = theRoom) {
   if (version === 4 || version >= 5 && Object.hasOwn(body, 'labels')) keys.push('labels');
   if (groups) keys.push('groups');
   const layout = version && inBothLanguages(shop, body);
-  if (!layout || !exactKeys(layout, keys) || keys.includes('labels') && !validRoomLabels(layout.labels) ||
+  if (!layout || !exactKeys(layout, keys) || keys.includes('labels') && !(labels && validRoomLabels(layout.labels)) ||
       groups && !validRoomGroups(layout.groups) ||
       body.installationId !== shop.installation || body.document !== shop.page.document || !uuid(body.revision) ||
       !validRoomBlocks(layout.blocks) || roomModulesVersion(layout.blocks) > version) return null;
@@ -770,7 +770,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (!draft || Object.hasOwn(body, 'groups') !== Boolean(shop.page.groups)) return error('invalid_request', 400);
           if (!validRoomBlocks(draft.blocks) || roomModulesVersion(draft.blocks) === 5 && !input.includesV5) return error('invalid_content', 400);
           if (Object.hasOwn(body, 'labels')) {
-            if (!validRoomLabels(draft.labels)) return error('invalid_content', 400);
+            if (!shop.page.labels || !validRoomLabels(draft.labels)) return error('invalid_content', 400);
             input.labels = body.labels;
           }
           if (shop.page.groups) {

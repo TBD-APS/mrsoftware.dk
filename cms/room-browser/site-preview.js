@@ -50,7 +50,7 @@ const labels = {
   hero:'Forsidetekst og film', offer:'Produkt og pris', grid:'Billedfelter', groups:'Produktgrupper', latest:'Nyeste artikler',
   catalogue:'Varekatalog', product:'Produkt og køb', articles:'Artikeloversigt', article:'Artikel',
   scenes:'Trin i guiden', membership:'Medlemskab', intro:'Indledning', seller:'Firmaoplysninger',
-  signup:'Tilmelding', modules:'Sektioner',
+  signup:'Tilmelding', packages:'Pakker', modules:'Sektioner',
 };
 // Object property order can change in the API serializer. Array order is editorial.
 export const fingerprint = value => JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
@@ -210,7 +210,8 @@ export function mountSite(data, expected, {call, request, photo, product, groups
     // The slot factories never interpret HTML, selectors, URLs or JavaScript from a profile.
     for (const name of page.sections) {
       if (name === 'hero') {
-        const stage = element('div', '', 'site-hero');
+        // Without a picture of its own, the page shows the headline as plain words, so no room is kept for one.
+        const stage = element('div', '', profile.heroImage ? 'site-hero' : 'site-hero is-words');
         if (profile.heroImage) stage.append(photo(profile.heroImage, ''), element('small', 'Film · Stillbillede'));
         before.push(() => { stage.append(hero); return stage; });
       } else if (name === 'product') {
@@ -255,12 +256,13 @@ export function mountSite(data, expected, {call, request, photo, product, groups
       else if (name === 'latest' && recent.length) before.push(cards(name, recent.slice(0,4)));
       else if (name === 'articles') before.push(cards(name, recent));
       else if (name === 'article') before.push(article());
-      else if (['membership','signup','seller'].includes(name)) {
+      else if (['membership','signup','seller','packages'].includes(name)) {
         const box = fixed(name);
         const title = name === 'membership' ? profile.brand + (da ? ' Klub' : ' Club')
-          : name === 'signup' ? da ? 'Nyhedsbrev' : 'Newsletter' : 'Hvem står bag';
+          : name === 'signup' ? da ? 'Nyhedsbrev' : 'Newsletter' : name === 'packages' ? da ? 'Pakker' : 'Packages' : 'Hvem står bag';
         const note = name === 'membership' ? club ? 'Klubfordele, priser og login styres af butikken.' : 'Klubben er slået fra.'
           : name === 'signup' ? newsletter ? 'Tilmelding og samtykke styres af butikken.' : 'Nyhedsbrevet er slået fra. Siden er ikke offentlig.'
+          : name === 'packages' ? 'Pakkernes navne, tekster og rækkefølge rettes i backoffice.'
           : 'Butikkens registrerede firma- og kontaktoplysninger.';
         box.append(element('h2', title), element('p', note));
         before.push(box);

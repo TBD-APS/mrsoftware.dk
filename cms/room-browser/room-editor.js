@@ -2,7 +2,7 @@ import { mountVisualView, visualText } from './room-visual.js';
 import { mountRoomModules } from './room-modules.js';
 import { mountShopFrame, shopPages } from './shop-frame.js';
 import { roomPreviewTextFields } from './site-preview.js';
-import { incoming, outgoing, pageShop, shopLanguages as languages } from './room-contract.js';
+import { incoming, outgoing, pageShop, shopLanguages as languages, showsDrafts } from './room-contract.js';
 import { mountOpenBackoffice } from './open-backoffice.js';
 
 const fieldPattern = /^cms_[2-9a-hjkmnp-tv-z]{8}$/;
@@ -508,7 +508,7 @@ function boot() {
     let realEdit = false;
     function look(next) {
       view = next;
-      const supports = !!view && shopPages.includes(view.page) && canEdit;
+      const supports = !!view && shopPages.includes(view.page) && canEdit && showsDrafts();
       if (!supports) realEdit = false;
       real.hidden = !supports;
       real.textContent = realEdit ? 'Forenklet editor' : 'Redigér på rigtig side';

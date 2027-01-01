@@ -467,6 +467,8 @@ body { padding-bottom: env(safe-area-inset-bottom); }
 .site-hero > img { z-index:-1; position:absolute; inset:0 6% 0 auto; width:60%; height:100%; object-fit:contain; mix-blend-mode:multiply; }
 .site-hero small { position:absolute; top:12px; right:12px; color:var(--room-muted); }
 .site-hero #cms-preview { padding:0; width:min(54%,40rem); margin:4cqw; }
+.site-hero.is-words { min-height:0; padding-top:0; background:none; }
+.site-hero.is-words #cms-preview { width:auto; margin:16px 0 0; }
 [data-shop] .site-hero .hero { font-family:var(--shop-type); background:white; padding:clamp(14px,2.4cqw,32px); }
 [data-shop] .site-hero .hero h2 { font:400 clamp(2rem,8cqw,4rem)/1.02 var(--shop-type); letter-spacing:-.02em; }
 [data-shop] .site-hero .hero .cta { text-decoration:underline; }
