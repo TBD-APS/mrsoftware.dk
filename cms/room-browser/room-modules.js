@@ -602,7 +602,7 @@ export function mountRoomModules(root, { context, canEdit, canPublish, call, loa
       canvas.append(slot);
     };
     if (!links) {
-      const unavailable = 'Menu og sidefod er ikke tilgængelige endnu. Vælg forsiden eller produktsiden.';
+      const unavailable = 'Menu og sidefod er ikke tilgængelige for denne butik.';
       if (view?.page === 'links') status.textContent = unavailable;
       else if (status.textContent === unavailable) status.textContent = '';
     }

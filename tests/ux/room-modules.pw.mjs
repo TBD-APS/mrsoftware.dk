@@ -1396,3 +1396,55 @@ test('staff write on the shop’s real page, keep it through an unfinished secti
     expect(writes).toEqual([]);
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+test('staff change menu and footer labels on the links route of the shop’s real page', async ({page, hasTouch}) => {
+  const {server, url, writes} = await visualEditor(page, true, [], true);
+  await page.route(roomShopOrigin() + '/?cms-preview*', route => route.fulfill({contentType:'text/html', body:`<body><h1></h1><script>
+    const answer = message => parent.postMessage(message, '*');
+    let draft;
+    window.say = intent => answer({type:'room-edit-intent', route:draft.route, version:draft.version, ...intent});
+    onmessage = event => {
+      if (event.data.type === 'room-edit-show') return;
+      if (JSON.stringify(event.data).includes('<')) {
+        return answer({type:'room-edit-rejected', route:event.data.route, version:event.data.version});
+      }
+      draft = event.data;
+      document.body.dataset.draft = JSON.stringify({route:draft.route, fields:draft.fields, sections:draft.sections, labels:draft.labels});
+      answer({type:'room-edit-rendered', route:draft.route, version:draft.version});
+    };
+    answer('room-ready');
+  </script></body>`}));
+  const press = target => hasTouch ? target.tap() : target.click();
+  const live = page.locator('#shop-live'), real = page.locator('#room-real-edit'), note = page.locator('.shop-stage-note');
+  const drawn = async () => JSON.parse(await page.frameLocator('#shop-live iframe').locator('body').getAttribute('data-draft'));
+  const say = intent => page.frames().find(frame => frame.url().startsWith(roomShopOrigin())).evaluate(sent => window.say(sent), intent);
+  try {
+    await page.goto(url + '#butik/links/da');
+    await expect(real).toBeVisible();
+    await press(real);
+    await expect(live).toBeVisible();
+    await expect(page.locator('#shop-live iframe')).toHaveAttribute('src', roomShopOrigin() + '/?cms-preview#links/da');
+    const before = await drawn();
+    expect(before.route).toBe('links/da');
+    expect(Object.keys(before.fields)).toEqual(['labels menuProducts','labels menuUniverse','labels footerProducts',
+      'labels footerArticles','labels footerContact']);
+    expect(before.sections).toEqual({});
+    expect(before.fields['labels menuProducts']).toMatchObject({value:'Produkter',max:32,line:true});
+    await say({action:'text', field:'labels menuProducts', value:'Alle varer'});
+    await expect(page.getByRole('textbox', {name:'Menu · Produkter', exact:true})).toHaveValue('Alle varer');
+    await expect.poll(async () => (await drawn()).fields['labels menuProducts'].value).toBe('Alle varer');
+    await say({action:'text', field:'labels footerTerms', value:'Låst'});
+    await say({action:'text', field:'labels menuProducts', value:'Denne menu tekst er alt for lang til feltet'});
+    await say({action:'text', field:'labels footerContact', value:'Skriv <til> os'});
+    await expect(note).toBeHidden();
+    expect((await drawn()).fields['labels menuProducts'].value).toBe('Alle varer');
+    expect((await drawn()).fields['labels footerContact'].value).toBe('Kontakt');
+    await press(real);
+    await expect(live).toBeHidden();
+    await page.locator('[data-module-save]').click();
+    await expect(page.locator('[data-module-status]')).toContainText('Sektioner og links er gemt');
+    expect(writes.map(item => item.operation)).toEqual(['room-modules-draft']);
+    expect(writes[0].input.labels.da.menuProducts).toBe('Alle varer');
+    expect(writes[0].input.labels.en.menuProducts).toBe('Products');
+  } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
