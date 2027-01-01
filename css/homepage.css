@@ -235,8 +235,9 @@
 #holdet ul { margin-top: 2.2rem; }
 #holdet li { padding: 0; border: 0; font-size: 1.05rem; }
 #holdet li strong { font: 550 1.65rem var(--journey-font); margin-top: .75rem; }
-/* The last one has no portrait in the bundle. With one from the CMS, all three look the same. */
-#holdet li:last-child:not(:has(img)) { align-content: end; padding: 1.8rem; background: var(--mr-surface-alt); }
+/* The last one has no portrait in the bundle. With one from the CMS, all three look the same.
+   The white homepage paints raised paper as white, so the empty slot needs a line of its own. */
+#holdet li:last-child:not(:has(img)) { align-content: end; padding: 1.8rem; background: var(--mr-surface-alt); border: 1px solid var(--journey-line); }
 #main #pricing, #main #contact { background: var(--mr-surface-alt); width: 100%; padding-inline: var(--journey-edge); }
 #main #pricing { padding-bottom: 1rem; }
 #main #contact { padding-top: 1rem; border: 0; }
