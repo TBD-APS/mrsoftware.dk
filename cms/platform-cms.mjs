@@ -40,9 +40,18 @@ export function platformCmsSettings(env) {
 
 // The website translates Danish to English only. One call carries at most one text per homepage field.
 const websiteTranslation = Object.freeze({ pairs: [['da', 'en']], limit: Math.min(homepageFields.length, 128) });
+// The person's role in the whole organization. A role in one branch does not count, and a public account has none.
+// The Authy app must stay Managed, so that a token carries the role only while the app is allowed for that person there.
+function organizationRole(identity, organizationId) {
+  if (Object.hasOwn(identity, 'authy_kind')) return undefined;
+  const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
+  return grants.find(grant => grant?.org === organizationId && !Object.hasOwn(grant, 'filial'))?.role;
+}
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
-  translation: websiteTranslation };
+  translation: websiteTranslation,
+  // Every administrator of the organization edits and publishes mrsoftware.dk. The CMS service checks the same role on every call.
+  allowIdentity: (identity, config) => organizationRole(identity, config.target.organizationId) === 'admin' };
 export const roomCmsOrigin = theRoom.cmsOrigin;
 export const roomCmsClient = theRoom.client;
 export const roomInstallationId = theRoom.installation;
@@ -98,8 +107,7 @@ const inBothLanguages = (shop, value) => !shop.page.danishOnly ? value : hasEngl
 const roomReviewLocales = ['sv', 'nb', 'de', 'fi', 'nl'];
 const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 // Authy decides who works in the Room's CMS, through the person's role in the whole shop organization: an employee
-// saves drafts and an administrator also releases them. The Authy app must stay Managed, so that a token carries the
-// role only while the app is allowed for that person there. The CMS service checks the same role on every call.
+// saves drafts and an administrator also releases them. The CMS service checks the same role on every call.
 function roomRole(identity, config, shop) {
   if (Object.hasOwn(identity, 'authy_kind')) return null;
   if (shop.quoteOnly) {
@@ -110,8 +118,7 @@ function roomRole(identity, config, shop) {
   if (identity.sub === config.owner) return 'owner';
   // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
   if (shop.installation !== theRoom.installation) return null;
-  const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
-  const role = grants.find(grant => grant?.org === config.target.organizationId && !Object.hasOwn(grant, 'filial'))?.role;
+  const role = organizationRole(identity, config.target.organizationId);
   return Object.hasOwn(roomStaffOperations, role) ? role : null;
 }
 const roomBrowser = shop => ({
@@ -688,7 +695,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (shop?.quoteOnly ? "frame-src 'none'; " : shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (shop?.quoteOnly ? "frame-src 'none'; " : shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about: https://mrsoftware.dk/cms-preview/; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 

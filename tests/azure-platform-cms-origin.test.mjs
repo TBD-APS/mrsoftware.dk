@@ -36,7 +36,7 @@ async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher, finge
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: fetcher ?? api.fetcher, backendFingerprint: fingerprint });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, fetcher: fetcher ?? api.fetcher, backendFingerprint: fingerprint });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -245,11 +245,30 @@ test('the corporate browser accepts only the pinned rebuilt internal CMS, with t
   }
 });
 
-test('the Azure pilot refuses a different verified Authy subject before loading any CMS data', async t => {
+const colleague = '66666666-6666-4666-8666-666666666602';
+test('every administrator of the whole organization opens the website editor', async t => {
+  const { send, api } = await fixture(t, azureSettings, { ...fakeAuthy,
+    validate: async () => ({ sub: colleague, authy_roles: [{ org: otherInstallation, role: 'employee' }, { org: target.organizationId, role: 'admin' }] }) });
+  const result = await send(page, { headers: { Cookie: cookie } });
+  assert.equal(result.status, 200);
+  assert.match(result.data, /Privat CMS/);
+  const opened = await send('/api/cms/platform/open', { method: 'POST', headers: {
+    Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json' }, body: {} });
+  assert.equal(opened.status, 200);
+  assert.ok(api.calls.length > 0);
+});
+
+for (const [who, identity] of Object.entries({
+  'an employee': { authy_roles: [{ org: target.organizationId, role: 'employee' }] },
+  'an administrator of one branch': { authy_roles: [{ org: target.organizationId, filial: otherInstallation, role: 'admin' }] },
+  'an administrator of another organization': { authy_roles: [{ org: otherInstallation, role: 'admin' }] },
+  'a person without a role': {},
+  'a public account': { authy_kind: 'public', authy_roles: [{ org: target.organizationId, role: 'admin' }] },
+})) test('the website editor refuses ' + who + ' before loading any CMS data', async t => {
   let grants = 0;
   const { send, api } = await fixture(t, azureSettings, {
     ...fakeAuthy,
-    validate: async () => ({ sub: '66666666-6666-4666-8666-666666666602' }),
+    validate: async () => ({ sub: fixtureOwner, ...identity }),
     redeem: async () => {
       grants++;
       return Response.json({ token_type: 'Bearer', access_token: 'cms-fixture-token',
@@ -263,7 +282,7 @@ test('the Azure pilot refuses a different verified Authy subject before loading 
     Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
   }, body: {} });
   assert.equal(apiResult.status, 401);
-  // Only the owner may ask Argos to translate.
+  // Only an administrator may ask Argos to translate.
   const translation = await send('/api/cms/platform/translate', { method: 'POST', headers: {
     Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
   }, body: { context, document: 'home-page', from: 'da', to: 'en', texts: ['Hej'] } });
@@ -276,9 +295,13 @@ test('the Azure pilot refuses a different verified Authy subject before loading 
   const response = await send(authRoute + '/callback?' + new URLSearchParams({ code: 'cms-fixture-authorization-code', state }),
     { headers: { Cookie: start.headers['set-cookie'][0].split(';')[0] } });
   assert.equal(grants, 1);
-  assert.equal(response.status, 503);
-  assert.equal(response.headers['set-cookie'].length, 1);
-  assert.match(response.headers['set-cookie'][0], /^__Host-mr-platform-cms-login=;/);
+  // The page says so and offers to sign out, and nobody stays signed in here from before.
+  assert.equal(response.status, 403);
+  assert.match(response.data, /No access to Platform CMS/);
+  assert.match(response.data, /action="\/auth\/platform-cms\/sign-out"/);
+  assert.equal(response.headers['referrer-policy'], 'same-origin');
+  assert.deepEqual(response.headers['set-cookie'].map(value => value.split(';')[0]).sort(),
+    ['__Host-mr-platform-cms-login=', '__Host-mr-platform-cms-refresh=', '__Host-mr-platform-cms=']);
 });
 
 test('Room Azure origin refuses the MR bundle and pins the Room origin and backend independently', async t => {

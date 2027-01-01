@@ -6,12 +6,13 @@ import { observeHttp } from './boney-telemetry.mjs';
 import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
-import { agentProductIds, openAiAds, publicContentSignal, renderAzureHomepage } from './azure-minimum-pages.mjs';
+import { agentProductIds, openAiAds, publicContentSignal, renderAzureHomepage, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
 import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-product-pages.mjs';
 import { createPublicMedia, publicMediaPath } from './azure-public-media.mjs';
 import {
   localeFromPath, localeHome, localePrefix as prefixOf, prefixedLocales, publicLocales, stripLocalePrefix,
 } from './azure-locales.mjs';
+import { corporateEditorOrigin, corporatePreviewPath, corporatePreviewScript } from '../cms/corporate-home-preview.mjs';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -25,6 +26,9 @@ import { securityHeaders } from '../security-headers.mjs';
 import { publicWebsiteEntry } from '../website-entry.mjs';
 
 const origin = 'https://mrsoftware.dk';
+const previewPolicy = "default-src 'none'; script-src https://mrsoftware.dk/cms-preview/bridge.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors " + corporateEditorOrigin;
+const previewHeaders = {'strict-transport-security':'max-age=31536000', 'cache-control':'private, no-store', 'x-robots-tag':'noindex, nofollow, noarchive', 'referrer-policy':'no-referrer', 'content-security-policy':previewPolicy, 'x-content-type-options':'nosniff', 'permissions-policy':'camera=(), geolocation=(), payment=(), usb=()'};
+const previewStyle = `<style>[data-cms-id]{cursor:pointer;outline:1px dashed transparent;outline-offset:3px;border-radius:4px}[data-cms-id]:hover,[data-cms-id]:focus-visible,[data-cms-id][aria-pressed=true]{outline:2px solid #0064c8;outline-offset:4px;box-shadow:0 0 0 4px #0064c81a}[data-cms-id]:empty::after{content:'…';color:#0064c8}</style>`;
 // The minimum site runs only its own scripts, plus our statistics and ad tags once the visitor allows them in js/consent.js.
 // The Meta Pixel: its loader from connect.facebook.net and its reports to www.facebook.com.
 // Google Tag Manager and Google Ads: the hosts Google lists for them, without the ones our tags do not use. Inline
@@ -229,6 +233,34 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const former = minimum && !content && !contentPage.test(url.pathname + '/') ? formerPageTarget(publicPath) : null;
       moved = minimum && wwwHost.test(req.headers.host ?? '');
       const canonical = /^mrsoftware\.dk(?::443)?$/i.test(req.headers.host ?? '');
+      // This route serves only current public copy. Draft text is sent exclusively by the authenticated editor via postMessage.
+      // Do not let the normal site's ad/network CSP or X-Frame-Options leak into the isolated frame.
+      if (url.pathname.startsWith(corporatePreviewPath)) {
+        let answer;
+        // Unlike visitor links, the preview is a protocol endpoint: refuse other
+        // hosts rather than redirecting a frame, script or query to another origin.
+        const allowed = minimum && canonical && req.url === url.pathname && ['GET','HEAD'].includes(req.method);
+        const previewLocale = /^\/cms-preview\/(da|en)\/$/.exec(url.pathname)?.[1];
+        if (allowed && url.pathname === corporatePreviewPath + 'bridge.js')
+          answer = new Response(corporatePreviewScript(), {headers:{'Content-Type':'text/javascript; charset=utf-8'}});
+        else if (allowed && previewLocale) {
+          let published, previewSource = 'bundled';
+          try {
+            published = homepage && await homepage(previewLocale);
+            if (published) previewSource = published.source === 'published' ? 'published' : 'stale';
+          } catch (error) {
+            if (!(error instanceof PublicHomeUnavailable)) throw error;
+            previewSource = 'unavailable';
+          }
+          const places = media ? await media.places() : null;
+          const markup = renderAzureHomepagePreview(previewLocale, published?.snapshot ?? bundledHome, path=>path, {media:places ?? {},livePreview:true})
+            .replace('</head>', `<meta name="mr-preview-source" content="${previewSource}">` + previewStyle + '<script defer src="/cms-preview/bridge.js"></script></head>');
+          answer = new Response(markup,{headers:{'Content-Type':mime['.html']}});
+        } else answer = new Response(null,{status:404});
+        res.writeHead(answer.status,{...Object.fromEntries(answer.headers),...previewHeaders});
+        res.end(req.method==='HEAD'?undefined:Buffer.from(await answer.arrayBuffer()));
+        return;
+      }
       tracking = minimum && (url.pathname === parcelPath || url.pathname === trackingPath(locale));
       // Canonicalize a clean page link only. Never replay a lookup POST or
       // forward a query string which might contain a private number.

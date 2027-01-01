@@ -45,13 +45,16 @@ test('a relay outage and an explicit withdrawal remain distinct, including on co
   current = 200;
   now = 9;
   assert.equal((await reader('en')).revision, revision);
+  assert.equal((await reader('en')).source, 'published');
   current = 503;
   now = 13;
   assert.equal((await relay()).status, 200, 'the relay retains the last published value past its refresh TTL');
   assert.equal((await reader('da')).revision, revision);
+  assert.equal((await reader('da')).source, 'stale', 'the relay propagated its older snapshot age');
   now = 20;
   const coldReader = createPublicHomeReader(catalogueVersion, () => relay(), options);
   assert.equal((await coldReader('en')).revision, revision);
+  assert.equal((await coldReader('en')).source, 'stale');
   now = 22;
   await assert.rejects(coldReader('en'), PublicHomeUnavailable, 'reading a stale relay must not renew its age');
   assert.equal((await relay()).status, 503, 'the relay stale window is bounded');
