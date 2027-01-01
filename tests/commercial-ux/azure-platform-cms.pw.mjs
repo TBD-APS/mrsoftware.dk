@@ -193,8 +193,15 @@ test('owner publishes the exact bilingual preview, including an unsaved change, 
     await page.locator('#cms-visual-field').getByRole('textbox').fill('Forside klar til udgivelse');
     await expect(page.getByText('Den offentlige side ændres først, når du udgiver.')).toBeVisible();
     await expect(page.getByText('Udgiv den viste kladde på mrsoftware.dk på begge sprog.')).toBeVisible();
+    await expect(page.getByText('Alle 21 tekstfelter udgives på én gang', {exact:false})).toBeVisible();
+    await expect(page.getByRole('link',{name:'den danske forside'})).toHaveAttribute('href','https://mrsoftware.dk/da/');
+    await expect(page.getByRole('link',{name:'den engelske forside'})).toHaveAttribute('href','https://mrsoftware.dk/');
     const publish = page.getByRole('button', {name: 'Udgiv nu'});
-    page.once('dialog', dialog => dialog.dismiss());
+    page.once('dialog', async dialog => {
+      expect(dialog.message()).toContain('alle 21 viste tekstfelter');
+      expect(dialog.message()).toContain('sammenlignet begge sprog');
+      await dialog.dismiss();
+    });
     await publish.click();
     expect(platform.calls.some(call => call.operation === 'draft')).toBe(false);
     page.once('dialog', dialog => dialog.accept());

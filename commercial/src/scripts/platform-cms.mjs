@@ -510,7 +510,7 @@ publishButton.addEventListener('click', async () => {
     publishStatus.textContent = 'Denne tekst er allerede udgivet i CMS.';
     return;
   }
-  if (!window.confirm('Udgiv den viste forside offentligt på dansk og engelsk?')) return;
+  if (!window.confirm('Udgiv alle 21 viste tekstfelter offentligt på dansk og engelsk? Det erstatter de redigerbare tekster på forsiden, også felter du ikke selv har ændret. Bekræft, at du har sammenlignet begge sprog med den aktuelle offentlige side.')) return;
   const context = active;
   const name = documentKey;
   busy(true);
