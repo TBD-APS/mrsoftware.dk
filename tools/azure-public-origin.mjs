@@ -237,17 +237,24 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       // Do not let the normal site's ad/network CSP or X-Frame-Options leak into the isolated frame.
       if (url.pathname.startsWith(corporatePreviewPath)) {
         let answer;
+        // Unlike visitor links, the preview is a protocol endpoint: refuse other
+        // hosts rather than redirecting a frame, script or query to another origin.
         const allowed = minimum && canonical && req.url === url.pathname && ['GET','HEAD'].includes(req.method);
         const previewLocale = /^\/cms-preview\/(da|en)\/$/.exec(url.pathname)?.[1];
         if (allowed && url.pathname === corporatePreviewPath + 'bridge.js')
           answer = new Response(corporatePreviewScript(), {headers:{'Content-Type':'text/javascript; charset=utf-8'}});
         else if (allowed && previewLocale) {
-          let published;
-          try { published = homepage && await homepage(previewLocale); }
-          catch (error) { if (!(error instanceof PublicHomeUnavailable)) throw error; }
+          let published, previewSource = 'bundled';
+          try {
+            published = homepage && await homepage(previewLocale);
+            if (published) previewSource = published.source === 'published' ? 'published' : 'stale';
+          } catch (error) {
+            if (!(error instanceof PublicHomeUnavailable)) throw error;
+            previewSource = 'unavailable';
+          }
           const places = media ? await media.places() : null;
           const markup = renderAzureHomepagePreview(previewLocale, published?.snapshot ?? bundledHome, path=>path, {media:places ?? {},livePreview:true})
-            .replace('</head>', previewStyle + '<script defer src="/cms-preview/bridge.js"></script></head>');
+            .replace('</head>', `<meta name="mr-preview-source" content="${previewSource}">` + previewStyle + '<script defer src="/cms-preview/bridge.js"></script></head>');
           answer = new Response(markup,{headers:{'Content-Type':mime['.html']}});
         } else answer = new Response(null,{status:404});
         res.writeHead(answer.status,{...Object.fromEntries(answer.headers),...previewHeaders});

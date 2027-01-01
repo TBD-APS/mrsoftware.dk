@@ -102,9 +102,16 @@ window.addEventListener('message', event=>{
   const session=remoteSession;
   if(!session || !corporateLayout() || !layoutOpen || visual.hidden || !corporatePreviewPeer(event,layoutFrame.contentWindow) ||
     !corporatePreviewSignal(event.data,session,['mr-preview-ready','mr-preview-rendered','mr-preview-select']))return;
-  if(event.data.type==='mr-preview-ready'&&!session.ready){session.ready=true;sendRemote();return;}
+  if(event.data.type==='mr-preview-ready'&&!session.ready){session.ready=true;session.source=event.data.source;sendRemote();return;}
   if(event.data.type==='mr-preview-rendered'){
-    clearTimeout(remoteTimeout);layoutNotice.hidden=true;return;
+    clearTimeout(remoteTimeout);
+    layoutNotice.textContent=({
+      published:'Grundlag: publiceret CMS-version. Dine ændringer er kun kladde.',
+      bundled:'Grundlag: indbyggede tekster. Der er ingen publiceret CMS-version.',
+      stale:'Grundlag: sidst bekræftede CMS-version. Den nyeste version kan ikke bekræftes lige nu.',
+      unavailable:'Grundlag: indbyggede tekster. CMS svarer ikke lige nu.',
+    })[session.source];
+    layoutNotice.hidden=false;return;
   }
   if(event.data.type==='mr-preview-select' && session.ready && session.version===(currentRecord.version??null)){
     const row=activeInputs.find(row=>row.locale===session.locale && row.id===event.data.id);

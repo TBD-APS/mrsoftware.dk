@@ -914,13 +914,21 @@ test('corporate preview serves only inert public layout, the exact bridge and no
     assert.equal(frame.headers['x-frame-options'],undefined);
     assert.equal(frame.headers['cache-control'],'private, no-store');
     assert.match(frame.headers['x-robots-tag'],/noindex/);
+    assert.match(frame.body,/<meta name="mr-preview-source" content="bundled">/);
     assert.match(frame.body,/<script defer src="\/cms-preview\/bridge\.js"><\/script>/);
     assert.equal([...frame.body.matchAll(/<script\b/g)].length,1);
     assert.doesNotMatch(frame.body,/<form\b|<a\b[^>]*\bhref=|data-consent=/i);
     assert.equal(new Set([...frame.body.matchAll(/data-cms-id="([^"]+)"/g)].map(m=>m[1])).size,21);
-    for (const bad of [await open(path+'?draft=private'),await open(path,{method:'POST'}),await open(path,{host:'www.mrsoftware.dk'}),await open('/cms-preview/sv/')]) {
-      assert.equal(bad.status,404); assert.doesNotMatch(bad.body,/private/);
-    }
+    assert.equal((await open(path+'?draft=private')).status,404);
+    // minimumSite's second argument is the actual HTTP request options, not an encoding.
+    const post = await open(path,{method:'POST'});
+    assert.equal(post.status,404,'preview POST must not be accepted as GET');
+    const www = await open(path,{host:'www.mrsoftware.dk'});
+    assert.equal(www.status,404,'preview protocol never redirects to a different origin');
+    assert.equal(www.headers.location,undefined);
+    assert.equal((await open(path,{host:'unrelated.example.invalid'})).status,404);
+    assert.equal((await open('/cms-preview/sv/')).status,404);
+    assert.doesNotMatch(post.body+www.body,/private/);
   }
   const bridge=await open('/cms-preview/bridge.js');
   assert.equal(bridge.status,200);assert.equal(bridge.headers['cache-control'],'private, no-store');
@@ -928,4 +936,22 @@ test('corporate preview serves only inert public layout, the exact bridge and no
   assert.doesNotMatch(bridge.body,/localStorage|sessionStorage|fetch\(/);
   const live=await open('/');assert.match(live.body,/src="\/js\/consent\.js"/);assert.equal(live.headers['x-frame-options'],'SAMEORIGIN');
   assert.doesNotMatch(live.body,/cms-preview\/bridge/);
+});
+
+
+test('corporate preview labels the published, bundled, stale and unavailable public sources',async t=>{
+  const snapshot=JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json',import.meta.url),'utf8'));
+  let mode='published';
+  const open=await minimumSite(t,{homepage:async()=>{
+    if(mode==='unavailable')throw new PublicHomeUnavailable();
+    if(mode==='bundled')return null;
+    return {snapshot,source:mode,revision:'12345678-4321-4678-8765-123456789012'};
+  }});
+  for(mode of ['published','stale','bundled','unavailable']){
+    const result=await open('/cms-preview/da/');
+    assert.equal(result.status,200);
+    assert.match(result.body,new RegExp('<meta name="mr-preview-source" content="'+mode+'">'));
+    assert.equal(result.headers['cache-control'],'private, no-store');
+    assert.equal(result.headers['x-mr-home-revision'],undefined);
+  }
 });

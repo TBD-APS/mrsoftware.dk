@@ -8,6 +8,7 @@ import { createAzurePlatformCmsOrigin } from '../../tools/azure-platform-cms-ori
 import { buildAzureHomeCatalogue } from '../../tools/platform-azure-home-catalogue.mjs';
 import { packageAzurePublic } from '../../tools/package-azure-public.mjs';
 import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
+import { PublicHomeUnavailable } from '../../tools/azure-home-publication.mjs';
 import { corporatePreviewCatalogue } from '../../cms/corporate-home-preview.mjs';
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
 import { fakeAuthy, fixtureOwner, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
@@ -238,12 +239,16 @@ test('corporate owner edits the actual inert storefront in both languages and re
   const platform=platformFixture(specs,{scope,catalogue:corporatePreviewCatalogue,canPublish:true});
   const settingsForOwner={...settings,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId,
     PLATFORM_CMS_CATALOGUE_VERSION:corporatePreviewCatalogue,PLATFORM_CMS_PRIVATE_BACKEND:privateBackend,MR_CMS_BROWSER_PUBLISH:'true'};
-  const traffic=[];let editorServer,publicServer;
+  const traffic=[];let editorServer,publicServer,sourceMode='bundled';
   try{
     await packageAzurePlatformCms('.commercial-dist',root);await packageAzurePublic(web,undefined,{profile:'minimum'});
     editorServer=await createAzurePlatformCmsOrigin(root,settingsForOwner,{authy:fakeAuthy,ownerSubject:fixtureOwner,fetcher:platform.fetcher,
       backendFingerprint:createHash('sha256').update(privateBackend).digest('hex')});
-    publicServer=createAzurePublicOrigin(web,{profile:'minimum',indexPublic:true});
+    publicServer=createAzurePublicOrigin(web,{profile:'minimum',indexPublic:true,homepage:async()=>{
+      if(sourceMode==='unavailable')throw new PublicHomeUnavailable();
+      if(sourceMode==='bundled')return null;
+      return {snapshot:source,source:sourceMode,revision:'12345678-4321-4678-8765-123456789012'};
+    }});
     for(const s of [editorServer,publicServer]){s.listen(0,'127.0.0.1');await once(s,'listening');}
     await routeOnlyToLocalOrigin(context,editorServer.address().port,publicServer.address().port,traffic);
     await context.addCookies([cookie]);await page.goto(editor);
@@ -251,11 +256,18 @@ test('corporate owner edits the actual inert storefront in both languages and re
     await expect(frame).toHaveAttribute('src',/^https:\/\/mrsoftware\.dk\/cms-preview\/da\/#/);
     await expect(actual.locator('html')).toHaveAttribute('lang','da');
     await expect(actual.locator('#hero')).toBeVisible();
+    await expect(page.locator('#cms-layout-status')).toHaveText('Grundlag: indbyggede tekster. Der er ingen publiceret CMS-version.');
+    await expect(page.locator('#cms-layout-selection')).toBeHidden();
+    await expect(page.getByRole('button',{name:'Luk felt'})).toBeHidden();
     await expect(actual.locator('script')).toHaveCount(1);
     await expect(actual.locator('a[href],form,#consent')).toHaveCount(0);
     const spec=specs.find(f=>f.label==='Priser · Beskrivelse');
     const target=actual.locator(`[data-cms-id="${spec.id}"]`);
     await expect(target).toHaveText(spec.defaults.da.text);
+    await target.click();
+    await expect(page.locator('#cms-layout-selection')).toBeVisible();
+    await page.getByRole('button',{name:'Luk felt'}).click();
+    await expect(page.locator('#cms-layout-selection')).toBeHidden();
     await target.click();const input=page.locator('#cms-layout-field').getByLabel(spec.label,{exact:true});
     await input.fill('<b>Privat dansk prøve</b>');await expect(target).toHaveText('<b>Privat dansk prøve</b>');
     await expect(target.locator('b')).toHaveCount(0);
@@ -266,9 +278,17 @@ test('corporate owner edits the actual inert storefront in both languages and re
         catalogueVersion:'1f230df2060865730dbde713a8176cc767e398c6b107e86c99ca7f6ca27b9f4b',fields:{...values,[id]:'Foreign override'},selected:null},'https://mrsoftware.dk');
     },{id:spec.id,values:Object.fromEntries(specs.map(f=>[f.id,f.defaults.da.text]))});
     await expect(target).toHaveText('<b>Privat dansk prøve</b>');
+    sourceMode='stale';
     await page.getByLabel('Sprog',{exact:true}).selectOption('en');
     await expect(actual.locator('html')).toHaveAttribute('lang','en');
     await expect(target).toHaveText(spec.defaults.en.text);
+    await expect(page.locator('#cms-layout-status')).toHaveText('Grundlag: sidst bekræftede CMS-version. Den nyeste version kan ikke bekræftes lige nu.');
+    sourceMode='published';
+    await page.getByLabel('Sprog',{exact:true}).selectOption('da');await expect(target).toHaveText('<b>Privat dansk prøve</b>');
+    await expect(page.locator('#cms-layout-status')).toHaveText('Grundlag: publiceret CMS-version. Dine ændringer er kun kladde.');
+    sourceMode='unavailable';
+    await page.getByLabel('Sprog',{exact:true}).selectOption('en');
+    await expect(page.locator('#cms-layout-status')).toHaveText('Grundlag: indbyggede tekster. CMS svarer ikke lige nu.');
     await page.getByLabel('Sprog',{exact:true}).selectOption('da');await expect(target).toHaveText('<b>Privat dansk prøve</b>');
     await page.getByLabel('Bredde').selectOption('mobile');
     expect(await frame.evaluate(f=>f.getBoundingClientRect().width)).toBeGreaterThanOrEqual(388);

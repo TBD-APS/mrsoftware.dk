@@ -6,6 +6,7 @@ export const corporateEditorOrigin = 'https://cms.mrsoftware.dk';
 export const corporatePreviewOrigin = 'https://mrsoftware.dk';
 export const corporatePreviewPath = '/cms-preview/';
 export const corporatePreviewCatalogue = '1f230df2060865730dbde713a8176cc767e398c6b107e86c99ca7f6ca27b9f4b';
+export const corporatePreviewSources = Object.freeze(['published','bundled','stale','unavailable']);
 export const corporatePreviewFields = homepageFields.map(({id,label,maxLength}) => ({id,label,maxLength}));
 export const previewUuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const exact = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
@@ -19,7 +20,7 @@ export function corporatePreviewPeer(event, frame) {
 export function corporatePreviewSignal(message, session, types) {
   if (!message || !session || !types.includes(message.type) || message.nonce !== session.nonce ||
       message.locale !== session.locale || message.protocol !== 1) return false;
-  if (message.type === 'mr-preview-ready') return exact(message,['type','protocol','nonce','locale']);
+  if (message.type === 'mr-preview-ready') return exact(message,['type','protocol','nonce','locale','source']) && corporatePreviewSources.includes(message.source);
   const keys=['type','protocol','nonce','locale','version','sequence'];
   if (message.version !== session.version || message.sequence !== session.sequence) return false;
   return message.type === 'mr-preview-select'
@@ -44,6 +45,8 @@ function mountCorporatePreview(config) {
   const locale=document.documentElement.lang, nonce=location.hash.slice(1);
   if (window.parent===window || location.origin!==config.previewOrigin || !['da','en'].includes(locale) ||
       location.pathname!==config.path+locale+'/' || location.search || !uuid(nonce)) return;
+  const source=document.querySelector('meta[name="mr-preview-source"]')?.content;
+  if(!config.sources.includes(source))return;
   const controls=[...document.querySelectorAll('[data-cms-id]')];
   const specs=new Map(config.fields.map(f=>[f.id,f]));
   if (controls.some(node=>!specs.has(node.dataset.cmsId)) || [...specs.keys()].some(id=>!controls.some(node=>node.dataset.cmsId===id))) return;
@@ -81,9 +84,9 @@ function mountCorporatePreview(config) {
     }
     reply('mr-preview-rendered',current);
   });
-  reply('mr-preview-ready');
+  reply('mr-preview-ready',{source});
 }
 export function corporatePreviewScript(){
   return `(${mountCorporatePreview.toString()})(${JSON.stringify({editorOrigin:corporateEditorOrigin,previewOrigin:corporatePreviewOrigin,
-    path:corporatePreviewPath,catalogue:corporatePreviewCatalogue,fields:corporatePreviewFields})});\n`;
+    path:corporatePreviewPath,catalogue:corporatePreviewCatalogue,fields:corporatePreviewFields,sources:corporatePreviewSources})});\n`;
 }

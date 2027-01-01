@@ -14,6 +14,9 @@ test('corporate frame URL accepts only exact locale and fresh nonce; peers must 
 });
 test('only exact current frame signals and the 21 versioned plain text fields can cross the protocol',()=>{
   const id=corporatePreviewFields[0].id;
+  const ready={type:'mr-preview-ready',protocol:1,nonce,locale:'da',source:'stale'};
+  assert.equal(corporatePreviewSignal(ready,session,['mr-preview-ready']),true);
+  for(const source of [null,'fresh','unknown'])assert.equal(corporatePreviewSignal({...ready,source},session,['mr-preview-ready']),false);
   const signal={type:'mr-preview-select',protocol:1,nonce,locale:'da',version:null,sequence:1,id};
   assert.equal(corporatePreviewSignal(signal,session,['mr-preview-select']),true);
   for(const wrong of [{nonce:'foreign'},{sequence:0},{locale:'en'},{version:nonce},{id:'other'},{private:'token'}])assert.equal(corporatePreviewSignal({...signal,...wrong},session,['mr-preview-select']),false);
