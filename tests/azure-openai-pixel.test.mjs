@@ -14,6 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const pages = async options => new Map([
   ...await renderAzureMinimumPages(root, undefined, options), ...await renderAzureProductPages(root, undefined, options), ...renderAzureContactPages(options),
 ]);
+const outside = page => page.slice(0, page.indexOf('<dialog')) + page.slice(page.indexOf('</dialog>'));
 
 test('the OpenAI pixel is off, and then no page and no policy names OpenAI', async () => {
   assert.equal(openAiAds, false);
@@ -33,7 +34,6 @@ test('with the OpenAI pixel on, every question and policy names OpenAI, and noth
     assert.match(text, /<dialog class="minimum-consent" id="consent" data-openai-pixel aria-label=/, file);
     const question = text.slice(text.indexOf('<dialog'), text.indexOf('</dialog>'));
     assert.match(question, /OpenAI.*ChatGPT/s, file);
-    const outside = page => page.slice(0, page.indexOf('<dialog')) + page.slice(page.indexOf('</dialog>'));
     if (!file.endsWith('privacy-policy/index.html')) assert.equal(outside(text), outside(off.get(file)), file);
   }
   for (const locale of publicLocales) {
@@ -50,6 +50,10 @@ test('with the OpenAI pixel on, every question and policy names OpenAI, and noth
       assert.equal(after.split('. ').length, before.split('. ').length, locale);
     }
     assert.ok(on.get(file).includes(`<li>${o.point}</li>`) && !on.get(file).includes(`<li>${t.points[0]}</li>`), locale);
+    // With those four texts put back, the rest of the page is the same too.
+    const restored = on.get(file).replace(`<p>${o.pixel}</p>\n      <p>${o.shop}</p>\n      `, '')
+      .replace(o.point, () => t.points[0]).replace(o.refusal, () => t.cookiesText.at(-1));
+    assert.equal(outside(restored), outside(off.get(file)), locale);
   }
 });
 
