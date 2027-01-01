@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Isolated article editor fixture</title><link rel="stylesheet" href="/room-editor.css"></head>
+<body><main><h1>Isoleret artikeltest</h1><p>Kun syntetisk testdata. Forhåndsvisning her er ikke den rigtige butiks renderer.</p><div id="articles" hidden></div></main>
+<script type="module">
+import { mountRoomArticles, articleSite, blankArticle } from '/room-articles.js';
+const base = (slug, locale, title) => ({ ...blankArticle(locale), slug, title, intro: 'Indledning', body: [{type:'paragraph', text:'Alpha'}, {type:'model', assetId:'a'.repeat(64)+'.glb', alt:'Model', caption:'Beskrivelse'}, {type:'list', ordered:true, items:['En','To']}], heroAssetId:'mint-front', heroAlt:'Hero', seoTitle:'SEO', seoDescription:'Beskrivelse', topics:['Opskrifter'], relatedProductIds:['00000000-0000-0000-0000-000000000001'], relatedContentIds:['related-article'], sources:[{title:'Kilde',publisher:'Udgiver',url:'https://example.test/',reviewedOn:'2026-01-01'}] });
+let counter = 0;
+const token = () => `00000000-0000-4000-8000-${String(++counter).padStart(12,'0')}`;
+const entry = (id, locale, title, status) => ({ id, slug:id, locale, title, status, version:2, editToken:token(), draft:base(id,locale,title), published:id === 'first-article' ? {version:1,input:base(id,locale,'Tidligere udgivet')} : null });
+const entries = [entry('first-article','da','Dansk artikel','draft'),entry('english-article','en','English article','draft'),entry('archived-article','da','Arkiveret artikel','archived')];
+const receipts = new Map(), requests = [], previews = [];
+const clone = x => structuredClone(x);
+const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false };
+const envelope = data => ({binding: fault.wrongBinding ? {...articleSite,installationId:'foreign'} : articleSite,...data});
+async function request(operation, body) {
+  requests.push(clone({operation,body}));
+  if (operation === 'list') return envelope({items:entries.map(x=>({id:x.id,slug:x.slug,locale:x.locale,status:x.status,version:x.version,title:x.draft.title}))});
+  const selected = entries.find(x=>x.id === body.id);
+  if (operation === 'read') return envelope({entry:clone(selected)});
+  if (operation === 'preview') return envelope({id:selected.id,version:fault.wrongPreview?selected.version+1:selected.version,editToken:selected.editToken,draft:clone(selected.draft)});
+  if (operation !== 'mutate') throw Error('unknown_operation');
+  const m = body.mutation;
+  if (receipts.has(m.key)) {const receipt=receipts.get(m.key); if(JSON.stringify(receipt.request)!==JSON.stringify(m))throw Error('idempotency_conflict');return envelope(clone(receipt.response));}
+  if (fault.staleNext) { fault.staleNext=false; throw Error('stale_version'); }
+  let value = entries.find(x=>x.id===m.id);
+  if (m.action === 'create') { if(value || m.expectedToken!==null)throw Error('stale_version'); value={id:m.id,slug:m.input.slug,locale:m.input.locale,status:'draft',version:1,editToken:token(),draft:clone(m.input),published:null}; entries.push(value); }
+  else {
+    if (!value || m.expectedToken!==value.editToken)throw Error('stale_version');
+    value.editToken=token();
+    if(m.action==='edit'){value.version++;value.status='draft';value.slug=m.input.slug;value.locale=m.input.locale;value.draft=clone(m.input);}
+    if(m.action==='review') value.status='in_review';
+    if(m.action==='publish'){value.status='published';value.published={version:value.version,input:clone(value.draft)};}
+    if(m.action==='archive'){value.status='archived';value.version++;value.published=null;}
+  }
+  const response={mutationKey:m.key,entry:clone(value)};receipts.set(m.key,{request:clone(m),response:clone(response)});
+  if(fault.loseNext){fault.loseNext=false;throw Error('connection_lost');}
+  return envelope(response);
+}
+const mode=new URL(location.href).searchParams.get('mode');
+const scope={read:true,edit:mode!=='read',review:mode!=='read',publish:mode!=='read',archive:mode!=='read'};
+const binding=mode==='foreign'?{site:'the-room',installationId:'foreign'}:articleSite;
+const ui=mountRoomArticles(document.querySelector('#articles'), {binding,scope,request,randomKey:token,renderPreview:async(root,draft,proof)=>{previews.push(clone({draft,proof}));const h=document.createElement('h4');h.textContent=draft.title;root.append(h);const p=document.createElement('p');p.textContent=draft.intro;root.append(p);}});
+window.fixture={entries,requests,previews,fault,ui};
+</script></body></html>

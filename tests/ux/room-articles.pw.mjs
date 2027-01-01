@@ -1,0 +1,85 @@
+import { test, expect } from '@playwright/test';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { once } from 'node:events';
+const sources = new Map([
+  ['/', ['text/html; charset=utf-8', new URL('../fixtures/room-article-browser/index.html', import.meta.url)]],
+  ['/room-editor.css', ['text/css; charset=utf-8', new URL('../../cms/room-browser/room-editor.css', import.meta.url)]],
+  ['/room-articles.js', ['text/javascript; charset=utf-8', new URL('../../cms/room-browser/room-articles.js', import.meta.url)]],
+]);
+async function fixture(page, mode = '') {
+  const server = createServer(async (req,res) => {
+    const source = sources.get(new URL(req.url, 'http://127.0.0.1').pathname);
+    if (!source) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, {'Content-Type':source[0], 'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow, noarchive'});res.end(await readFile(source[1]));
+  });
+  server.listen(0,'127.0.0.1'); await once(server,'listening');
+  const origin=`http://127.0.0.1:${server.address().port}`;
+  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+  try { await page.goto(`${origin}/?mode=${mode}`); await page.waitForFunction(()=>window.fixture); return async()=>{await new Promise(resolve=>{server.close(resolve); server.closeAllConnections();});}; }
+  catch(error){server.close();throw error;}
+}
+
+test('isolated articles preserve typed references and use exact saved preview, not optimistic publication', async ({page}) => {
+  const close=await fixture(page);
+  try {
+    await expect(page.getByRole('button',{name:'Dansk artikel · DA · Kladde'})).toBeVisible();
+    await page.getByLabel('Sprog',{exact:true}).selectOption('en');
+    await expect(page.getByRole('button',{name:'Dansk artikel · DA · Kladde'})).not.toBeVisible();
+    await page.getByLabel('Sprog',{exact:true}).selectOption('');
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();
+    await expect(page.getByLabel('Slug',{exact:true})).toBeDisabled();
+    await page.getByRole('button',{name:'Vis gemt kladde'}).click();
+    await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).toContainText('Privat gemt version 2');
+    await page.getByLabel('Titel',{exact:true}).first().fill('Ny privat titel');
+    await expect(page.getByRole('button',{name:'Vis gemt kladde'})).toBeDisabled();
+    await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).not.toBeVisible();
+    await page.getByRole('button',{name:'Flyt op blok 2'}).click();
+    await page.getByLabel('Bloktype').selectOption('note');
+    await page.getByRole('button',{name:'Tilføj blok'}).click();
+    await page.getByRole('button',{name:'Fjern blok 4'}).click();
+    await page.evaluate(()=>window.fixture.fault.loseNext=true);
+    await page.getByRole('button',{name:'Gem kladde'}).click();
+    await expect(page.getByRole('button',{name:'Prøv samme handling igen'})).toBeVisible();
+    await expect(page.getByLabel('Titel',{exact:true}).first()).toBeDisabled();
+    await expect(page.getByText('Gemt version 2 · Udgivet version 1')).toBeVisible();
+    await page.getByRole('button',{name:'Prøv samme handling igen'}).click();
+    await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    const saved=await page.evaluate(()=>({mutations:window.fixture.requests.filter(r=>r.operation==='mutate').map(r=>r.body.mutation), entry:window.fixture.entries[0]}));
+    expect(saved.mutations).toHaveLength(2); expect(saved.mutations[0]).toEqual(saved.mutations[1]);
+    expect(saved.entry.draft.body.map(x=>x.type)).toEqual(['model','paragraph','list']);
+    expect(saved.entry.draft.body[0].assetId).toBe('a'.repeat(64)+'.glb'); expect(saved.entry.draft.body[2].ordered).toBe(true);
+    expect(saved.entry.draft.relatedProductIds).toEqual(['00000000-0000-0000-0000-000000000001']);
+    expect(saved.entry.draft.relatedContentIds).toEqual(['related-article']); expect(saved.entry.draft.seoTitle).toBe('SEO'); expect(saved.entry.draft.sources[0].publisher).toBe('Udgiver');
+    expect(saved.entry.published.input.title).toBe('Tidligere udgivet');
+    await page.evaluate(()=>window.fixture.fault.wrongPreview=true); await page.getByRole('button',{name:'Vis gemt kladde'}).click();
+    await expect(page.getByRole('alert')).toContainText('nyere version'); expect(await page.evaluate(()=>window.fixture.previews.length)).toBe(1);
+    await page.evaluate(()=>window.fixture.fault.wrongPreview=false); await page.getByRole('button',{name:'Vis gemt kladde'}).click();
+    await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).toContainText('Ny privat titel');
+    await page.getByLabel('Titel',{exact:true}).first().fill('Eksakt konflikt'); await page.evaluate(()=>window.fixture.fault.staleNext=true);
+    await page.getByRole('button',{name:'Gem kladde'}).click(); await expect(page.getByRole('alert')).toContainText('nyere version');
+    await page.getByRole('button',{name:'Genindlæs / kassér lokale ændringer'}).click(); await expect(page.getByLabel('Titel',{exact:true}).first()).toHaveValue('Ny privat titel');
+    await page.getByRole('button',{name:'Godkend til udgivelse'}).click(); await expect(page.getByRole('button',{name:'Udgiv godkendt artikel'})).toBeVisible();
+    await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    await page.getByRole('button',{name:'Udgiv godkendt artikel'}).click(); await expect(page.getByText('Gemt version 3 · Udgivet version 3')).toBeVisible();
+    // New article and locale remain independent of old publication.
+    await page.getByRole('button',{name:'Ny artikel'}).click(); await page.getByLabel('Titel',{exact:true}).first().fill('Ny engelsk artikel');
+    await page.getByLabel('Indledning',{exact:true}).fill('Ny introtekst'); await page.getByLabel('Slug',{exact:true}).fill('new-english'); await page.getByLabel('Artikelens sprog').selectOption('en');
+    await page.getByRole('button',{name:'Gem kladde'}).click(); await expect(page.getByText('Gemt version 1 · Ikke udgivet')).toBeVisible();
+  } finally { await close(); }
+});
+
+test('read scope cannot mutate and foreign installation opens nothing', async ({page})=>{
+  let close=await fixture(page,'read');
+  try {
+    await page.getByRole('button',{name:'English article · EN · Kladde'}).click();
+    await expect(page.getByLabel('Titel',{exact:true}).first()).toBeDisabled();
+    await expect(page.getByRole('button',{name:'Gem kladde'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Godkend til udgivelse'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Ny artikel'})).not.toBeVisible();
+    await page.getByRole('button',{name:'Vis gemt kladde'}).click(); await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).toContainText('English article');
+    expect(await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').length)).toBe(0);
+  } finally { await close(); }
+  close=await fixture(page,'foreign');
+  try { await expect(page.locator('#articles')).not.toBeVisible(); expect(await page.evaluate(()=>window.fixture.requests.length)).toBe(0); } finally { await close(); }
+});
