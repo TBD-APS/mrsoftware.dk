@@ -55,6 +55,25 @@ The server compresses its own answers, because the Container App ingress does no
 - Nothing the visitor wrote goes to an ad tag. Google's tag used to look for contact details on the page by itself and send the email address hashed. On 27 December 2026 "Udvidede konverteringer" and "Udvidede konverteringer for kundeemner" were turned off in the Google Ads account, which stopped it. `gtag('set', 'user_data', {})` in `js/consent.js` stops it as well, whatever the account says. Keep both: the cookie question and the privacy policy do not cover the email address.
 - Keep automatic advanced matching off at Meta: it reads email fields on the page.
 
+### Ads in ChatGPT
+
+[OpenAI's Measurement Pixel](https://developers.openai.com/ads/measurement-pixel) is built and **off**. One switch holds all of it: `openAiAds` in `tools/azure-minimum-pages.mjs`. While it is `false`, the cookie question, its storage key, the privacy policy and the Content-Security-Policy are the ones without OpenAI, and `js/consent.js` loads, stores and removes nothing of OpenAI's. The pages mark the question with `data-openai-pixel` when it is on, so the script never runs behind a question that does not name it.
+
+With it on, the pixel belongs to **ads**:
+
+- The question and the policy name OpenAI (`openAiCopy` in `tools/azure-site-copy.mjs`) and the answer is stored under `mr-software-consent-7`. An earlier Allow did not name OpenAI, so that visitor is asked again. An earlier no, or a yes to statistics only, still counts.
+- After a yes the page loads OpenAI's script, and only when it is here and the yes still stands is it told of the yes and started. Starting it reports the page's address, without what follows `?`, and the page the visitor came from. An enquiry that Saley has confirmed is reported as `lead_created`, once, without the product or anything the visitor wrote.
+- A no switches it off, removes its cookies and its notes in the browser, and starts the page again without it. A page that cannot start again, because the browser keeps no new answer, stays with the pixel switched off. Who says no from the start never meets it: OpenAI's script reports even when it is told of a no.
+
+**Before it is turned on:**
+
+1. Turn **automatic advanced matching** off for the pixel in OpenAI's Ads Manager. It looks for the visitor's email address, phone number and name on the page, and neither the question nor the policy covers that. On 1 January 2027 it was on: `https://bzrcdn.openai.com/pixel-config/v1/6ZwSr3U4EYjiJ3xtDvBmAv.json` answered `"automatic_advanced_matching_enabled":true`. Check that the address answers `false`. The site's policy also keeps the pixel from reading that setting from a page (its host is not in `connect-src`), and the browser console shows the refused request. That is a second lock and not an opt-out at OpenAI: do not rely on it alone, and do not open the host to quiet the console.
+2. Decide that two answers are right for cookies both sites share. The pixel sets `__obref`, `__oppref`, `__oppcref` and `__oaiq_consent` on `.mrsoftware.dk`, so `shop.mrsoftware.dk` (`TBD-APS/shoppy`, `docs/mrsoftware-deploy.md`) reads the same ones. Each site asks by itself and keeps its own answer. A no here removes the shared cookies, but it does not stop the shop, whose pixel sets them again if the visitor said yes there, and the other way round.
+3. Have someone who answers for our data protection check the policy's facts against our agreement with OpenAI: who receives the data, how long it is kept and where it goes. The Swedish, Norwegian, German, Finnish and Dutch texts have not been read by a native speaker.
+4. Try a yes, a no and a withdrawal with OpenAI's real script in Chrome, Safari and Firefox. So far it has only run in Chromium, with every call to OpenAI answered on the same machine. No event has been sent.
+
+**To turn it on**, set `openAiAds` to `true`, change the date in the policy's `lead`, put `openAiContentSecurityPolicy` in `.github/workflows/azure-public-image.yml`, which checks the exact policy, and let the tests that describe today's question expect the new one. `tests/ux/openai-pixel.pw.mjs` and `tests/azure-openai-pixel.test.mjs` already cover it both ways. Release this site before the shop's own switch: this policy is the one that covers the shop.
+
 ### Homepage modules and editorial handoff
 
 The Azure homepage composes six modules: `hero`, `products`, `proof` (the existing
