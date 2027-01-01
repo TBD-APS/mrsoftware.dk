@@ -1,15 +1,23 @@
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {withRoomTextCms} from '../cms/platform-cms.mjs';
 import {reviewedShops,roomShops,theRoom} from '../cms/room-shops.mjs';
 import {settingsFor} from './helpers/room-second-shop.mjs';
 
-const quote = {quoteOnly:true,shopClient:null,cmsOrigin:'https://cms.quote.fixture.test',
+const quote = {quoteOnly:true,shopClient:null,deploymentKey:'mr-software',cmsOrigin:'https://cms.quote.fixture.test',
   organization:'77777777-7777-4777-8777-777777777701',installation:'77777777-7777-4777-8777-777777777702',
   client:'77777777-7777-4777-8777-777777777703',owner:'77777777-7777-4777-8777-777777777704',
   catalogueVersion:'d819e2b61e96fd467efccf015d4fe74f1123303a78616f98ea80f51ebf6861e4',
   page:{site:'mr-software-quote',brand:'MR Software',origin:'https://shop.mrsoftware.dk',danishOnly:true,document:'page-mr-software-quote',
     text:{heading:'cms_7q2w9tmk',listLabel:'cms_8s3h6nvp'}}};
+// Fictional registry entry only; deploymentKey is the short reviewed root key,
+// not an installation ID or a provisioned resource.
+const quoteSettings=()=>{
+  const backend='https://ca-mr-software-cms-prod.internal.fixture1.swedencentral.azurecontainerapps.io';
+  return {...settingsFor(quote),PLATFORM_CMS_PRIVATE_BACKEND:backend,
+    ROOM_CMS_PRIVATE_BACKEND_SHA256:createHash('sha256').update(backend).digest('hex')};
+};
 const {document}=quote.page;
 const target={organizationId:quote.organization,applicationId:'shoppy',installationId:quote.installation};
 const context={...target,catalogueVersion:quote.catalogueVersion};
@@ -24,7 +32,7 @@ const catalogue={site:'mr-software',currency:'DKK',vatRateBp:2500,priceBasis:'ex
     quoteUrl:'https://mrsoftware.dk/da/products/roady/',unexpected:'not forwarded'}]};
 function fixture({identity=owner,settings={},catalog=catalogue,active=true}={}) {
   const calls=[];
-  const env={...settingsFor(quote),...settings};
+  const env={...quoteSettings(),...settings};
   let saved=null;
   const handle=withRoomTextCms(()=>new Response(null,{status:404}),{
     shop:quote,backendOrigin:env.PLATFORM_CMS_PRIVATE_BACKEND,
@@ -58,7 +66,7 @@ function fixture({identity=owner,settings={},catalog=catalogue,active=true}={}) 
 test('quote is a reviewed distinct installation, never a shipped identity',()=>{
   assert.equal(reviewedShops([theRoom,quote]).length,2);
   assert.deepEqual(roomShops,[theRoom]);
-  for (const change of [{shopClient:theRoom.shopClient},{quoteOnly:false},{client:theRoom.client},{installation:theRoom.installation}])
+  for (const change of [{shopClient:theRoom.shopClient},{quoteOnly:false},{client:theRoom.client},{installation:theRoom.installation},{deploymentKey:theRoom.page.site},{deploymentKey:'mr-software-quote'},{deploymentKey:undefined},{deploymentKey:'bad.*'}])
     assert.throws(()=>reviewedShops([theRoom,{...quote,...change}]));
   for (const change of [{danishOnly:false},{origin:'https://evil.test'},{document:'page-room-home'},{groups:{x:{}}}])
     assert.throws(()=>reviewedShops([theRoom,{...quote,page:{...quote.page,...change}}]));
@@ -103,7 +111,7 @@ import {createAzurePlatformCmsOrigin} from '../tools/azure-platform-cms-origin.m
 test('exact quote bundle host serves no Room or public projection and refuses mixed bundles',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'quote-browser-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
-  const shopList=reviewedShops([theRoom,quote]),env=settingsFor(quote);
+  const shopList=reviewedShops([theRoom,quote]),env=quoteSettings();
   const html='<html data-quote-cms-bundle="text-v1"><body>Quote editor</body></html>';
   await writeFile(join(dir,'index.html'),html);
   await writeFile(join(dir,'assets.json'),'[]');
@@ -123,6 +131,9 @@ test('exact quote bundle host serves no Room or public projection and refuses mi
   assert.equal((await send('/cms/',new URL(theRoom.cmsOrigin).host)).status,404);
   await assert.rejects(createAzurePlatformCmsOrigin(dir,settingsFor(theRoom),options),/isolated bundle/);
   await assert.rejects(createAzurePlatformCmsOrigin(dir,{...env,PLATFORM_CMS_PRIVATE_BACKEND:'https://ca-other.internal.fixture1.swedencentral.azurecontainerapps.io'},options),/exact private CMS origin/);
+  const oldBackend=settingsFor(quote);
+  await assert.rejects(createAzurePlatformCmsOrigin(dir,{...env,PLATFORM_CMS_PRIVATE_BACKEND:oldBackend.PLATFORM_CMS_PRIVATE_BACKEND,
+    ROOM_CMS_PRIVATE_BACKEND_SHA256:oldBackend.ROOM_CMS_PRIVATE_BACKEND_SHA256},options),/exact private CMS origin/);
   await writeFile(join(dir,'index.html'),html.replace('data-quote-','data-room-'));
   await assert.rejects(createAzurePlatformCmsOrigin(dir,env,options),/isolated bundle/);
 });

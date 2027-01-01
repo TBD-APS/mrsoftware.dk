@@ -53,7 +53,7 @@ const shopOf = env => env?.ROOM_SHOP ?? theRoom;
 // .internal. before the environment label. The label itself is not pinned. The website CMS
 // name has no extra label because that environment is internal as a whole.
 export const roomPrivateBackendPattern = (shop = theRoom) =>
-  new RegExp('^https://ca-' + shop.page.site + '-cms-prod\\.internal\\.[a-z][a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$');
+  new RegExp('^https://ca-' + (shop.quoteOnly ? shop.deploymentKey : shop.page.site) + '-cms-prod\\.internal\\.[a-z][a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$');
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';

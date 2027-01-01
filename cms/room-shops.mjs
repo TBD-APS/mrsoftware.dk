@@ -27,12 +27,19 @@ const names = copy => validRoomLabel(copy?.da) && validRoomLabel(copy.en);
 // Shops may share an organization, an owner and a storefront client. What decides whose drafts open is never shared.
 export function reviewedShops(shops) {
   const role = new Map([[websiteCmsClient, 'website']]), addresses = new Set(['https://cms.mrsoftware.dk', 'https://mrsoftware.dk']);
-  const sites = new Set();
+  const sites = new Set(), deployments = new Set();
   for (const shop of shops) {
     const refuse = problem => { throw new Error('Reviewed shop ' + shop.page?.site + ': ' + problem + '.'); };
     const { site, brand, origin, document, text, labels, groups, danishOnly } = shop.page ?? {};
     if (!siteKey(site) || sites.has(site)) refuse('its key must be its own');
     sites.add(site);
+    // App names have a shorter bound than the catalogue/site key. Only the explicit
+    // reviewed quote entry may supply a separate deployment key; it cannot alias a shop.
+    const deployment = shop.quoteOnly === true ? shop.deploymentKey : site;
+    if (shop.quoteOnly === true ? typeof deployment !== 'string' || !/^[a-z][a-z0-9-]{0,10}[a-z0-9]$/.test(deployment) :
+        Object.hasOwn(shop,'deploymentKey')) refuse('its deployment key must be reviewed and canonical');
+    if (deployments.has(deployment)) refuse('its private deployment key must be its own');
+    deployments.add(deployment);
     for (const [name, kind] of Object.entries(roles)) {
       const id = shop[name];
       if (name === 'shopClient' && shop.quoteOnly === true && id === null && Object.hasOwn(shop,name)) continue;

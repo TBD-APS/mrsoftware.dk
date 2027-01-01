@@ -24,7 +24,11 @@ preview is returned.
 
 Review and register the actual Authy CMS browser client, organization, installation,
 owner and exact host in both this server-side registry and Platformy's reviewed shop
-registry. There must be no legacy storefront credential. Obtain a reviewed private
+registry. There must be no legacy storefront credential. A separately reviewed
+short deployment key (2–12 characters, unique among the shops) selects the
+private backend name without changing the quote site's immutable document or
+field IDs. The test-only deployment key is not a provisioned resource, and no
+quote registry entry is shipped. Obtain a reviewed private
 backend hostname and SHA-256 pin, the exact approved Shoppy bundle/source digest
 and Platform catalogue revision. Configure a separate protected browser release
 using that verified artifact, DNS/TLS and the separate private backend. Review
