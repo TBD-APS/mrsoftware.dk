@@ -1,15 +1,17 @@
 // Unmounted private authoring source. The future authenticated Room broker must
 // supply the reviewed binding, server-derived permission scope, request and renderer.
 // This module never fetches, mounts itself, opens a public article, or stores drafts locally.
-export const articleSite = Object.freeze({ site: 'the-room', installationId: '0cf85498-bd8b-5a2e-8d7a-41f971d13909' });
+export const articleSite = Object.freeze({ site: 'the-room' });
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000';
 const key = value => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 80;
 const locale = value => value === 'da' || value === 'en';
 const statuses = Object.freeze({ draft: 'Kladde', in_review: 'Til godkendelse', published: 'Udgivet', archived: 'Arkiveret' });
 const types = Object.freeze({ paragraph: 'Brødtekst', heading2: 'Overskrift', note: 'Note', list: 'Liste', image: 'Billede', model: '3D-model', cta: 'Link', facts: 'Fakta', table: 'Tabel' });
 const copy = value => structuredClone(value);
-const bindingMatches = binding => binding?.site === articleSite.site && binding?.installationId === articleSite.installationId;
-export const acceptsArticleScope = (binding, scope) => bindingMatches(binding) && scope?.read === true;
+// The exact installation comes from a verified private broker, not a public asset constant.
+const bindingMatches = (binding, verified) => binding?.site === articleSite.site && verified?.site === articleSite.site
+  && uuid(verified.installationId) && binding.installationId === verified.installationId;
+export const acceptsArticleScope = (binding, scope, verifiedBinding) => bindingMatches(binding, verifiedBinding) && scope?.read === true;
 const realVersion = v => Number.isSafeInteger(v) && v >= 1;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validEntry = entry => record(entry) && key(entry.id) && key(entry.slug) && locale(entry.locale)
@@ -62,8 +64,8 @@ const errorCopy = Object.freeze({ stale_version: 'En nyere version findes. Genin
 
 // Contract of the future route mapper, not an actual HTTP client. Every response
 // must echo the reviewed binding. Reading a private body never permits publication.
-export function mountRoomArticles(root, { binding, scope, request, renderPreview, randomKey = () => crypto.randomUUID() } = {}) {
-  if (!root || !acceptsArticleScope(binding, scope) || typeof request !== 'function' || typeof renderPreview !== 'function') {
+export function mountRoomArticles(root, { binding, verifiedBinding, scope, request, renderPreview, randomKey = () => crypto.randomUUID() } = {}) {
+  if (!root || !acceptsArticleScope(binding, scope, verifiedBinding) || typeof request !== 'function' || typeof renderPreview !== 'function') {
     if (root) { root.hidden = true; root.replaceChildren(); }
     return null;
   }
@@ -91,8 +93,8 @@ export function mountRoomArticles(root, { binding, scope, request, renderPreview
   const preview = element('section', null, { 'aria-label': 'Privat gemt forhåndsvisning' }); preview.hidden = true;
   let entries = [], current = null, draft = null, newId = null, busy = false, conflict = false, pending = null, generation = 0;
   let langFilter = '', stateFilter = '';
-  const canEdit = scope.edit === true, canReview = canEdit && scope.review === true, canPublish = canEdit && scope.publish === true;
-  const canArchive = canEdit && scope.archive === true;
+  let canEdit = scope.edit === true, canReview = canEdit && scope.review === true, canPublish = canEdit && scope.publish === true;
+  let canArchive = canEdit && scope.archive === true;
   const dirty = () => draft && (newId !== null || !same(draft, current?.draft));
   const [languageLabel, language] = select('Sprog', [['', 'Alle sprog'], ['da', 'Dansk'], ['en', 'English']], value => { langFilter = value; paintList(); });
   const [stateLabel, state] = select('Status', [['', 'Alle statusser'], ...Object.entries(statuses)], value => { stateFilter = value; paintList(); });
@@ -104,7 +106,7 @@ export function mountRoomArticles(root, { binding, scope, request, renderPreview
   function clearPreview() { preview.replaceChildren(); preview.hidden = true; }
   async function call(operation, data = {}) {
     const answer = await request(operation, { binding: copy(binding), ...data });
-    if (!bindingMatches(answer?.binding)) throw new Error('forbidden');
+    if (!bindingMatches(answer?.binding, verifiedBinding)) throw new Error('forbidden');
     return answer;
   }
   function editable() { return canEdit && !busy && !conflict && !pending && current?.status !== 'archived' && draft?.body?.every(b => Object.hasOwn(types, b.type)); }
@@ -115,14 +117,15 @@ export function mountRoomArticles(root, { binding, scope, request, renderPreview
       open.disabled = busy || Boolean(pending) || Boolean(dirty()); row.append(open); listing.append(row);
     }
     if (!listing.childElementCount) listing.append(element('p', 'Ingen artikler med dette filter.'));
-    create.disabled = busy || Boolean(pending) || Boolean(dirty());
+    create.hidden = !canEdit; create.disabled = busy || Boolean(pending) || Boolean(dirty());
   }
   function refreshActions() {
     paintList();
     const edit = editable();
     for (const field of editor.querySelectorAll('[data-article-edit]')) field.disabled = !edit || field.dataset.locked === 'true';
     const save = editor.querySelector('[data-save]'); if (save) save.disabled = !edit || !dirty();
-    for (const release of editor.querySelectorAll('[data-release]')) release.disabled = busy || conflict || Boolean(pending) || Boolean(dirty()) || !current;
+    for (const release of editor.querySelectorAll('[data-release]')) release.disabled = busy || conflict || Boolean(pending) || Boolean(dirty()) || !current
+      || !({review:canReview,publish:canPublish,archive:canArchive}[release.dataset.release]);
     const show = editor.querySelector('[data-preview]'); if (show) show.disabled = busy || conflict || Boolean(pending) || Boolean(dirty()) || !current;
     const discard = editor.querySelector('[data-discard]'); if (discard) discard.disabled = busy || (Boolean(pending) && !conflict) || (!dirty() && !conflict);
     const retry = editor.querySelector('[data-retry]'); if (retry) retry.hidden = !pending || conflict;
@@ -210,9 +213,9 @@ export function mountRoomArticles(root, { binding, scope, request, renderPreview
     const actions = element('div', null, { class: 'actions' });
     if (canEdit) actions.append(button('Gem kladde', () => begin(newId ? 'create' : 'edit'), { 'data-save': '' }));
     if (current) actions.append(button('Vis gemt kladde', () => showPreview(), { class: 'quiet', 'data-preview': '' }));
-    if (canReview && current && ['draft', 'in_review'].includes(current.status)) actions.append(button('Godkend til udgivelse', () => begin('review'), { 'data-release': '' }));
-    if (canPublish && current?.status === 'in_review') actions.append(button('Udgiv godkendt artikel', () => begin('publish'), { 'data-release': '' }));
-    if (canArchive && current && current.status !== 'archived') actions.append(button('Arkivér artikel', () => begin('archive'), { class: 'quiet', 'data-release': '' }));
+    if (canReview && current && ['draft', 'in_review'].includes(current.status)) actions.append(button('Godkend til udgivelse', () => begin('review'), { 'data-release': 'review' }));
+    if (canPublish && current?.status === 'in_review') actions.append(button('Udgiv godkendt artikel', () => begin('publish'), { 'data-release': 'publish' }));
+    if (canArchive && current && current.status !== 'archived') actions.append(button('Arkivér artikel', () => begin('archive'), { class: 'quiet', 'data-release': 'archive' }));
     actions.append(button('Genindlæs / kassér lokale ændringer', () => discard(), { class: 'quiet', 'data-discard': '' }));
     actions.append(button('Prøv samme handling igen', () => sendPending(), { class: 'quiet', 'data-retry': '' })); editor.append(actions); refreshActions();
   }
@@ -228,6 +231,13 @@ export function mountRoomArticles(root, { binding, scope, request, renderPreview
   }
   async function loadList() {
     const reply = await call('list'); if (!Array.isArray(reply.items) || !reply.items.every(validSummary) || new Set(reply.items.map(item => item.id)).size !== reply.items.length) throw new Error('invalid_request');
+    // The collection-specific scope comes from the signed broker. A later read can narrow the opening capabilities;
+    // broadening requires a new authenticated mount. The server independently checks them on every mutation.
+    if (reply.scope?.read !== true) throw new Error('forbidden');
+    canEdit = canEdit && reply.scope.edit === true;
+    canReview = canEdit && canReview && reply.scope.review === true;
+    canPublish = canEdit && canPublish && reply.scope.publish === true;
+    canArchive = canEdit && canArchive && reply.scope.archive === true;
     entries = reply.items.map(copy); paintList();
   }
   function openEntry(id) { if (dirty() || pending) return; return perform(async () => { const reply = await call('read', { id });

@@ -155,6 +155,7 @@ const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], 
 const roomProposalCodes = new Map([...translationCodes, ['invalid_translation', 502], ['incomplete_source', 400]]);
 const roomReviewOperations = ['locale-review-read', 'locale-review-record', 'locale-review-edit'];
 const roomReviewCodes = new Map([...roomProposalCodes, ['catalogue_unavailable', 503], ['stale_locale_policy', 400], ['invalid_locale', 400]]);
+const articleCodes = new Map([...admittedCodes, ['not_found', 404], ['idempotency_conflict', 409], ['store_unavailable', 503]]);
 const reviewKey = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{8,90}$/.test(value);
 const reviewText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
 
@@ -638,15 +639,15 @@ export function withPlatformCms(next, options = {}) {
 
 // Only a separately provisioned Azure origin may opt in. Never call this from
 // the MR Software Worker, its editor origin, or the public Shoppy storefront.
-export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom } = {}) {
+export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom, privateArticles = false } = {}) {
   if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern(shop).test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
-  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy });
+  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy, privateArticles });
   return (request, env, context) => handle(request, { ...env, ROOM_SHOP: shop }, context);
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false, privateArticles = false } = {}) {
   // Only the shop editor has a shop.
   const { shop } = browser;
   const scopedSignIn = createAuthySite({
@@ -673,6 +674,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       request.headers.get('X-Requested-With') !== 'MRSoftware' || (type !== 'application/json' && !upload)))
       return error('forbidden', 403);
 
+    // Article authoring is a separate private collection. No production config currently supplies this option.
+    const articleOperation = api && url.pathname.slice(browser.api.length).startsWith('room-articles-');
+    if (articleOperation && (privateArticles !== true || !shop)) return error('unknown_operation', 404);
+
     const token = readCookie(request, browser.cookies.session);
     try {
       const identity = token && await authy.validate(token, config);
@@ -691,6 +696,37 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       }
 
       const operation = url.pathname.slice(browser.api.length);
+      if (articleOperation) {
+        // Loaded only by the explicitly enabled local fixture. No production image packages this module yet.
+        const { articleOperations, reviewedArticleShop, reviewedArticleDomain, articleRole, articleInput, articleScope, mayCallArticle, articleOutput } = await import('./room-article-gateway.mjs');
+        if (!reviewedArticleShop(shop, config) || !articleOperations.includes(operation)) return error('unknown_operation', 404);
+        const role = articleRole(identity, config.target.organizationId);
+        if (!role) return error('forbidden', 403);
+        const body = await readJson(request, { oversizeStatus: 413, limit: 72 * 1024 });
+        const input = articleInput(operation, body);
+        if (!input) return error('invalid_request', 400);
+        // The current signed browser session is the only credential forwarded to the private CMS.
+        const directory = await sendOperation(fetcher, backendOrigin, 'sites', {}, token, request.signal);
+        if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
+        const matching = directory.sites.filter(site => exact(site?.target, config.target) && roomSiteBound(site, env) && reviewedArticleDomain(site));
+        if (matching.length !== 1) return error('forbidden', 403);
+        if (matching[0].catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
+        let scope = articleScope(role, matching[0].permissions);
+        if (!mayCallArticle(input, scope)) return error('forbidden', 403);
+        // Global CMS edit authority alone is insufficient: this collection has its own authoring gate.
+        // Re-read its private capabilities for each mutation; Platformy repeats the check atomically at the write.
+        if (input.mutation) {
+          const listInput = { binding: input.binding };
+          const capabilities = await sendOperation(fetcher, backendOrigin, 'room-articles-list', listInput, token, request.signal, { admitted: articleCodes });
+          const privateList = articleOutput('room-articles-list', capabilities, listInput, scope);
+          if (!privateList) return error('platform_unavailable', 503);
+          scope = privateList.scope;
+          if (!mayCallArticle(input, scope)) return error('forbidden', 403);
+        }
+        const answer = await sendOperation(fetcher, backendOrigin, operation, input, token, request.signal, { admitted: articleCodes });
+        const projected = articleOutput(operation, answer, input, scope);
+        return projected ? json(projected) : error('platform_unavailable', 503);
+      }
       const role = shop ? roomRole(identity, config, shop) : null;
       if (shop && (!role || (role !== 'owner' && !roomStaffOperations[role].includes(operation)))) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))

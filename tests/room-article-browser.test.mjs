@@ -7,11 +7,13 @@ const token = '10000000-0000-4000-8000-000000000001';
 const requestKey = '10000000-0000-4000-8000-000000000002';
 
 test('article source admits only exact reviewed HER installation and server read scope', () => {
-  assert.deepEqual(articleSite, {site:theRoom.page.site,installationId:theRoom.installation});
-  assert.equal(acceptsArticleScope(articleSite,{read:true}),true);
-  assert.equal(acceptsArticleScope({...articleSite,site:'he-nordic'},{read:true,edit:true}),false);
-  assert.equal(acceptsArticleScope({...articleSite,installationId:token},{read:true}),false);
-  assert.equal(acceptsArticleScope(articleSite,{edit:true,publish:true}),false);
+  assert.deepEqual(articleSite, {site:theRoom.page.site});
+  const verified={...articleSite,installationId:theRoom.installation};
+  assert.equal(acceptsArticleScope(verified,{read:true},verified),true);
+  assert.equal(acceptsArticleScope({...verified,site:'he-nordic'},{read:true,edit:true},verified),false);
+  assert.equal(acceptsArticleScope({...verified,installationId:token},{read:true},verified),false);
+  assert.equal(acceptsArticleScope(verified,{edit:true,publish:true},verified),false);
+  assert.equal(acceptsArticleScope(verified,{read:true}),false);
   assert.equal(articleAddress('valid-slug','da'),'/articles/valid-slug/');
   assert.equal(articleAddress('valid-slug','en'),'/en/articles/valid-slug/');
   assert.equal(articleAddress('../private','en'),null);
