@@ -7,6 +7,7 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { pilotPage, platformCmsBindings, readRoomMedia, readRoomModulesPublished, readRoomPublished, roomMediaPath, roomPrivateBackendPattern, roomModulesPublishedPath, roomPublishedPath, withPlatformCms, withRoomTextCms } from '../cms/platform-cms.mjs';
 import { roomShopFor, roomShopPage } from '../cms/room-shops.mjs';
+import { readPlatformyInstallation, resolveRoomShop } from '../cms/read-shop-installation.mjs';
 import { createPublicHomeRelay, publishedHomeVisible, publicHomeProjectionPath } from './azure-home-publication.mjs';
 import { createHomepageSuggester } from '../cms/platform-cms-suggestion.mjs';
 import { authyAdapter } from '../commercial/server/identity.mjs';
@@ -28,10 +29,11 @@ const privateHeaders = Object.freeze({ 'cache-control': 'private, no-store', 'x-
 const missing = () => new Response(null, { status: 404, headers: privateHeaders });
 
 export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFingerprint = privateBackendFingerprint,
-  authy = authyAdapter(), ownerSubject = cmsPilotOwner, shops, ...dependencies } = {}) {
+  authy = authyAdapter(), ownerSubject = cmsPilotOwner, shops, readInstallation, ...dependencies } = {}) {
   const room = settings.ROOM_CMS_BROWSER === 'true';
   // One image serves every reviewed shop, and one running editor serves one of them.
-  const shop = room ? roomShopFor(settings, shops) : undefined;
+  const shop = room ? await resolveRoomShop(roomShopFor(settings, shops),
+    readInstallation ?? (key => readPlatformyInstallation(key, { bundle }))) : undefined;
   const siteOrigin = room ? new URL(shop.cmsOrigin) : origin;
   const editorPage = room ? '/cms/' : pilotPage;
   const assetBase = editorPage + 'assets/';

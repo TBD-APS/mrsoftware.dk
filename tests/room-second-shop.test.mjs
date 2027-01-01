@@ -87,6 +87,7 @@ test('one image serves each shop its own editor, and HER NORDIC gets its page un
   await packageRoomCmsBrowser(source, bundle);
   const open = async (shop, change = {}) => {
     const server = await createAzurePlatformCmsOrigin(bundle, { ...settingsFor(shop), ...change }, { authy: ownerAuthy(shop), shops,
+      readInstallation: async key => key === 'shoppy/the-room-prod' ? { key, hosting: { origin: 'https://room-shop.example' } } : null,
       fetcher: async url => String(url).endsWith('/api/cms/room-modules-published') ? Response.json(contract) : assert.fail('Unexpected ' + url) });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -103,7 +104,8 @@ test('one image serves each shop its own editor, and HER NORDIC gets its page un
   const before = await first('/cms/');
   const nordic = before.body.toString('utf8');
   assert.match(nordic, /data-room-installation="/);
-  assert.match(nordic, /https:\/\/theroom\.mrsoftware\.dk/);
+  assert.match(nordic, /https:\/\/room-shop\.example/);
+  assert.doesNotMatch(nordic, /ca-shoppy|rg-shoppy/);
   assert.doesNotMatch(nordic, /data-room-shop=/);
   assert.match(before.headers['content-security-policy'], /frame-src https:\/\/hernordic\.com;/);
 

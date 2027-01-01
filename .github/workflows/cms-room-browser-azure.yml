@@ -8,6 +8,7 @@ on:
       - 'cms/platform-cms.mjs'
       - 'cms/room-shops.mjs'
       - 'cms/shop-installations.mjs'
+      - 'cms/read-shop-installation.mjs'
       - 'cms/platform-cms-suggestion.mjs'
       - 'cms/azure-homepage-fields.mjs'
       - 'cms/site-media-gateway.mjs'

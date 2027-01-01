@@ -1,18 +1,12 @@
 // A generic "Åbn backoffice" action. Input is the selected shop or its installation.
 // Output is a link, or null when that installation has no address a browser may open.
+// Shoppy serves the backoffice at /backoffice/ on the shop's own origin.
 // Nothing here knows the shop editor; the Platform editor can use the same action.
 
 const httpsOrigin = value => {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.origin === value && !url.username && !url.password ? url.origin : null;
-  } catch { return null; }
-};
-
-const httpsHref = value => {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 };
 
@@ -27,13 +21,12 @@ const shopName = selected => {
 export function openBackoffice(selected) {
   if (!selected || typeof selected !== 'object') return null;
   const installation = selected.installation && typeof selected.installation === 'object' ? selected.installation : selected;
-  const explicit = httpsHref(installation.backoffice ?? selected.backoffice);
   const origin = httpsOrigin(installation.hosting?.origin ?? installation.origin ?? selected.hosting?.origin);
-  const href = explicit ?? (origin ? origin + '/backoffice/' : null);
-  if (!href) return null;
+  if (!origin) return null;
   const name = shopName(selected);
   return Object.freeze({
-    href, label: name ? 'Åbn backoffice · ' + name : 'Åbn backoffice', target: '_blank', rel: 'noopener',
+    href: origin + '/backoffice/', label: name ? 'Åbn backoffice · ' + name : 'Åbn backoffice',
+    target: '_blank', rel: 'noopener',
   });
 }
 
