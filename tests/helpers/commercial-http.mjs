@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createCommercialHarness, ownerSubject } from './commercial.mjs';
 import { withEditorialBackoffice } from '../../cms/editorial-backoffice.mjs';
 import { withPlatformCms } from '../../cms/platform-cms.mjs';
+import { fixtureOwner } from './platform-cms-fixture.mjs';
 
 const defaultRoot = fileURLToPath(new URL('../../.commercial-dist/', import.meta.url));
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
@@ -54,7 +55,7 @@ export async function startCommercialSite({ root = defaultRoot, verifyIdentity =
   env.DEMO_HOST = `127.0.0.1:${port}`;
   env.BACKOFFICE_HOST = `localhost:${port}`;
   if (editorial) dispatch = withEditorialBackoffice(dispatch, { siteOrigin: `http://${env.BACKOFFICE_HOST}`, authenticate: verifyIdentity });
-  if (platformCms) dispatch = withPlatformCms(dispatch, { ...platformCms, origin: `http://${env.BACKOFFICE_HOST}` });
+  if (platformCms) dispatch = withPlatformCms(dispatch, { ownerSubject: fixtureOwner, ...platformCms, origin: `http://${env.BACKOFFICE_HOST}` });
   return {
     ...harness, assetOverrides, assets, port, address: server.address().address,
     base: `http://${env.DEMO_HOST}/`,

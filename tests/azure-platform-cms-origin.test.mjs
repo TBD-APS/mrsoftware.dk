@@ -36,7 +36,7 @@ async function fixture(t, env = azureSettings, authy = fakeAuthy, fetcher, finge
   }
   await packageAzurePlatformCms(src, bundle);
   const api = platformFixture();
-  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, fetcher: fetcher ?? api.fetcher, backendFingerprint: fingerprint });
+  const server = await createAzurePlatformCmsOrigin(bundle, env, { authy, ownerSubject: fixtureOwner, fetcher: fetcher ?? api.fetcher, backendFingerprint: fingerprint });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -246,9 +246,9 @@ test('the corporate browser accepts only the pinned rebuilt internal CMS, with t
 });
 
 const colleague = '66666666-6666-4666-8666-666666666602';
-test('every administrator of the whole organization opens the website editor', async t => {
+test('the configured owner with a whole-organization admin grant opens the website editor', async t => {
   const { send, api } = await fixture(t, azureSettings, { ...fakeAuthy,
-    validate: async () => ({ sub: colleague, authy_roles: [{ org: otherInstallation, role: 'employee' }, { org: target.organizationId, role: 'admin' }] }) });
+    validate: async () => ({ sub: fixtureOwner, authy_roles: [{ org: otherInstallation, role: 'employee' }, { org: target.organizationId, role: 'admin' }] }) });
   const result = await send(page, { headers: { Cookie: cookie } });
   assert.equal(result.status, 200);
   assert.match(result.data, /Privat CMS/);
@@ -259,6 +259,7 @@ test('every administrator of the whole organization opens the website editor', a
 });
 
 for (const [who, identity] of Object.entries({
+  'another whole-organization administrator': { sub: colleague, authy_roles: [{ org: target.organizationId, role: 'admin' }] },
   'an employee': { authy_roles: [{ org: target.organizationId, role: 'employee' }] },
   'an administrator of one branch': { authy_roles: [{ org: target.organizationId, filial: otherInstallation, role: 'admin' }] },
   'an administrator of another organization': { authy_roles: [{ org: otherInstallation, role: 'admin' }] },
@@ -282,7 +283,7 @@ for (const [who, identity] of Object.entries({
     Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
   }, body: {} });
   assert.equal(apiResult.status, 401);
-  // Only an administrator may ask Argos to translate.
+  // Only the configured owner may ask Argos to translate.
   const translation = await send('/api/cms/platform/translate', { method: 'POST', headers: {
     Cookie: cookie, Origin: origin, 'X-Requested-With': 'MRSoftware', 'Content-Type': 'application/json',
   }, body: { context, document: 'home-page', from: 'da', to: 'en', texts: ['Hej'] } });

@@ -11,7 +11,7 @@ import { createAzurePublicOrigin } from '../../tools/azure-public-origin.mjs';
 import { PublicHomeUnavailable } from '../../tools/azure-home-publication.mjs';
 import { corporatePreviewCatalogue } from '../../cms/corporate-home-preview.mjs';
 import { packageAzurePlatformCms } from '../../tools/package-azure-platform-cms.mjs';
-import { fakeAuthy, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
+import { fakeAuthy, fixtureOwner, platformFixture, settings } from '../helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://cms.mrsoftware.dk';
 const privateBackend = 'https://ca-platform-cms-prod.fixture1.swedencentral.azurecontainerapps.io';
@@ -46,7 +46,7 @@ test('the Azure-only browser bundle saves and reopens a private bilingual draft'
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     await routeOnlyToLocalOrigin(context, server.address().port);
@@ -94,7 +94,7 @@ test('the modular homepage catalogue opens the six private sections and saves th
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, fetcher: platform.fetcher, suggest: async input => {
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, suggest: async input => {
         suggestions.push(input);
         return {changes: [{id: spec.id, text: 'Ny privat tekst til kundecasen.'}]};
       }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
@@ -185,7 +185,7 @@ test('owner publishes the exact bilingual preview, including an unsaved change, 
   try {
     await packageAzurePlatformCms('.commercial-dist', root);
     server = await createAzurePlatformCmsOrigin(root, { ...settings, PLATFORM_CMS_PRIVATE_BACKEND: privateBackend },
-      { authy: fakeAuthy, fetcher: platform.fetcher, verifyPublication: async revision => {
+      { authy: fakeAuthy, ownerSubject: fixtureOwner, fetcher: platform.fetcher, verifyPublication: async revision => {
         verified.push(revision);
         return true;
       }, backendFingerprint: createHash('sha256').update(privateBackend).digest('hex') });
@@ -239,10 +239,10 @@ test('corporate owner edits the actual inert storefront in both languages and re
   const platform=platformFixture(specs,{scope,catalogue:corporatePreviewCatalogue,canPublish:true});
   const settingsForOwner={...settings,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId,
     PLATFORM_CMS_CATALOGUE_VERSION:corporatePreviewCatalogue,PLATFORM_CMS_PRIVATE_BACKEND:privateBackend,MR_CMS_BROWSER_PUBLISH:'true'};
-  const traffic=[];let editorServer,publicServer,sourceMode='bundled';
+  const traffic=[];let editorServer,publicServer,sourceMode='bundled',subject=fixtureOwner,admin=true;
   try{
     await packageAzurePlatformCms('.commercial-dist',root);await packageAzurePublic(web,undefined,{profile:'minimum'});
-    editorServer=await createAzurePlatformCmsOrigin(root,settingsForOwner,{authy:fakeAuthy,ownerSubject:fixtureOwner,fetcher:platform.fetcher,
+    editorServer=await createAzurePlatformCmsOrigin(root,settingsForOwner,{authy:{...fakeAuthy,validate:async()=>({sub:subject,authy_roles:admin?[{org:scope.organizationId,role:'admin'}]:[]})},ownerSubject:fixtureOwner,fetcher:platform.fetcher,
       backendFingerprint:createHash('sha256').update(privateBackend).digest('hex')});
     publicServer=createAzurePublicOrigin(web,{profile:'minimum',indexPublic:true,homepage:async()=>{
       if(sourceMode==='unavailable')throw new PublicHomeUnavailable();
@@ -251,7 +251,20 @@ test('corporate owner edits the actual inert storefront in both languages and re
     }});
     for(const s of [editorServer,publicServer]){s.listen(0,'127.0.0.1');await once(s,'listening');}
     await routeOnlyToLocalOrigin(context,editorServer.address().port,publicServer.address().port,traffic);
-    await context.addCookies([cookie]);await page.goto(editor);
+    await context.addCookies([cookie]);
+    subject='66666666-6666-4666-8666-666666666602';
+    // Fetch rather than following an interactive sign-in redirect to an external identity provider.
+    await page.goto(origin+'/health');
+    expect(await page.evaluate(async path=>{
+      const denied=await fetch(path,{headers:{Accept:'application/json'},redirect:'manual'});
+      return {status:denied.status,containsFrame:(await denied.text()).includes('cms-layout-frame')};
+    },editor)).toEqual({status:401,containsFrame:false});
+    expect(await page.evaluate(async()=> (await fetch('/api/cms/platform/open',{method:'POST',headers:{'X-Requested-With':'MRSoftware','Content-Type':'application/json'},body:'{}'})).status)).toBe(401);
+    // The full-org colleague cannot load the owner editor or any draft via the API.
+    expect(await page.locator('#cms-layout-frame').count()).toBe(0);
+    expect(platform.calls).toHaveLength(0);
+    expect(traffic.some(row=>row.url.startsWith('https://mrsoftware.dk/'))).toBe(false);
+    subject=fixtureOwner;await page.goto(editor);
     const frame=page.locator('#cms-layout-frame'), actual=page.frameLocator('#cms-layout-frame');
     await expect(frame).toHaveAttribute('src',/^https:\/\/mrsoftware\.dk\/cms-preview\/da\/#/);
     await expect(actual.locator('html')).toHaveAttribute('lang','da');
@@ -303,8 +316,8 @@ test('corporate owner edits the actual inert storefront in both languages and re
     await expect(target).toHaveText('Ny ugemt tekst i preview');
     expect(platform.calls.filter(call=>call.operation==='draft')).toHaveLength(1);
     expect(platform.calls.some(call=>call.operation==='publish-preview')).toBe(false);
-    // Even a dirty unsaved preview must close promptly when the session is revoked.
-    await page.route('**/api/cms/platform/open',route=>route.fulfill({status:401,json:{error:{code:'sign_in_required'}}}));
+    // Even a dirty unsaved preview must close promptly when the owner's Authy grant is revoked.
+    admin=false;
     await expect(page.locator('#cms-error')).toHaveText('Din session til Platform CMS er udløbet.',{timeout:10000});
     await expect(frame).toBeHidden();await expect(frame).not.toHaveAttribute('src',/.+/);await expect(frame).not.toHaveAttribute('srcdoc',/.+/);
   }finally{

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { withPlatformCms, pilotPage } from '../cms/platform-cms.mjs';
 import { buildAzureHomeCatalogue } from '../tools/platform-azure-home-catalogue.mjs';
-import { catalogueVersion, context, fakeAuthy, field, otherInstallation, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
+import { catalogueVersion, context, fakeAuthy, fixtureOwner, field, otherInstallation, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://backoffice.mrsoftware.dk';
 const env = { ...settings, BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', AUTHY_CLIENT_ID: '11111111-1111-4111-8111-111111111102' };
@@ -21,8 +21,15 @@ function post(operation, body, extraHeaders = signed, requestOrigin = origin) {
 
 function setup(authy = fakeAuthy) {
   const peer = platformFixture();
-  return { request: withPlatformCms(() => new Response('legacy'), { authy, fetcher: peer.fetcher }), peer };
+  return { request: withPlatformCms(() => new Response('legacy'), { ownerSubject: fixtureOwner, authy, fetcher: peer.fetcher }), peer };
 }
+
+test('the default corporate fence cannot be replaced by an organization admin grant', async () => {
+  const peer = platformFixture();
+  const request = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher: peer.fetcher });
+  assert.equal((await request(post('open', {}), env)).status, 401);
+  assert.deepEqual(peer.calls, []);
+});
 
 test('reads the bound catalogue, saves both languages and previews that exact revision', async () => {
   const { request, peer } = setup();
@@ -78,7 +85,7 @@ test('suggests, publishes and verifies the homepage, and refuses all three for a
   const source = JSON.parse(await readFile(new URL('../tools/azure-homepage-content.json', import.meta.url), 'utf8'));
   const peer = platformFixture(buildAzureHomeCatalogue(source).documents['home-page'].fields, { canPublish: true });
   const suggested = [], verified = [];
-  const request = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher: peer.fetcher,
+  const request = withPlatformCms(() => new Response('legacy'), { ownerSubject: fixtureOwner, authy: fakeAuthy, fetcher: peer.fetcher,
     suggest: async input => { suggested.push(input); return { changes: [] }; },
     verifyPublication: async revision => { verified.push(revision); return true; } });
   const flow = async page => {
@@ -161,7 +168,7 @@ test('reports excessive local or upstream request bodies without relabelling the
   assert.equal(response.status, 413);
   assert.deepEqual(await response.json(), { error: { code: 'request_too_large' } });
   assert.equal(peer.calls.length, 0);
-  const wrapped = withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy,
+  const wrapped = withPlatformCms(() => new Response('legacy'), { ownerSubject: fixtureOwner, authy: fakeAuthy,
     fetcher: async () => Response.json({ error: { code: 'invalid_request' } }, { status: 413 }) });
   const denied = await wrapped(post('draft', draft), env);
   assert.equal(denied.status, 413);
@@ -176,7 +183,7 @@ test('the namespaced Authy browser flow exchanges its code and logs out at its o
   } };
   const path = '/auth/platform-cms';
   const callback = `${origin}${path}/callback`;
-  const worker = withPlatformCms(() => new Response('legacy'), { authy });
+  const worker = withPlatformCms(() => new Response('legacy'), { ownerSubject: fixtureOwner, authy });
   const start = await worker(new Request(origin + path + '/sign-in'), env);
   const authorization = new URL(start.headers.get('Location'));
   assert.equal(authorization.searchParams.get('redirect_uri'), callback);

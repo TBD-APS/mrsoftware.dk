@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { withPlatformCms } from '../cms/platform-cms.mjs';
 import { homepageFields } from '../cms/azure-homepage-fields.mjs';
 import { applyWebsiteTranslation, translationWaitMs, websiteTranslationRequest } from '../commercial/src/scripts/platform-cms-translation.mjs';
-import { catalogueVersion, context, fakeAuthy, otherInstallation, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
+import { catalogueVersion, context, fakeAuthy, fixtureOwner, otherInstallation, platformFixture, settings, target } from './helpers/platform-cms-fixture.mjs';
 
 const origin = 'https://backoffice.mrsoftware.dk';
 const env = { ...settings, BACKOFFICE_HOST: 'backoffice.mrsoftware.dk', AUTHY_CLIENT_ID: '11111111-1111-4111-8111-111111111102' };
@@ -33,7 +33,7 @@ function setup({ translate = () => assert.fail('Argos was asked'), permissions =
     calls.push({ operation, input });
     return translate(input, request);
   };
-  return { handler: withPlatformCms(() => new Response('legacy'), { authy: fakeAuthy, fetcher }), calls };
+  return { handler: withPlatformCms(() => new Response('legacy'), { ownerSubject: fixtureOwner, authy: fakeAuthy, fetcher }), calls };
 }
 
 test('the website owner translates every filled-in Danish homepage text to English through the CMS', async () => {

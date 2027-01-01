@@ -46,11 +46,13 @@ function organizationRole(identity, organizationId) {
   const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
   return grants.find(grant => grant?.org === organizationId && !Object.hasOwn(grant, 'filial'))?.role;
 }
+// Configured workforce subject for the corporate owner; never sourced from a request or role claim.
+const corporateOwnerSubject = '98a546a2-9df6-4dc9-8099-43c68de799e3';
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
   translation: websiteTranslation,
-  // Every administrator of the organization edits and publishes mrsoftware.dk. The CMS service checks the same role on every call.
-  allowIdentity: (identity, config) => organizationRole(identity, config.target.organizationId) === 'admin' };
+  // The configured owner must retain the whole-organization admin grant. The CMS service checks both on every call.
+  allowIdentity: (identity, config, ownerSubject) => identity.sub === ownerSubject && organizationRole(identity, config.target.organizationId) === 'admin' };
 export const roomCmsOrigin = theRoom.cmsOrigin;
 export const roomCmsClient = theRoom.client;
 export const roomInstallationId = theRoom.installation;
@@ -646,12 +648,13 @@ export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fet
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false, ownerSubject = corporateOwnerSubject } = {}) {
   // Only the shop editor has a shop.
   const { shop } = browser;
+  const allowIdentity = (identity, config) => browser.allowIdentity(identity, config, ownerSubject);
   const scopedSignIn = createAuthySite({
     name: browser.name, home: browser.page, returnPattern: shop ? /^\/cms\/$/ : /^\/backoffice\/cms\/platform\/$/,
-    settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth, allowIdentity: browser.allowIdentity,
+    settings: browser.settings, cookies: browser.cookies, pathPrefix: browser.auth, allowIdentity,
   });
   return async (request, env, context) => {
     const started = Date.now();
@@ -676,7 +679,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
     const token = readCookie(request, browser.cookies.session);
     try {
       const identity = token && await authy.validate(token, config);
-      if (!identity || (browser.allowIdentity && !browser.allowIdentity(identity, config)) || !await authy.active(token, config))
+      if (!identity || !allowIdentity(identity, config) || !await authy.active(token, config))
         return page && wantsSignInPage(request, url.pathname) ? scopedSignIn.signInRedirect(url) : error('sign_in_required', 401);
       if (page) {
         const asset = await env.ASSETS?.fetch(new Request(new URL(browser.page, origin), { method: request.method }));
