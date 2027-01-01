@@ -36,15 +36,19 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
   const editorPage = room ? '/cms/' : pilotPage;
   const assetBase = editorPage + 'assets/';
   let page = await readFile(resolve(bundle, 'index.html'));
+  const quote = shop?.quoteOnly === true;
+  const quoteBundle = page.includes('data-quote-cms-bundle="text-v1"');
   const roomBundle = page.includes('data-room-cms-bundle="text-v1"');
+  if ((quoteBundle && (roomBundle || !quote && settings.PLATFORM_CMS_ENABLED === 'true')) || (quote && !quoteBundle))
+    throw new Error('The quote editor requires its isolated bundle.');
   // The unconfigured image only exposes health. Never activate a Room bundle as a company editor.
   if (roomBundle && !room && settings.PLATFORM_CMS_ENABLED === 'true')
     throw new Error('The Room bundle requires the Room editor.');
-  if (room && !roomBundle)
+  if (room && !quote && !roomBundle)
     throw new Error('The Room editor requires its own bundle, not the MR Software editor.');
-  if (room) page = roomShopPage(page.toString('utf8'), shop);
+  if (room && !quote) page = roomShopPage(page.toString('utf8'), shop);
   const manifest = JSON.parse(await readFile(resolve(bundle, 'assets.json'), 'utf8'));
-  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(roomBundle ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
+  if (!Array.isArray(manifest) || manifest.some(name => typeof name !== 'string' || !(roomBundle || quoteBundle ? roomAsset.test(name) : safeAsset.test(name) || homepageAsset.test(name))))
     throw new Error('Invalid Platform CMS bundle.');
   const assets = new Set(manifest);
   const env = {
@@ -90,6 +94,7 @@ export async function createAzurePlatformCmsOrigin(bundle, settings, { backendFi
       { verifyPublication, suggest: createHomepageSuggester(settings), ...dependencies, authy: ownerAuthy, origin: siteOrigin.origin, backendOrigin: backend, homepageLayout: true });
   async function handle(request) {
     const { pathname, search } = new URL(request.url);
+    if (quote && ([roomPublishedPath,roomModulesPublishedPath].includes(pathname) || pathname.startsWith(roomMediaPath))) return missing();
     if (room && (pathname === roomPublishedPath || pathname === roomModulesPublishedPath)) {
       if (search || !['GET', 'HEAD'].includes(request.method)) return missing();
       return pathname === roomPublishedPath

@@ -4,6 +4,7 @@ import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
 import { danishAlone, danishTwice, hasEnglish, isRoomAsset, roomBlockLimit, roomDraftFrameSource, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomGroups, validRoomLabels } from './room-browser/room-contract.js';
 import { theRoom, websiteCmsClient } from './room-shops.mjs';
+import { quoteCatalog, quoteDraft } from './quote-cms-contract.mjs';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
@@ -75,6 +76,7 @@ export function roomShopOrigin(env = process.env) {
   const raw = env?.ROOM_PUBLIC_ORIGIN;
   if (raw == null || raw === '') return shopOf(env).page.origin;
   const origin = httpsOrigin(raw);
+  if (shopOf(env).quoteOnly && origin !== shopOf(env).page.origin) throw new Error('Quote origin must repeat its reviewed address.');
   if (!origin) throw new Error('ROOM_PUBLIC_ORIGIN must be an https origin.');
   return origin;
 }
@@ -100,6 +102,11 @@ const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 // role only while the app is allowed for that person there. The CMS service checks the same role on every call.
 function roomRole(identity, config, shop) {
   if (Object.hasOwn(identity, 'authy_kind')) return null;
+  if (shop.quoteOnly) {
+    const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
+    return identity.sub === config.owner && grants.some(grant => grant?.org === config.target.organizationId &&
+      !Object.hasOwn(grant, 'filial') && ['admin','employee'].includes(grant.role)) ? 'owner' : null;
+  }
   if (identity.sub === config.owner) return 'owner';
   // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
   if (shop !== theRoom) return null;
@@ -110,6 +117,8 @@ function roomRole(identity, config, shop) {
 const roomBrowser = shop => ({
   shop, name: shop.page.brand + ' CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
+  ...(shop.quoteOnly && { api: '/api/cms/quote/', auth: '/auth/quote-cms',
+    cookies: { session: '__Host-quote-cms', refresh: '__Host-quote-cms-refresh', login: '__Host-quote-cms-login' } }),
   document: shop.page.document,
   // A shop translates its text fields between its two languages, and nothing else.
   translation: shop.page.danishOnly ? undefined
@@ -117,7 +126,7 @@ const roomBrowser = shop => ({
   allowIdentity: (identity, config) => roomRole(identity, config, shop) !== null,
   settings(env) {
     const config = platformCmsSettings(env);
-    if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== shop.shopClient ||
+    if (!config || env.ROOM_CMS_BROWSER !== 'true' || (shop.quoteOnly ? env.AUTHY_CLIENT_ID != null : env.AUTHY_CLIENT_ID !== shop.shopClient) ||
         config.clientId !== shop.client || config.clientId === websiteCmsClient ||
         config.target.organizationId !== shop.organization || config.target.installationId !== shop.installation ||
         config.catalogueVersion !== shop.catalogueVersion || env.ROOM_CMS_OWNER_OBJECT_ID !== shop.owner ||
@@ -679,7 +688,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (shop?.quoteOnly ? "frame-src 'none'; " : shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about:; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
@@ -688,6 +697,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       if (shop && (!role || (role !== 'owner' && !roomStaffOperations[role].includes(operation)))) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
+      if (shop?.quoteOnly && !['open','draft','preview'].includes(operation)) return error('unknown_operation',404);
       const roomRelease = shop && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = shop && moduleOperations.includes(operation);
@@ -704,6 +714,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
         return error('stale_installation', 409);
+      if (shop?.quoteOnly && (operation === 'open' ? !exactKeys(body,[]) : body?.document !== browser.document)) return error('invalid_request',400);
       const call = (op, input) => sendOperation(fetcher, backendOrigin, op, input, token, request.signal);
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
@@ -813,8 +824,9 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           domain: shop ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
           ...(shop && { canReviewLocales: role === 'owner' && twoLanguages && site.permissions.includes('edit') }),
-          canPublish: shop ? role !== 'employee' && site.permissions.includes('publish')
+          canPublish: shop?.quoteOnly ? false : shop ? role !== 'employee' && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
+          ...(shop?.quoteOnly && { catalogue: await quoteCatalog(fetcher, shop.page.origin, request.signal) }),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });
       }
@@ -854,6 +866,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if ((body.expectedVersion !== null && !uuid(body.expectedVersion)) || typeof body.idempotencyKey !== 'string' ||
           !/^[-_a-zA-Z0-9]{8,100}$/.test(body.idempotencyKey) || body.content?.catalogueVersion !== config.catalogueVersion)
           return error('invalid_request', 400);
+        if (shop?.quoteOnly && (!exactKeys(body,['context','document','expectedVersion','idempotencyKey','content']) ||
+            !quoteDraft(body.content,config.catalogueVersion))) return error('invalid_content',400);
         return json(await call('draft', { ...bound, catalogueVersion: config.catalogueVersion,
           expectedVersion: body.expectedVersion, idempotencyKey: body.idempotencyKey, content: body.content }));
       }
@@ -951,6 +965,13 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         return json({ from: input.from, to: input.to, translations });
       }
       if (!uuid(body.revision)) return error('invalid_request', 400);
+      if (shop?.quoteOnly) {
+        if (!exactKeys(body,['context','document','revision'])) return error('invalid_request',400);
+        const result = await call('preview', { ...bound, revision: body.revision });
+        if (result?.revision !== body.revision || result.catalogueVersion !== config.catalogueVersion)
+          return error('platform_unavailable',503);
+        return json({ ...bound, result });
+      }
       return json(await call('preview', { ...bound, revision: body.revision }));
     } catch (failure) {
       if (failure instanceof CmsProblem) return error(failure.code, failure.status);

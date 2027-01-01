@@ -35,6 +35,7 @@ export function reviewedShops(shops) {
     sites.add(site);
     for (const [name, kind] of Object.entries(roles)) {
       const id = shop[name];
+      if (name === 'shopClient' && shop.quoteOnly === true && id === null && Object.hasOwn(shop,name)) continue;
       if (!canonicalId(id) || role.has(id) && (kind === 'own' || role.get(id) !== name))
         refuse(name + ' must be a canonical identifier that no other role or shop uses');
       role.set(id, name);
@@ -42,6 +43,16 @@ export function reviewedShops(shops) {
     for (const address of [shop.cmsOrigin, origin, ...(shop.formerOrigins ?? []), ...(shop.formerCmsHost ? ['https://' + shop.formerCmsHost] : [])]) {
       if (!httpsOrigin(address) || addresses.has(address)) refuse('its addresses must be exact https origins of its own');
       addresses.add(address);
+    }
+    if (shop.quoteOnly === true) {
+      if (shop.shopClient !== null || !danishOnly || groups !== undefined || labels !== undefined ||
+          shop.formerOrigins !== undefined || shop.formerCmsHost !== undefined ||
+          site !== 'mr-software-quote' || document !== 'page-mr-software-quote' ||
+          origin !== 'https://shop.mrsoftware.dk' || typeof brand !== 'string' || !brand.trim() ||
+          shop.catalogueVersion !== 'd819e2b61e96fd467efccf015d4fe74f1123303a78616f98ea80f51ebf6861e4' ||
+          !text || Object.keys(text).length !== 2 || text.heading !== 'cms_7q2w9tmk' || text.listLabel !== 'cms_8s3h6nvp')
+        refuse('quote-only shops require the exact Danish text-only contract and no storefront client');
+      continue;
     }
     const page = danishOnly ? danishTwice(shop.page) : shop.page;
     if (typeof brand !== 'string' || !brand.trim() || !siteKey(document) || !/^[a-f0-9]{64}$/.test(shop.catalogueVersion) ||
