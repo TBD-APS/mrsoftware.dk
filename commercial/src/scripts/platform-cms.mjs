@@ -1,4 +1,5 @@
 import { inlineField } from './inline-field.mjs';
+import { corporateEditorOrigin, corporatePreviewOrigin, corporatePreviewCatalogue, corporatePreviewUrl, corporatePreviewPeer, corporatePreviewSignal, corporateDraftMessage } from '../../../cms/corporate-home-preview.mjs';
 import { homepageFields, homepageModuleTitles } from '../../../cms/azure-homepage-fields.mjs';
 import { applyWebsiteTranslation, translationWaitMs, websiteTranslationRequest } from './platform-cms-translation.mjs';
 
@@ -56,11 +57,69 @@ let selected;
 
 const layout = byId('cms-layout'), layoutFrame = byId('cms-layout-frame');
 const layoutToggle = byId('cms-layout-toggle'), layoutWidth = byId('cms-layout-width');
+layoutWidth.value = matchMedia('(max-width:600px)').matches ? 'mobile' : 'desktop';
+layoutFrame.dataset.width = layoutWidth.value;
 let layoutOpen = false;
-let layoutLocale;
+let layoutLocale, remoteSession, remoteTimeout, remoteUnavailable=false;
+const layoutNotice = byId('cms-layout-status');
+const corporateLayout = () => location.origin === corporateEditorOrigin && documentKey === 'home-page' &&
+  active?.organizationId === '6d8403bf-21cb-41bd-aa31-e92a9a035235' && active?.applicationId === 'website' &&
+  active?.installationId === '4b8cf329-ed78-4bbc-93ef-c678899f85a6' && active?.catalogueVersion === corporatePreviewCatalogue;
+function clearRemote() {
+  clearTimeout(remoteTimeout); remoteSession = undefined;
+  layoutFrame.removeAttribute('src'); layoutFrame.removeAttribute('srcdoc');
+  layoutFrame.setAttribute('sandbox','allow-same-origin');
+}
+function startRemote(locale) {
+  clearRemote();
+  remoteSession = {nonce:crypto.randomUUID(),locale,version:currentRecord.version ?? null,sequence:0,ready:false};
+  layoutFrame.setAttribute('sandbox','allow-same-origin allow-scripts');
+  layoutFrame.src = corporatePreviewUrl(locale, remoteSession.nonce);
+  layoutNotice.textContent='Henter den aktuelle hjemmeside…';
+  layoutNotice.hidden=false;
+  armRemoteTimeout(remoteSession,15000);
+}
+function armRemoteTimeout(session, timeout) {
+  clearTimeout(remoteTimeout);
+  remoteTimeout=setTimeout(()=>{if(remoteSession===session){
+    clearRemote(); layoutLocale=undefined; remoteUnavailable=true;
+    layoutNotice.textContent='Den aktuelle hjemmeside svarer ikke. Viser det indbyggede layout i stedet.';
+    layoutNotice.hidden=false; layoutFrame.hidden=false; hero.hidden=false; updateLayout();
+  }},timeout);
+}
+function sendRemote() {
+  if(!remoteSession?.ready || !active || !layoutOpen || visual.hidden) return;
+  remoteSession.version=currentRecord.version ?? null;
+  const values=Object.fromEntries(activeInputs.filter(row=>row.locale===remoteSession.locale).map(row=>[row.id,row.input.value]));
+  const message=corporateDraftMessage({...remoteSession,sequence:remoteSession.sequence+1},values,
+    selected?.locale===remoteSession.locale?selected.id:null);
+  if(!message) {layoutNotice.textContent='Et tekstfelt skal passe til feltversionen, før preview kan vises.';layoutNotice.hidden=false;return;}
+  remoteSession.sequence=message.sequence;
+  layoutFrame.contentWindow?.postMessage(message,corporatePreviewOrigin);
+  armRemoteTimeout(remoteSession,5000);
+}
+window.addEventListener('message', event=>{
+  const session=remoteSession;
+  if(!session || !corporateLayout() || !layoutOpen || visual.hidden || !corporatePreviewPeer(event,layoutFrame.contentWindow) ||
+    !corporatePreviewSignal(event.data,session,['mr-preview-ready','mr-preview-rendered','mr-preview-select']))return;
+  if(event.data.type==='mr-preview-ready'&&!session.ready){session.ready=true;sendRemote();return;}
+  if(event.data.type==='mr-preview-rendered'){
+    clearTimeout(remoteTimeout);layoutNotice.hidden=true;return;
+  }
+  if(event.data.type==='mr-preview-select' && session.ready && session.version===(currentRecord.version??null)){
+    const row=activeInputs.find(row=>row.locale===session.locale && row.id===event.data.id);
+    if(row)selectVisualRow(row,true);
+  }
+});
 function updateLayout() {
   if (!layoutOpen || visual.hidden || layout.hidden) return;
   const locale = visualLang.value;
+  if (corporateLayout() && !remoteUnavailable) {
+    if (!remoteSession || remoteSession.locale !== locale) {
+      layoutLocale=locale; layoutFrame.hidden=false; hero.hidden=true; startRemote(locale);
+    } else sendRemote();
+    return;
+  }
   if (locale !== layoutLocale) {
     layoutLocale = locale;
     layoutFrame.srcdoc = layout.getAttribute('data-layout-' + locale);
@@ -82,7 +141,7 @@ function selectVisualRow(row, fromLayout = false) {
   closeVisualField();
   selected = row;
   if (fromLayout) {
-    byId('cms-layout-field').append(row.field);
+    byId('cms-layout-field').append(row.field); byId('cms-layout-selection').hidden=false;
   } else {
     visualField.append(row.field);
   }
@@ -90,6 +149,7 @@ function selectVisualRow(row, fromLayout = false) {
   row.input.focus();
 }
 layoutFrame.addEventListener('load', () => {
+  if (corporateLayout() && !remoteUnavailable) return;
   const doc = layoutFrame.contentDocument;
   if (!layoutOpen || doc?.documentElement.lang !== layoutLocale) return;
   const select = event => {
@@ -112,15 +172,17 @@ function setLayoutOpen(open) {
   byId('cms-layout-width-label').hidden = !open;
   byId('cms-layout-hint').hidden = !open;
   if (!open) {
-    layoutLocale = undefined;
-    layoutFrame.removeAttribute('srcdoc');
-  } else updateLayout();
+    layoutLocale = undefined; clearRemote(); remoteUnavailable=false;
+    layoutNotice.hidden=true; hero.hidden=false;
+  } else {hero.hidden=corporateLayout(); updateLayout();}
 }
 layoutToggle.addEventListener('click', () => { closeVisualField(); setLayoutOpen(!layoutOpen); });
 layoutWidth.addEventListener('change', () => { layoutFrame.dataset.width = layoutWidth.value; });
 
 
+byId('cms-layout-close').addEventListener('click',()=>{closeVisualField();renderVisual();layoutFrame.focus();});
 function closeVisualField() {
+  byId('cms-layout-selection').hidden=true;
   if (!selected) return;
   selected.anchor.after(selected.field);
   selected = undefined;
@@ -370,6 +432,10 @@ function showForm(info, { keepLayout = false } = {}) {
   form.hidden = false;
   visualToggle.hidden = !Object.keys(languages).every(locale => heroButtons.every(control =>
     activeInputs.some(row => row.locale === locale && row.id === control.dataset.heroField)));
+  if (corporateLayout() && !layout.hidden && !keepLayout) {
+    visual.hidden=false; fields.hidden=true; visualToggle.setAttribute('aria-expanded','true');
+    visualToggle.textContent='Vis alle felter'; setLayoutOpen(true);
+  }
   renderVisual();
 }
 
@@ -389,6 +455,7 @@ async function saveAndPreview(content) {
   });
   const mutation = pending.result;
   currentRecord = { ...currentRecord, version: mutation.version, draft: { content } };
+  if (!visual.hidden) renderVisual();
   // The draft is stored, so its text is the saved point even if the preview below fails.
   // Text typed while it saved stays unsaved.
   for (const { locale, id, input } of activeInputs) {
@@ -531,6 +598,7 @@ publishButton.addEventListener('click', async () => {
       context, document: name, revision: exact.revision, expectedVersion: exact.version, idempotencyKey: publication.key, confirmed: true,
     });
     currentRecord = {...currentRecord, version: result.version};
+    if (!visual.hidden) renderVisual();
     publishedSignature = signature;
     status.textContent = '';
     publishStatus.textContent = 'CMS har udgivet. Tjekker den offentlige forside…';
@@ -558,7 +626,8 @@ function cleanPreview() {
     !pending && !activeInputs.some(({input}) => input.value !== input.dataset.savedValue);
 }
 async function refreshPreview() {
-  if (!cleanPreview() || refreshingPreview) return;
+  const checkSession = corporateLayout() && layoutOpen && !visual.hidden && !document.hidden && !button.disabled && !suggestionButton.disabled;
+  if ((!cleanPreview() && !checkSession) || refreshingPreview) return;
   const before = currentRecord.version;
   const context = active;
   const name = documentKey;
@@ -566,19 +635,23 @@ async function refreshPreview() {
   refreshingPreview = true;
   try {
     const next = await request('open', { document: name });
-    if (serial !== openSerial || name !== documentKey || active !== context || !cleanPreview() || currentRecord.version !== before) return;
+    if (serial !== openSerial || name !== documentKey || active !== context || currentRecord.version !== before) return;
     if ((next.document && next.document !== name) || next.context.catalogueVersion !== context.catalogueVersion ||
         next.context.organizationId !== context.organizationId ||
         next.context.applicationId !== context.applicationId ||
         next.context.installationId !== context.installationId) throw new Error('stale_catalogue');
     if (!next.canEdit) throw new Error('forbidden');
-    if (next.record.version !== before) {
+    if (next.record.version !== before && !cleanPreview()) {
+      if(checkSession) throw new Error('stale_version');
+      return;
+    }
+    if (next.record.version !== before && cleanPreview()) {
       publishedSignature = undefined;
       showForm(next, { keepLayout: true });
       status.textContent = 'Preview viser den nyeste gemte kladde. Intet er udgivet.';
     }
   } catch (issue) {
-    if (['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
+    if (serial === openSerial && active === context && ['stale_installation', 'stale_version', 'stale_catalogue', 'sign_in_required', 'forbidden'].includes(issue.message)) notify(issue);
   } finally { refreshingPreview = false; }
 }
 window.setInterval(refreshPreview, 6000);

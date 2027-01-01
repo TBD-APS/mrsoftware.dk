@@ -902,3 +902,30 @@ test('the public order story uses the Shippy contact form and the same example i
     assert.doesNotMatch((await get(home)).body, /mappy-order|MR-10482/);
   }
 });
+
+test('corporate preview serves only inert public layout, the exact bridge and no draft transport', async t => {
+  const open=await minimumSite(t);
+  for (const locale of ['da','en']) {
+    const path='/cms-preview/'+locale+'/';
+    const frame=await open(path);
+    assert.equal(frame.status,200);
+    assert.match(frame.headers['content-security-policy'],/frame-ancestors https:\/\/cms\.mrsoftware\.dk$/);
+    assert.match(frame.headers['content-security-policy'],/connect-src 'none'.*form-action 'none'/);
+    assert.equal(frame.headers['x-frame-options'],undefined);
+    assert.equal(frame.headers['cache-control'],'private, no-store');
+    assert.match(frame.headers['x-robots-tag'],/noindex/);
+    assert.match(frame.body,/<script defer src="\/cms-preview\/bridge\.js"><\/script>/);
+    assert.equal([...frame.body.matchAll(/<script\b/g)].length,1);
+    assert.doesNotMatch(frame.body,/<form\b|<a\b[^>]*\bhref=|data-consent=/i);
+    assert.equal(new Set([...frame.body.matchAll(/data-cms-id="([^"]+)"/g)].map(m=>m[1])).size,21);
+    for (const bad of [await open(path+'?draft=private'),await open(path,{method:'POST'}),await open(path,{host:'www.mrsoftware.dk'}),await open('/cms-preview/sv/')]) {
+      assert.equal(bad.status,404); assert.doesNotMatch(bad.body,/private/);
+    }
+  }
+  const bridge=await open('/cms-preview/bridge.js');
+  assert.equal(bridge.status,200);assert.equal(bridge.headers['cache-control'],'private, no-store');
+  assert.match(bridge.body,/postMessage/);
+  assert.doesNotMatch(bridge.body,/localStorage|sessionStorage|fetch\(/);
+  const live=await open('/');assert.match(live.body,/src="\/js\/consent\.js"/);assert.equal(live.headers['x-frame-options'],'SAMEORIGIN');
+  assert.doesNotMatch(live.body,/cms-preview\/bridge/);
+});
