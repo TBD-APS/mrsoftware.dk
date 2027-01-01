@@ -36,7 +36,7 @@ test.afterAll(async () => {
 });
 
 // The cookie question covers the page until it is answered. These tests are about the page, so it is answered before.
-test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('mr-software-consent-7', 'necessary')));
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('mr-software-consent-6', 'necessary')));
 
 for (const page_ of Object.keys(mediaPages)) {
   test('every filled place loads on the page ' + mediaPages[page_], async ({ page, isMobile }) => {

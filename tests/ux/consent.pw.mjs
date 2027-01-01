@@ -9,8 +9,7 @@ import { localeHome, publicLocales } from '../../tools/azure-locales.mjs';
 
 const pixel = 'https://connect.facebook.net/en_US/fbevents.js';
 const container = 'https://www.googletagmanager.com/gtm.js?id=GTM-NXM5QX56';
-const openAiPixel = 'https://bzrcdn.openai.com/sdk/oaiq.min.js';
-const tags = [openAiPixel, pixel, container];
+const tags = [pixel, container];
 
 let server, origin, temp;
 test.beforeAll(async () => {
@@ -26,8 +25,8 @@ test.afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
 
-// Records every request that leaves the site and every blocked resource. The loaders are answered
-// here with a stand-in, so the test never talks to Meta, OpenAI or Google and still sees what the real ones would be sent.
+// Records every request that leaves the site and every blocked resource. Both loaders are answered
+// here with a stand-in, so the test never talks to Meta or Google and still sees what the real ones would be sent.
 async function watch(page, { containerBody = 'window.gtmStandIn = true;' } = {}) {
   const external = [];
   const errors = [];
@@ -36,7 +35,6 @@ async function watch(page, { containerBody = 'window.gtmStandIn = true;' } = {})
   page.on('request', request => { if (new URL(request.url()).origin !== origin) external.push(request.url()); });
   await page.route('https://connect.facebook.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.fbeventsStandIn = true;' }));
   await page.route('https://www.googletagmanager.com/**', route => route.fulfill({ contentType: 'text/javascript', body: containerBody }));
-  await page.route('https://bzrcdn.openai.com/**', route => route.fulfill({ contentType: 'text/javascript', body: 'window.oaiqStandIn = true;' }));
   await page.route('https://www.facebook.com/**', route => route.fulfill({ status: 204 }));
   await page.addInitScript(() => {
     window.cspViolations = [];
@@ -55,15 +53,12 @@ const start = purposes => [['consent', 'default', tagConsent(purposes)], ['set',
 const started = start(both);
 const dataLayer = page => page.evaluate(() => window.dataLayer?.map(entry => entry.event ?? [...entry]) ?? null);
 const queue = page => page.evaluate(() => window.fbq?.queue.map(call => [...call]) ?? null);
-// What the OpenAI pixel is told: the yes first, then to start. Starting it reports the page, so no page view is added.
-const openAi = page => page.evaluate(() => window.oaiq?.q.map(call => [...call]) ?? null);
-const openAiStarted = [['consent', true], ['init', { pixelId: '6ZwSr3U4EYjiJ3xtDvBmAv' }]];
 
 for (const [locale, path, labels] of [
   ['en', '/', { allow: 'Accept', necessary: 'Only necessary', settings: 'Cookie settings', more: 'Read about cookies' }],
   ['da', '/da/', { allow: 'Accepter', necessary: 'Kun nødvendige', settings: 'Cookie-indstillinger', more: 'Læs om cookies' }],
 ]) {
-  test(`consent: the ${locale} site sends nothing to Meta, LinkedIn, Google or OpenAI until Allow`, async ({ page }) => {
+  test(`consent: the ${locale} site sends nothing to Meta, LinkedIn or Google until Allow`, async ({ page }) => {
     const { external, errors } = await watch(page);
     await page.goto(origin + path);
     const banner = page.getByRole('dialog', { name: 'Cookies' });
@@ -102,7 +97,6 @@ for (const [locale, path, labels] of [
     await expect(page.locator('#cookies h2')).toBeVisible();
     await expect(banner).toBeHidden();
     expect(await queue(page)).toBeNull();
-    expect(await openAi(page)).toBeNull();
     expect(await page.context().cookies()).toEqual([]);
     expect(external).toEqual([]);
     expect(errors).toEqual([]);
@@ -116,13 +110,11 @@ for (const [locale, path, labels] of [
     await expect(banner).toBeHidden();
     await expect.poll(() => external.toSorted()).toEqual(tags);
     expect(await queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
-    expect(await openAi(page)).toEqual(openAiStarted);
     expect(await dataLayer(page)).toEqual(started);
     expect(await page.evaluate(() => window.ORIBILI)).toEqual({ scriptInitialized: true });
     // The request starts before the loaded script runs, so wait for it to run.
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     await expect.poll(() => page.evaluate(() => window.fbeventsStandIn)).toBe(true);
-    await expect.poll(() => page.evaluate(() => window.oaiqStandIn)).toBe(true);
 
     // The next page loads the pixel straight away, without asking again.
     external.length = 0;
@@ -130,7 +122,6 @@ for (const [locale, path, labels] of [
     await expect(banner).toBeHidden();
     await expect.poll(() => external.toSorted()).toEqual(tags);
     expect(await queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
-    expect(await openAi(page)).toEqual(openAiStarted);
     expect(await page.evaluate(() => window.cspViolations)).toEqual([]);
 
     // Withdrawing: the footer opens the same banner, Only necessary removes the pixel's cookies and the page starts again without it.
@@ -142,15 +133,11 @@ for (const [locale, path, labels] of [
       { name: 'li_adsId', value: 'c', url: origin },
       { name: '_gcl_au', value: 'd', url: origin },
       { name: '_gcl_aw', value: 'e', url: origin },
-      { name: '__obref', value: 'h', url: origin },
-      { name: '__oppref', value: 'i', url: origin },
-      { name: '__oppcref', value: 'j', url: origin },
-      { name: '__oaiq_consent', value: 'true', url: origin },
       { name: '_ga', value: 'f', url: origin },
       { name: '_ga_ABC123', value: 'g', url: origin },
       { name: 'kept', value: '1', url: origin },
     ]);
-    await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime', 'oaiq_consent']) localStorage.setItem(name, 'c'); sessionStorage.setItem('oaiq_cs:6ZwSr3U4EYjiJ3xtDvBmAv', 'g'); });
+    await page.evaluate(() => { for (const name of ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime']) localStorage.setItem(name, 'c'); });
     external.length = 0;
     const settings = page.getByRole('button', { name: labels.settings, exact: true });
     await settings.click();
@@ -163,10 +150,9 @@ for (const [locale, path, labels] of [
     ]);
     await expect(banner).toBeHidden();
     expect(await queue(page)).toBeNull();
-    expect(await openAi(page)).toBeNull();
     expect(await dataLayer(page)).toBeNull();
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
-    expect(await page.evaluate(() => [Object.keys(localStorage), Object.keys(sessionStorage)])).toEqual([['mr-software-consent-7'], []]);
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['mr-software-consent-6']);
     expect(external).toEqual([]);
 
     // Opening the settings and allowing again returns focus to the footer.
@@ -232,16 +218,13 @@ test('consent: the question fits a small phone in every language', async ({ page
   }
 });
 
-// A container that tries what the real tags could: Google Analytics' report, the LinkedIn tag's script and page view,
-// Google Ads' report, and the OpenAI pixel's report and setting. Each try that the browser lets through reaches a stand-in here, so nothing leaves the machine.
-const tries = { analytics: 'https://region1.google-analytics.com/g/collect', analyticsHost: 'https://analytics.google.com/g/collect', linkedIn: 'https://px.ads.linkedin.com/collect', googleAds: 'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/', openAi: 'https://bzr.openai.com/v1/sdk/events' };
-// Where the OpenAI pixel asks whether to look for the visitor's details on the page. No answer opens it.
-const openAiSetting = 'https://bzrcdn.openai.com/pixel-config/v1/6ZwSr3U4EYjiJ3xtDvBmAv.json';
+// A container that tries what the real one could: Google Analytics' report, the LinkedIn tag's script and page view, and
+// Google Ads' report. Each try that the browser lets through reaches a stand-in here, so nothing leaves the machine.
+const tries = { analytics: 'https://region1.google-analytics.com/g/collect', analyticsHost: 'https://analytics.google.com/g/collect', linkedIn: 'https://px.ads.linkedin.com/collect', googleAds: 'https://googleads.g.doubleclick.net/pagead/viewthroughconversion/1/' };
 const tryingContainer = `window.gtmStandIn = true; window.reached = {};
   const tryFetch = (name, url) => fetch(url, { method: 'POST', mode: 'no-cors' }).then(() => { window.reached[name] = true; }, () => { window.reached[name] = false; });
   window.tried = Promise.all([
     tryFetch('analytics', ${JSON.stringify(tries.analytics)}), tryFetch('analyticsHost', ${JSON.stringify(tries.analyticsHost)}), tryFetch('googleAds', ${JSON.stringify(tries.googleAds)}),
-    tryFetch('openAi', ${JSON.stringify(tries.openAi)}), tryFetch('openAiSetting', ${JSON.stringify(openAiSetting)}),
     new Promise(done => { const image = new Image(); image.onload = () => { window.reached.linkedIn = true; done(); }; image.onerror = () => { window.reached.linkedIn = false; done(); }; image.src = ${JSON.stringify(tries.linkedIn)}; }),
     new Promise(done => { const tag = document.createElement('script'); tag.onload = () => { window.reached.linkedInTag = true; done(); }; tag.onerror = () => { window.reached.linkedInTag = false; done(); }; tag.src = 'https://snap.licdn.com/li.lms-analytics/insight.min.js'; document.head.append(tag); }),
   ]);`;
@@ -251,7 +234,7 @@ async function watchTries(page) {
   // What got past the browser. A request the page's policy stops is still announced by the browser, but never sent.
   const sent = [];
   const answer = reply => route => { sent.push(route.request().url()); return route.fulfill(reply); };
-  for (const host of ['https://*.google-analytics.com/**', 'https://analytics.google.com/**', 'https://googleads.g.doubleclick.net/**', 'https://bzr.openai.com/**']) await page.route(host, answer({ status: 204 }));
+  for (const host of ['https://*.google-analytics.com/**', 'https://analytics.google.com/**', 'https://googleads.g.doubleclick.net/**']) await page.route(host, answer({ status: 204 }));
   await page.route('https://px.ads.linkedin.com/**', answer({ contentType: 'image/gif', body: Buffer.from(pixel, 'base64') }));
   await page.route('https://snap.licdn.com/**', answer({ contentType: 'text/javascript', body: '' }));
   return { ...seen, sent };
@@ -288,15 +271,14 @@ for (const [locale, path, labels] of [
     await expect(banner).toBeHidden();
 
     // Only the container loads, told that statistics are accepted and ads are not. The pixel never loads.
-    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('statistics');
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('statistics');
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     expect(await queue(page)).toBeNull();
-    expect(await openAi(page)).toBeNull();
     expect(await dataLayer(page)).toEqual(start(['statistics']));
     // Whatever the container holds, the page lets Google Analytics report and closes the ad tags' hosts.
-    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, openAi: false, openAiSetting: false, linkedIn: false, linkedInTag: false });
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
     expect(sent.toSorted()).toEqual([tries.analytics, tries.analyticsHost].toSorted());
-    expect(external.some(url => url.startsWith('https://connect.facebook.net/') || url === openAiPixel)).toBe(false);
+    expect(external.some(url => url.startsWith('https://connect.facebook.net/'))).toBe(false);
     // A sent form is told to no ad company, and the container gets no event for its Google Ads tag.
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
     expect(await dataLayer(page)).toEqual(start(['statistics']));
@@ -308,7 +290,7 @@ for (const [locale, path, labels] of [
     await expect(banner).toBeHidden();
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     expect(await queue(page)).toBeNull();
-    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, openAi: false, openAiSetting: false, linkedIn: false, linkedInTag: false });
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
     await page.context().addCookies([
       { name: '_ga', value: 'a', url: origin }, { name: '_ga_ABC123', value: 'b', url: origin }, { name: 'kept', value: '1', url: origin },
     ]);
@@ -318,10 +300,10 @@ for (const [locale, path, labels] of [
     // Accepting ads as well starts the page again, now with both and without the narrower policy.
     await ads.check();
     await Promise.all([page.waitForEvent('load'), selected.click()]);
-    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('allow');
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('allow');
     await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView'], ['track', 'ViewContent', { content_name: 'Shippy' }]]);
     expect(await dataLayer(page)).toEqual(started);
-    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, openAi: true, openAiSetting: false, linkedIn: true, linkedInTag: true });
+    expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, linkedIn: true, linkedInTag: true });
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').count()).toBe(0);
 
     // Taking statistics away again removes its cookies only, and the page starts again with ads alone.
@@ -331,11 +313,11 @@ for (const [locale, path, labels] of [
     await expect(ads).toBeChecked();
     await statistics.uncheck();
     await Promise.all([page.waitForEvent('load'), selected.click()]);
-    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('marketing');
+    expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('marketing');
     expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
     await expect.poll(() => page.evaluate(() => window.gtmStandIn)).toBe(true);
     expect(await dataLayer(page)).toEqual(start(['marketing']));
-    expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, openAi: true, openAiSetting: false, linkedIn: true, linkedInTag: true });
+    expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, linkedIn: true, linkedInTag: true });
   });
 }
 
@@ -346,23 +328,22 @@ test('consent: ads can be accepted without statistics, and then Google Analytics
   await banner.getByRole('button', { name: 'Choose yourself', exact: true }).click();
   await banner.getByRole('checkbox', { name: /^Ads\./ }).check();
   await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
-  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('marketing');
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('marketing');
   await expect.poll(() => queue(page)).toEqual([['set', 'autoConfig', false, '1581741323220105'], ['init', '1581741323220105'], ['track', 'PageView']]);
   expect(await dataLayer(page)).toEqual(start(['marketing']));
-  expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, openAi: true, openAiSetting: false, linkedIn: true, linkedInTag: true });
+  expect(await reached(page)).toEqual({ analytics: false, analyticsHost: false, googleAds: true, linkedIn: true, linkedInTag: true });
   expect(sent.some(url => /google-analytics\.com|analytics\.google\.com/.test(url))).toBe(false);
-  expect(sent.toSorted()).toEqual([tries.googleAds, tries.linkedIn, tries.openAi, 'https://snap.licdn.com/li.lms-analytics/insight.min.js'].toSorted());
+  expect(sent.toSorted()).toEqual([tries.googleAds, tries.linkedIn, 'https://snap.licdn.com/li.lms-analytics/insight.min.js'].toSorted());
   // A sent form is told to the ad companies as before.
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
   expect((await dataLayer(page)).at(-1)).toBe('demo_enquiry_submitted');
-  expect(await openAi(page)).toEqual([...openAiStarted, ['measure', 'lead_created', { type: 'customer_action' }]]);
   // Withdrawing removes the ad tags' cookies and leaves the rest, and the page starts again with nothing.
   await page.context().addCookies([{ name: '_fbp', value: 'fb.1.1.1', url: origin }, { name: '_gcl_au', value: 'd', url: origin }, { name: 'kept', value: '1', url: origin }]);
   external.length = 0;
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
   await expect(banner.getByRole('checkbox', { name: /^Ads\./ })).toBeChecked();
   await Promise.all([page.waitForEvent('load'), banner.getByRole('button', { name: 'Only necessary', exact: true }).click()]);
-  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('necessary');
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('necessary');
   expect((await page.context().cookies()).map(cookie => cookie.name)).toEqual(['kept']);
   expect(await queue(page)).toBeNull();
   expect(await dataLayer(page)).toBeNull();
@@ -381,7 +362,7 @@ test('consent: accepting the selection with nothing ticked is a no, and pressing
   await choose.click();
   await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
   await expect(banner).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-7'))).toBe('necessary');
+  expect(await page.evaluate(() => localStorage.getItem('mr-software-consent-6'))).toBe('necessary');
   await page.reload();
   await expect(banner).toBeHidden();
   expect(await queue(page)).toBeNull();
@@ -390,9 +371,8 @@ test('consent: accepting the selection with nothing ticked is a no, and pressing
 });
 
 // Earlier banners stored their answer under other names: the first asked about Meta only, the second about page views
-// only, the third not about the contact form, the fourth said that only Meta hears about it, the fifth named no statistics,
-// and the sixth did not name OpenAI.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5', 'mr-software-consent-6'];
+// only, the third not about the contact form, the fourth said that only Meta hears about it, and the fifth named no statistics.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5'];
 async function answeredBefore(page, name, value) {
   await page.addInitScript(([key, answer]) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -490,7 +470,7 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   // Storage only reads, so the page stays with the pixel switched off instead of starting again.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-7', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
@@ -503,15 +483,10 @@ test('consent: a click to email us after withdrawing is not kept for a later All
   await banner.getByRole('button', { name: 'Only necessary', exact: true }).click();
   await button.click();
   expect(await events(page)).toEqual([['consent', 'revoke']]);
-  expect(await openAi(page)).toEqual([...openAiStarted, ['consent', false]]);
-  // Nor is a sent form: nothing is handed to a pixel that is switched off.
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('enquiry-sent', { detail: 'Shippy' })));
-  expect(await openAi(page)).toEqual([...openAiStarted, ['consent', false]]);
   await settings.click();
   await banner.getByRole('button', { name: 'Accept', exact: true }).click();
   await button.click();
   expect(await events(page)).toEqual([['consent', 'revoke'], ['consent', 'grant'], ['track', 'Contact']]);
-  expect(await openAi(page)).toEqual([...openAiStarted, ['consent', false], ['consent', true]]);
   expect(errors).toEqual([]);
 });
 
@@ -525,7 +500,7 @@ test('consent: in a browser that refuses storage, accepting ads after statistics
   await banner.getByRole('button', { name: 'Choose yourself', exact: true }).click();
   await banner.getByRole('checkbox', { name: /^Statistics\./ }).check();
   await banner.getByRole('button', { name: 'Accept selected', exact: true }).click();
-  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, openAi: false, openAiSetting: false, linkedIn: false, linkedInTag: false });
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
   // This page closed the ad tags' hosts and cannot open them again. It starts again instead of leaving the pixel
   // blocked behind an answer that says yes. The browser kept nothing, so the new page asks.
   await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
@@ -534,7 +509,7 @@ test('consent: in a browser that refuses storage, accepting ads after statistics
   expect(await queue(page)).toBeNull();
   expect(await dataLayer(page)).toBeNull();
   await banner.getByRole('button', { name: 'Accept', exact: true }).click();
-  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, openAi: true, openAiSetting: false, linkedIn: true, linkedInTag: true });
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: true, linkedIn: true, linkedInTag: true });
   expect(sent.some(url => url.startsWith('https://px.ads.linkedin.com/'))).toBe(true);
 });
 
@@ -543,13 +518,13 @@ test('consent: a browser that can only read an old yes to statistics switches it
   // An earlier visit stored statistics alone; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-7', 'statistics');
+      localStorage.setItem('mr-software-consent-6', 'statistics');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };
   });
   await page.goto(origin + '/');
-  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, openAi: false, openAiSetting: false, linkedIn: false, linkedInTag: false });
+  expect(await reached(page)).toEqual({ analytics: true, analyticsHost: true, googleAds: false, linkedIn: false, linkedInTag: false });
   await page.context().addCookies([{ name: '_ga', value: 'a', url: origin }]);
   let reloaded = false;
   page.on('load', () => { reloaded = true; });
@@ -598,7 +573,7 @@ test('consent: withdrawing sticks when the browser can read but not save the ans
   // An earlier visit stored Allow; now storage is full, so reading works and saving fails.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-7', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
@@ -622,7 +597,7 @@ test('consent: withdrawing switches the pixel off when the browser can only read
   // An earlier visit stored Allow; now storage only reads, so neither a new answer nor a removal sticks.
   await page.addInitScript(() => {
     if (!sessionStorage.getItem('seeded')) {
-      localStorage.setItem('mr-software-consent-7', 'allow');
+      localStorage.setItem('mr-software-consent-6', 'allow');
       sessionStorage.setItem('seeded', '1');
     }
     for (const name of ['setItem', 'removeItem']) Storage.prototype[name] = () => { throw new DOMException('Read-only', 'SecurityError'); };

@@ -1,22 +1,27 @@
 // Every public page asks once whether the visitor allows statistics, ads or both, and loads only what was accepted: for
-// ads the Meta Pixel, the OpenAI pixel and, in Google Tag Manager, the LinkedIn Insight Tag and Google Ads; for
-// statistics Google Analytics, in the same container. The answer stays in this browser's local storage and is sent
-// nowhere. Until an answer, nothing on the page talks to Meta, OpenAI, LinkedIn or Google. The privacy policy in
-// tools/azure-site-copy.mjs says so: change it with this file.
+// ads the Meta Pixel and, in Google Tag Manager, the LinkedIn Insight Tag and Google Ads; for statistics Google
+// Analytics, in the same container. The answer stays in this browser's local storage and is sent nowhere. Until an
+// answer, nothing on the page talks to Meta, LinkedIn or Google. The privacy policy in tools/azure-site-copy.mjs says so:
+// change it with this file.
+// OpenAI's Measurement Pixel, for our ads in ChatGPT, belongs to the ads too, but only while openAiAds in
+// tools/azure-minimum-pages.mjs is on. The question then names OpenAI and says so in its markup. Without that mark this
+// file neither loads the pixel nor reads, writes or removes anything of its.
 const pixelId = '1581741323220105';
-// The pixel for our ads in ChatGPT, in OpenAI's Ads Manager. shop.mrsoftware.dk (TBD-APS/shoppy) uses the same one.
-const openAiPixelId = '6ZwSr3U4EYjiJ3xtDvBmAv';
 const containerId = 'GTM-NXM5QX56';
+// OpenAI's number for the pixel in Ads Manager. shop.mrsoftware.dk (TBD-APS/shoppy) uses the same one.
+const openAiPixelId = '6ZwSr3U4EYjiJ3xtDvBmAv';
 // LinkedIn's number for the conversion "mrsoftware.dk - contact form sent" in Campaign Manager.
 const linkedInConversion = 33307010;
-const key = 'mr-software-consent-7';
+const banner = document.getElementById('consent');
+const openAi = banner.hasAttribute('data-openai-pixel');
+// The question that names OpenAI has its own key. Turning the pixel on or off changes which of the two is asked.
+const [key, otherKey] = openAi ? ['mr-software-consent-7', 'mr-software-consent-6'] : ['mr-software-consent-6', 'mr-software-consent-7'];
 // The answer is 'allow' for both purposes, 'statistics' or 'marketing' for one of them, or 'necessary' for none.
 const purposesOf = value => value === 'allow' ? ['statistics', 'marketing'] : value === 'statistics' || value === 'marketing' ? [value] : [];
 // The first question named Meta only, the second only page views, the third not the contact form, the fourth said
-// that only Meta hears about it, the fifth named no statistics, and the sixth did not name OpenAI. A no still counts; an
-// old Allow does not cover the rest, so the page asks again.
-const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5', 'mr-software-consent-6'];
-const banner = document.getElementById('consent');
+// that only Meta hears about it, and the fifth named no statistics. A no still counts; an old Allow does not cover the
+// rest, so the page asks again.
+const olderKeys = ['mr-software-consent', 'mr-software-consent-2', 'mr-software-consent-3', 'mr-software-consent-4', 'mr-software-consent-5', otherKey];
 const settings = document.querySelector('[data-consent="open"]');
 // The two purposes as boxes, the button that shows them, and the answer that then accepts the ticked ones only.
 const choices = document.getElementById('consent-choices');
@@ -25,7 +30,7 @@ const chooser = banner.querySelector('[data-consent="choose"]');
 const accept = banner.querySelector('[data-all]');
 // A product page names its product on <main>. The other pages have none.
 const product = document.querySelector('main[data-product]')?.dataset.product;
-// True while the visitor's yes to ads holds and the ad pixels are loaded.
+// True while the visitor's yes to ads holds and the pixel is loaded.
 let measuring = false;
 // The purposes whose tags this page has switched on, or null while it has loaded none.
 let on = null;
@@ -39,7 +44,8 @@ function forget(name) {
   try { localStorage.removeItem(name); } catch { /* nothing kept */ }
 }
 function answer() {
-  return stored(key) ?? (olderKeys.some(name => stored(name) === 'necessary') ? 'necessary' : null);
+  // Statistics without ads is a no to every ad company, whether or not the question named OpenAI.
+  return stored(key) ?? (stored(otherKey) === 'statistics' ? 'statistics' : olderKeys.some(name => stored(name) === 'necessary') ? 'necessary' : null);
 }
 function remember(value) {
   // Without room for the new answer, an old Allow must not outlive it: forget it, so the next page asks again.
@@ -53,7 +59,7 @@ function remember(value) {
 // tests/azure-public-origin.test.mjs checks that the two together name exactly the hosts of the site's policy.
 const locks = {
   statistics: "script-src 'self' https://www.googletagmanager.com; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://saley.mrsoftware.dk https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com",
-  marketing: "script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com https://bzrcdn.openai.com; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com https://bzr.openai.com; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk https://bzr.openai.com",
+  marketing: `script-src 'self' https://connect.facebook.net https://www.googletagmanager.com https://googleads.g.doubleclick.net https://snap.licdn.com${openAi ? ' https://bzrcdn.openai.com' : ''}; img-src 'self' https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://www.google.com https://www.google.dk https://px.ads.linkedin.com https://px4.ads.linkedin.com https://www.linkedin.com${openAi ? ' https://bzr.openai.com' : ''}; connect-src 'self' https://saley.mrsoftware.dk https://www.facebook.com https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://www.google.com https://www.google.dk${openAi ? ' https://bzr.openai.com' : ''}`,
 };
 function lock(purpose) {
   const policy = document.createElement('meta');
@@ -85,24 +91,41 @@ function loadMetaPixel() {
   measuring = true;
 }
 
-// OpenAI's Measurement Pixel. Starting it reports the page's address, without what follows the ?, and the page the
-// visitor came from. The visitor's yes is said out loud before it starts: the pixel keeps its own note of a no on
-// .mrsoftware.dk, which the shop shares, and would follow one left there. A no never reaches it here, because it
-// reports even then, so it is not loaded at all.
-// The pixel can also look for an email address, a phone number and a name on the page and send them hashed. It asks
-// bzrcdn.openai.com whether Ads Manager has switched that on, and the content security policy refuses that request, so
-// it stays off. The browser's console shows the refusal on every page: that is the lock working.
+// How far this page has come with OpenAI's pixel: null, 'loading', 'loaded' or 'started'. And whether a form was sent
+// while it was still on its way.
+let openAiState = null;
+let formWaits = false;
+
+// Nothing is handed to the pixel before its script is here and the yes still stands, so a no while it loads leaves it
+// with nothing to report. It is never told of a visitor who said no from the start: it reports even then.
+// Starting it reports the page's address, without what follows the ?, and the page the visitor came from.
 function loadOpenAiPixel() {
-  if (window.oaiq) return;
-  // OpenAI's own queue. It holds the calls until the script has loaded and takes over.
+  if (openAiState) return startOpenAiPixel();
+  openAiState = 'loading';
+  // OpenAI's own queue. Its script looks for it and takes over.
   window.oaiq = (...call) => { window.oaiq.q.push(call); };
   window.oaiq.q = [];
-  window.oaiq('consent', true);
-  window.oaiq('init', { pixelId: openAiPixelId });
   const script = document.createElement('script');
   script.async = true;
   script.src = 'https://bzrcdn.openai.com/sdk/oaiq.min.js';
+  script.addEventListener('load', () => {
+    openAiState = 'loaded';
+    startOpenAiPixel();
+  });
   document.head.append(script);
+}
+function startOpenAiPixel() {
+  if (!measuring || openAiState === 'loading') return;
+  // The pixel keeps its own note of a no on .mrsoftware.dk, which the shop shares, and would follow one left there. So it
+  // is told of the yes, each time and before it starts.
+  window.oaiq('consent', true);
+  if (openAiState === 'loaded') window.oaiq('init', { pixelId: openAiPixelId });
+  openAiState = 'started';
+  if (formWaits) tellOpenAiFormSent();
+}
+function tellOpenAiFormSent() {
+  formWaits = openAiState !== 'started';
+  if (!formWaits) window.oaiq('measure', 'lead_created', { type: 'customer_action' });
 }
 
 // A click on the email address next to a contact button or the form. The addresses in the privacy policy do not count:
@@ -117,7 +140,7 @@ document.addEventListener('click', event => {
 document.addEventListener('enquiry-sent', event => {
   if (!measuring) return;
   window.fbq('track', 'Lead', ...(event.detail ? [{ content_name: event.detail }] : []));
-  window.oaiq('measure', 'lead_created', { type: 'customer_action' });
+  if (openAi) tellOpenAiFormSent();
   window.lintrk('track', { conversion_id: linkedInConversion });
   window.dataLayer.push({ event: 'demo_enquiry_submitted' });
 });
@@ -158,28 +181,30 @@ function loadTags(purposes) {
   if (purposes.length === 1) lock(purposes[0]);
   if (purposes.includes('marketing')) {
     loadMetaPixel();
-    loadOpenAiPixel();
+    if (openAi) loadOpenAiPixel();
   }
   loadTagManager(purposes);
   on = purposes;
 }
 
 // The tags' first-party cookies, on this host and on each parent domain they may have been set for, and what
-// LinkedIn, Google Ads, Meta and OpenAI keep in the browser's storage. Google Analytics keeps _ga and one cookie per
-// property, _ga_<id>. OpenAI sets its cookies on .mrsoftware.dk, so these are the shop's too; the shop asks by itself.
-const kept = { marketing: /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+|__(obref|oppref|oppcref|oaiq_consent))$/, statistics: /^_ga(_\w+)?$/ };
+// LinkedIn, Google Ads and Meta keep in local storage. Google Analytics keeps _ga and one cookie per property, _ga_<id>.
+// OpenAI sets its cookies on .mrsoftware.dk, so they are the shop's too. The shop asks by itself and sets them again if
+// its own visitor said yes there.
+const openAiCookies = /^__(obref|oppref|oppcref|oaiq_consent)$/;
+const kept = { marketing: /^(_fb[pc]|li_(fat_id|giant|adsId)|_gcl_\w+)$/, statistics: /^_ga(_\w+)?$/ };
 function forgetTags(purposes) {
-  if (purposes.includes('marketing')) {
-    ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime', 'oaiq_consent'].forEach(forget);
-    for (const name of ['oaiq_cs:' + openAiPixelId, 'oaiq_test_session']) {
-      try { sessionStorage.removeItem(name); } catch { /* nothing kept */ }
-    }
+  if (purposes.includes('marketing')) ['li_adsId', '_gcl_ls', 'lastExternalReferrer', 'lastExternalReferrerTime'].forEach(forget);
+  const withOpenAi = openAi && purposes.includes('marketing');
+  if (withOpenAi) {
+    forget('oaiq_consent');
+    try { sessionStorage.removeItem('oaiq_cs:' + openAiPixelId); } catch { /* nothing kept */ }
   }
   const parts = location.hostname.split('.');
   const domains = [''];
   for (let i = 0; i < parts.length - 1; i++) domains.push('; domain=.' + parts.slice(i).join('.'));
   const names = document.cookie.split('; ').map(cookie => cookie.split('=')[0]);
-  for (const name of names.filter(name => purposes.some(purpose => kept[purpose].test(name)))) {
+  for (const name of names.filter(name => (withOpenAi && openAiCookies.test(name)) || purposes.some(purpose => kept[purpose].test(name)))) {
     for (const domain of domains) document.cookie = name + '=; Max-Age=0; path=/' + domain;
   }
 }
@@ -188,17 +213,18 @@ function choose(value) {
   const next = purposesOf(value);
   // What an earlier answer or this page switched on. An Allow from an earlier question was about ads. A browser that
   // refuses storage forgets the answer, but the page knows what it loaded.
-  const had = [...purposesOf(stored(key)), ...(olderKeys.some(name => stored(name) === 'allow') ? ['marketing'] : []), ...(on ?? [])];
+  const had = [...purposesOf(stored(key)), ...purposesOf(stored(otherKey)), ...(olderKeys.some(name => stored(name) === 'allow') ? ['marketing'] : []), ...(on ?? [])];
   const withdrawn = ['statistics', 'marketing'].filter(purpose => had.includes(purpose) && !next.includes(purpose));
   remember(value);
   banner.close();
   if (withdrawn.length) {
-    // Meta's, OpenAI's and Google's own switches stop the loaded tags from sending anything more from this page. The LinkedIn
-    // tag sent its one page view when it loaded and sends nothing more by itself.
+    // Meta's, OpenAI's and Google's own switches stop the loaded tags from sending anything more from this page. The
+    // LinkedIn tag sent its one page view when it loaded and sends nothing more by itself.
     if (withdrawn.includes('marketing')) {
       measuring = false;
       window.fbq?.('consent', 'revoke');
-      window.oaiq?.('consent', false);
+      formWaits = false;
+      if (openAiState === 'started') window.oaiq('consent', false);
     }
     window.gtag?.('consent', 'update', tagConsent(next));
     forgetTags(withdrawn);
@@ -219,18 +245,17 @@ function choose(value) {
     loadTags(next);
     return;
   }
-  // Tags this page switched off on withdrawal are switched on again; pixels it never loaded load now. A page that
+  // Tags this page switched off on withdrawal are switched on again; a pixel it never loaded loads now. A page that
   // closed a purpose's hosts cannot open them: there that purpose waits for the next page, and nothing here says it runs.
   const open = locked ? next.filter(purpose => purpose === locked) : next;
   if (open.includes('marketing')) {
     if (window.fbq) {
       window.fbq('consent', 'grant');
-      window.oaiq('consent', true);
       measuring = true;
     } else {
       loadMetaPixel();
-      loadOpenAiPixel();
     }
+    if (openAi) loadOpenAiPixel();
   }
   window.gtag('consent', 'update', tagConsent(open));
   on = open;

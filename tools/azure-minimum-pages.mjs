@@ -7,7 +7,7 @@ import {
   cmsLegacyLocales, defaultLocale, localeFolder, localeHome, localeNames, localeUrl, ogLocales, publicLocales,
 } from './azure-locales.mjs';
 import {
-  copy, demoSubject, descriptions, heroAlt, motionSteps, privacyCopy, proofAlt, readyAlt, receivedAlt, teamCopy, transitAlt, shipmentExample,
+  copy, demoSubject, descriptions, heroAlt, motionSteps, openAiCopy, privacyCopy, proofAlt, readyAlt, receivedAlt, teamCopy, transitAlt, shipmentExample,
 } from './azure-site-copy.mjs';
 import { securityMain } from './azure-security-copy.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
@@ -16,6 +16,9 @@ export const contact = 'wp@mrsoftware.dk'; // The public MR Software address on 
 // The company's Danish WhatsApp number, written as 45 and eight digits. While it is empty, WhatsApp is not offered:
 // no button, no agent answer and no privacy text. When you set it, also move the date in every privacy lead in azure-site-copy.mjs.
 export const whatsappNumber = '';
+// OpenAI's Measurement Pixel for our ads in ChatGPT (js/consent.js). While it is off, no page names OpenAI, asks about it,
+// loads anything from it or lets its hosts in. docs/azure-public-origin.md (Ads in ChatGPT) says what must be in place first.
+export const openAiAds = false;
 export const origin = 'https://mrsoftware.dk';
 
 // A wrong number stops the build instead of sending a visitor to a stranger.
@@ -512,8 +515,11 @@ ${origin}/robots.txt says \`${publicContentSignal}\`. You may use public pages t
 `;
 }
 
-function minimumPrivacy(locale, whatsapp) {
+function minimumPrivacy(locale, whatsapp, openAi) {
   const t = privacyCopy[locale];
+  const o = openAiCopy[locale];
+  const points = openAi ? [o.point, ...t.points.slice(1)] : t.points;
+  const cookiesText = openAi ? [...t.cookiesText.slice(0, 2), o.pixel, o.shop, ...t.cookiesText.slice(2, -1), o.refusal] : t.cookiesText;
   const saley = t.saley;
   if (!saley || /foodtrader|WhatsApp|Cloudflare|Google|Reddit/i.test(saley)) throw new Error('Review the Saley section of the privacy policy: ' + locale);
   return `<main id="main">
@@ -529,7 +535,7 @@ function minimumPrivacy(locale, whatsapp) {
     <div class="note">
       <p><strong>${t.short}</strong></p>
       <ul>
-        ${[...t.points, ...(whatsapp ? [t.whatsappPoint] : [])].map(text => `<li>${text}</li>`).join('\n        ')}
+        ${[...points, ...(whatsapp ? [t.whatsappPoint] : [])].map(text => `<li>${text}</li>`).join('\n        ')}
       </ul>
     </div>
     <section data-mr-delight="reveal">
@@ -544,7 +550,7 @@ function minimumPrivacy(locale, whatsapp) {
 
     <section id="cookies" data-mr-delight="reveal">
       <h2>${t.cookies}</h2>
-      ${t.cookiesText.map(text => `<p>${text}</p>`).join('\n      ')}
+      ${cookiesText.map(text => `<p>${text}</p>`).join('\n      ')}
     </section>
 
     ${saley}
@@ -576,7 +582,7 @@ function hreflangLinks(suffix) {
 }
 
 // heading is HTML; description and jsonLd are plain text and data.
-export function page(locale, slug, heading, content, { missing = false, nav = '', script, previewAsset, description, jsonLd } = {}) {
+export function page(locale, slug, heading, content, { missing = false, nav = '', script, previewAsset, description, jsonLd, openAi = openAiAds } = {}) {
   const local = localeHome(locale);
   const suffix = slug ? slug + '/' : '';
   const c = copy[locale];
@@ -615,12 +621,12 @@ ${nav ? homepageScript : ''}${script ? `  <script type="module" src="/js/${scrip
   ${motionBand(locale, preview)}
   ${content}
   <footer class="minimum-bar minimum-footer"><span>MR Software · Aarhus</span><nav aria-label="${c.products}">${productIds.map(id => `<a${navigationHref(local + 'products/' + id + '/', preview)}>${productNames[id]}</a>`).join('')}</nav><nav aria-label="${c.legal}"><a${navigationHref(local + 'sikkerhed-og-dataprivatliv/', preview)}>${c.security}</a><a${navigationHref(local + 'privacy-policy/', preview)}>${c.privacy}</a>${preview ? '' : `<button type="button" data-mr-button="plain" data-consent="open" hidden>${c.settings}</button>`}</nav></footer>
-${preview ? '' : `  <dialog class="minimum-consent" id="consent" aria-label="${c.consent}">
+${preview ? '' : `  <dialog class="minimum-consent" id="consent"${openAi ? ' data-openai-pixel' : ''} aria-label="${c.consent}">
     <h2 tabindex="-1" autofocus>${c.consentTitle}</h2>
-    <p>${c.consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
+    <p>${(openAi ? openAiCopy[locale] : c).consentText} <a href="${local}privacy-policy/#cookies">${c.consentMore}</a></p>
     <fieldset id="consent-choices" aria-label="${c.choose}" hidden>
       <label><input type="checkbox" value="statistics"><span><b>${c.statistics}.</b> ${c.statisticsText}</span></label>
-      <label><input type="checkbox" value="marketing"><span><b>${c.ads}.</b> ${c.adsText}</span></label>
+      <label><input type="checkbox" value="marketing"><span><b>${c.ads}.</b> ${(openAi ? openAiCopy[locale] : c).adsText}</span></label>
     </fieldset>
     <div><button type="button" class="button" data-kind="nav" data-consent="allow" data-all="${c.allow}" data-selected="${c.selected}">${c.allow}</button><button type="button" class="button" data-kind="nav" data-consent="necessary">${c.necessary}</button><button type="button" class="minimum-consent-choose" data-mr-button="plain" data-consent="choose" aria-expanded="false" aria-controls="consent-choices">${c.choose}</button></div>
   </dialog>
@@ -629,17 +635,17 @@ ${preview ? '' : `  <dialog class="minimum-consent" id="consent" aria-label="${c
 `;
 }
 
-function homepage(locale, content, whatsapp, { previewAsset, media } = {}) {
+function homepage(locale, content, whatsapp, { previewAsset, media, openAi } = {}) {
   const rendered = renderHome(locale, content, { preview: Boolean(previewAsset), asset: previewAsset, whatsapp, media });
   return page(locale, '', escapeText(content.hero.title), rendered.main, {
-    nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website],
+    nav: rendered.nav, script: 'agent-tools.js', previewAsset, description: descriptions[locale].home, jsonLd: [organization, website], openAi,
   });
 }
 
-export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber, media } = {}) {
+export function renderAzureHomepage(locale, snapshot, { whatsapp = whatsappNumber, media, openAi } = {}) {
   const home = completeAzureHomepageContent(snapshot);
   if (!Object.hasOwn(home, locale)) throw new Error('Unsupported homepage language');
-  return homepage(locale, home[locale], whatsappLink(whatsapp), { media });
+  return homepage(locale, home[locale], whatsappLink(whatsapp), { media, openAi });
 }
 
 // Preview is generated without browser actions, never stripped from rendered public HTML.
@@ -655,7 +661,7 @@ export function renderAzureHomepageMarkdown(locale, snapshot, { whatsapp = whats
   return renderHomeMarkdown(locale, home[locale], whatsappLink(whatsapp));
 }
 
-export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number = whatsappNumber } = {}) {
+export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number = whatsappNumber, openAi = openAiAds } = {}) {
   const whatsapp = whatsappLink(number);
   const home = completeAzureHomepageContent(snapshot === undefined ? JSON.parse(await readFile(join(root, publicHomeFile), 'utf8')) : snapshot);
   const pages = new Map();
@@ -673,7 +679,7 @@ export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number
   for (const locale of publicLocales) {
     const c = copy[locale];
     const prefix = localeFolder(locale);
-    pages.set(prefix + 'index.html', homepage(locale, home[locale], whatsapp));
+    pages.set(prefix + 'index.html', homepage(locale, home[locale], whatsapp, { openAi }));
     pages.set(prefix + 'index.md', renderHomeMarkdown(locale, home[locale], whatsapp));
     const others = publicLocales.filter(code => code !== locale).map(code =>
       `<p class="minimum-other" lang="${code}">${copy[code].missing}. <a href="${localeHome(code)}">${copy[code].home}</a></p>`).join('\n      ');
@@ -682,15 +688,15 @@ export async function renderAzureMinimumPages(root, snapshot, { whatsapp: number
       <a class="button button-primary" data-kind="nav" href="${localeHome(locale)}">${c.home}</a>
       ${others}
     </section>
-  </main>`, { missing: true }));
+  </main>`, { missing: true, openAi }));
     for (const [i, slug] of legal.entries()) {
       const file = prefix + slug + '/index.html';
-      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, whatsapp) : securityMain(locale, privacyCopy[locale].home);
+      const main = slug === 'privacy-policy' ? minimumPrivacy(locale, whatsapp, openAi) : securityMain(locale, privacyCopy[locale].home);
       if (!main || /<\/?(?:script|iframe|form)\b/i.test(main)) throw new Error('Unsupported legal content: ' + file);
       const heading = [c.privacy, c.security][i];
       pages.set(file, page(locale, slug, heading, main, {
         description: descriptions[locale][slug],
-        jsonLd: [breadcrumbs(locale, heading.replaceAll('&amp;', '&'), `${origin}/${prefix}${slug}/`)],
+        jsonLd: [breadcrumbs(locale, heading.replaceAll('&amp;', '&'), `${origin}/${prefix}${slug}/`)], openAi,
       }));
     }
   }
