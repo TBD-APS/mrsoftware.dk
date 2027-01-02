@@ -158,8 +158,12 @@ test('preview fixture hold is one-shot and separately rearmed requests release t
       const entry=window.fixture.entries[0],input={id:entry.id,editToken:entry.editToken,version:entry.version};const request=()=>window.fixture.request('preview',input);
       window.fixture.fault.holdPreview=true;let firstDone=false;const first=request().then(value=>{firstDone=true;return value;});
       const unheld=await request();if(firstDone||unheld.id!==entry.id)return false;
-      window.fixture.fault.holdPreview=true;const second=request();window.fixture.releasePreview();const released=await Promise.all([first,second]);
-      return released.every(value=>value.id===entry.id)&&!window.fixture.releasePreview;
+      window.fixture.fault.holdPreview=true;let secondDone=false;const second=request().then(value=>{secondDone=true;return value;});
+      // A fulfilled fixture request queues its then callback before this microtask.
+      // Both independently armed requests must still be pending before release.
+      await new Promise(resolve=>queueMicrotask(resolve));const bothHeld=!firstDone&&!secondDone&&!window.fixture.fault.holdPreview;
+      window.fixture.releasePreview();const released=await Promise.all([first,second]);
+      return bothHeld&&released.every(value=>value.id===entry.id)&&!window.fixture.releasePreview;
     });expect(result).toBe(true);
   }finally{await close();}
 });
