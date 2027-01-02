@@ -5,8 +5,9 @@ import { observeAppInsights } from './app-insights.mjs';
 import { observeHttp } from './boney-telemetry.mjs';
 import { createA2aHandler } from './azure-a2a.mjs';
 import { createMcpHandler } from './azure-mcp.mjs';
+import { publicKnowledgeManifest, publicKnowledgePath, maxPublicKnowledgeBytes, validatePublicKnowledgeManifest } from './azure-public-knowledge.mjs';
 import bundledHome from './azure-homepage-content.json' with { type: 'json' };
-import { agentProductIds, openAiAds, publicContentSignal, renderAzureHomepage, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
+import { agentCatalogue, agentProductIds, openAiAds, publicContentSignal, renderAzureHomepage, renderAzureHomepagePreview } from './azure-minimum-pages.mjs';
 import { renderAzureProductPage, renderAzureProductMarkdown } from './azure-product-pages.mjs';
 import { createPublicMedia, publicMediaPath } from './azure-public-media.mjs';
 import {
@@ -174,6 +175,7 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
   const publicAssets = createDashboardHandler({ files: {}, verifyAccess: async () => false });
   // The MCP tools read the published homepage when there is one, else the bundled copy, like the front page.
   let bundledCatalogue;
+  const readBundledCatalogue = async () => bundledCatalogue ??= JSON.parse(await readFile(resolve(root, '.agent/catalogue.json'), 'utf8'));
   const catalogue = async locale => {
     try {
       const published = homepage && await homepage(locale);
@@ -181,11 +183,29 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
     } catch (error) {
       if (!(error instanceof PublicHomeUnavailable)) throw error;
     }
-    bundledCatalogue ??= JSON.parse(await readFile(resolve(root, '.agent/catalogue.json'), 'utf8'));
-    return bundledCatalogue[locale];
+    return (await readBundledCatalogue())[locale];
   };
   const mcp = createMcpHandler({ read: catalogue, productIds: agentProductIds });
-  const a2a = createA2aHandler({ read: catalogue });
+  // One accepted bilingual public snapshot drives the manifest and A2A. No draft
+  // endpoint, private credential, crawler or model provider participates in it.
+  let knowledgeCache, bundledKnowledge;
+  const knowledge = async locale => {
+    let published;
+    try { published = homepage && await homepage('da'); }
+    catch (error) { if (!(error instanceof PublicHomeUnavailable)) throw error; }
+    if (published?.snapshot) {
+      const snapshot=published.snapshot;
+      if (knowledgeCache?.snapshot!==snapshot) knowledgeCache={snapshot,manifest:publicKnowledgeManifest(snapshot),catalogue:agentCatalogue(snapshot)};
+      return {manifest:knowledgeCache.manifest,page:knowledgeCache.catalogue[locale]};
+    }
+    if(!bundledKnowledge){
+      const file=resolve(root,'.agent/public-knowledge.json');
+      if((await stat(file)).size>maxPublicKnowledgeBytes)throw new Error('Public knowledge bundle too large');
+      bundledKnowledge=validatePublicKnowledgeManifest(JSON.parse(await readFile(file,'utf8')));
+    }
+    return {manifest:bundledKnowledge,page:(await readBundledCatalogue())[locale]};
+  };
+  const a2a = createA2aHandler({ read: catalogue, readKnowledge: knowledge });
   const agentEndpoints = { '/mcp': mcp, '/a2a': a2a };
   const compress = createCompressor();
   async function asset(request) {
@@ -224,9 +244,10 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
       const localePrefix = prefixOf(locale);
       const policyPage = legacyPolicyPages.get((minimum ? publicPath : url.pathname).replace(/\/$/, ''));
       const agentFile = minimum ? agentFiles.get(url.pathname) : undefined;
+      const knowledgeRoute = minimum && url.pathname === publicKnowledgePath;
       endpoint = minimum && Object.hasOwn(agentEndpoints, url.pathname) ? agentEndpoints[url.pathname] : undefined;
-      forAgents = Boolean(agentFile || endpoint);
-      const blocked = !agentFile && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
+      forAgents = Boolean(agentFile || endpoint || knowledgeRoute);
+      const blocked = !agentFile && !knowledgeRoute && (/^\/(?:api|admin|_development|dashboard|backoffice|cms)(?:\/|$)/.test(publicPath)
         || (minimum && publicPath === '/404.html')
         || decoded.split('/').some(part => part.startsWith('.')));
       const content = minimum ? contentPage.exec(url.pathname) : null;
@@ -261,10 +282,17 @@ export function createAzurePublicOrigin(bundle, { profile = 'candidate', indexPu
         res.end(req.method==='HEAD'?undefined:Buffer.from(await answer.arrayBuffer()));
         return;
       }
+      if (knowledgeRoute) {
+        moved = false;
+        if (!canonical || req.url !== url.pathname) result = notFound();
+        else if (!['GET','HEAD'].includes(req.method)) result = new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+        else result = Response.json((await knowledge('da')).manifest, {headers:{'Cache-Control':'no-store','Access-Control-Allow-Origin':'*'}});
+      }
       tracking = minimum && (url.pathname === parcelPath || url.pathname === trackingPath(locale));
       // Canonicalize a clean page link only. Never replay a lookup POST or
       // forward a query string which might contain a private number.
-      if (tracking && moved && url.pathname === trackingPath(locale) && req.url === url.pathname
+      if (knowledgeRoute) { /* response already set above */ }
+      else if (tracking && moved && url.pathname === trackingPath(locale) && req.url === url.pathname
           && ['GET', 'HEAD'].includes(req.method)) {
         result = new Response(null, {status:308, headers:{Location:origin + url.pathname}});
       }

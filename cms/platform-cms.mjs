@@ -4,6 +4,7 @@ import { HttpError, readJson } from '../commercial/server/validation.mjs';
 import { homepageSuggestionInput, validatedHomepageSuggestion } from './platform-cms-suggestion.mjs';
 import { danishAlone, danishTwice, hasEnglish, isRoomAsset, roomBlockLimit, roomDraftFrameSource, siteKey, validSiteProfile, validSiteBlocks, roomModulesVersion, validRoomBlocks, validRoomGroups, validRoomLabels } from './room-browser/room-contract.js';
 import { theRoom, websiteCmsClient } from './room-shops.mjs';
+import { quoteCatalog, quoteDraft } from './quote-cms-contract.mjs';
 import { homepageFields } from './azure-homepage-fields.mjs';
 import { siteMediaCodes, siteMediaInput, siteMediaOperation, siteMediaUploaded, siteMediaView } from './site-media-gateway.mjs';
 import { mediaFileType, mediaUploadLimits } from './site-media-slots.mjs';
@@ -61,7 +62,7 @@ const shopOf = env => env?.ROOM_SHOP ?? theRoom;
 // .internal. before the environment label. The label itself is not pinned. The website CMS
 // name has no extra label because that environment is internal as a whole.
 export const roomPrivateBackendPattern = (shop = theRoom) =>
-  new RegExp('^https://ca-' + shop.page.site + '-cms-prod\\.internal\\.[a-z][a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$');
+  new RegExp('^https://ca-' + (shop.quoteOnly ? shop.deploymentKey : shop.page.site) + '-cms-prod\\.internal\\.[a-z][a-z0-9-]+\\.swedencentral\\.azurecontainerapps\\.io$');
 export const roomPublishedPath = '/api/cms/room-published';
 export const roomModulesPublishedPath = '/api/cms/room-modules-published';
 export const roomMediaPath = '/cms-media/';
@@ -85,6 +86,7 @@ export function roomShopOrigin(env = process.env) {
   if (raw == null || raw === '') return shopOf(env).page.origin;
   const origin = httpsOrigin(raw);
   if (!origin) throw new Error('ROOM_PUBLIC_ORIGIN must be an https origin.');
+  if (shopOf(env).quoteOnly && origin !== shopOf(env).page.origin) throw new Error('Quote origin must repeat its reviewed address.');
   return origin;
 }
 export function roomShopOrigins(env = process.env) {
@@ -108,6 +110,11 @@ const publishedAtPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 // saves drafts and an administrator also releases them. The CMS service checks the same role on every call.
 function roomRole(identity, config, shop) {
   if (Object.hasOwn(identity, 'authy_kind')) return null;
+  if (shop.quoteOnly) {
+    const grants = Array.isArray(identity.authy_roles) ? identity.authy_roles : [];
+    return identity.sub === config.owner && grants.some(grant => grant?.org === config.target.organizationId &&
+      !Object.hasOwn(grant, 'filial') && ['admin','employee'].includes(grant.role)) ? 'owner' : null;
+  }
   if (identity.sub === config.owner) return 'owner';
   // Only HER NORDIC has a reviewed organization-wide staff policy. Other shops stay owner-only.
   if (shop.installation !== theRoom.installation) return null;
@@ -117,6 +124,8 @@ function roomRole(identity, config, shop) {
 const roomBrowser = shop => ({
   shop, name: shop.page.brand + ' CMS', page: '/cms/', api: '/api/cms/room/', auth: '/auth/room-cms',
   cookies: { session: '__Host-room-cms', refresh: '__Host-room-cms-refresh', login: '__Host-room-cms-login' },
+  ...(shop.quoteOnly && { api: '/api/cms/quote/', auth: '/auth/quote-cms',
+    cookies: { session: '__Host-quote-cms', refresh: '__Host-quote-cms-refresh', login: '__Host-quote-cms-login' } }),
   document: shop.page.document,
   // A shop translates its text fields between its two languages, and nothing else.
   translation: shop.page.danishOnly ? undefined
@@ -124,7 +133,7 @@ const roomBrowser = shop => ({
   allowIdentity: (identity, config) => roomRole(identity, config, shop) !== null,
   settings(env) {
     const config = platformCmsSettings(env);
-    if (!config || env.ROOM_CMS_BROWSER !== 'true' || env.AUTHY_CLIENT_ID !== shop.shopClient ||
+    if (!config || env.ROOM_CMS_BROWSER !== 'true' || (shop.quoteOnly ? env.AUTHY_CLIENT_ID != null : env.AUTHY_CLIENT_ID !== shop.shopClient) ||
         config.clientId !== shop.client || config.clientId === websiteCmsClient ||
         config.target.organizationId !== shop.organization || config.target.installationId !== shop.installation ||
         config.catalogueVersion !== shop.catalogueVersion || env.ROOM_CMS_OWNER_OBJECT_ID !== shop.owner ||
@@ -155,6 +164,7 @@ const translationCodes = new Map([...admittedCodes, ['unknown_operation', 404], 
 const roomProposalCodes = new Map([...translationCodes, ['invalid_translation', 502], ['incomplete_source', 400]]);
 const roomReviewOperations = ['locale-review-read', 'locale-review-record', 'locale-review-edit'];
 const roomReviewCodes = new Map([...roomProposalCodes, ['catalogue_unavailable', 503], ['stale_locale_policy', 400], ['invalid_locale', 400]]);
+const articleCodes = new Map([...admittedCodes, ['not_found', 404], ['idempotency_conflict', 409], ['store_unavailable', 503]]);
 const reviewKey = value => typeof value === 'string' && /^[A-Za-z0-9_.:-]{8,90}$/.test(value);
 const reviewText = value => typeof value === 'string' && value.trim().length > 0 && value.length <= 1200;
 
@@ -638,15 +648,15 @@ export function withPlatformCms(next, options = {}) {
 
 // Only a separately provisioned Azure origin may opt in. Never call this from
 // the MR Software Worker, its editor origin, or the public Shoppy storefront.
-export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom } = {}) {
+export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom, privateArticles = false, articlePreviewTickets = null } = {}) {
   if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern(shop).test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
-  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy });
+  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy, privateArticles, articlePreviewTickets });
   return (request, env, context) => handle(request, { ...env, ROOM_SHOP: shop }, context);
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false, privateArticles = false, articlePreviewTickets = null } = {}) {
   // Only the shop editor has a shop.
   const { shop } = browser;
   const scopedSignIn = createAuthySite({
@@ -673,6 +683,12 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       request.headers.get('X-Requested-With') !== 'MRSoftware' || (type !== 'application/json' && !upload)))
       return error('forbidden', 403);
 
+    // Article authoring is a separate private collection. No production config currently supplies this option.
+    const articleOperation = api && url.pathname.slice(browser.api.length).startsWith('room-articles-');
+    if (articleOperation && (privateArticles !== true || !shop)) return error('unknown_operation', 404);
+
+    const ticketRequest = articleOperation && [browser.api + 'room-articles-launch', browser.api + 'room-articles-authorize'].includes(url.pathname);
+    if (ticketRequest && request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
     const token = readCookie(request, browser.cookies.session);
     try {
       const identity = token && await authy.validate(token, config);
@@ -686,15 +702,69 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         privateHeaders.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self'; " +
           // Both editors show a draft's pictures from memory, because a draft picture has no address of its own.
           "img-src 'self' blob:; media-src blob:; " +
-          (shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about: https://mrsoftware.dk/cms-preview/; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+          (shop?.quoteOnly ? "frame-src 'none'; " : shop ? "frame-src " + roomDraftFrameSource(roomShopOrigin(env), shop.page) + "; " : homepageLayout ? "frame-src 'self' about: https://mrsoftware.dk/cms-preview/; " : "") + "frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
         return new Response(request.method === 'HEAD' ? null : asset.body, { headers: privateHeaders });
       }
 
       const operation = url.pathname.slice(browser.api.length);
+      if (articleOperation) {
+        // Loaded only by the explicitly enabled local fixture. No production image packages this module yet.
+        const { articleOperations, reviewedArticleShop, reviewedArticleDomain, reviewedArticleOrigin, articleRole, articleInput, articleScope, mayCallArticle, articleOutput } = await import('./room-article-gateway.mjs');
+        if (!reviewedArticleShop(shop, config)) return error('unknown_operation', 404);
+        const ticketOperation = operation === 'room-articles-launch' || operation === 'room-articles-authorize';
+        if ((!ticketOperation && !articleOperations.includes(operation)) || (ticketOperation && !articlePreviewTickets)) return error('unknown_operation', 404);
+        // Article authoring accepts only the existing reviewed portless storefront origins; a configured override is not authority.
+        if(!reviewedArticleOrigin(roomShopOrigin(env)))return error('forbidden',403);
+        const ticketProtocol = ticketOperation ? await import('./room-article-preview-tickets.mjs') : null;
+        const role = articleRole(identity, config.target.organizationId);
+        if (!role) return error('forbidden', 403);
+        const body = await readJson(request, { oversizeStatus: 413, limit: 72 * 1024 });
+        const input = ticketProtocol ? ticketProtocol.articleLaunchInput(operation, body) : articleInput(operation, body);
+        if (!input) return error('invalid_request', 400);
+        // The current signed browser session is the only credential forwarded to the private CMS.
+        const directory = await sendOperation(fetcher, backendOrigin, 'sites', {}, token, request.signal);
+        if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
+        const matching = directory.sites.filter(site => exact(site?.target, config.target) && reviewedArticleDomain(site, roomShopOrigins(env).map(roomShopHost)));
+        if (matching.length !== 1) return error('forbidden', 403);
+        if (matching[0].catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
+        let scope = articleScope(role, matching[0].permissions);
+        if (!mayCallArticle(input, scope)) return error('forbidden', 403);
+        // Global CMS edit authority alone is insufficient: this collection has its own authoring gate.
+        // Re-read its private capabilities for each mutation; Platformy repeats the check atomically at the write.
+        if (input.mutation) {
+          const listInput = { binding: input.binding };
+          const capabilities = await sendOperation(fetcher, backendOrigin, 'room-articles-list', listInput, token, request.signal, { admitted: articleCodes });
+          const privateList = articleOutput('room-articles-list', capabilities, listInput, scope);
+          if (!privateList) return error('platform_unavailable', 503);
+          scope = privateList.scope;
+          if (!mayCallArticle(input, scope)) return error('forbidden', 403);
+        }
+        if (ticketProtocol) {
+          // Both launch and final body authorization independently re-read the exact saved revision through the private CMS.
+          const revision = {binding:input.binding,id:input.id,editToken:input.editToken,version:input.version};
+          const answer = await sendOperation(fetcher, backendOrigin, 'room-articles-preview', revision, token, request.signal, {admitted:articleCodes});
+          const projected = articleOutput('room-articles-preview', answer, revision, scope);
+          if (!projected) return error('stale_version', 409);
+          const context = {shop,config,identity,token,scope,signal:request.signal};
+          try {
+            const ticketAnswer = operation === 'room-articles-launch' ? await articlePreviewTickets.issue(context,input,projected) : await articlePreviewTickets.authorize(context,input,projected);
+            if (request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
+            return json(ticketAnswer);
+          } catch (failure) {
+            if (request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
+            if (failure instanceof ticketProtocol.ArticleTicketError) return error(failure.code,failure.status);
+            throw failure;
+          }
+        }
+        const answer = await sendOperation(fetcher, backendOrigin, operation, input, token, request.signal, { admitted: articleCodes });
+        const projected = articleOutput(operation, answer, input, scope);
+        return projected ? json(projected) : error('platform_unavailable', 503);
+      }
       const role = shop ? roomRole(identity, config, shop) : null;
       if (shop && (!role || (role !== 'owner' && !roomStaffOperations[role].includes(operation)))) return error('forbidden', 403);
       if (browser === websiteBrowser && siteMediaOperation(operation) && upload === (operation === 'media-upload'))
         return await siteMedia(operation, request, { fetcher, backendOrigin, token, type });
+      if (shop?.quoteOnly && !['open','draft','preview'].includes(operation)) return error('unknown_operation',404);
       const roomRelease = shop && (operation === 'publish-room' || operation === 'rollback-room');
       const translation = Boolean(browser.translation) && operation === 'translate';
       const roomModules = shop && moduleOperations.includes(operation);
@@ -711,6 +781,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       // Resolve an explicit mismatch before even calling the Platform API.
       if (operation !== 'open' && (!exact(body?.context, config.target) || body.context.catalogueVersion !== config.catalogueVersion))
         return error('stale_installation', 409);
+      if (shop?.quoteOnly && (operation === 'open' ? !exactKeys(body,[]) : body?.document !== browser.document)) return error('invalid_request',400);
       const call = (op, input) => sendOperation(fetcher, backendOrigin, op, input, token, request.signal);
       const directory = await call('sites', {});
       if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
@@ -820,8 +891,9 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           domain: shop ? roomShopHost(roomShopOrigin(env)) : browser.domain,
           canEdit: site.permissions.includes('edit'),
           ...(shop && { canReviewLocales: role === 'owner' && twoLanguages && site.permissions.includes('edit') }),
-          canPublish: shop ? role !== 'employee' && site.permissions.includes('publish')
+          canPublish: shop?.quoteOnly ? false : shop ? role !== 'employee' && site.permissions.includes('publish')
             : homepage && Boolean(verifyPublication) && site.permissions.includes('publish'),
+          ...(shop?.quoteOnly && { catalogue: await quoteCatalog(fetcher, shop.page.origin, request.signal) }),
           canSuggest: homepage && Boolean(suggest) && site.permissions.includes('edit'), record, document,
         });
       }
@@ -861,6 +933,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         if ((body.expectedVersion !== null && !uuid(body.expectedVersion)) || typeof body.idempotencyKey !== 'string' ||
           !/^[-_a-zA-Z0-9]{8,100}$/.test(body.idempotencyKey) || body.content?.catalogueVersion !== config.catalogueVersion)
           return error('invalid_request', 400);
+        if (shop?.quoteOnly && (!exactKeys(body,['context','document','expectedVersion','idempotencyKey','content']) ||
+            !quoteDraft(body.content,config.catalogueVersion))) return error('invalid_content',400);
         return json(await call('draft', { ...bound, catalogueVersion: config.catalogueVersion,
           expectedVersion: body.expectedVersion, idempotencyKey: body.idempotencyKey, content: body.content }));
       }
@@ -958,8 +1032,16 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         return json({ from: input.from, to: input.to, translations });
       }
       if (!uuid(body.revision)) return error('invalid_request', 400);
+      if (shop?.quoteOnly) {
+        if (!exactKeys(body,['context','document','revision'])) return error('invalid_request',400);
+        const result = await call('preview', { ...bound, revision: body.revision });
+        if (result?.revision !== body.revision || result.catalogueVersion !== config.catalogueVersion)
+          return error('platform_unavailable',503);
+        return json({ ...bound, result });
+      }
       return json(await call('preview', { ...bound, revision: body.revision }));
     } catch (failure) {
+      if (ticketRequest && request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
       if (failure instanceof CmsProblem) return error(failure.code, failure.status);
       if (failure instanceof AuthyUnavailable) return error('authy_unavailable', 503);
       if (failure instanceof HttpError) return error(failure.status === 413 ? 'request_too_large' : 'invalid_request', failure.status);

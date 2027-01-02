@@ -186,3 +186,32 @@ The trusted deployment setting uses semicolon-separated records, with no spaces 
 Keep both catalogues empty until approval. Ship the public reader first and the CMS checks second. Migrate or withdraw unapproved legacy placements, including undo history. Use the same reviewed list on both sides. Revoke on the public reader first and roll all replicas before relying on withdrawal. Copies already downloaded cannot be recalled.
 
 The site's setting is MR_PUBLIC_APPROVED_FILMS. The reader verifies the complete file once by streaming it through SHA-256, then conditions every storage read on that exact strong ETag. An initial range request can therefore take longer. If storage changes the file, the request fails closed and a new verification is required.
+
+## Public company knowledge (v1)
+
+`/.well-known/mrsoftware-public-knowledge.json` is a canonical-host-only GET/HEAD
+resource for Danish and English. Its entries are exact public Markdown sections
+from the bundled or accepted CMS-published snapshot and public organization
+JSON-LD. They include the company, team roles, workflow example, contact, and
+actual product features/audience/pricing copy. No unapproved customer, founder
+claim, price, opening hour, private draft, customer data or provider call is
+introduced. Other languages remain available on the public site, explicitly
+unmeasured in this corpus. The route has no query or mutation and is no-store/noindex.
+
+The schema is `mrsoftware-public-knowledge.v1`: entries are ordinal sorted by
+locale then stable ID. Each `contentSha256` hashes exact UTF-8 text. Manifest
+`revision` hashes the UTF-8 tab-separated locale, id, title, sourceUrl and
+contentSha256 lines, joined by LF without a trailing LF. Limits: 128 entries,
+512 KiB manifest and 16 KiB per text, 200-character title. English URLs use `/`
+and Danish `/da/`; route/anchor allowlists reject foreign or private sources.
+A changed section layout or oversize entry fails closed instead of clipping.
+
+A2A uses these same accepted snapshot entries, with extractive ranked token
+and alias retrieval, source references, explicit partial/insufficient status
+and a no-data response for unsupported/private questions. This is not a
+generative model. Existing product-list/contact payloads remain compatible,
+and the other site's five locale catalogues are not counted as public knowledge
+coverage. Evaluate the 50 reviewed DA/EN queries in
+`tests/fixtures/public-knowledge-questions.json`; add negative and evidence tests
+when expanding it. The portable two-entry digest fixture is
+`tests/fixtures/public-knowledge-contract-v1.json`.

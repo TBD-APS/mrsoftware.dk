@@ -1,9 +1,10 @@
-import { copyFile, mkdir, readdir, lstat, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, lstat, rm, writeFile, readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { a2aCatalogEntry, a2aDiscoveryFiles } from './azure-a2a.mjs';
 import { mcpCatalogEntry, mcpDiscoveryFiles } from './azure-mcp.mjs';
+import { publicKnowledgeManifest, publicKnowledgePath } from './azure-public-knowledge.mjs';
 
 // The two catalogs that list what agents can use, both served by tools/azure-public-origin.mjs:
 // the AI Catalog (the MCP server, the A2A agent and the agent skill) and the RFC 9727 API catalog (the two endpoints).
@@ -12,6 +13,10 @@ const skillUrl = site + '/.well-known/agent-skills/mr-software/SKILL.md';
 const aiCatalog = {
   specVersion: '0.9', host: { displayName: 'MR Software' },
   entries: [mcpCatalogEntry, a2aCatalogEntry, {
+    identifier: 'urn:air:mrsoftware.dk:website:public-knowledge', displayName: 'MR Software public knowledge',
+    type: 'application/json', url: site + publicKnowledgePath,
+    representativeQueries: ['Who is on the MR Software team?', 'What are the product features?'],
+  }, {
     identifier: 'urn:air:mrsoftware.dk:website:skill', displayName: 'MR Software agent skill',
     type: 'application/agent-skills+md', url: skillUrl,
     representativeQueries: ['Where are MR Software\'s products described?', 'How should an agent contact MR Software?'],
@@ -26,6 +31,7 @@ const endpoint = (anchor, description, type) => ({
 const apiCatalog = { linkset: [
   endpoint(site + '/mcp', site + '/mcp/server-card', 'application/mcp-server-card+json'),
   endpoint(site + '/a2a', site + '/.well-known/agent-card.json', 'application/json'),
+  endpoint(site + publicKnowledgePath, site + publicKnowledgePath, 'application/json'),
 ] };
 const agentCatalogFiles = [
   ['.well-known/ai-catalog.json', JSON.stringify(aiCatalog, null, 2) + '\n'],
@@ -104,9 +110,11 @@ export async function packageAzurePublic(output, source = sourceRoot, { profile 
   try {
     if (profile === 'minimum') {
       for (const relative of minimumAssets) await copy(relative);
-      for (const [relative, html] of [...await renderAzureMinimumPages(root, homepageSnapshot, { whatsapp, openAi }),
-        ...await renderAzureProductPages(root, homepageSnapshot, { whatsapp, openAi }), ...renderAzureContactPages({ openAi }), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
-        ...agentCatalogFiles]) {
+      const publicSnapshot = homepageSnapshot ?? JSON.parse(await readFile(join(root,'tools/azure-homepage-content.json'),'utf8'));
+      const knowledgeFile = ['.agent/public-knowledge.json', JSON.stringify(publicKnowledgeManifest(publicSnapshot,{whatsapp}))+'\n'];
+      for (const [relative, html] of [...await renderAzureMinimumPages(root, publicSnapshot, { whatsapp, openAi }),
+        ...await renderAzureProductPages(root, publicSnapshot, { whatsapp, openAi }), ...renderAzureContactPages({ openAi }), ...mcpDiscoveryFiles, ...a2aDiscoveryFiles,
+        ...agentCatalogFiles, knowledgeFile]) {
         const to = join(target, relative);
         await mkdir(dirname(to), { recursive: true });
         await writeFile(to, html, { flag: 'wx' });

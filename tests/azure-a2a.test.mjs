@@ -71,8 +71,8 @@ test('the A2A agent answers a message with the products or the contact details, 
   ]) {
     assert.equal((await send(text)).body.result.message.parts[1].data.language, language, text);
   }
-  // A data part is read as no text; the answer is the product list.
-  assert.equal((await send('', { parts: [{ data: { q: 1 }, mediaType: 'application/json' }] })).body.result.message.metadata.skill, 'products');
+  // No question means no evidence, not an arbitrary catalogue response.
+  assert.equal((await send('', { parts: [{ data: { q: 1 }, mediaType: 'application/json' }] })).body.result.message.parts[1].data.status, 'insufficient');
 });
 
 test('the A2A agent speaks A2A 1.0 only, keeps no tasks and refuses what it does not do', async t => {
@@ -115,7 +115,7 @@ test('the A2A agent speaks A2A 1.0 only, keeps no tasks and refuses what it does
   assert.match(preflight.headers.get('access-control-allow-headers'), /A2A-Version/);
 });
 
-test('the A2A Agent Card names the agent, its interface and its two skills', async t => {
+test('the A2A Agent Card names the agent, its interface and its three skills', async t => {
   const { base } = await start(t);
   const response = await fetch(base + '/.well-known/agent-card.json');
   assert.equal(response.status, 200);
@@ -129,7 +129,7 @@ test('the A2A Agent Card names the agent, its interface and its two skills', asy
   }
   assert.deepEqual(card.supportedInterfaces, [{ url: 'https://mrsoftware.dk/a2a', protocolBinding: 'JSONRPC', protocolVersion: '1.0' }]);
   assert.deepEqual(card.capabilities, { streaming: false, pushNotifications: false, extendedAgentCard: false });
-  assert.deepEqual(card.skills.map(skill => skill.id), ['products', 'contact']);
+  assert.deepEqual(card.skills.map(skill => skill.id), ['public-knowledge', 'products', 'contact']);
   for (const skill of card.skills) for (const key of ['id', 'name', 'description', 'tags']) assert.ok(skill[key], skill.id + '.' + key);
   assert.equal((await fetch(base + '/.well-known/agent.json')).status, 404);
 });

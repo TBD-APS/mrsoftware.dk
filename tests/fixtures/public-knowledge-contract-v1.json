@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "mrsoftware-public-knowledge.v1",
+  "revision": "6fe444c67d3b2cc70a84ea11315fdb54fba4b6478f696ae9ed648120fe548b79",
+  "locales": [
+    "da",
+    "en"
+  ],
+  "unmeasuredLocales": [
+    "sv",
+    "nb",
+    "de",
+    "fi",
+    "nl"
+  ],
+  "entries": [
+    {
+      "id": "company.about",
+      "locale": "da",
+      "title": "Virksomhed",
+      "sourceUrl": "https://mrsoftware.dk/da/",
+      "text": "Offentlig syntetisk viden: æøå.",
+      "contentSha256": "677abc7ed71aa5a3ff7a30cb78c1afd7cfe5e0b9297e02cae0f789d87b63d3a3"
+    },
+    {
+      "id": "company.about",
+      "locale": "en",
+      "title": "Company",
+      "sourceUrl": "https://mrsoftware.dk/",
+      "text": "Public synthetic evidence.",
+      "contentSha256": "e57f0f5899843c14dbcc6da0151017c162b6c118411bb43619128f5c0b867e7a"
+    }
+  ]
+}
