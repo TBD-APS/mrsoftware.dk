@@ -18,7 +18,8 @@ const validEntry = entry => record(entry) && key(entry.id) && key(entry.slug) &&
   && Object.hasOwn(statuses, entry.status) && realVersion(entry.version) && uuid(entry.editToken)
   && record(entry.draft) && entry.draft.kind === 'article' && entry.draft.slug === entry.slug && entry.draft.locale === entry.locale
   && Array.isArray(entry.draft.body) && (entry.published == null || (record(entry.published) && realVersion(entry.published.version)
-    && entry.published.version <= entry.version && record(entry.published.input) && entry.published.input.slug === entry.slug && entry.published.input.locale === entry.locale))
+    && entry.published.version <= entry.version && record(entry.published.input) && entry.published.input.slug === entry.slug && entry.published.input.locale === entry.locale
+    && (entry.published.contentWithheld === true ? entry.published.needsReview === true && Object.keys(entry.published.input).length === 2 : entry.published.needsReview !== true)))
   && (entry.status !== 'archived' || entry.published == null) && (entry.status !== 'published' || entry.published?.version === entry.version);
 const validSummary = item => record(item) && key(item.id) && key(item.slug) && locale(item.locale) && Object.hasOwn(statuses, item.status)
   && realVersion(item.version) && typeof item.title === 'string';
@@ -194,6 +195,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
       if (current.needsReview) editor.append(element('p', 'Kilden kræver gennemgang før udgivelse.')); }
     const details = element('fieldset'); details.append(element('legend', 'Indhold'));
     field(details, 'Titel', draft.title, value => { draft.title = value; }); field(details, 'Indledning', draft.intro, value => { draft.intro = value; }, { multiline: true });
+    if (current?.published?.contentWithheld === true) editor.append(element('p', 'Den tidligere udgivelse er bevaret, men skjult her indtil en særskilt gennemgang. Du kan rette og få den nye kladde vurderet.', { role: 'status' }));
     const lockedAddress = Boolean(current?.published);
     field(details, 'Slug', draft.slug, value => { draft.slug = value; }, { locked: lockedAddress });
     const [wrap, choice] = select('Artikelens sprog', [['da', 'Dansk'], ['en', 'English']], value => { draft.locale = value; changed(); });

@@ -93,6 +93,21 @@ test('article reads project exact private response and intersect backend scope w
   assert.deepEqual(await code(await release.send('room-articles-list')),[503,'platform_unavailable']);
 });
 
+test('current Platformy publication review flag preserves metadata while withholding unvalidated legacy content',async()=>{
+  const old={version:1,input:{...source,title:'Legacy private text',body:[{type:'unsupported',personalNote:'Never forward'}]},publishedAt:'2026-01-01T00:00:00Z',reviewedAt:null,reviewedBy:null,sourceReportedReviewedAt:null,needsReview:true};
+  const fixture=setup({override:op=>op==='room-articles-read'?Response.json({binding,entry:{...row,published:old}}):null});
+  const response=await fixture.send('room-articles-read',{binding,id:row.id});assert.equal(response.status,200);
+  const result=await response.json();assert.deepEqual(result.entry.draft,source);assert.deepEqual(result.entry.published,{...old,input:{slug:row.slug,locale:row.locale},contentWithheld:true});
+  assert.doesNotMatch(JSON.stringify(result),/Never forward|Legacy private text/);
+  const approved={...old,input:source,needsReview:false};
+  const valid=setup({override:op=>op==='room-articles-read'?Response.json({binding,entry:{...row,published:approved}}):null});
+  assert.deepEqual((await(await valid.send('room-articles-read',{binding,id:row.id})).json()).entry.published,approved);
+  const unknown=setup({override:op=>op==='room-articles-read'?Response.json({binding,entry:{...row,published:{...old,credentials:'secret'}}}):null});
+  assert.deepEqual(await code(await unknown.send('room-articles-read',{binding,id:row.id})),[503,'platform_unavailable']);
+  const foreign=setup({override:op=>op==='room-articles-read'?Response.json({binding,entry:{...row,published:{...old,input:{slug:'wrong',locale:'da'}}}}):null});
+  assert.deepEqual(await code(await foreign.send('room-articles-read',{binding,id:row.id})),[503,'platform_unavailable']);
+});
+
 test('only mapped draft and admin review actions reach backend: never publication, archive, numeric action, target or credential',async()=>{
   const employee=setup({identity:{sub:person,authy_roles:[grant('employee')]}});
   assert.deepEqual((await(await employee.send('room-articles-list')).json()).scope,{read:true,edit:true,review:false,publish:false,archive:false});

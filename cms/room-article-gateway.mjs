@@ -44,10 +44,10 @@ function articleBody(value) {
 }
 const summary = item => exact(item, ['id','slug','locale','status','version','title']) && key(item.id) && key(item.slug)
   && language(item.locale) && status(item.status) && version(item.version) && text(item.title,200);
-const snapshotFields = ['version','input','publishedAt','reviewedAt','reviewedBy','sourceReportedReviewedAt'];
+const snapshotFields = ['version','input','publishedAt','reviewedAt','reviewedBy','sourceReportedReviewedAt','needsReview'];
 const entryFields = ['id','slug','locale','status','version','editToken','draft','published','reviewedAt','reviewedBy','updatedBy','updatedAt','needsReview'];
-const snapshot = value => only(value, snapshotFields) && version(value.version) && articleBody(value.input) && text(value.publishedAt,80)
-  && optional(value.reviewedAt,80) && optional(value.reviewedBy,200) && optional(value.sourceReportedReviewedAt,80);
+const snapshot = value => only(value, snapshotFields) && version(value.version) && (value.needsReview === true ? object(value.input) && key(value.input.slug) && language(value.input.locale) : articleBody(value.input)) && text(value.publishedAt,80)
+  && optional(value.reviewedAt,80) && optional(value.reviewedBy,200) && optional(value.sourceReportedReviewedAt,80) && typeof value.needsReview === 'boolean';
 function entry(value) {
   return only(value, entryFields) && key(value.id) && key(value.slug) && language(value.locale) && status(value.status) && version(value.version)
     && uuid(value.editToken) && articleBody(value.draft) && value.draft.slug === value.slug && value.draft.locale === value.locale
@@ -56,6 +56,12 @@ function entry(value) {
     && (value.status !== 'published' || value.published?.version === value.version) && (value.status !== 'archived' || value.published == null)
     && optional(value.reviewedAt,80) && optional(value.reviewedBy,200) && text(value.updatedBy,200) && text(value.updatedAt,80)
     && typeof value.needsReview === 'boolean';
+}
+
+// A flagged historical publication can be retained unchanged in the CMS while staff edit a valid new draft.
+// Never forward its unvalidated legacy body; the editor only needs the locked address and publication metadata.
+function projectEntry(value) {
+  return value.published?.needsReview === true ? {...value,published:{...value.published,input:{slug:value.published.input.slug,locale:value.published.input.locale},contentWithheld:true}} : value;
 }
 
 export function reviewedArticleShop(shop, config) {
@@ -110,7 +116,7 @@ export function articleOutput(operation, response, input, scope) {
     return { binding, scope:{read:true,edit,review:edit && scope.review && response.scope.review,publish:false,archive:false}, items:response.items };
   }
   if (operation === 'room-articles-read') return exact(response,['binding','entry']) && entry(response.entry) && response.entry.id === input.id
-    ? {binding, entry:response.entry} : null;
+    ? {binding, entry:projectEntry(response.entry)} : null;
   if (operation === 'room-articles-preview') return exact(response,['binding','id','editToken','version','draft']) && response.id === input.id
     && response.editToken === input.editToken && response.version === input.version && articleBody(response.draft)
     ? {binding,id:response.id,editToken:response.editToken,version:response.version,draft:response.draft} : null;
@@ -121,7 +127,7 @@ export function articleOutput(operation, response, input, scope) {
       && response.entry.status === (mutation.action === 'review' ? 'in_review' : 'draft')
       && (mutation.action === 'review' || same(response.entry.draft,mutation.input))
       && (mutation.action !== 'create' || (response.entry.version === 1 && response.entry.published == null))
-      ? {binding,mutationKey:response.mutationKey,entry:response.entry} : null;
+      ? {binding,mutationKey:response.mutationKey,entry:projectEntry(response.entry)} : null;
   }
   return null;
 }
