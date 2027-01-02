@@ -1,6 +1,6 @@
 // Unmounted source. The authenticated broker must mint one opaque, revision-bound private frame ticket;
 // it must not return a URL chosen by the draft or use the public article path as a preview.
-import { acceptsArticleScope } from './room-articles.js';
+import { acceptsArticleScope, readArticleBrokerResponse } from './room-articles.js';
 const origin = 'https://hernordic.com';
 const ticketPath = /^\/_private\/cms-article-preview\/[a-f0-9]{64}$/;
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000';
@@ -10,9 +10,23 @@ const sameProof = (one, other) => validProof(one) && one.id === other.id && one.
 const exactMessage = (data, type, proof) => data?.type === type && Object.keys(data).length === 4 && sameProof(data, proof);
 export function readArticlePreviewLaunch(launch, binding, proof) {
   if (!validProof(proof) || !launch || Object.keys(launch).length !== 5 || !sameProof(launch, proof) ||
-    launch.binding?.site !== binding.site || launch.binding?.installationId !== binding.installationId || typeof launch.url !== 'string') return null;
+    Object.keys(launch.binding??{}).length!==2 || launch.binding?.site !== binding.site || launch.binding?.installationId !== binding.installationId || typeof launch.url !== 'string') return null;
   try { const url = new URL(launch.url); return url.origin === origin && !url.username && !url.password && !url.search && !url.hash &&
     ticketPath.test(url.pathname) && url.href === launch.url ? url.href : null; } catch { return null; }
+}
+
+// A future authenticated mount supplies its same-origin transport. This module has no production entry or default fetch.
+// The operation and endpoint cannot be chosen by draft content; only the real canonical response is trusted.
+export function createArticleBrokerRequest({request, origin:pageOrigin}={}) {
+  const cmsOrigin='https://cms.hernordic.com';
+  if(pageOrigin!==cmsOrigin || typeof request!=='function')throw Error('forbidden');
+  return async(operation,body,signal)=>{
+    if(!['list','read','preview','mutate'].includes(operation))throw Error('invalid_request');
+    const url=new URL('/api/cms/room/room-articles-'+operation,cmsOrigin).href;
+    const response=await request(url,{method:'POST',redirect:'error',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'MRSoftware'},body:JSON.stringify(body),signal});
+    if(!response || response.url!==url || response.redirected)throw Error('invalid_response');
+    return readArticleBrokerResponse(response,operation);
+  };
 }
 
 export function createArticleFrameRenderer({binding, verifiedBinding, scope, openFrame, timeoutMs = 10000} = {}) {
