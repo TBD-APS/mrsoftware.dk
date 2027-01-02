@@ -2,7 +2,7 @@
 <html lang="da"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Isolated article editor fixture</title><link rel="stylesheet" href="/room-editor.css"></head>
 <body><main><h1>Isoleret artikeltest</h1><p>Kun syntetisk testdata. Forhåndsvisning her er ikke den rigtige butiks renderer.</p><div id="articles" hidden></div></main>
 <script type="module">
-import { mountRoomArticles, articleSite, blankArticle } from '/room-articles.js';
+import { mountRoomArticles, articleSite, blankArticle, readArticleBrokerResponse } from '/room-articles.js';
 const verifiedBinding = {...articleSite,installationId:'11111111-1111-4111-8111-111111111111'};
 const base = (slug, locale, title) => ({ ...blankArticle(locale), slug, title, intro: 'Indledning', body: [{type:'paragraph', text:'Alpha'}, {type:'model', assetId:'a'.repeat(64)+'.glb', alt:'Model', caption:'Beskrivelse'}, {type:'list', ordered:true, items:['En','To']}], heroAssetId:'mint-front', heroAlt:'Hero', seoTitle:'SEO', seoDescription:'Beskrivelse', topics:['Opskrifter'], relatedProductIds:['00000000-0000-0000-0000-000000000001'], relatedContentIds:['related-article'], sources:[{title:'Kilde',publisher:'Udgiver',url:'https://example.test/',reviewedOn:'2026-01-01'}] });
 let counter = 0;
@@ -11,7 +11,7 @@ const entry = (id, locale, title, status) => ({ id, slug:id, locale, title, stat
 const entries = [entry('first-article','da','Dansk artikel','draft'),entry('english-article','en','English article','draft'),entry('archived-article','da','Arkiveret artikel','archived')];
 const receipts = new Map(), requests = [], previews = [];
 const clone = x => structuredClone(x);
-const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null };
+const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null, validationFailure:false, ambiguousFailure:false };
 const envelope = data => ({binding: fault.wrongBinding ? {...verifiedBinding,installationId:'foreign'} : verifiedBinding,...data});
 async function request(operation, body) {
   requests.push(clone({operation,body}));
@@ -22,6 +22,8 @@ async function request(operation, body) {
   if (operation === 'preview') return envelope({id:selected.id,version:fault.wrongPreview?selected.version+1:selected.version,editToken:selected.editToken,draft:clone(selected.draft)});
   if (operation !== 'mutate') throw Error('unknown_operation');
   const m = body.mutation;
+  if(fault.validationFailure){fault.validationFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_request'}},{status:400}),'mutate');}
+  if(fault.ambiguousFailure){fault.ambiguousFailure=false;throw Error('invalid_request');}
   if (receipts.has(m.key)) {const receipt=receipts.get(m.key); if(JSON.stringify(receipt.request)!==JSON.stringify(m))throw Error('idempotency_conflict');return envelope(clone(receipt.response));}
   if (fault.staleNext) { fault.staleNext=false; throw Error('stale_version'); }
   let value = entries.find(x=>x.id===m.id);

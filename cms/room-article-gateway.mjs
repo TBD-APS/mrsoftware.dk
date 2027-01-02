@@ -72,7 +72,9 @@ export function reviewedArticleShop(shop, config) {
     && config.target?.installationId === binding.installationId && config.catalogueVersion === theRoom.catalogueVersion;
 }
 // This collection never accepts an arbitrary storefront override as its identity.
-const reviewedDomains = [theRoom.page.origin, ...(theRoom.formerOrigins ?? [])].map(origin => new URL(origin).host);
+const reviewedOrigins = [theRoom.page.origin, ...(theRoom.formerOrigins ?? [])];
+export const reviewedArticleOrigin = origin => reviewedOrigins.includes(origin);
+const reviewedDomains = reviewedOrigins.map(origin => new URL(origin).host);
 export const reviewedArticleDomain = (site, allowedHosts=reviewedDomains) => Array.isArray(site?.domains) && site.domains.some(domain => typeof domain === 'string' && /^[A-Za-z0-9.-]+$/.test(domain) && reviewedDomains.includes(domain.toLowerCase()) && allowedHosts.includes(domain.toLowerCase()));
 
 // Even the configured owner must have a current organization-wide grant. A branch grant, public identity,

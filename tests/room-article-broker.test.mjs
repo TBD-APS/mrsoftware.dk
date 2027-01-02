@@ -73,7 +73,9 @@ test('only current whole-org browser session and exact directory target can read
   assert.deepEqual(await code(await foreign.send('room-articles-list')),[403,'forbidden']);assert.deepEqual(foreign.calls.map(x=>x.op),['sites']);
   const wrongDomain=setup({sites:[{target,domains:['foreign.example'],catalogueVersion:theRoom.catalogueVersion,permissions:['read']}]});
   assert.deepEqual(await code(await wrongDomain.send('room-articles-list',{binding},{},theRoom.cmsOrigin,{...wrongDomain.env,ROOM_PUBLIC_ORIGIN:'https://foreign.example'})),[403,'forbidden']);
-  assert.deepEqual(wrongDomain.calls.map(x=>x.op),['sites']);
+  assert.deepEqual(wrongDomain.calls.map(x=>x.op),[]);
+  const port=setup({sites:[{target,domains:['hernordic.com:8443'],catalogueVersion:theRoom.catalogueVersion,permissions:['read']}]});
+  assert.deepEqual(await code(await port.send('room-articles-list',{binding},{},theRoom.cmsOrigin,{...port.env,ROOM_PUBLIC_ORIGIN:'https://hernordic.com:8443'})),[403,'forbidden']);assert.deepEqual(port.calls,[]);
   const duplicate=setup({sites:Array(2).fill({target,domains:[new URL(theRoom.page.origin).host],catalogueVersion:theRoom.catalogueVersion,permissions:['read']})});
   assert.deepEqual(await code(await duplicate.send('room-articles-list')),[403,'forbidden']);assert.deepEqual(duplicate.calls.map(x=>x.op),['sites']);
 });

@@ -118,3 +118,12 @@ test('local list whitespace survives repaint; archive fixture refuses revival',a
     expect(await page.evaluate(()=>window.fixture.entries[2].status)).toBe('archived');
   }finally{await close();}
 });
+test('definitive 400 mutation validation allows correction without losing raw draft; ambiguous error stays conflicted',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();const title=page.getByLabel('Titel',{exact:true}).first();const list=page.getByLabel('Punkter – ét pr. linje');const raw='  One  \n\nTwo \n';
+    await title.fill('Correction needed');await list.fill(raw);await page.evaluate(()=>window.fixture.fault.validationFailure=true);await page.getByRole('button',{name:'Gem kladde'}).click();
+    await expect(page.getByRole('alert')).toContainText('Kontrollér felterne');await expect(title).toBeEnabled();await expect(list).toHaveValue(raw);await title.fill('Corrected');await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    const keys=await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').map(x=>x.body.mutation.key));expect(keys).toHaveLength(2);expect(keys[0]).not.toBe(keys[1]);
+    await title.fill('Ambiguous');await page.evaluate(()=>window.fixture.fault.ambiguousFailure=true);await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByRole('alert')).toContainText('Kontrollér felterne');await expect(title).toBeDisabled();
+  }finally{await close();}
+});

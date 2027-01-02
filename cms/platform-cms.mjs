@@ -707,8 +707,10 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       const operation = url.pathname.slice(browser.api.length);
       if (articleOperation) {
         // Loaded only by the explicitly enabled local fixture. No production image packages this module yet.
-        const { articleOperations, reviewedArticleShop, reviewedArticleDomain, articleRole, articleInput, articleScope, mayCallArticle, articleOutput } = await import('./room-article-gateway.mjs');
+        const { articleOperations, reviewedArticleShop, reviewedArticleDomain, reviewedArticleOrigin, articleRole, articleInput, articleScope, mayCallArticle, articleOutput } = await import('./room-article-gateway.mjs');
         if (!reviewedArticleShop(shop, config) || !articleOperations.includes(operation)) return error('unknown_operation', 404);
+        // Article authoring accepts only the existing reviewed portless storefront origins; a configured override is not authority.
+        if(!reviewedArticleOrigin(roomShopOrigin(env)))return error('forbidden',403);
         const role = articleRole(identity, config.target.organizationId);
         if (!role) return error('forbidden', 403);
         const body = await readJson(request, { oversizeStatus: 413, limit: 72 * 1024 });

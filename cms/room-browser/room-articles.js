@@ -14,6 +14,18 @@ const bindingMatches = (binding, verified) => binding?.site === articleSite.site
 export const acceptsArticleScope = (binding, scope, verifiedBinding) => bindingMatches(binding, verifiedBinding) && scope?.read === true;
 const realVersion = v => Number.isSafeInteger(v) && v >= 1;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+// The unmounted request adapter must read the actual same-origin broker HTTP response.
+// A plain Error message, malformed success or ambiguous transport failure is never proof of rejection.
+const definitiveValidation=new WeakSet();
+export async function readArticleBrokerResponse(response, operation) {
+  if(response.redirected || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('invalid_response');
+  const body=await response.json();
+  if(response.ok)return body;
+  const code=body?.error?.code;
+  const error=new Error(typeof code==='string'?code:'invalid_response');
+  if(operation==='mutate' && response.status===400 && code==='invalid_request' && record(body) && Object.keys(body).length===1 && record(body.error) && Object.keys(body.error).length===1)definitiveValidation.add(error);
+  throw error;
+}
 const validEntry = entry => record(entry) && key(entry.id) && key(entry.slug) && locale(entry.locale)
   && Object.hasOwn(statuses, entry.status) && realVersion(entry.version) && uuid(entry.editToken)
   && record(entry.draft) && entry.draft.kind === 'article' && entry.draft.slug === entry.slug && entry.draft.locale === entry.locale
@@ -276,7 +288,12 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
         (sent.action === 'review' && entry.status !== 'in_review') || (sent.action === 'publish' && (entry.status !== 'published' || entry.published?.version !== entry.version || !same(entry.published?.input, before.draft))) ||
         (sent.action === 'archive' && (entry.status !== 'archived' || entry.published != null))) throw new Error('invalid_response');
       useEntry(entry); status.textContent = 'Serveren har bekræftet ' + statuses[entry.status].toLowerCase() + ' · version ' + entry.version + '.';
-    } catch (error) { if (['stale_version', 'idempotency_conflict', 'forbidden', 'invalid_request', 'invalid_transition'].includes(error?.message)) { conflict = true; } throw error; }
+    } catch (error) {
+      if(definitiveValidation.has(error) && pending===sent && ['create','edit'].includes(sent.action))pending=null;
+      else if(['forbidden','sign_in_required'].includes(error?.message))revokeRead();
+      else if(['stale_version','idempotency_conflict','invalid_request','invalid_transition'].includes(error?.message))conflict=true;
+      throw error;
+    }
     // The verified mutation receipt is final; a later list error cannot turn it into a conflict.
     try { await loadList(); } catch(error) {
       if(!readRevoked) {listStale=true; entries=entries.filter(item=>item.id!==current.id);entries.push({id:current.id,slug:current.slug,locale:current.locale,status:current.status,version:current.version,title:current.draft.title});}
