@@ -51,7 +51,7 @@ export const hasInvisiblePublicQueryCharacters = question =>
 // Never use a generic *lon suffix: ordinary words such as ballon remain eligible.
 // This bounded public-only policy is not a general Danish privacy classifier.
 // Prefixes use the very same Unicode letter/number alphabet as tokens().
-const privateDanishCompound = /^(?:[\p{L}\p{N}]+budget(?:tet|ter|terne)?s?|[\p{L}\p{N}]*(?:medarbejders?lon(?:n(?:en|er|erne)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?|kundes?adgangskode(?:n|r|rne)?s?))$/u;
+const privateDanishCompound = /^(?:[\p{L}\p{N}]+budget(?:tet|ter|terne)?s?|[\p{L}\p{N}]+kodeord(?:et|ene)?s?|[\p{L}\p{N}]*kodeords?(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*(?:medarbejders?lon(?:n(?:en|er|erne)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?|kundes?adgangskode(?:n|r|rne)?s?))$/u;
 export const hasRestrictedDanishCompound = question =>
   typeof question==='string' && tokens(question).some(word=>privateDanishCompound.test(word));
 // The caller may use this policy independently before any additional local
