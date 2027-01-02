@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { isPublicLocale, localeHome } from './azure-locales.mjs';
 import { publicKnowledgePath } from './azure-public-knowledge.mjs';
-import { retrievePublicKnowledge, knowledgeLocales } from './azure-public-knowledge-query.mjs';
+import { retrievePublicKnowledge, knowledgeLocales, hasInvisiblePublicQueryCharacters } from './azure-public-knowledge-query.mjs';
 
 const site = 'https://mrsoftware.dk';
 const maxBody = 64 * 1024;
@@ -183,10 +183,21 @@ export function createA2aHandler({ read, readKnowledge }) {
       if (sent.taskId) return failure(id, errors.taskNotFound);
       if (params.configuration?.taskPushNotificationConfig) return failure(id, errors.pushNotSupported);
       if (sent.parts.some(part => part.raw !== undefined || part.url !== undefined)) return failure(id, errors.contentType);
-      const text = sent.parts.map(part => typeof part.text === 'string' ? part.text : '').join('\n').slice(0, 4000);
+      const rawText = sent.parts.map(part => typeof part.text === 'string' ? part.text : '').join('\n');
+      const text = rawText.slice(0, 4000);
       const locale = detectLocale(params.metadata?.language, text);
-      const knowledge = readKnowledge ? await readKnowledge(locale) : null;
-      const reply = groundedAnswer(text, knowledge?.page ?? await read(locale), locale, knowledge?.manifest);
+      let reply;
+      // Check the whole bounded request before clipping, reading a snapshot or
+      // passing to the legacy unmeasured-locale catalogue fallback.
+      if(hasInvisiblePublicQueryCharacters(rawText)){
+        const measured=knowledgeLocales.includes(locale);
+        const knowledge={status:measured?'insufficient':'unmeasured_locale',sources:[]};
+        reply={skill:'public-knowledge',text:measured?notice[locale].insufficient:notice.en.notMeasured,
+          data:{language:locale,...knowledge,entries:[]},knowledge};
+      }else{
+        const knowledge = readKnowledge ? await readKnowledge(locale) : null;
+        reply = groundedAnswer(text, knowledge?.page ?? await read(locale), locale, knowledge?.manifest);
+      }
       return json({ jsonrpc: '2.0', id, result: { message: {
         messageId: randomUUID(), contextId: typeof sent.contextId === 'string' && sent.contextId ? sent.contextId : randomUUID(),
         role: 'ROLE_AGENT',
