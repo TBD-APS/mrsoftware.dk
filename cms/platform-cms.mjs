@@ -648,15 +648,15 @@ export function withPlatformCms(next, options = {}) {
 
 // Only a separately provisioned Azure origin may opt in. Never call this from
 // the MR Software Worker, its editor origin, or the public Shoppy storefront.
-export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom, privateArticles = false } = {}) {
+export function withRoomTextCms(next, { authy = defaultAuthy, backendOrigin, fetcher, shop = theRoom, privateArticles = false, articlePreviewTickets = null } = {}) {
   if (typeof backendOrigin !== 'string' || !roomPrivateBackendPattern(shop).test(backendOrigin))
     throw new Error('The Room editor requires a dedicated private Azure CMS origin.');
-  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy, privateArticles });
+  const handle = withScopedCms(next, roomBrowser(shop), { origin: shop.cmsOrigin, backendOrigin, fetcher, authy, privateArticles, articlePreviewTickets });
   return (request, env, context) => handle(request, { ...env, ROOM_SHOP: shop }, context);
 }
 
 function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args) => globalThis.fetch(...args),
-  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false, privateArticles = false } = {}) {
+  origin = privateOrigin, backendOrigin = platformOrigin, suggest, verifyPublication, homepageLayout = false, privateArticles = false, articlePreviewTickets = null } = {}) {
   // Only the shop editor has a shop.
   const { shop } = browser;
   const scopedSignIn = createAuthySite({
@@ -708,13 +708,16 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       if (articleOperation) {
         // Loaded only by the explicitly enabled local fixture. No production image packages this module yet.
         const { articleOperations, reviewedArticleShop, reviewedArticleDomain, reviewedArticleOrigin, articleRole, articleInput, articleScope, mayCallArticle, articleOutput } = await import('./room-article-gateway.mjs');
-        if (!reviewedArticleShop(shop, config) || !articleOperations.includes(operation)) return error('unknown_operation', 404);
+        if (!reviewedArticleShop(shop, config)) return error('unknown_operation', 404);
+        const ticketOperation = operation === 'room-articles-launch' || operation === 'room-articles-authorize';
+        if ((!ticketOperation && !articleOperations.includes(operation)) || (ticketOperation && !articlePreviewTickets)) return error('unknown_operation', 404);
         // Article authoring accepts only the existing reviewed portless storefront origins; a configured override is not authority.
         if(!reviewedArticleOrigin(roomShopOrigin(env)))return error('forbidden',403);
+        const ticketProtocol = ticketOperation ? await import('./room-article-preview-tickets.mjs') : null;
         const role = articleRole(identity, config.target.organizationId);
         if (!role) return error('forbidden', 403);
         const body = await readJson(request, { oversizeStatus: 413, limit: 72 * 1024 });
-        const input = articleInput(operation, body);
+        const input = ticketProtocol ? ticketProtocol.articleLaunchInput(operation, body) : articleInput(operation, body);
         if (!input) return error('invalid_request', 400);
         // The current signed browser session is the only credential forwarded to the private CMS.
         const directory = await sendOperation(fetcher, backendOrigin, 'sites', {}, token, request.signal);
@@ -733,6 +736,20 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           if (!privateList) return error('platform_unavailable', 503);
           scope = privateList.scope;
           if (!mayCallArticle(input, scope)) return error('forbidden', 403);
+        }
+        if (ticketProtocol) {
+          // Both launch and final body authorization independently re-read the exact saved revision through the private CMS.
+          const revision = {binding:input.binding,id:input.id,editToken:input.editToken,version:input.version};
+          const answer = await sendOperation(fetcher, backendOrigin, 'room-articles-preview', revision, token, request.signal, {admitted:articleCodes});
+          const projected = articleOutput('room-articles-preview', answer, revision, scope);
+          if (!projected) return error('stale_version', 409);
+          const context = {shop,config,identity,token,scope};
+          try {
+            return json(operation === 'room-articles-launch' ? await articlePreviewTickets.issue(context,input,projected) : await articlePreviewTickets.authorize(context,input,projected));
+          } catch (failure) {
+            if (failure instanceof ticketProtocol.ArticleTicketError) return error(failure.code,failure.status);
+            throw failure;
+          }
         }
         const answer = await sendOperation(fetcher, backendOrigin, operation, input, token, request.signal, { admitted: articleCodes });
         const projected = articleOutput(operation, answer, input, scope);
