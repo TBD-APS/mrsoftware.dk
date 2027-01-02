@@ -54,6 +54,66 @@ test('nobody reads anything before signing in, and the snapshot is not fetched f
   assert.equal(reads(), 0);
 });
 
+const everyAddress = ['/', ...site.assets.keys(), '/_development', ...['', 'index.html', 'app.js', 'styles.css', 'data.js', 'graphs.js', 'errors.html', 'errors.js', 'errors.json', 'delivery.html', 'delivery.js', 'delivery.json'].map(name => '/_development/' + name), '/unknown'];
+const isPrivate = (response, label) => {
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store', label);
+  assert.equal(response.headers.get('X-Robots-Tag'), 'noindex, nofollow, noarchive', label);
+};
+
+for (const [who, token] of Object.entries({
+  'nobody': async () => null,
+  'a person whose access was removed': async () => { const removed = await testToken(); revokeToken(removed); return removed; },
+  'an expired sign-in': () => testToken({ iat: 1, exp: 2 }),
+  'a sign-in to another app': () => testToken({ aud: '11111111-2222-4333-8444-555555555555' }),
+  'a public account': () => testToken({ authy_kind: 'public', authy_roles: [] }),
+  'a machine': () => testToken({ authy_kind: 'machine' }),
+})) test(`no address answers ${who}`, async () => {
+  const { open, reads } = dashboard();
+  const session = await token();
+  const headers = session ? { Cookie: sessionCookie(session) } : {};
+  for (const path of everyAddress) {
+    const response = await open(path, { headers });
+    assert.equal(response.status, 401, path);
+    assert.equal(await response.text(), 'Dashboard sign-in required. Reload the dashboard to sign in.', path);
+    isPrivate(response, path);
+    const page = await open(path, { headers: { ...headers, ...doc } });
+    assert.equal(page.status, 303, path);
+    isPrivate(page, path);
+  }
+  assert.equal(reads(), 0);
+});
+
+test('a public account that reaches the callback gets no session', async () => {
+  const authy = { ...testAuthy, redeem: async () => Response.json({ token_type: 'Bearer', access_token: await testToken({ authy_kind: 'public', authy_roles: [] }), refresh_token: 'synthetic-refresh-token', expires_in: 300 }) };
+  const { open } = dashboard({ authy });
+  const start = await open('/auth/sign-in', { headers: doc });
+  const state = new URL(start.headers.get('Location')).searchParams.get('state');
+  const answer = await open('/auth/callback?code=synthetic-code-1234&state=' + state, { headers: { ...doc, Cookie: start.headers.getSetCookie()[0].split(';')[0] } });
+  assert.equal(answer.status, 403);
+  assert.match(await answer.text(), /No access to the dashboard/);
+  assert.ok(answer.headers.getSetCookie().every(cookie => cookie.endsWith('Max-Age=0')));
+});
+
+test('removing access stops a session that already showed the snapshot', async () => {
+  const { open, reads } = dashboard();
+  const session = await testToken();
+  const headers = { Cookie: sessionCookie(session) };
+  assert.equal((await open('/_development/data.js', { headers })).status, 200);
+  revokeToken(session);
+  assert.equal((await open('/_development/data.js', { headers })).status, 401);
+  assert.equal(reads(), 1);
+});
+
+for (const [state, readSnapshot] of Object.entries({
+  'with a snapshot': undefined,
+  'without a snapshot': async () => null,
+  'with an unreadable snapshot': async () => { throw new Error('Storage answered 403.'); },
+})) test(`no answer may be stored ${state}`, async () => {
+  const { open } = dashboard({ readSnapshot });
+  const headers = await signedIn();
+  for (const path of everyAddress) for (const method of ['GET', 'HEAD', 'POST']) isPrivate(await open(path, { headers, method }), method + ' ' + path);
+});
+
 test('a missing client ID and an Authy outage both close the dashboard', async t => {
   const unset = dashboard({ env: {} });
   assert.equal((await unset.open('/', { headers: await signedIn(doc) })).status, 503);

@@ -103,9 +103,14 @@ It uses the same sign-in code with its own Authy app, callback
   `/_development/` views. The page, its scripts and its styles need a sign-in
   too. Only `/health` is open, because Azure asks it whether the app runs. Any
   other hostname gets 404.
-- **Authy decides who may enter.** There is no people list: any active sign-in
-  for the dashboard's client ID is admitted, and the dashboard app in Authy is in
-  managed mode, so only the people granted access there can get one.
+- **Authy decides who may enter.** There is no people list: any staff member with
+  an active sign-in for the dashboard's client ID is admitted. Authy checks the
+  person's access to the app on every request, so removing it stops an open
+  session at once. Two things follow:
+  - The app in Authy must be in managed mode. In **Legacy** mode every staff
+    member can sign in.
+  - Authy's own superadmins always get in, also without access to the app.
+- **Public accounts and machines are refused**, also with an active sign-in.
 - **No script refresh.** The dashboard has no API; a page load after the
   15-minute token expires goes through Authy again, which answers at once while
   the Authy session is alive. The development frame and its scripts answer 401
