@@ -743,7 +743,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           const answer = await sendOperation(fetcher, backendOrigin, 'room-articles-preview', revision, token, request.signal, {admitted:articleCodes});
           const projected = articleOutput('room-articles-preview', answer, revision, scope);
           if (!projected) return error('stale_version', 409);
-          const context = {shop,config,identity,token,scope};
+          const context = {shop,config,identity,token,scope,signal:request.signal};
           try {
             return json(operation === 'room-articles-launch' ? await articlePreviewTickets.issue(context,input,projected) : await articlePreviewTickets.authorize(context,input,projected));
           } catch (failure) {
