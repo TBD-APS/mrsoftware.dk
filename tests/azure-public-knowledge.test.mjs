@@ -101,13 +101,13 @@ test('whole normalized Danish private compound families abstain without broad su
   const composed='årsregnskabsbudgettet';
   assert.notEqual(composed,composed.normalize('NFD'),'å has a real canonical decomposition, unlike ø/æ');
   assert.equal(composed.normalize('NFD').normalize('NFC'),composed);
-  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes"]){
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes", "medarbejderl\u00f8nner", "medarbejderl\u00f8nnerne", "medarbejderl\u00f8nnernes", "koncernmedarbejderl\u00f8nnerne", "2026budget", "\u5317budget", "2026medarbejderl\u00f8nnen", "\ud801\udc00kundeadgangskode", "\uff12\uff10\uff12\uff16budget", "2026\u00e5rsbudget", "medarbejderl\u00f8nniveauet", "medarbejderl\u00f8nudgifternes", "medarbejderl\u00f8nforholdene", "medarbejderl\u00f8ndataene", "medarbejderl\u00f8nsummen", "medarbejderl\u00f8nsummerne"]){
     for(const question of [`MR Software ${word}`,`Tradey ${word.toUpperCase()}`,`Shippy ${word.normalize('NFD')}`]){
       assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:false,reason:'out_of_public_scope'},question);
       assert.deepEqual(retrievePublicKnowledge(m,question,'da'),{status:'insufficient',entries:[]},question);
     }
   }
-  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed"]){
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed", "loan", "loon", "l\u00f8nner sig", "2026ordre", "\u5317logistik"]){
     const question=`Tradey ${word}`;
     assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:true},question);
   }
@@ -232,7 +232,7 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.equal(reads,before,'rejected raw input must not read the public snapshot');
     assert.equal(rejected.metadata.knowledge.revision,undefined);
   }
-  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes"]){
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes", "medarbejderl\u00f8nner", "medarbejderl\u00f8nnerne", "medarbejderl\u00f8nnernes", "koncernmedarbejderl\u00f8nnerne", "2026budget", "\u5317budget", "2026medarbejderl\u00f8nnen", "\ud801\udc00kundeadgangskode", "\uff12\uff10\uff12\uff16budget", "2026\u00e5rsbudget", "medarbejderl\u00f8nniveauet", "medarbejderl\u00f8nudgifternes", "medarbejderl\u00f8nforholdene", "medarbejderl\u00f8ndataene", "medarbejderl\u00f8nsummen", "medarbejderl\u00f8nsummerne"]){
     const before=reads;
     const rejected=await ask(`MR Software ${word}`,'da');
     assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
@@ -250,7 +250,7 @@ test('public corpus route and A2A follow only the same accepted publication, the
   const beyondClip=await ask('Tradey'+' '.repeat(4000)+'regnskabsbudget','da');
   assert.equal(beyondClip.parts[1].data.status,'insufficient');assert.deepEqual(beyondClip.parts[1].data.sources,[]);
   assert.equal(reads,longBefore,'whole raw compound policy must run before clipping');
-  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed"]){
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed", "loan", "loon", "l\u00f8nner sig", "2026ordre", "\u5317logistik"]){
     const before=reads;
     const eligible=await ask(`Tradey ${word}`,'da');
     assert.equal(reads,before+1,'ordinary named controls remain eligible for evidence lookup');
