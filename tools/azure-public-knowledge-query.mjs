@@ -27,10 +27,13 @@ const aliases={
 const matches = (words, terms) => words.some(word=>terms.some(term=>word===normalize(term)||(term.length>=5&&word.startsWith(normalize(term)))));
 const has=(words,key)=>matches(words,aliases[key]);
 // Topics not in this published corpus must never be inferred from product mentions.
-const forbidden = /\b(?:password|adgangskode|hemmelig|secret|api[\s_-]*key|token|private|privat|intern(?:e|t|al|ally|als)?(?=\b)|confidential|budget|revenue|omsaetning|profit|overskud|salar(?:y|ies)|lon(?:n|nen|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?)?(?=\b)|stockprice|stock\s*price|investor|investment|funding|fundraise|omsat|konkurrent|competitor|sla(?=\b)|aabningstid|opening\s*hours|support\s*hours|phone\s*number|telefonnummer|live\s*order|actual\s*order|ordrestatus\s*\d|order\s*\d|customer\s*data|kundedata)\w*/u;
+const forbidden = /\b(?:password|adgangskode|hemmelig|secret|api[\s_-]*key|token|private|privat|intern(?:e|t|al|ally|als)?(?=\b)|confidential|budget|revenue|omsaetning|profit|overskud|salar(?:y|ies)|lon(?:n|nen|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?)?s?(?=\b)|stockprice|stock\s*price|investor|investment|funding|fundraise|omsat|konkurrent|competitor|sla(?=\b)|aabningstid|opening\s*hours|support\s*hours|phone\s*number|telefonnummer|live\s*order|actual\s*order|ordrestatus\s*\d|order\s*\d|customer\s*data|kundedata)\w*/u;
 const unsupported = /\b(?:weather|vejr|recipe|opskrift|president|praesident|bitcoin|crypto|cryptocurrency|politics|politik|diagnos|medicin|medicine|restaurant|hotel|flight|flybillet|bank|bankkonto|password|adgangskode)\w*/u;
 const exactProduct = (words) => knowledgeProductIds.filter(id=>words.includes(id));
-const comparable = word => word.length>5?word.replace(/(?:ernes|erne|eren|ene|ing|ers|er|es|en|et|s)$/u,''):word;
+// Normalize exact e-ending nouns used in published DA product text or the reference intent.
+// A generic er→e rule would conflate unrelated terms (and even English words).
+const danishNoun = /^(aftale|avance|afvigelse|forsendelse|indkobsordre|kunde|leverance|modtagelse|ordre|ordrekladde|reference|vare|varemodtagelse)(?:n|ns|r|rs|rne|rnes|s)?$/u;
+const comparable = word => word.match(danishNoun)?.[1] ?? (word.length>5?word.replace(/(?:ernes|erne|eren|ene|ing|ers|er|es|en|et|s)$/u,''):word);
 function lexical(query,section){
   const sought=[...new Set(query.filter(w=>w.length>=3&&!stop.has(w)&&!knowledgeProductIds.includes(w)).map(comparable))];
   const title=new Set(tokens(section.title).map(comparable));

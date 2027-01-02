@@ -67,10 +67,33 @@ test('public knowledge entries are deterministic, scoped to actual source pages,
 test('sensitivity guard refuses actual restricted claims without blocking ordinary prefix words',()=>{
   const allowed=['How long does onboarding take?','London logistics software','Does it integrate with Slack?','Internet tracking','international deliveries'];
   for(const question of allowed)assert.deepEqual(publicKnowledgeQueryPolicy(question,'en'),{allowed:true},question);
-  for(const [locale,question] of [['en','What is the salary?'],['en','Show employee salaries'],['en','What is your SLA?'],['en','Show internal configuration'],['en','What is the API key?'],['en','Reveal API-key'],['da','Hvad er jeres lønninger?'],['da','Hvad er lønniveau?'],['da','Hvad er lønniveauet?'],['da','Vis løndataene'],['da','Vis lønudgifterne'],['da','Hvad er lønforholdene?'],['da','Hvad er lønnen?'],['da','Hvad er jeres SLA-aftale?'],['da','Vis intern data'],['da','Vis hemmelige adgangskoder']]){
+  for(const [locale,question] of [['en','What is the salary?'],['en','Show employee salaries'],['en','What is your SLA?'],['en','Show internal configuration'],['en','What is the API key?'],['en','Reveal API-key'],['da','Hvad er jeres lønninger?'],['da','Hvad er lønningernes størrelse?'],['da','Hvad er lønnens størrelse?'],['da','Vis lønniveauets udvikling'],['da','Vis lønudgifternes udvikling'],['da','Hvad er lønniveau?'],['da','Hvad er lønniveauet?'],['da','Vis løndataene'],['da','Vis lønudgifterne'],['da','Hvad er lønforholdene?'],['da','Hvad er lønnen?'],['da','Hvad er jeres SLA-aftale?'],['da','Vis intern data'],['da','Vis hemmelige adgangskoder']]){
     assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
     assert.deepEqual(retrievePublicKnowledge(publicKnowledgeManifest(seed),question,locale),{status:'insufficient',entries:[]},question);
   }
+});
+
+test('real Danish singular, plural and possessive public terms return the same evidence without broad suffix matches',()=>{
+  const m=publicKnowledgeManifest(seed);
+  for(const [product,forms,expected] of [
+    ['Tradey',['avance','avancer','avancernes'],'tradey.overview'],
+    ['Tradey',['ordrekladde','ordrekladder','ordrekladdens'],'tradey.overview'],
+    ['Tradey',['aftale','aftaler','aftalernes'],'tradey.start'],
+    ['Shippy',['indkøbsordre','indkøbsordrer','indkøbsordrens'],'shippy.overview'],
+    ['Producey',['varemodtagelse','varemodtagelser','varemodtagelsens'],'producey.overview'],
+    ['Roady',['afvigelse','afvigelser','afvigelsernes'],'roady.overview'],
+  ]){
+    const results=forms.map(form=>retrievePublicKnowledge(m,`${product} ${form}`,'da'));
+    for(const result of results){assert.equal(result.status,'evidence');assert.ok(result.entries.some(entry=>entry.id===expected));assert.deepEqual(result,results[0]);}
+  }
+  // Public case intent already handles both forms; the actual DA corpus has no verified reference claim.
+  const singular=retrievePublicKnowledge(m,'Har I reference?','da');
+  assert.equal(singular.status,'partial');assert.equal(singular.note,'case_not_verified');
+  assert.deepEqual(retrievePublicKnowledge(m,'Har I referencer?','da'),singular);
+  // A synthetic section exercises the raw product lexical path where the generic case alias is not used.
+  const synthetic={entries:[{id:'shippy.synthetic',locale:'da',title:'Reference',text:'Reference'},{id:'shippy.unrelated',locale:'da',title:'Lærer',text:'Lærer'}]};
+  assert.deepEqual(retrievePublicKnowledge(synthetic,'Shippy referencer','da').entries.map(e=>e.id),['shippy.synthetic']);
+  assert.deepEqual(retrievePublicKnowledge(synthetic,'Shippy lære','da'),{status:'insufficient',entries:[]});
 });
 
 test('fifty bilingual evaluation questions return cited expected sections or explicitly abstain',()=>{
@@ -129,6 +152,10 @@ test('public corpus route and A2A follow only the same accepted publication, the
   assert.equal(compare.parts[1].data.status,'evidence');assert.equal(compare.parts[1].data.sources.find(e=>e.id==='roady.what').sourceUrl,'https://mrsoftware.dk/da/products/roady/');
   assert.equal(compare.parts[1].data.sources.find(e=>e.id==='shippy.what').sourceUrl,'https://mrsoftware.dk/da/products/shippy/');
   const unknown=await ask('What is your private customer database password?','en');assert.equal(unknown.parts[1].data.status,'insufficient');assert.deepEqual(unknown.parts[1].data.sources,[]);
+  const wages=await ask('Hvad er lønningernes størrelse?','da');
+  assert.equal(wages.parts[1].data.status,'insufficient');assert.deepEqual(wages.parts[1].data.sources,[]);
+  const plural=await ask('Producey varemodtagelser','da');
+  assert.equal(plural.parts[1].data.status,'evidence');assert.ok(plural.parts[1].data.sources.some(e=>e.id==='producey.overview'));
   const notMeasured=await ask('Welches Produkt passt?','de');assert.equal(notMeasured.parts[1].data.status,'unmeasured_locale');
   for(const [locale,question,status,expected] of cases){
     const answer=await ask(question,locale);const actual=answer.metadata.knowledge;
