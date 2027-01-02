@@ -1,4 +1,4 @@
-import { AuthyUnavailable, authyAdapter } from '../commercial/server/identity.mjs';
+import { AuthyUnavailable, authyAdapter, requestToken } from '../commercial/server/identity.mjs';
 import { authPrefix, createAuthySite, wantsSignInPage } from '../commercial/server/authy-session.mjs';
 
 // dashboard.mrsoftware.dk signs people in through Authy, as backoffice does, with its
@@ -23,8 +23,13 @@ export function dashboardSettings(env) {
   return guidPattern.test(clientId) && !/^[0-]+$/.test(clientId) ? { clientId, sessionCookie: dashboardCookies.session } : null;
 }
 
+// Authy names a kind on a public account's and a machine's token, and none on a staff member's. Its introspection
+// calls all three active, so the dashboard has to tell them apart.
+const isStaff = identity => !Object.hasOwn(identity, 'authy_kind');
+
 export const dashboardSite = createAuthySite({
   name: 'the dashboard', home: '/', returnPattern: /^\/(?!auth(?:\/|$))/, settings: dashboardSettings, cookies: dashboardCookies,
+  allowIdentity: isStaff,
 });
 
 const privateHeaders = {
@@ -37,8 +42,13 @@ const refuse = (status, text) => new Response(text, { status, headers: privateHe
 // request reaches Authy's introspection once.
 export function dashboardVerifier(authy = authyAdapter()) {
   const checked = new WeakMap();
+  const check = async (request, settings) => {
+    const token = settings && requestToken(request, settings.sessionCookie);
+    const identity = token ? await authy.validate(token, settings) : null;
+    return identity && isStaff(identity) && await authy.active(token, settings) ? { sub: identity.sub } : null;
+  };
   const verify = (request, env) => {
-    if (!checked.has(request)) checked.set(request, authy.verify(request, dashboardSettings(env)));
+    if (!checked.has(request)) checked.set(request, check(request, dashboardSettings(env)));
     return checked.get(request);
   };
   verify.authy = authy;

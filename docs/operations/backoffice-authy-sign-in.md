@@ -92,19 +92,25 @@ the editors' Entra object IDs, not Cloudflare Access subjects.
 
 ## The development dashboard
 
-`dashboard.mrsoftware.dk` is served by the company site's Worker (`mrsoftware`).
+`dashboard.mrsoftware.dk` is its own Azure container
+(`Dockerfile.azure-dashboard`, started by `tools/azure-dashboard-origin.mjs`).
 It uses the same sign-in code with its own Authy app, callback
 `https://dashboard.mrsoftware.dk/auth/callback`, and its own cookies
 (`__Host-mr-dashboard`, `__Host-mr-dashboard-refresh`,
 `__Host-mr-dashboard-login`). The differences from backoffice:
 
 - **Every request on the host is checked**, not only the private
-  `/_development/` views, because no Access application sits in front any more.
-  The company homepage on that host, its scripts and its styles need a sign-in
-  too. Other hostnames are untouched and never ask Authy.
-- **Authy decides who may enter.** There is no people list: any active sign-in
-  for the dashboard's client ID is admitted, and the dashboard app in Authy is in
-  managed mode, so only the people granted access there can get one.
+  `/_development/` views. The page, its scripts and its styles need a sign-in
+  too. Only `/health` is open, because Azure asks it whether the app runs. Any
+  other hostname gets 404.
+- **Authy decides who may enter.** There is no people list: any staff member with
+  an active sign-in for the dashboard's client ID is admitted. Authy checks the
+  person's access to the app on every request, so removing it stops an open
+  session at once. Two things follow:
+  - The app in Authy must be in managed mode. In **Legacy** mode every staff
+    member can sign in.
+  - Authy's own superadmins always get in, also without access to the app.
+- **Public accounts and machines are refused**, also with an active sign-in.
 - **No script refresh.** The dashboard has no API; a page load after the
   15-minute token expires goes through Authy again, which answers at once while
   the Authy session is alive. The development frame and its scripts answer 401
@@ -113,30 +119,21 @@ It uses the same sign-in code with its own Authy app, callback
 
 | Setting | Where | Value |
 | --- | --- | --- |
-| `DASHBOARD_AUTHY_CLIENT_ID` | Variable of the `mrsoftware-production` environment (or the repository) | The dashboard's client ID from Authy's **Apps** screen. The release writes it to the Worker and stops before any upload when it is missing or not a GUID. |
+| `DASHBOARD_AUTHY_CLIENT_ID` | The container's setting, from Platformy's `infra/website-dashboard` | The dashboard's client ID from Authy's **Apps** screen. Without it the dashboard answers every request with an error and shows nothing. |
+| `MR_DASHBOARD_SNAPSHOT_CONTAINER` | The same place | The private blob container that holds `snapshot.json`. |
+| `MR_DASHBOARD_IDENTITY_CLIENT_ID` | The same place | The container's own Azure identity. It may only read that one container. |
 
-### Moving the dashboard from Access to Authy
-
-1. **Register the dashboard in Authy** as `MR Software Dashboard` with the single
-   callback `https://dashboard.mrsoftware.dk/auth/callback`, and grant access to
-   the people who use it.
-2. **Set `DASHBOARD_AUTHY_CLIENT_ID`** to the client ID Authy shows. Do this
-   before merging: every website release needs it from then on.
-3. **Release.** Merge to `main`; **Deploy owner-merged website** releases it. Access
-   still sits in front, so a browser passes Access first and then Authy. Check
-   from a fresh browser that `https://dashboard.mrsoftware.dk/` signs in through
-   Authy, shows the development overview, and that sign-out ends on "You are
-   signed out". The release smoke check accepts both the Access redirect and the
-   Worker's 401 for `/_development/data.js`.
-4. **Remove Cloudflare Access.** Only after that check passes, delete the
-   self-hosted Access application for `dashboard.mrsoftware.dk`.
+The container has no secrets. Before the first release, check in Authy that the
+app `MR Software Dashboard` exists with the single callback
+`https://dashboard.mrsoftware.dk/auth/callback`, and that only the people who use
+the dashboard have access. Platformy's `infra/website-dashboard/README.md` has the
+release steps, DNS records and rollback for the dashboard.
 
 ## Rollback
 
 Before Cloudflare Access is removed, roll back by redeploying the previous
-commercial version with the previous `ACCESS_*` and `ALLOWED_EMAILS` settings,
-or the previous website version for the dashboard. Once an Access application is
-gone, rolling back also means creating it again for the exact host with the same
+commercial version with the previous `ACCESS_*` and `ALLOWED_EMAILS` settings.
+Once an Access application is gone, rolling back also means creating it again for the exact host with the same
 approved people. Neither step changes any data.
 
 ## CMS MCP clients
