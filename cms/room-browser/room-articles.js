@@ -111,6 +111,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   let entries = [], current = null, draft = null, newId = null, busy = false, conflict = false, pending = null, generation = 0;
   const editedLists=new WeakSet();
   let readRevoked = false, listStale = false;
+  let previewAbort = null;
   let langFilter = '', stateFilter = '';
   let canEdit = scope.edit === true, canReview = canEdit && scope.review === true, canPublish = canEdit && scope.publish === true;
   let canArchive = canEdit && scope.archive === true;
@@ -123,7 +124,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   root.replaceChildren(title, help, status, alert, filters, listing, editor, preview); root.hidden = false;
   function fail(error) { alert.textContent = errorCopy[error?.message] ?? 'Forbindelsen blev afbrudt. Prøv samme handling igen.'; alert.hidden = false; }
   function clearError() { alert.textContent = ''; alert.hidden = true; }
-  function clearPreview() { preview.replaceChildren(); preview.hidden = true; }
+  function clearPreview() { generation++; previewAbort?.abort(); previewAbort = null; preview.replaceChildren(); preview.hidden = true; }
   async function call(operation, data = {}) {
     const answer = await request(operation, { binding: copy(binding), ...data });
     if (!bindingMatches(answer?.binding, verifiedBinding)) throw new Error('forbidden');
@@ -300,14 +301,16 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
       status.textContent += readRevoked?' Adgangen kunne ikke bekræftes igen.':' Artikellisten kunne ikke opdateres.';
     }
   }); }
-  function showPreview() { if (dirty() || pending || conflict || !current) return; const selected = current; const ticket = ++generation; clearPreview();
+  function showPreview() { if (dirty() || pending || conflict || !current) return; const selected = current; clearPreview(); const ticket = generation;
     return perform(async () => { const reply = await call('preview', { id: selected.id, editToken: selected.editToken, version: selected.version });
-      if (ticket !== generation || current?.id !== selected.id || current?.editToken !== selected.editToken || reply.id !== selected.id || reply.editToken !== selected.editToken ||
+      if (ticket !== generation || dirty() || current?.id !== selected.id || current?.editToken !== selected.editToken || reply.id !== selected.id || reply.editToken !== selected.editToken ||
         reply.version !== selected.version || !validBody(reply.draft) || !same(reply.draft, selected.draft)) throw new Error('stale_version');
       // A caller-supplied trusted renderer receives only this exact private body. It may not read the public site or forward broad credentials.
-      const stage = element('div'); await renderPreview(stage, copy(reply.draft), { id: selected.id, editToken: selected.editToken, version: selected.version });
-      if (ticket !== generation || current?.editToken !== selected.editToken) return;
-      preview.replaceChildren(element('h3', `Privat gemt version ${selected.version}`), stage); preview.hidden = false;
+      const stage = element('div'); previewAbort = new AbortController(); preview.replaceChildren(stage);
+      try { await renderPreview(stage, copy(reply.draft), { id: selected.id, editToken: selected.editToken, version: selected.version }, previewAbort.signal); }
+      catch (error) { clearPreview(); throw error; }
+      if (ticket !== generation || dirty() || current?.editToken !== selected.editToken || !stage.isConnected) return;
+      preview.prepend(element('h3', `Privat gemt version ${selected.version}`)); preview.hidden = false;
     }); }
   const ready = perform(async () => { await loadList(); status.textContent = 'Vælg en artikel eller opret en kladde.'; });
   return { ready };
