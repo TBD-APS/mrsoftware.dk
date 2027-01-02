@@ -28,3 +28,17 @@ test('private article transport admits only canonical same-origin response and p
   const invalid=createArticleBrokerRequest({origin:cms,request:async(url)=>create(url,false,400,{error:{code:'invalid_request'}})});
   await assert.rejects(invalid('mutate',{}),/invalid_request/);
 });
+test('one frame per stage; replacement, abort and detach cancel even while launch broker is pending',async()=>{
+  const win=new EventTarget();win.setTimeout=setTimeout;win.clearTimeout=clearTimeout;let observers=[];
+  win.MutationObserver=class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}disconnect(){observers=observers.filter(x=>x!==this);}};
+  const stage={isConnected:true,children:[],append(frame){frame.parentNode=this;this.children.push(frame);}};
+  stage.ownerDocument={defaultView:win,createElement(){const frame={style:{},setAttribute(){},contentWindow:{postMessage(){}},remove(){if(this.parentNode){this.parentNode.children=this.parentNode.children.filter(item=>item!==this);this.parentNode=null;}}};return frame;}};
+  const dispatch=(frame,type)=>win.dispatchEvent(Object.assign(new Event('message'),{origin:'https://hernordic.com',source:frame.contentWindow,data:{type,...proof}}));
+  const render=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:async()=>launch});
+  const first=render(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));const old=stage.children[0];dispatch(old,'room-article-preview-ready');dispatch(old,'room-article-preview-rendered');await first;
+  const controller=new AbortController(),second=render(stage,{},proof,controller.signal);assert.equal(stage.children.length,0);await new Promise(resolve=>setImmediate(resolve));assert.equal(stage.children.length,1);
+  const current=stage.children[0];assert.notEqual(current,old);dispatch(current,'room-article-preview-ready');dispatch(current,'room-article-preview-rendered');await second;controller.abort();assert.equal(stage.children.length,0);
+  let release;const delayed=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:()=>new Promise(resolve=>{release=resolve;})});
+  const aborter=new AbortController(),pending=delayed(stage,{},proof,aborter.signal);await new Promise(resolve=>setImmediate(resolve));aborter.abort();await assert.rejects(pending,/preview_cancelled/);release(launch);assert.equal(stage.children.length,0);
+  const detached=delayed(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));stage.isConnected=false;for(const observer of [...observers])observer.callback();await assert.rejects(detached,/preview_cancelled/);release(launch);assert.equal(stage.children.length,0);
+});

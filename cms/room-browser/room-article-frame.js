@@ -29,39 +29,53 @@ export function createArticleBrokerRequest({request, origin:pageOrigin}={}) {
   };
 }
 
+// A stage owns at most one live frame, including a previously acknowledged render.
+const activeFrames=new WeakMap();
+const cancelled=()=>Error('preview_cancelled');
 export function createArticleFrameRenderer({binding, verifiedBinding, scope, openFrame, timeoutMs = 10000} = {}) {
   if (!acceptsArticleScope(binding, scope, verifiedBinding) || typeof openFrame !== 'function') throw new Error('forbidden');
-  // Copy only the exact reviewed server binding, never access a token or a user-selectable origin.
-  const target = Object.freeze({site: verifiedBinding.site, installationId: verifiedBinding.installationId});
-  return async (stage, draft, proof, signal) => {
-    if (!stage?.isConnected || !validProof(proof) || signal?.aborted) throw new Error('stale_version');
-    const selected = Object.freeze({id:proof.id, editToken:proof.editToken, version:proof.version});
-    const launch = await openFrame({binding:target,...selected}, signal);
-    const url = readArticlePreviewLaunch(launch, target, selected);
-    if (!url || signal?.aborted || !stage.isConnected) throw new Error('forbidden');
-    const win = stage.ownerDocument.defaultView, frame = stage.ownerDocument.createElement('iframe');
-    const packet = {type:'room-article-preview', binding:target,...selected,draft:structuredClone(draft)};
-    frame.title = 'Privat artikelforhåndsvisning'; frame.referrerPolicy = 'no-referrer';
-    frame.setAttribute('sandbox','allow-scripts allow-same-origin'); frame.style.width='100%'; frame.style.minHeight='900px';
-    await new Promise((resolve,reject) => {
-      let sent = false, settled = false;
-      const finish = error => {
-        if (settled) return; settled=true; win.clearTimeout(timer); win.removeEventListener('message',receive);
-        signal?.removeEventListener('abort',cancel);
-        if (error) { frame.remove(); reject(error); } else resolve();
-      };
-      const cancel = () => finish(new Error('stale_version'));
-      const receive = event => {
-        if (event.origin !== origin || event.source !== frame.contentWindow || signal?.aborted || !stage.isConnected) return;
-        if (!sent && exactMessage(event.data,'room-article-preview-ready',selected)) {
-          sent=true; frame.contentWindow.postMessage(packet, origin); return;
-        }
-        if (sent && exactMessage(event.data,'room-article-preview-rendered',selected)) finish();
-      };
-      const timer=win.setTimeout(()=>finish(new Error('preview_unavailable')),timeoutMs);
-      win.addEventListener('message',receive); signal?.addEventListener('abort',cancel,{once:true});
-      frame.src=url; stage.append(frame);
-      if (signal?.aborted) cancel();
-    });
+  const target=Object.freeze({site:verifiedBinding.site,installationId:verifiedBinding.installationId});
+  return async(stage,draft,proof,signal)=>{
+    activeFrames.get(stage)?.dispose();
+    if(!stage?.isConnected || signal?.aborted)throw cancelled();
+    if(!validProof(proof))throw Error('stale_version');
+    const win=stage.ownerDocument.defaultView, controller=new AbortController();
+    let frame=null,observer=null,disposed=false;
+    const dispose=()=>{
+      if(disposed)return;disposed=true;controller.abort();frame?.remove();observer?.disconnect();signal?.removeEventListener('abort',dispose);
+      if(activeFrames.get(stage)?.dispose===dispose)activeFrames.delete(stage);
+    };
+    activeFrames.set(stage,{dispose});signal?.addEventListener('abort',dispose,{once:true});
+    observer=new win.MutationObserver(()=>{if(!stage.isConnected || frame && frame.parentNode!==stage)dispose();});
+    observer.observe(stage.ownerDocument,{childList:true,subtree:true});
+    const selected=Object.freeze({id:proof.id,editToken:proof.editToken,version:proof.version});
+    try{
+      if(signal?.aborted || !stage.isConnected){dispose();throw cancelled();}
+      // Race broker completion against cancellation even if a transport ignores its abort signal.
+      const launch=await new Promise((resolve,reject)=>{
+        const abort=()=>reject(cancelled());controller.signal.addEventListener('abort',abort,{once:true});
+        Promise.resolve().then(()=>{if(controller.signal.aborted)throw cancelled();return openFrame({binding:target,...selected},controller.signal);})
+          .then(resolve,reject).finally(()=>controller.signal.removeEventListener('abort',abort));
+      });
+      if(controller.signal.aborted || !stage.isConnected)throw cancelled();
+      const url=readArticlePreviewLaunch(launch,target,selected);if(!url)throw Error('forbidden');
+      frame=stage.ownerDocument.createElement('iframe');
+      const packet={type:'room-article-preview',binding:target,...selected,draft:structuredClone(draft)};
+      frame.title='Privat artikelforhåndsvisning';frame.referrerPolicy='no-referrer';
+      frame.setAttribute('sandbox','allow-scripts allow-same-origin');frame.style.width='100%';frame.style.minHeight='900px';
+      await new Promise((resolve,reject)=>{
+        let sent=false,settled=false;
+        const finish=error=>{if(settled)return;settled=true;win.clearTimeout(timer);win.removeEventListener('message',receive);controller.signal.removeEventListener('abort',abort);if(error)reject(error);else resolve();};
+        const abort=()=>finish(cancelled());
+        const receive=event=>{
+          if(controller.signal.aborted || !stage.isConnected || event.origin!==origin || event.source!==frame.contentWindow)return;
+          if(!sent && exactMessage(event.data,'room-article-preview-ready',selected)){sent=true;frame.contentWindow.postMessage(packet,origin);return;}
+          if(sent && exactMessage(event.data,'room-article-preview-rendered',selected))finish();
+        };
+        const timer=win.setTimeout(()=>finish(Error('preview_unavailable')),timeoutMs);
+        win.addEventListener('message',receive);controller.signal.addEventListener('abort',abort,{once:true});frame.src=url;stage.append(frame);
+        if(controller.signal.aborted)abort();
+      });
+    }catch(error){dispose();throw error;}
   };
 }
