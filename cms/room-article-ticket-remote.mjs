@@ -13,6 +13,7 @@ const exact=(value,names)=>value && typeof value==='object' && !Array.isArray(va
 const canonical=value=>value===null || typeof value!=='object'?JSON.stringify(value):Array.isArray(value)?'['+value.map(canonical).join(',')+']':'{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
 const unavailable=()=>new ArticleTicketError('preview_unavailable',503);
 const forbidden=()=>new ArticleTicketError('forbidden',403);
+const callerCancelled=()=>new DOMException('Request cancelled','AbortError');
 const stale=()=>new ArticleTicketError('stale_version',409);
 async function bounded(signal,work){
   if(signal.aborted)throw signal.reason;
@@ -25,6 +26,7 @@ export function createRoomArticleTicketRemote({backendOrigin,fetcher,timeoutMs=6
   async function send(operation,context,input,projected){
     const {shop,config,identity,token,scope,signal}=context??{};
     if(!reviewedArticleShop(shop,config) || !articleRole(identity,theRoom.organization) || scope?.read!==true || typeof token!=='string' || !token || token.length>16384 || !Number.isSafeInteger(identity.exp) || identity.exp*1000<=Date.now() || !(signal instanceof AbortSignal))throw forbidden();
+    if(signal.aborted)throw callerCancelled();
     const request=articleLaunchInput(operation==='issue'?'room-articles-launch':'room-articles-authorize',input);
     if(!request)throw new ArticleTicketError('invalid_request',400);
     const revision={binding:request.binding,id:request.id,editToken:request.editToken,version:request.version};
@@ -44,7 +46,7 @@ export function createRoomArticleTicketRemote({backendOrigin,fetcher,timeoutMs=6
       if(!exact(result,['binding','id','editToken','version','ticket','challenge','draft']) || result.ticket!==request.ticket || result.challenge!==request.challenge ||
         !articleOutput('room-articles-preview',{binding:result.binding,id:result.id,editToken:result.editToken,version:result.version,draft:result.draft},revision,scope) || canonical(result.draft)!==canonical(projected.draft))throw stale();
       return result;
-    }catch(error){if(error instanceof ArticleTicketError)throw error;throw unavailable();}
+    }catch(error){if(signal.aborted)throw callerCancelled();if(error instanceof ArticleTicketError)throw error;throw unavailable();}
   }
   return Object.freeze({issue:(context,input,projected)=>send('issue',context,input,projected),authorize:(context,input,projected)=>send('authorize',context,input,projected)});
 }

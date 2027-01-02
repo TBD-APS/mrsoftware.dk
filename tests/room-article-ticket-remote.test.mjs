@@ -14,11 +14,12 @@ const ticket='a'.repeat(64),challenge='b'.repeat(64),launch={...proof,url:theRoo
 const code=async response=>[response.status,(await response.json()).error?.code];
 async function fixture({enabled=true,timeoutMs=6000}={}){
   const authy=await syntheticAuthy({clientId:theRoom.client}),token=await authy.token({sub:'22222222-2222-4222-8222-222222222222',authy_roles:[{org:theRoom.organization,role:'admin'}]});
-  const env=settingsFor(theRoom),calls=[],remoteCalls=[];let fault=null;
+  const env=settingsFor(theRoom),calls=[],remoteCalls=[];let fault=null; const entered=Promise.withResolvers(), release=Promise.withResolvers();
   const remote=createRoomArticleTicketRemote({backendOrigin:env.PLATFORM_CMS_PRIVATE_BACKEND,timeoutMs,fetcher:async(url,request)=>{
     const op=url.pathname.split('/').at(-1);remoteCalls.push({op,input:JSON.parse(request.body)});
     assert.equal(url.origin,env.PLATFORM_CMS_PRIVATE_BACKEND);assert.equal(request.headers.Authorization,'Bearer '+token);assert.equal(request.headers.Origin,theRoom.cmsOrigin);assert.equal(request.redirect,'error');
     const input=JSON.parse(request.body);let body=op==='room-article-ticket-issue'?launch:{...input,draft};let status=200;
+    if(fault==='held'){entered.resolve();await release.promise;}
     if(fault==='timeout')await new Promise(resolve=>setTimeout(resolve,35));
     if(fault==='revoked'){status=401;body={error:{code:'sign_in_required'}};}
     if(fault==='stale')body={...body,version:6};
@@ -31,8 +32,8 @@ async function fixture({enabled=true,timeoutMs=6000}={}){
     const op=url.pathname.split('/').at(-1);calls.push(op);if(op==='sites')return Response.json({sites:[{target,domains:[new URL(theRoom.page.origin).host],catalogueVersion:theRoom.catalogueVersion,permissions:['read','edit']}]});
     assert.equal(op,'room-articles-preview');return Response.json({...proof,draft});
   }});
-  const send=(op,body=proof,origin=theRoom.cmsOrigin)=>handler(new Request(theRoom.cmsOrigin+'/api/cms/room/'+op,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'MRSoftware',Cookie:'__Host-room-cms='+token},body:JSON.stringify(body)}),env);
-  return {authy,token,send,calls,remoteCalls,fault:value=>{fault=value;}};
+  const send=(op,body=proof,origin=theRoom.cmsOrigin,signal)=>handler(new Request(theRoom.cmsOrigin+'/api/cms/room/'+op,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Requested-With':'MRSoftware',Cookie:'__Host-room-cms='+token},body:JSON.stringify(body),signal}),env);
+  return {authy,token,send,calls,remoteCalls,entered,release,fault:value=>{fault=value;}};
 }
 test('remote HTTP adapter is explicitly injected, forwards only exact signed browser selection to reviewed private backend',async()=>{
   assert.throws(()=>createRoomArticleTicketRemote({backendOrigin:'https://henordic.com',fetcher(){}}));
@@ -51,4 +52,14 @@ test('remote transport denies foreign/redirected, leaked/mismatched response, ba
   for(const fault of ['stale','changed-body','extra']){f.fault(fault);assert.deepEqual(await code(await f.send('room-articles-authorize',request)),[409,'stale_version']);}
   f.fault('revoked');assert.deepEqual(await code(await f.send('room-articles-authorize',request)),[401,'sign_in_required']);
   const late=await fixture({timeoutMs:5});late.fault('timeout');assert.deepEqual(await code(await late.send('room-articles-launch')),[503,'preview_unavailable']);
+});
+
+test('caller cancellation is sanitized and distinct from a private transport deadline',async()=>{
+  const f=await fixture(); const aborted=new AbortController(); aborted.abort(new Error('private reason'));
+  const cancelled=error=>error.name==='AbortError' && error.message==='Request cancelled';
+  await assert.rejects(f.send('room-articles-launch',proof,theRoom.cmsOrigin,aborted.signal),cancelled);
+  assert.equal(f.remoteCalls.length,0);
+  f.fault('held');const live=new AbortController();const pending=f.send('room-articles-launch',proof,theRoom.cmsOrigin,live.signal);
+  await f.entered.promise;live.abort(new Error('private reason'));await assert.rejects(pending,cancelled);f.release.resolve();
+  assert.equal(f.remoteCalls.length,1);
 });
