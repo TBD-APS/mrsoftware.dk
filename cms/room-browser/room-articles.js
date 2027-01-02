@@ -16,7 +16,7 @@ const realVersion = v => Number.isSafeInteger(v) && v >= 1;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 // The unmounted request adapter must read the actual same-origin broker HTTP response.
 // A plain Error message, malformed success or ambiguous transport failure is never proof of rejection.
-const definitiveValidation=new WeakSet();
+const definitiveValidation=new WeakSet(), definitiveAccessLoss=new WeakSet();
 export async function readArticleBrokerResponse(response, operation) {
   if(response.redirected || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('invalid_response');
   const body=await response.json();
@@ -24,6 +24,7 @@ export async function readArticleBrokerResponse(response, operation) {
   const code=body?.error?.code;
   const error=new Error(typeof code==='string'?code:'invalid_response');
   if(operation==='mutate' && response.status===400 && code==='invalid_request' && record(body) && Object.keys(body).length===1 && record(body.error) && Object.keys(body.error).length===1)definitiveValidation.add(error);
+  if((response.status===401 && code==='sign_in_required' || response.status===403 && code==='forbidden') && record(body) && Object.keys(body).length===1 && record(body.error) && Object.keys(body.error).length===1)definitiveAccessLoss.add(error);
   throw error;
 }
 const validEntry = entry => record(entry) && key(entry.id) && key(entry.slug) && locale(entry.locale)
@@ -75,7 +76,8 @@ const lines = value => String(value).split('\n');
 function submittedDraft(value, editedLists) { const result=copy(value); const clean=items=>Array.isArray(items)?items.map(line=>line.trim()).filter(Boolean):items;
   for(const name of ['topics','relatedProductIds','relatedContentIds'])if(editedLists.has(value[name]))result[name]=clean(value[name]);
   result.body.forEach((block,index)=>{if(block.type==='list'&&editedLists.has(value.body[index].items))block.items=clean(block.items);}); return result; }
-const errorCopy = Object.freeze({ stale_version: 'En nyere version findes. Genindlæs, før du gemmer igen.',
+const errorCopy = Object.freeze({ preview_unavailable: 'Forhåndsvisningen blev afbrudt. Åbn en ny forhåndsvisning. Din kladde er stadig gemt.',
+  sign_in_required: 'Log ind igen for at åbne artiklen.', stale_version: 'En nyere version findes. Genindlæs, før du gemmer igen.',
   forbidden: 'Din konto har ikke adgang til denne handling.', invalid_request: 'Kontrollér felterne.',
   invalid_transition: 'Handlingen kan ikke gennemføres fra denne status.', idempotency_conflict: 'Forsøget er ændret. Genindlæs artiklen.' });
 
@@ -314,7 +316,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
         await renderPreview(stage,copy(reply.draft),{id:selected.id,editToken:selected.editToken,version:selected.version},controller.signal);
         if(abandoned() || current?.editToken!==selected.editToken || !stage.isConnected)return;
         preview.prepend(element('h3',`Privat gemt version ${selected.version}`));preview.hidden=false;
-      }catch(error){if(abandoned() || error?.message==='preview_cancelled')return;clearPreview();throw error;}
+      }catch(error){if(abandoned() || error?.message==='preview_cancelled')return;if(definitiveAccessLoss.has(error))revokeRead();else clearPreview();throw error;}
     });
   }
   const ready = perform(async () => { await loadList(); status.textContent = 'Vælg en artikel eller opret en kladde.'; });

@@ -6,8 +6,9 @@ const sources = new Map([
   ['/', ['text/html; charset=utf-8', new URL('../fixtures/room-article-browser/index.html', import.meta.url)]],
   ['/room-editor.css', ['text/css; charset=utf-8', new URL('../../cms/room-browser/room-editor.css', import.meta.url)]],
   ['/room-articles.js', ['text/javascript; charset=utf-8', new URL('../../cms/room-browser/room-articles.js', import.meta.url)]],
+  ['/room-article-frame.js',['text/javascript; charset=utf-8',new URL('../../cms/room-browser/room-article-frame.js',import.meta.url)]],
 ]);
-async function fixture(page, mode = '') {
+async function fixture(page, mode = '', frameRoute=null) {
   const server = createServer(async (req,res) => {
     const source = sources.get(new URL(req.url, 'http://127.0.0.1').pathname);
     if (!source) { res.writeHead(404); res.end(); return; }
@@ -15,7 +16,7 @@ async function fixture(page, mode = '') {
   });
   server.listen(0,'127.0.0.1'); await once(server,'listening');
   const origin=`http://127.0.0.1:${server.address().port}`;
-  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+  await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : frameRoute && route.request().url().startsWith('https://hernordic.com/_private/cms-article-preview/')?frameRoute(route,origin):route.abort());
   try { await page.goto(`${origin}/?mode=${mode}`); await page.waitForFunction(()=>window.fixture); return async()=>{await new Promise(resolve=>{server.close(resolve); server.closeAllConnections();});}; }
   catch(error){server.close();throw error;}
 }
@@ -176,5 +177,39 @@ test('held preview captures exact saved request revision before concurrent edit'
       window.fixture.releasePreview();const previous=await held;const current=window.fixture.entries[0];return {previous,old,current};
     });expect(result.previous.version).toBe(result.old.version);expect(result.previous.editToken).toBe(result.old.editToken);expect(result.previous.draft).toEqual(result.old.draft);
     expect(result.current.version).toBe(result.old.version+1);expect(result.current.editToken).not.toBe(result.old.editToken);expect(result.current.draft.title).toBe('Concurrent change');
+  }finally{await close();}
+});
+test('lost renderer redemption response retains saved draft and explicitly opens a new ticket',async({page})=>{
+  const spent=[];const challenge='b'.repeat(64),selection={id:'first-article',editToken:'00000000-0000-4000-8000-000000000001',version:2};
+  const close=await fixture(page,'ticket-loss',async(route,parentOrigin)=>{
+    const opaque=new URL(route.request().url()).pathname.split('/').at(-1);
+    // Independent route simulation records redemption as spent before losing its response.
+    if(spent.includes(opaque))return route.fulfill({status:409,body:'Already spent'});
+    spent.push(opaque);
+    if(spent.length===1)return route.abort('failed');
+    const exact={...selection,ticket:opaque,challenge};
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><meta name="robots" content="noindex"><script>
+      const exact=${JSON.stringify(exact)},origin=${JSON.stringify(parentOrigin)};
+      addEventListener('message',event=>{if(event.source!==parent||event.origin!==origin||event.data.type!=='room-article-preview'||event.data.ticket!==exact.ticket)return;
+        parent.postMessage({type:'room-article-preview-rendered',...exact},origin);});
+      parent.postMessage({type:'room-article-preview-ready',...exact},origin);
+    </script>`});
+  });
+  try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();const preview=page.getByRole('button',{name:'Vis gemt kladde'});
+    const saved=await page.evaluate(()=>structuredClone(window.fixture.entries[0]));await preview.click();
+    await expect.poll(()=>spent.length).toBe(1);
+    await expect(page.getByRole('alert')).toContainText('Åbn en ny forhåndsvisning');await expect(preview).toBeEnabled();
+    await expect(page.locator('iframe')).toHaveCount(0);expect(await page.evaluate(()=>window.fixture.entries[0])).toEqual(saved);
+    expect(await page.evaluate(()=>window.fixture.launches.length)).toBe(1);expect(await page.evaluate(()=>window.fixture.authorizations.length)).toBe(0);
+    // The operator, not an automatic retry, requests the fresh launch.
+    await preview.click();await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).toContainText('Privat gemt version 2');
+    const state=await page.evaluate(()=>({launches:window.fixture.launches,authorizations:window.fixture.authorizations,entry:window.fixture.entries[0],mutations:window.fixture.requests.filter(x=>x.operation==='mutate')}));
+    expect(spent).toHaveLength(2);expect(spent[0]).not.toBe(spent[1]);expect(state.launches[0].input).toEqual(state.launches[1].input);
+    expect(state.authorizations).toHaveLength(1);expect(state.authorizations[0].ticket).toBe(spent[1]);expect(state.entry).toEqual(saved);expect(state.mutations).toEqual([]);
+    // Explicit new launches still require current access; a verified denial clears the private editor.
+    await page.evaluate(()=>window.fixture.revokeTicketAccess());await preview.click();
+    await expect(page.getByRole('alert')).toContainText('Log ind igen');await expect(page.getByLabel('Titel',{exact:true})).toHaveCount(0);
+    await expect(page.locator('iframe')).toHaveCount(0);expect(spent).toHaveLength(2);expect(await page.evaluate(()=>window.fixture.entries[0])).toEqual(saved);
   }finally{await close();}
 });
