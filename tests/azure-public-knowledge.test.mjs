@@ -98,13 +98,16 @@ test('sensitivity guard refuses actual restricted claims without blocking ordina
 
 test('whole normalized Danish private compound families abstain without broad substring matches',()=>{
   const m=publicKnowledgeManifest(seed);
-  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden"]){
+  const composed='årsregnskabsbudgettet';
+  assert.notEqual(composed,composed.normalize('NFD'),'å has a real canonical decomposition, unlike ø/æ');
+  assert.equal(composed.normalize('NFD').normalize('NFC'),composed);
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes"]){
     for(const question of [`MR Software ${word}`,`Tradey ${word.toUpperCase()}`,`Shippy ${word.normalize('NFD')}`]){
       assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:false,reason:'out_of_public_scope'},question);
       assert.deepEqual(retrievePublicKnowledge(m,question,'da'),{status:'insufficient',entries:[]},question);
     }
   }
-  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling"]){
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed"]){
     const question=`Tradey ${word}`;
     assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:true},question);
   }
@@ -229,21 +232,43 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.equal(reads,before,'rejected raw input must not read the public snapshot');
     assert.equal(rejected.metadata.knowledge.revision,undefined);
   }
-  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden"]){
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden", "salgsbudget", "salgsbudgetternes", "årsbudget", "årsregnskabsbudgettet", "koncernmedarbejderlønnen", "koncernmedarbejderlønningernes", "forhandlerkundeadgangskodernes"]){
     const before=reads;
     const rejected=await ask(`MR Software ${word}`,'da');
     assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
     assert.equal(reads,before,'restricted compounds must not read the public snapshot');
     assert.equal(rejected.metadata.knowledge.revision,undefined);
   }
+  const composed='årsregnskabsbudgettet', decomposed=composed.normalize('NFD');
+  assert.notEqual(composed,decomposed);
+  const beforeDecomposed=reads;
+  const rejectedDecomposed=await ask(`MR Software ${decomposed}`,'da');
+  assert.equal(rejectedDecomposed.parts[1].data.status,'insufficient');
+  assert.deepEqual(rejectedDecomposed.parts[1].data.sources,[]);
+  assert.equal(reads,beforeDecomposed);
   const longBefore=reads;
   const beyondClip=await ask('Tradey'+' '.repeat(4000)+'regnskabsbudget','da');
   assert.equal(beyondClip.parts[1].data.status,'insufficient');assert.deepEqual(beyondClip.parts[1].data.sources,[]);
   assert.equal(reads,longBefore,'whole raw compound policy must run before clipping');
-  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling"]){
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling", "ballon", "balloner", "ballonfart", "lønsomhed"]){
     const before=reads;
-    await ask(`Tradey ${word}`,'da');
+    const eligible=await ask(`Tradey ${word}`,'da');
     assert.equal(reads,before+1,'ordinary named controls remain eligible for evidence lookup');
+    // These terms are policy-eligible, but the actual corpus does not support them as facts.
+    assert.equal(eligible.parts[1].data.status,'insufficient');assert.deepEqual(eligible.parts[1].data.sources,[]);
+  }
+  // Separate actual evidence controls from eligible-but-unsupported ordinary terms.
+  for(const [question,ids] of [
+    ['Producey varemodtagelser',['producey.overview','producey.features']],
+    ['Shippy indkøbsordrer',['shippy.overview','shippy.audience']],
+    ['Roady planlagte stop',['roady.features','roady.overview']],
+    ['Tradey ordrekladder',['tradey.overview','tradey.features']]
+  ]){
+    const before=reads;
+    const eligible=await ask(question,'da');
+    assert.equal(eligible.parts[1].data.status,'evidence',question);
+    assert.deepEqual(eligible.metadata.knowledge.sources.map(source=>source.id),ids,question);
+    assert.equal(reads,before+1);
   }
   const privacy=await ask('Hvad er jeres privatlivspolitik?','da');
   assert.equal(privacy.parts[1].data.status,'insufficient');assert.deepEqual(privacy.parts[1].data.sources,[]);
