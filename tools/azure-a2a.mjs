@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { isPublicLocale, localeHome } from './azure-locales.mjs';
 import { publicKnowledgePath } from './azure-public-knowledge.mjs';
-import { retrievePublicKnowledge, knowledgeLocales, hasInvisiblePublicQueryCharacters } from './azure-public-knowledge-query.mjs';
+import { retrievePublicKnowledge, knowledgeLocales, hasInvisiblePublicQueryCharacters, hasRestrictedDanishCompound } from './azure-public-knowledge-query.mjs';
 
 const site = 'https://mrsoftware.dk';
 const maxBody = 64 * 1024;
@@ -189,7 +189,7 @@ export function createA2aHandler({ read, readKnowledge }) {
       let reply;
       // Check the whole bounded request before clipping, reading a snapshot or
       // passing to the legacy unmeasured-locale catalogue fallback.
-      if(hasInvisiblePublicQueryCharacters(rawText)){
+      if(hasInvisiblePublicQueryCharacters(rawText)||hasRestrictedDanishCompound(rawText)){
         const measured=knowledgeLocales.includes(locale);
         const knowledge={status:measured?'insufficient':'unmeasured_locale',sources:[]};
         reply={skill:'public-knowledge',text:measured?notice[locale].insufficient:notice.en.notMeasured,

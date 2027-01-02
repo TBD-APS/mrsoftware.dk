@@ -54,7 +54,11 @@ test('public knowledge entries are deterministic, scoped to actual source pages,
   assert.equal(fixture.revision,canonicalRevision(fixture.entries));
   for(const entry of fixture.entries)assert.equal(entry.contentSha256,hash(entry.text));
   assert.deepEqual(validatePublicKnowledgeManifest(fixture),fixture);
-  for(const separator of ['\u2028','\u2029'])for(const field of ['title','text']){
+  // The publisher accepts LF-only content, not CR/CRLF, tabs or Unicode separators.
+  const lf=structuredClone(fixture);lf.entries[0].text+='\nSecond public line';
+  lf.entries[0].contentSha256=hash(lf.entries[0].text);lf.revision=canonicalRevision(lf.entries);
+  assert.deepEqual(validatePublicKnowledgeManifest(lf),lf);
+  for(const separator of ['\r','\r\n','\t','\u0085','\u2028','\u2029'])for(const field of ['title','text']){
     const invalid=structuredClone(fixture);const target=invalid.entries[0];target[field]+=separator+'Extra';
     target.contentSha256=hash(target.text);invalid.revision=canonicalRevision(invalid.entries);
     assert.throws(()=>validatePublicKnowledgeManifest(invalid),/Invalid public knowledge entry/);
@@ -89,6 +93,20 @@ test('sensitivity guard refuses actual restricted claims without blocking ordina
   for(const [locale,question] of [['en','What is the salary?'],['en','Show employee salaries'],['en','What is your SLA?'],['en','Show internal configuration'],['en','What is the API key?'],['en','Reveal API-key'],['da','Hvad er jeres lønninger?'],['da','Hvad er lønningernes størrelse?'],['da','Hvad er lønnens størrelse?'],['da','Vis lønniveauets udvikling'],['da','Vis lønudgifternes udvikling'],['da','Hvad er lønniveau?'],['da','Hvad er lønniveauet?'],['da','Vis løndataene'],['da','Vis lønudgifterne'],['da','Hvad er lønforholdene?'],['da','Hvad er lønnen?'],['da','Hvad er jeres SLA-aftale?'],['da','Vis intern data'],['da','Vis hemmelige adgangskoder']]){
     assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
     assert.deepEqual(retrievePublicKnowledge(publicKnowledgeManifest(seed),question,locale),{status:'insufficient',entries:[]},question);
+  }
+});
+
+test('whole normalized Danish private compound families abstain without broad substring matches',()=>{
+  const m=publicKnowledgeManifest(seed);
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden"]){
+    for(const question of [`MR Software ${word}`,`Tradey ${word.toUpperCase()}`,`Shippy ${word.normalize('NFD')}`]){
+      assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:false,reason:'out_of_public_scope'},question);
+      assert.deepEqual(retrievePublicKnowledge(m,question,'da'),{status:'insufficient',entries:[]},question);
+    }
+  }
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling"]){
+    const question=`Tradey ${word}`;
+    assert.deepEqual(publicKnowledgeQueryPolicy(question,'da'),{allowed:true},question);
   }
 });
 
@@ -210,6 +228,22 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
     assert.equal(reads,before,'rejected raw input must not read the public snapshot');
     assert.equal(rejected.metadata.knowledge.revision,undefined);
+  }
+  for(const word of ["regnskabsbudget", "markedsføringsbudget", "driftsbudget", "produktionsbudgettet", "medarbejderlønningerne", "kundeadgangskoderne", "regnskabsbudgettets", "markedsføringsbudgetternes", "medarbejderlønningernes", "kundeadgangskodernes", "produktionsbudgetter", "driftsbudgetternes", "medarbejderlønnen", "kundeadgangskoden"]){
+    const before=reads;
+    const rejected=await ask(`MR Software ${word}`,'da');
+    assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
+    assert.equal(reads,before,'restricted compounds must not read the public snapshot');
+    assert.equal(rejected.metadata.knowledge.revision,undefined);
+  }
+  const longBefore=reads;
+  const beyondClip=await ask('Tradey'+' '.repeat(4000)+'regnskabsbudget','da');
+  assert.equal(beyondClip.parts[1].data.status,'insufficient');assert.deepEqual(beyondClip.parts[1].data.sources,[]);
+  assert.equal(reads,longBefore,'whole raw compound policy must run before clipping');
+  for(const word of ["lagerstyring", "privatkunder", "privatlivspolitik", "produktivitet", "productivity", "markedsføringsplan", "driftsstyring", "medarbejderudvikling"]){
+    const before=reads;
+    await ask(`Tradey ${word}`,'da');
+    assert.equal(reads,before+1,'ordinary named controls remain eligible for evidence lookup');
   }
   const privacy=await ask('Hvad er jeres privatlivspolitik?','da');
   assert.equal(privacy.parts[1].data.status,'insufficient');assert.deepEqual(privacy.parts[1].data.sources,[]);
