@@ -213,3 +213,74 @@ test('lost renderer redemption response retains saved draft and explicitly opens
     await expect(page.locator('iframe')).toHaveCount(0);expect(spent).toHaveLength(2);expect(await page.evaluate(()=>window.fixture.entries[0])).toEqual(saved);
   }finally{await close();}
 });
+test('ambiguous save access message keeps the exact pending receipt; a real malformed 403 closes private read',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();const title=page.getByLabel('Titel',{exact:true}).first();
+    await title.fill('Unconfirmed edit');await page.evaluate(()=>window.fixture.fault.mutateAccessFailure='plain');
+    await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByRole('alert')).toContainText('Forbindelsen blev afbrudt');
+    await expect(title).toHaveValue('Unconfirmed edit');await expect(title).toBeDisabled();await expect(page.getByRole('button',{name:'Prøv samme handling igen'})).toBeVisible();
+    await page.getByRole('button',{name:'Prøv samme handling igen'}).click();await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    const writes=await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').map(x=>x.body.mutation));expect(writes).toHaveLength(2);expect(writes[0]).toEqual(writes[1]);
+    await title.fill('Uncertain request after access denial');await page.evaluate(()=>window.fixture.fault.mutateAccessFailure='malformed');
+    await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByRole('alert')).toContainText('Din konto har ikke adgang');
+    await expect(title).toHaveCount(0);await expect(page.getByRole('button',{name:'Prøv samme handling igen'})).toHaveCount(0);
+    expect(await page.evaluate(()=>window.fixture.entries[0].draft.title)).toBe('Unconfirmed edit');
+    expect(await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').length)).toBe(3);
+  }finally{await close();}
+});
+test('late verified read denial revokes the same dirty mount, not a replaced authenticated mount',async({page})=>{
+  const close=await fixture(page);try{
+    const open=()=>page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();
+    const title=page.getByLabel('Titel',{exact:true}).first(),preview=page.getByRole('button',{name:'Vis gemt kladde'});
+    await open();await page.evaluate(()=>{window.fixture.fault.holdPreview=true;window.fixture.fault.previewAccessFailure=403;});
+    await preview.click();await page.waitForFunction(()=>typeof window.fixture.releasePreview==='function');
+    // New authenticated mount on the same DOM root supersedes the earlier response.
+    await page.evaluate(()=>window.fixture.remount());await open();await page.evaluate(()=>window.fixture.releasePreview());
+    await page.waitForFunction(()=>window.fixture.deniedPreviews===1);await page.evaluate(()=>new Promise(requestAnimationFrame));
+    await expect(title).toBeEnabled();await expect(title).toHaveValue('Dansk artikel');await expect(page.getByRole('alert')).not.toBeVisible();
+    // In the same mount, local dirty cancellation is not a new identity or permission boundary.
+    await page.evaluate(()=>{window.fixture.fault.holdPreview=true;window.fixture.fault.previewAccessFailure=401;});
+    await preview.click();await page.waitForFunction(()=>typeof window.fixture.releasePreview==='function');
+    await title.evaluate(node=>{node.value='Queued private edit';node.dispatchEvent(new Event('input',{bubbles:true}));});
+    await page.evaluate(()=>window.fixture.releasePreview());await expect(page.getByRole('alert')).toContainText('Log ind igen');
+    await expect(title).toHaveCount(0);await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).not.toBeVisible();
+    expect(await page.evaluate(()=>window.fixture.entries[0].draft.title)).toBe('Dansk artikel');
+  }finally{await close();}
+});
+async function readyPrivateFixture(route,parentOrigin){
+  const opaque=new URL(route.request().url()).pathname.split('/').at(-1);
+  const proof={id:'first-article',editToken:'00000000-0000-4000-8000-000000000001',version:2,ticket:opaque,challenge:'b'.repeat(64)};
+  const script='const exact='+JSON.stringify(proof)+',origin='+JSON.stringify(parentOrigin)+';'+
+    "addEventListener('message',event=>{if(event.source===parent&&event.origin===origin&&event.data.type==='room-article-preview'&&event.data.ticket===exact.ticket)parent.postMessage({type:'room-article-preview-rendered',...exact},origin);});"+
+    "parent.postMessage({type:'room-article-preview-ready',...exact},origin);";
+  return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta name="robots" content="noindex"><script>'+script+'</script>'});
+}
+test('renderer reauthorization checks access after redemption even if the frame has been locally cancelled',async({page})=>{
+  const close=await fixture(page,'ticket-loss',readyPrivateFixture);try{
+    const open=()=>page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();
+    const title=page.getByLabel('Titel',{exact:true}).first(),preview=page.getByRole('button',{name:'Vis gemt kladde'});
+    await open();await page.evaluate(()=>window.fixture.fault.holdAuthorization=true);await preview.click();
+    await page.waitForFunction(()=>typeof window.fixture.releaseAuthorization==='function');await expect(page.locator('iframe')).toHaveCount(1);
+    // Redeemed frame is ready but the current user loses access before authorization completes.
+    await page.evaluate(()=>{window.fixture.revokeTicketAccess();window.fixture.releaseAuthorization();});
+    await expect(page.getByRole('alert')).toContainText('Log ind igen');await expect(title).toHaveCount(0);await expect(page.locator('iframe')).toHaveCount(0);
+    expect(await page.evaluate(()=>window.fixture.authorizations.length)).toBe(0);
+    // Re-authenticate in a new mount, then let a real denial arrive after local cancellation.
+    await page.evaluate(()=>window.fixture.remount());await open();await page.evaluate(()=>window.fixture.fault.holdAuthorization=true);await preview.click();
+    await page.waitForFunction(()=>typeof window.fixture.releaseAuthorization==='function');
+    await title.evaluate(node=>{node.value='Queued edit before cancellation';node.dispatchEvent(new Event('input',{bubbles:true}));});
+    await expect(page.locator('iframe')).toHaveCount(0);await expect(title).toHaveValue('Queued edit before cancellation');
+    await page.evaluate(()=>{window.fixture.revokeTicketAccess();window.fixture.releaseAuthorization();});
+    await expect(page.getByRole('alert')).toContainText('Log ind igen');await expect(title).toHaveCount(0);
+    expect(await page.evaluate(()=>window.fixture.deniedAuthorizations)).toBe(2);
+    // A previous authenticated mount may report its own refusal after a new session opens.
+    await page.evaluate(()=>window.fixture.remount());await open();await page.evaluate(()=>window.fixture.fault.holdAuthorization=true);await preview.click();
+    await page.waitForFunction(()=>typeof window.fixture.releaseAuthorization==='function');
+    await page.evaluate(async()=>{window.fixture.revokeTicketAccess();await window.fixture.remount();});await open();
+    await page.evaluate(()=>window.fixture.releaseAuthorization());await page.waitForFunction(()=>window.fixture.deniedAuthorizations===3);
+    await page.evaluate(()=>new Promise(requestAnimationFrame));await expect(title).toBeEnabled();await expect(title).toHaveValue('Dansk artikel');
+    await expect(page.getByRole('alert')).not.toBeVisible();await expect(page.locator('iframe')).toHaveCount(0);
+    const state=await page.evaluate(()=>({authorized:window.fixture.authorizations,attempts:window.fixture.authorizationAttempts,mutations:window.fixture.requests.filter(x=>x.operation==='mutate'),entry:window.fixture.entries[0]}));
+    expect(state.authorized).toEqual([]);expect(state.attempts).toHaveLength(3);expect(state.mutations).toEqual([]);expect(state.entry.draft.title).toBe('Dansk artikel');
+  }finally{await close();}
+});

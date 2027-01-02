@@ -12,7 +12,7 @@ const entry = (id, locale, title, status) => ({ id, slug:id, locale, title, stat
 const entries = [entry('first-article','da','Dansk artikel','draft'),entry('english-article','en','English article','draft'),entry('archived-article','da','Arkiveret artikel','archived')];
 const receipts = new Map(), requests = [], previews = [], heldPreviews=[];
 const clone = x => structuredClone(x);
-const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null, validationFailure:false, ambiguousFailure:false, transitionFailure:false, holdPreview:false };
+const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null, validationFailure:false, ambiguousFailure:false, transitionFailure:false, holdPreview:false, previewAccessFailure:null, mutateAccessFailure:null, holdAuthorization:false };
 const envelope = data => ({binding: fault.wrongBinding ? {...verifiedBinding,installationId:'foreign'} : verifiedBinding,...data});
 async function request(operation, body) {
   requests.push(clone({operation,body}));
@@ -21,12 +21,19 @@ async function request(operation, body) {
   const selected = entries.find(x=>x.id === body.id);
   if (operation === 'read') return envelope({entry:clone(selected)});
   if(operation==='preview'){
+    const denied=fault.previewAccessFailure;fault.previewAccessFailure=null;
     const snapshot=envelope({id:selected.id,version:fault.wrongPreview?selected.version+1:selected.version,editToken:selected.editToken,draft:clone(selected.draft)});
     if(fault.holdPreview){fault.holdPreview=false;await new Promise(resolve=>{heldPreviews.push(resolve);window.fixture.releasePreview=()=>{delete window.fixture.releasePreview;for(const done of heldPreviews.splice(0))done();};});}
+    if(denied){window.fixture.deniedPreviews++;return readArticleBrokerResponse(Response.json({error:{code:denied===401?'sign_in_required':'forbidden'}},{status:denied}),'preview');}
     return snapshot;
   }
   if (operation !== 'mutate') throw Error('unknown_operation');
   const m = body.mutation;
+  if(fault.mutateAccessFailure){const kind=fault.mutateAccessFailure;fault.mutateAccessFailure=null;
+    if(kind==='plain')throw Error('forbidden');
+    if(kind==='malformed')return readArticleBrokerResponse(new Response('not JSON',{status:403}),'mutate');
+    return readArticleBrokerResponse(Response.json({error:{code:'sign_in_required'}},{status:401}),'mutate');
+  }
   if(fault.validationFailure){fault.validationFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_request'}},{status:400}),'mutate');}
   if(fault.ambiguousFailure){fault.ambiguousFailure=false;throw Error('invalid_request');}
   if(fault.transitionFailure){fault.transitionFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_transition'}},{status:409}),'mutate');}
@@ -50,12 +57,18 @@ const mode=new URL(location.href).searchParams.get('mode');
 if(mode==='flagged'){entries[0].published={...entries[0].published,input:{slug:entries[0].slug,locale:entries[0].locale},needsReview:true,contentWithheld:true};}
 const scope={read:true,edit:mode!=='read',review:mode!=='read',publish:mode!=='read',archive:mode!=='read'};
 const binding=mode==='foreign'?{site:'the-room',installationId:'foreign'}:verifiedBinding;
-const launches=[],authorizations=[];let ticketAccess=true;
-const renderer=mode==='ticket-loss'?createArticleFrameRenderer({binding,verifiedBinding,scope,timeoutMs:3000,
-  openFrame:async input=>{if(!ticketAccess)return readArticleBrokerResponse(Response.json({error:{code:'sign_in_required'}},{status:401}),'launch');
+const launches=[],authorizations=[],authorizationAttempts=[];let ticketSession={active:true};
+const denyTicket=op=>readArticleBrokerResponse(Response.json({error:{code:'sign_in_required'}},{status:401}),op);
+const makeRenderer=session=>mode==='ticket-loss'?createArticleFrameRenderer({binding,verifiedBinding,scope,timeoutMs:3000,
+  openFrame:async input=>{if(!session.active)return denyTicket('launch');
     const opaque=String(launches.length+1).padStart(64,'0');launches.push(clone({input,opaque}));return {...input,url:'https://hernordic.com/_private/cms-article-preview/'+opaque};},
-  authorizeFrame:async input=>{authorizations.push(clone(input));return {...input,draft:clone(entries.find(row=>row.id===input.id).draft)};}
+  authorizeFrame:async input=>{authorizationAttempts.push(clone(input));
+    if(fault.holdAuthorization){fault.holdAuthorization=false;await new Promise(resolve=>{window.fixture.releaseAuthorization=()=>{delete window.fixture.releaseAuthorization;resolve();};});}
+    if(!session.active){window.fixture.deniedAuthorizations++;return denyTicket('authorize');}
+    authorizations.push(clone(input));return {...input,draft:clone(entries.find(row=>row.id===input.id).draft)};}
 }):async(root,draft,proof)=>{previews.push(clone({draft,proof}));const h=document.createElement('h4');h.textContent=draft.title;root.append(h);const p=document.createElement('p');p.textContent=draft.intro;root.append(p);};
-const ui=mountRoomArticles(document.querySelector('#articles'), {binding,verifiedBinding,scope,request,randomKey:token,renderPreview:renderer});
-window.fixture={entries,requests,previews,fault,ui,request,launches,authorizations,revokeTicketAccess:()=>{ticketAccess=false;}};
+const mount=()=>mountRoomArticles(document.querySelector('#articles'), {binding,verifiedBinding,scope,request,randomKey:token,renderPreview:makeRenderer(ticketSession)});
+const ui=mount();
+window.fixture={entries,requests,previews,fault,ui,request,launches,authorizations,authorizationAttempts,deniedPreviews:0,deniedAuthorizations:0,
+  revokeTicketAccess:()=>{ticketSession.active=false;},remount:()=>{ticketSession={active:true};window.fixture.ui=mount();return window.fixture.ui?.ready;}};
 </script></body></html>

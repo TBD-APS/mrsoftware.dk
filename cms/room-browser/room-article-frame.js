@@ -1,6 +1,6 @@
 // Unmounted source. The authenticated broker must mint one opaque, revision-bound private frame ticket;
 // it must not return a URL chosen by the draft or use the public article path as a preview.
-import { acceptsArticleScope, readArticleBrokerResponse } from './room-articles.js';
+import { acceptsArticleScope, readArticleBrokerResponse, isArticleAccessRefusal } from './room-articles.js';
 const origin = 'https://hernordic.com';
 const ticketPath = /^\/_private\/cms-article-preview\/[a-f0-9]{64}$/;
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) && value !== '00000000-0000-0000-0000-000000000000';
@@ -38,7 +38,7 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
   if (!acceptsArticleScope(binding, scope, verifiedBinding) || typeof openFrame !== 'function' || typeof authorizeFrame !== 'function') throw new Error('forbidden');
   if(!Number.isInteger(timeoutMs) || timeoutMs<=0 || timeoutMs>60_000)throw Error('invalid_request');
   const target=Object.freeze({site:verifiedBinding.site,installationId:verifiedBinding.installationId});
-  return async(stage,draft,proof,signal)=>{
+  return async(stage,draft,proof,signal,onAccessRefusal)=>{
     // A disconnected stage is invalidated; a pre-rejected replacement on a still-valid stage is not.
     if(!stage?.isConnected){activeFrames.get(stage)?.dispose();throw cancelled();}
     if(signal?.aborted)throw cancelled();
@@ -63,6 +63,9 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
       observer.disconnect();ancestors=chain;for(const node of chain)observer.observe(node,{childList:true});
     };
     observer=new win.MutationObserver(refreshObservation);refreshObservation();
+    // A real late broker access refusal may outlive local frame cancellation. The editor owns
+    // the authenticated mount lifetime and discards notices from a previous mount.
+    const accessRefused=error=>{if(isArticleAccessRefusal(error) && typeof onAccessRefusal==='function'){try{onAccessRefusal(error);}catch{}}};
     const selected=Object.freeze({id:proof.id,editToken:proof.editToken,version:proof.version});
     try{
       if(signal?.aborted || !stage.isConnected){dispose();throw cancelled();}
@@ -71,7 +74,7 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
       const launch=await new Promise((resolve,reject)=>{
         const abort=()=>reject(controller.signal.reason);controller.signal.addEventListener('abort',abort,{once:true});
         Promise.resolve().then(()=>{if(controller.signal.aborted)throw controller.signal.reason;return openFrame({binding:target,...selected},controller.signal);})
-          .then(resolve,reject).finally(()=>controller.signal.removeEventListener('abort',abort));
+          .then(resolve,error=>{accessRefused(error);reject(error);}).finally(()=>controller.signal.removeEventListener('abort',abort));
       });
       if(performance.now()>=expires)timeout();
       if(controller.signal.aborted)throw controller.signal.reason;if(!stage.isConnected)throw cancelled();
@@ -97,7 +100,7 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
               if(!authorized || Object.keys(authorized).length!==7 || !sameProof(authorized,selected) || Object.keys(authorized.binding??{}).length!==2 || authorized.binding?.site!==target.site ||
                 authorized.binding?.installationId!==target.installationId || authorized.ticket!==ticket || authorized.challenge!==challenge || !same(authorized.draft,original))throw Error('stale_version');
               sent=true;frame.contentWindow.postMessage({type:'room-article-preview',binding:target,...selected,ticket,challenge,draft:structuredClone(authorized.draft)},origin);
-            }catch(error){finish(error);}
+            }catch(error){accessRefused(error);finish(error);}
             return;
           }
           if(sent && exactMessage(event.data,'room-article-preview-rendered',selected,ticket,challenge))finish();
