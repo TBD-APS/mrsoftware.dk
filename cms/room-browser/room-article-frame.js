@@ -34,18 +34,23 @@ const activeFrames=new WeakMap();
 const cancelled=()=>Error('preview_cancelled');
 export function createArticleFrameRenderer({binding, verifiedBinding, scope, openFrame, timeoutMs = 10000} = {}) {
   if (!acceptsArticleScope(binding, scope, verifiedBinding) || typeof openFrame !== 'function') throw new Error('forbidden');
+  if(!Number.isInteger(timeoutMs) || timeoutMs<=0 || timeoutMs>60_000)throw Error('invalid_request');
   const target=Object.freeze({site:verifiedBinding.site,installationId:verifiedBinding.installationId});
   return async(stage,draft,proof,signal)=>{
     activeFrames.get(stage)?.dispose();
     if(!stage?.isConnected || signal?.aborted)throw cancelled();
     if(!validProof(proof))throw Error('stale_version');
     const win=stage.ownerDocument.defaultView, controller=new AbortController();
-    let frame=null,observer=null,disposed=false;
-    const dispose=()=>{
-      if(disposed)return;disposed=true;controller.abort();frame?.remove();observer?.disconnect();signal?.removeEventListener('abort',dispose);
+    let frame=null,observer=null,deadline=null,disposed=false;
+    const expires=performance.now()+timeoutMs;
+    const dispose=(reason=cancelled())=>{
+      if(disposed)return;disposed=true;win.clearTimeout(deadline);controller.abort(reason);frame?.remove();observer?.disconnect();signal?.removeEventListener('abort',externalAbort);
       if(activeFrames.get(stage)?.dispose===dispose)activeFrames.delete(stage);
     };
-    activeFrames.set(stage,{dispose});signal?.addEventListener('abort',dispose,{once:true});
+    const externalAbort=()=>dispose();
+    const timeout=()=>dispose(Error('preview_unavailable'));
+    activeFrames.set(stage,{dispose});signal?.addEventListener('abort',externalAbort,{once:true});
+    deadline=win.setTimeout(timeout,timeoutMs);
     observer=new win.MutationObserver(()=>{if(!stage.isConnected || frame && frame.parentNode!==stage)dispose();});
     observer.observe(stage.ownerDocument,{childList:true,subtree:true});
     const selected=Object.freeze({id:proof.id,editToken:proof.editToken,version:proof.version});
@@ -53,11 +58,12 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
       if(signal?.aborted || !stage.isConnected){dispose();throw cancelled();}
       // Race broker completion against cancellation even if a transport ignores its abort signal.
       const launch=await new Promise((resolve,reject)=>{
-        const abort=()=>reject(cancelled());controller.signal.addEventListener('abort',abort,{once:true});
-        Promise.resolve().then(()=>{if(controller.signal.aborted)throw cancelled();return openFrame({binding:target,...selected},controller.signal);})
+        const abort=()=>reject(controller.signal.reason);controller.signal.addEventListener('abort',abort,{once:true});
+        Promise.resolve().then(()=>{if(controller.signal.aborted)throw controller.signal.reason;return openFrame({binding:target,...selected},controller.signal);})
           .then(resolve,reject).finally(()=>controller.signal.removeEventListener('abort',abort));
       });
-      if(controller.signal.aborted || !stage.isConnected)throw cancelled();
+      if(performance.now()>=expires)timeout();
+      if(controller.signal.aborted)throw controller.signal.reason;if(!stage.isConnected)throw cancelled();
       const url=readArticlePreviewLaunch(launch,target,selected);if(!url)throw Error('forbidden');
       frame=stage.ownerDocument.createElement('iframe');
       const packet={type:'room-article-preview',binding:target,...selected,draft:structuredClone(draft)};
@@ -65,17 +71,18 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
       frame.setAttribute('sandbox','allow-scripts allow-same-origin');frame.style.width='100%';frame.style.minHeight='900px';
       await new Promise((resolve,reject)=>{
         let sent=false,settled=false;
-        const finish=error=>{if(settled)return;settled=true;win.clearTimeout(timer);win.removeEventListener('message',receive);controller.signal.removeEventListener('abort',abort);if(error)reject(error);else resolve();};
-        const abort=()=>finish(cancelled());
+        const finish=error=>{if(settled)return;settled=true;win.removeEventListener('message',receive);controller.signal.removeEventListener('abort',abort);if(error)reject(error);else resolve();};
+        const abort=()=>finish(controller.signal.reason);
         const receive=event=>{
+          if(performance.now()>=expires){timeout();return;}
           if(controller.signal.aborted || !stage.isConnected || event.origin!==origin || event.source!==frame.contentWindow)return;
           if(!sent && exactMessage(event.data,'room-article-preview-ready',selected)){sent=true;frame.contentWindow.postMessage(packet,origin);return;}
           if(sent && exactMessage(event.data,'room-article-preview-rendered',selected))finish();
         };
-        const timer=win.setTimeout(()=>finish(Error('preview_unavailable')),timeoutMs);
         win.addEventListener('message',receive);controller.signal.addEventListener('abort',abort,{once:true});frame.src=url;stage.append(frame);
         if(controller.signal.aborted)abort();
       });
+      win.clearTimeout(deadline);deadline=null;
     }catch(error){dispose();throw error;}
   };
 }

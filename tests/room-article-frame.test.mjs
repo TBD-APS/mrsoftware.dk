@@ -40,5 +40,10 @@ test('one frame per stage; replacement, abort and detach cancel even while launc
   const current=stage.children[0];assert.notEqual(current,old);dispatch(current,'room-article-preview-ready');dispatch(current,'room-article-preview-rendered');await second;controller.abort();assert.equal(stage.children.length,0);
   let release;const delayed=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:()=>new Promise(resolve=>{release=resolve;})});
   const aborter=new AbortController(),pending=delayed(stage,{},proof,aborter.signal);await new Promise(resolve=>setImmediate(resolve));aborter.abort();await assert.rejects(pending,/preview_cancelled/);release(launch);assert.equal(stage.children.length,0);
+  let receivedSignal, late;
+  const timed=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},timeoutMs:25,openFrame:(_,signal)=>{receivedSignal=signal;return new Promise(resolve=>{late=resolve;});}});
+  await assert.rejects(timed(stage,{},proof),/preview_unavailable/);assert.equal(receivedSignal.aborted,true);assert.equal(receivedSignal.reason.message,'preview_unavailable');late(launch);await new Promise(resolve=>setImmediate(resolve));assert.equal(stage.children.length,0);
+  const handshake=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},timeoutMs:25,openFrame:async()=>launch});
+  const waiting=handshake(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));assert.equal(stage.children.length,1);dispatch(stage.children[0],'room-article-preview-ready');await assert.rejects(waiting,/preview_unavailable/);assert.equal(stage.children.length,0);
   const detached=delayed(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));stage.isConnected=false;for(const observer of [...observers])observer.callback();await assert.rejects(detached,/preview_cancelled/);release(launch);assert.equal(stage.children.length,0);
 });

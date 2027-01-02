@@ -152,3 +152,14 @@ test('local edit during pending preview cancels quietly, actual stale broker rev
     await page.evaluate(()=>window.fixture.fault.wrongPreview=true);await page.getByRole('button',{name:'Vis gemt kladde'}).click();await expect(page.getByRole('alert')).toContainText('nyere version');
   }finally{await close();}
 });
+test('preview fixture hold is one-shot and separately rearmed requests release together',async({page})=>{
+  const close=await fixture(page);try{
+    const result=await page.evaluate(async()=>{
+      const entry=window.fixture.entries[0],input={id:entry.id,editToken:entry.editToken,version:entry.version};const request=()=>window.fixture.request('preview',input);
+      window.fixture.fault.holdPreview=true;let firstDone=false;const first=request().then(value=>{firstDone=true;return value;});
+      const unheld=await request();if(firstDone||unheld.id!==entry.id)return false;
+      window.fixture.fault.holdPreview=true;const second=request();window.fixture.releasePreview();const released=await Promise.all([first,second]);
+      return released.every(value=>value.id===entry.id)&&!window.fixture.releasePreview;
+    });expect(result).toBe(true);
+  }finally{await close();}
+});
