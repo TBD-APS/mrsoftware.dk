@@ -25,7 +25,12 @@ test('private ticket issuer is unavailable unless an explicit injected dependenc
   const wrongAudience=await f.authy.token({sub:actor,aud:secondShop.client,authy_roles:[grant()]});
   assert.deepEqual(await code(await f.send('room-articles-launch',proof,wrongAudience)),[401,'sign_in_required']);
   const branch=await f.authy.token({sub:actor,authy_roles:[{...grant(),filial:other}]});
-  assert.ok([401,403].includes((await f.send('room-articles-launch',proof,branch)).status));
+  // Non-owner branch-only grants never pass the outer browser sign-in policy.
+  assert.deepEqual(await code(await f.send('room-articles-launch',proof,branch)),[401,'sign_in_required']);
+  // The legacy browser owner bypass is not authority for the private article collection.
+  const ownerBranch=await f.authy.token({sub:theRoom.owner,authy_roles:[{...grant(),filial:other}]});
+  assert.deepEqual(await code(await f.send('room-articles-launch',proof,ownerBranch)),[403,'forbidden']);
+  assert.equal(f.calls.length,0);
   assert.deepEqual(await code(await f.send('room-articles-launch',{...proof,binding:{...binding,installationId:other}})),[400,'invalid_request']);
   assert.deepEqual(await code(await f.send('room-articles-launch',proof,f.actorCookie,{Origin:'https://foreign.invalid'})),[403,'forbidden']);
   assert.equal(f.store.size,0);
