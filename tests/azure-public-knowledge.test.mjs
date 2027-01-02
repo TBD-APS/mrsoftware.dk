@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 import { createAzurePublicOrigin } from '../tools/azure-public-origin.mjs';
+import { createA2aHandler } from '../tools/azure-a2a.mjs';
 import { PublicHomeUnavailable } from '../tools/azure-home-publication.mjs';
 import { renderAzureHomepage, renderAzureHomepageMarkdown, agentCatalogue } from '../tools/azure-minimum-pages.mjs';
 import { renderAzureProductMarkdown } from '../tools/azure-product-pages.mjs';
@@ -195,6 +196,28 @@ async function start(t, options={}){
     async ask(text,locale){const response=await fetch(base+'/a2a',{method:'POST',headers:{Host:'mrsoftware.dk','Content-Type':'application/json','A2A-Version':'1.0'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'SendMessage',params:{metadata:{language:locale},message:{role:'ROLE_USER',messageId:'synthetic-question',parts:[{text}]}}})});assert.equal(response.status,200);return (await response.json()).result.message;}};
 }
 
+test('measured public policy refuses standalone denied words before either source even when unavailable',async()=>{
+  let reads=0;
+  const unavailable=async()=>{reads++;throw Error('fixture source unavailable');};
+  const handler=createA2aHandler({read:unavailable,readKnowledge:unavailable});
+  const request=(text,locale)=>({method:'POST',headers:{'content-type':'application/json','a2a-version':'1.0'},
+    url:new URL('https://mrsoftware.dk/a2a'),body:Buffer.from(JSON.stringify({jsonrpc:'2.0',id:1,method:'SendMessage',
+      params:{metadata:{language:locale},message:{role:'ROLE_USER',messageId:'synthetic-denial',parts:[{text}]}}}))});
+  for(const [text,locale] of [
+    ['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ['Roady salary','en'],['Roady password','en'],['Roady weather','en'],
+    ['Roady'+' '.repeat(4000)+'budget','da']
+  ]){
+    const response=await handler(request(text,locale));
+    assert.equal(response.status,200);
+    const answer=(await response.json()).result.message;
+    assert.equal(answer.parts[1].data.status,'insufficient',text);assert.deepEqual(answer.parts[1].data.sources,[]);
+    assert.equal(answer.metadata.knowledge.revision,undefined);assert.equal(reads,0);
+  }
+  await assert.rejects(handler(request('Hvad er Roady?','da')),/fixture source unavailable/);
+  assert.equal(reads,1,'an allowed query still needs the source');
+});
+
 test('public corpus route and A2A follow only the same accepted publication, then exact bundled fallback',async t=>{
   const bundled=structuredClone(seed);bundled.locales.da.hero.intro='Bundled public Danish fixture.';
   const published=structuredClone(seed);published.locales.da.hero.intro='Published public Danish fixture.';
@@ -270,6 +293,14 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.deepEqual(eligible.metadata.knowledge.sources.map(source=>source.id),ids,question);
     assert.equal(reads,before+1);
   }
+  for(const [question,locale] of [['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ['Roady salary','en'],['Roady password','en'],['Roady weather','en']]){
+    const before=reads;
+    const rejected=await ask(question,locale);
+    assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
+    assert.equal(rejected.metadata.knowledge.revision,undefined);
+    assert.equal(reads,before,'full measured public policy must run before source');
+  }
   const privacy=await ask('Hvad er jeres privatlivspolitik?','da');
   assert.equal(privacy.parts[1].data.status,'insufficient');assert.deepEqual(privacy.parts[1].data.sources,[]);
   for(const [locale,question] of [['en','What is productivity?'],['da','Hvad er produktivitet?']]){
@@ -290,4 +321,8 @@ test('public corpus route and A2A follow only the same accepted publication, the
   phase='stale';assert.deepEqual(await (await get()).json(),current);
   phase='withdrawn';assert.deepEqual(await (await get()).json(),manifest);
   phase='outage';assert.deepEqual(await (await get()).json(),manifest);
+  const beforeDeniedOutage=reads;
+  const deniedOutage=await ask('Roady budgetter','da');
+  assert.equal(deniedOutage.parts[1].data.status,'insufficient');assert.deepEqual(deniedOutage.parts[1].data.sources,[]);
+  assert.equal(reads,beforeDeniedOutage,'a denied measured request does not read an unavailable publisher');
 });
