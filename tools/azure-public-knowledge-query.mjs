@@ -51,15 +51,18 @@ export const hasInvisiblePublicQueryCharacters = question =>
 const sensitiveNounTokens = question => tokens(question).map(word=>word.replace(/\p{Nd}+$/u,''));
 // Deny complete normalized Danish tokens ending in a budget or an explicit
 // employee-wage or credential compound, including compound prefixes.
-// Never use a generic *lon suffix: ordinary words such as ballon remain eligible.
+// Wage prefixes are the finite reviewed role and compensation types, not all jobs.
+// Never use a generic *lon/loen suffix: ballon and unrelated words remain eligible.
+// Missing lexical variants are not a privacy boundary; only approved public
+// source excerpts can be returned. This guard is not semantic classification.
 // This bounded public-only policy is not a general Danish privacy classifier.
 // Prefixes use the very same Unicode letter/number alphabet as tokens().
-const privateDanishCompound = /^(?:[\p{L}\p{N}]+budget(?:tet|ter|terne)?s?|[\p{L}\p{N}]+(?:kodeord(?:et|ene)?s?|password(?:et|ene)?s?|adgangskode(?:n|r|rne)?s?)|[\p{L}\p{N}]+passwords?(?:polic(?:y|ies)|manager(?:s)?|list(?:s)?|database(?:s)?|hash(?:es)?)|[\p{L}\p{N}]+(?:passwords?|adgangskodes?)(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*kodeords?(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*(?:medarbejders?lon(?:n(?:en|er|erne|ene)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?|kundes?adgangskode(?:n|r|rne)?s?))$/u;
+const privateDanishCompound = /^(?:[\p{L}\p{N}]+budget(?:tet|ter|terne)?s?|[\p{L}\p{N}]+(?:kodeord(?:et|ene)?s?|password(?:et|ene)?s?|adgangskode(?:n|r|rne)?s?)|[\p{L}\p{N}]+passwords?(?:polic(?:y|ies)|manager(?:s)?|list(?:s)?|database(?:s)?|hash(?:es)?)|[\p{L}\p{N}]+(?:passwords?|adgangskodes?)(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*kodeords?(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*(?:(?:medarbejder(?:s|ens|e|es|ne|nes)?|chef(?:s|ens|er|ers|erne|ernes)?|direktor(?:s|ens|er|ers|erne|ernes)?|leder(?:s|ens|e|es|ne|nes)?|ledelses?|ansat(?:te)?s?|(?:ceo|cto|cfo)s?|bestyrelses?|praktikants?|elevs?|trainees?|studentermedhjaelpers?|konsulents?|udviklers?|programmors?|saelgers?|grund|start|maa?neds|a?ars|time|brutto|netto|minimums?|maksimums?|gennemsnits)loe?n(?:n(?:en|er|erne|ene)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?|kundes?adgangskode(?:n|r|rne)?s?))$/u;
 export const hasRestrictedDanishCompound = question =>
   typeof question==='string' && sensitiveNounTokens(question).some(word=>privateDanishCompound.test(word));
 // Use the same normalized token boundaries as retrieval, even after underscore.
 // Keep the legacy sentence regex as well for its existing non-token boundaries.
-const wageNoun = /^lon(?:n(?:en|ene|erne)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?$/u;
+const wageNoun = /^loe?n(?:n(?:en|ene|erne)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?$/u;
 const openingHoursNoun = /^a?abningstid(?:en|er|erne)?s?$/u;
 export const hasRestrictedDanishWage = question =>
   typeof question==='string' && sensitiveNounTokens(question).some(word=>wageNoun.test(word));
