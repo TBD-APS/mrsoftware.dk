@@ -35,7 +35,7 @@ test('mutations retain exact full typed document and require idempotency key and
 
 test('article module stays unmounted and excluded from production CMS bundle', async () => {
   for(const path of ['../cms/room-browser/index.html','../cms/room-browser/room-editor.js','../tools/package-azure-platform-cms-room.mjs']) {
-    const source=await readFile(new URL(path,import.meta.url),'utf8'); assert.doesNotMatch(source,/room-articles\.js|mountRoomArticles|room-article-frame\.js|room-article-preview-tickets\.mjs/);
+    const source=await readFile(new URL(path,import.meta.url),'utf8'); assert.doesNotMatch(source,/room-articles\.js|mountRoomArticles|room-article-frame\.js|room-article-preview-tickets\.mjs|room-article-ticket-remote\.mjs/);
   }
   const source=await readFile(new URL('../cms/room-browser/room-articles.js',import.meta.url),'utf8');
   assert.doesNotMatch(source,/\bfetch\s*\(|localStorage|sessionStorage|innerHTML\s*=/);

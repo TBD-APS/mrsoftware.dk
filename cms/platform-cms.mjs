@@ -687,6 +687,8 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
     const articleOperation = api && url.pathname.slice(browser.api.length).startsWith('room-articles-');
     if (articleOperation && (privateArticles !== true || !shop)) return error('unknown_operation', 404);
 
+    const ticketRequest = articleOperation && [browser.api + 'room-articles-launch', browser.api + 'room-articles-authorize'].includes(url.pathname);
+    if (ticketRequest && request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
     const token = readCookie(request, browser.cookies.session);
     try {
       const identity = token && await authy.validate(token, config);
@@ -743,10 +745,13 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
           const answer = await sendOperation(fetcher, backendOrigin, 'room-articles-preview', revision, token, request.signal, {admitted:articleCodes});
           const projected = articleOutput('room-articles-preview', answer, revision, scope);
           if (!projected) return error('stale_version', 409);
-          const context = {shop,config,identity,token,scope};
+          const context = {shop,config,identity,token,scope,signal:request.signal};
           try {
-            return json(operation === 'room-articles-launch' ? await articlePreviewTickets.issue(context,input,projected) : await articlePreviewTickets.authorize(context,input,projected));
+            const ticketAnswer = operation === 'room-articles-launch' ? await articlePreviewTickets.issue(context,input,projected) : await articlePreviewTickets.authorize(context,input,projected);
+            if (request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
+            return json(ticketAnswer);
           } catch (failure) {
+            if (request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
             if (failure instanceof ticketProtocol.ArticleTicketError) return error(failure.code,failure.status);
             throw failure;
           }
@@ -1036,6 +1041,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
       }
       return json(await call('preview', { ...bound, revision: body.revision }));
     } catch (failure) {
+      if (ticketRequest && request.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
       if (failure instanceof CmsProblem) return error(failure.code, failure.status);
       if (failure instanceof AuthyUnavailable) return error('authy_unavailable', 503);
       if (failure instanceof HttpError) return error(failure.status === 413 ? 'request_too_large' : 'invalid_request', failure.status);
