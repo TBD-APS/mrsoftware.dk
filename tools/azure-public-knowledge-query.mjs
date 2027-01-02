@@ -46,6 +46,9 @@ function lexical(query,section){
 // and supplementary tag characters. Cf additionally includes visible format controls.
 export const hasInvisiblePublicQueryCharacters = question =>
   typeof question==='string' && /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(question);
+// A trailing decimal identifier does not change the meaning of an already
+// recognized restricted noun. This is only policy input, never retrieval input.
+const sensitiveNounTokens = question => tokens(question).map(word=>word.replace(/\p{Nd}+$/u,''));
 // Deny complete normalized Danish tokens ending in a budget or an explicit
 // employee-wage or credential compound, including compound prefixes.
 // Never use a generic *lon suffix: ordinary words such as ballon remain eligible.
@@ -53,15 +56,20 @@ export const hasInvisiblePublicQueryCharacters = question =>
 // Prefixes use the very same Unicode letter/number alphabet as tokens().
 const privateDanishCompound = /^(?:[\p{L}\p{N}]+budget(?:tet|ter|terne)?s?|[\p{L}\p{N}]+(?:kodeord(?:et|ene)?s?|password(?:et|ene)?s?|adgangskode(?:n|r|rne)?s?)|[\p{L}\p{N}]+passwords?(?:polic(?:y|ies)|manager(?:s)?|list(?:s)?|database(?:s)?|hash(?:es)?)|[\p{L}\p{N}]+(?:passwords?|adgangskodes?)(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*kodeords?(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?|[\p{L}\p{N}]*(?:medarbejders?lon(?:n(?:en|er|erne|ene)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?|kundes?adgangskode(?:n|r|rne)?s?))$/u;
 export const hasRestrictedDanishCompound = question =>
-  typeof question==='string' && tokens(question).some(word=>privateDanishCompound.test(word));
+  typeof question==='string' && sensitiveNounTokens(question).some(word=>privateDanishCompound.test(word));
 // Use the same normalized token boundaries as retrieval, even after underscore.
 // Keep the legacy sentence regex as well for its existing non-token boundaries.
 const wageNoun = /^lon(?:n(?:en|ene|erne)?|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?|sum(?:men|mer|merne)?)?s?$/u;
 const openingHoursNoun = /^a?abningstid(?:en|er|erne)?s?$/u;
 export const hasRestrictedDanishWage = question =>
-  typeof question==='string' && tokens(question).some(word=>wageNoun.test(word));
+  typeof question==='string' && sensitiveNounTokens(question).some(word=>wageNoun.test(word));
 const hasRestrictedOpeningHours = question =>
-  typeof question==='string' && tokens(question).some(word=>openingHoursNoun.test(word));
+  typeof question==='string' && sensitiveNounTokens(question).some(word=>openingHoursNoun.test(word));
+// Exact bare nouns and the same reviewed credential-topic suffix families.
+// This measured-only check prevents underscores from hiding the token start.
+const bareSensitiveNoun = /^(?:budget(?:tet|ter|terne)?s?|kodeord(?:et|ene)?s?|password(?:et|ene)?s?|adgangskode(?:n|r|rne)?s?|passwords?(?:polic(?:y|ies)|manager(?:s)?|list(?:s)?|database(?:s)?|hash(?:es)?)|(?:passwords?|adgangskodes?|kodeords?)(?:politik(?:ken|ker|kerne)?|liste(?:n|r|rne)?|database(?:n|r|rne)?|hash(?:en|e|ene)?)s?)$/u;
+const hasRestrictedBareNoun = question =>
+  typeof question==='string' && sensitiveNounTokens(question).some(word=>bareSensitiveNoun.test(word));
 // The caller may use this policy independently before any additional local
 // reranking, so sensitive/unsupported/empty/unmeasured queries cannot be
 // reinterpreted simply because the primary selector abstained.
@@ -73,7 +81,7 @@ export function publicKnowledgeQueryPolicy(question, locale) {
   if(hasInvisiblePublicQueryCharacters(question))return {allowed:false,reason:'out_of_public_scope'};
   if(!tokens(question).length)return {allowed:false,reason:'empty'};
   const normalized=normalize(question);
-  if(hasRestrictedDanishCompound(question)||hasRestrictedDanishWage(question)||hasRestrictedOpeningHours(question)||forbidden.test(normalized)||/\b(?:how many customers|how many employees|hvor mange kunder|hvor mange medarbejdere|exact revenue|turnover|annual revenue|aktuelle lagerbeholdning|current stock)\b/u.test(normalized))return {allowed:false,reason:'out_of_public_scope'};
+  if(hasRestrictedDanishCompound(question)||hasRestrictedDanishWage(question)||hasRestrictedOpeningHours(question)||hasRestrictedBareNoun(question)||forbidden.test(normalized)||/\b(?:how many customers|how many employees|hvor mange kunder|hvor mange medarbejdere|exact revenue|turnover|annual revenue|aktuelle lagerbeholdning|current stock)\b/u.test(normalized))return {allowed:false,reason:'out_of_public_scope'};
   if(unsupported.test(normalized))return {allowed:false,reason:'unsupported_topic'};
   return {allowed:true};
 }
