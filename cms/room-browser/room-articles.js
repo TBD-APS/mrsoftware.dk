@@ -16,9 +16,15 @@ const realVersion = v => Number.isSafeInteger(v) && v >= 1;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 // The unmounted request adapter must read the actual same-origin broker HTTP response.
 // A plain Error message, malformed success or ambiguous transport failure is never proof of rejection.
-const definitiveValidation=new WeakSet();
+const definitiveValidation=new WeakSet(), accessRefusal=new WeakSet();
+export const isArticleAccessRefusal=error=>accessRefusal.has(error);
 export async function readArticleBrokerResponse(response, operation) {
-  if(response.redirected || response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('invalid_response');
+  if(response.redirected)throw Error('invalid_response');
+  // The canonical same-origin adapter checks URL and redirect before reaching this reader.
+  // A real 401/403 closes read conservatively, even if its body is malformed. It is not
+  // a definitive mutation receipt and never unlocks a pending write for another retry.
+  if(response.status===401 || response.status===403){const denied=Error(response.status===401?'sign_in_required':'forbidden');accessRefusal.add(denied);try{void response.body?.cancel().catch(()=>{});}catch{}throw denied;}
+  if(response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('invalid_response');
   const body=await response.json();
   if(response.ok)return body;
   const code=body?.error?.code;
@@ -75,17 +81,23 @@ const lines = value => String(value).split('\n');
 function submittedDraft(value, editedLists) { const result=copy(value); const clean=items=>Array.isArray(items)?items.map(line=>line.trim()).filter(Boolean):items;
   for(const name of ['topics','relatedProductIds','relatedContentIds'])if(editedLists.has(value[name]))result[name]=clean(value[name]);
   result.body.forEach((block,index)=>{if(block.type==='list'&&editedLists.has(value.body[index].items))block.items=clean(block.items);}); return result; }
-const errorCopy = Object.freeze({ stale_version: 'En nyere version findes. Genindlæs, før du gemmer igen.',
+const errorCopy = Object.freeze({ preview_unavailable: 'Forhåndsvisningen blev afbrudt. Åbn en ny forhåndsvisning. Din kladde er stadig gemt.',
+  sign_in_required: 'Log ind igen for at åbne artiklen.', stale_version: 'En nyere version findes. Genindlæs, før du gemmer igen.',
   forbidden: 'Din konto har ikke adgang til denne handling.', invalid_request: 'Kontrollér felterne.',
   invalid_transition: 'Handlingen kan ikke gennemføres fra denne status.', idempotency_conflict: 'Forsøget er ændret. Genindlæs artiklen.' });
 
 // Contract of the future route mapper, not an actual HTTP client. Every response
 // must echo the reviewed binding. Reading a private body never permits publication.
+const activeMounts=new WeakMap();
 export function mountRoomArticles(root, { binding, verifiedBinding, scope, request, renderPreview, randomKey = () => crypto.randomUUID() } = {}) {
+  const mount={};if(root){const previous=activeMounts.get(root);activeMounts.set(root,mount);previous?.cancel?.();}
+  const isCurrentMount=()=>activeMounts.get(root)===mount;
   if (!root || !acceptsArticleScope(binding, scope, verifiedBinding) || typeof request !== 'function' || typeof renderPreview !== 'function') {
     if (root) { root.hidden = true; root.replaceChildren(); }
     return null;
   }
+  // The host creates a new authenticated mount for every session/binding replacement.
+  binding=copy(binding);verifiedBinding=copy(verifiedBinding);scope=copy(scope);
   const doc = root.ownerDocument;
   const element = (tag, text, attrs = {}) => {
     const node = doc.createElement(tag); if (text !== null && text !== undefined) node.textContent = text;
@@ -121,12 +133,14 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   const create = button('Ny artikel', () => startNew(), { class: 'quiet' }); create.hidden = !canEdit;
   const retryList=button('Opdater artikelliste',()=>perform(async()=>{await loadList();status.textContent='Artikellisten er opdateret.';}),{class:'quiet'});retryList.hidden=true;
   filters.append(languageLabel,stateLabel,create,retryList);
-  root.replaceChildren(title, help, status, alert, filters, listing, editor, preview); root.hidden = false;
+  root.replaceChildren(title, help, status, alert, filters, listing, editor, preview); root.hidden = false;mount.cancel=clearPreview;
   function fail(error) { alert.textContent = errorCopy[error?.message] ?? 'Forbindelsen blev afbrudt. Prøv samme handling igen.'; alert.hidden = false; }
   function clearError() { alert.textContent = ''; alert.hidden = true; }
   function clearPreview() { generation++; previewAbort?.abort(); previewAbort = null; preview.replaceChildren(); preview.hidden = true; }
   async function call(operation, data = {}, signal) {
+    if(!isCurrentMount())throw Error('preview_cancelled');
     const answer = await request(operation, { binding: copy(binding), ...data },signal);
+    if(!isCurrentMount())throw Error('preview_cancelled');
     if (!bindingMatches(answer?.binding, verifiedBinding)) throw new Error('forbidden');
     return answer;
   }
@@ -247,11 +261,13 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
     clearPreview(); paintEditor();
   }
   async function perform(fn) {
-    if (busy) return; busy = true; root.setAttribute('aria-busy', 'true'); clearError(); refreshActions();
-    try { await fn(); } catch (error) { fail(error); }
-    finally { busy = false; root.setAttribute('aria-busy', 'false'); refreshActions(); }
+    if (busy || !isCurrentMount()) return; busy = true; root.setAttribute('aria-busy', 'true'); clearError(); refreshActions();
+    try { await fn(); } catch (error) { if(isCurrentMount())fail(error); }
+    finally { busy = false; if(isCurrentMount()){root.setAttribute('aria-busy', 'false'); refreshActions();} }
   }
   function revokeRead(){ readRevoked=true; canEdit=canReview=canPublish=canArchive=false; entries=[];current=null;draft=null;newId=null;pending=null;clearPreview();paintEditor(); }
+  // Access loss belongs to the authenticated mount, not the current preview generation.
+  function previewAccessRefusal(error){if(!isArticleAccessRefusal(error))return false;if(isCurrentMount()&&!readRevoked){revokeRead();fail(error);}return true;}
   async function loadList() {
     let reply; try {reply=await call('list');if(reply.scope?.read!==true)throw Error('forbidden');}catch(error){if(['forbidden','sign_in_required'].includes(error?.message))revokeRead();throw error;} if (!Array.isArray(reply.items) || !reply.items.every(validSummary) || new Set(reply.items.map(item => item.id)).size !== reply.items.length) throw new Error('invalid_request');
     // The collection-specific scope comes from the signed broker. A later read can narrow the opening capabilities;
@@ -291,7 +307,8 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
       useEntry(entry); status.textContent = 'Serveren har bekræftet ' + statuses[entry.status].toLowerCase() + ' · version ' + entry.version + '.';
     } catch (error) {
       if(definitiveValidation.has(error) && pending===sent)pending=null;
-      else if(['forbidden','sign_in_required'].includes(error?.message))revokeRead();
+      else if(isArticleAccessRefusal(error)){if(isCurrentMount())revokeRead();}
+      else if(['forbidden','sign_in_required'].includes(error?.message))throw Error('connection_lost');
       else if(['stale_version','idempotency_conflict','invalid_request','invalid_transition'].includes(error?.message))conflict=true;
       throw error;
     }
@@ -303,7 +320,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   }); }
   function showPreview() { if (dirty() || pending || conflict || !current) return; const selected=current;clearPreview();const ticket=generation;
     const controller=new AbortController();previewAbort=controller;
-    const abandoned=()=>controller.signal.aborted || ticket!==generation || dirty();
+    const abandoned=()=>!isCurrentMount() || controller.signal.aborted || ticket!==generation || dirty();
     return perform(async()=>{
       try{
         const reply=await call('preview',{id:selected.id,editToken:selected.editToken,version:selected.version},controller.signal);
@@ -311,10 +328,10 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
         if(current?.id!==selected.id || current?.editToken!==selected.editToken || reply.id!==selected.id || reply.editToken!==selected.editToken ||
           reply.version!==selected.version || !validBody(reply.draft) || !same(reply.draft,selected.draft))throw Error('stale_version');
         const stage=element('div');preview.replaceChildren(stage);
-        await renderPreview(stage,copy(reply.draft),{id:selected.id,editToken:selected.editToken,version:selected.version},controller.signal);
+        await renderPreview(stage,copy(reply.draft),{id:selected.id,editToken:selected.editToken,version:selected.version},controller.signal,previewAccessRefusal);
         if(abandoned() || current?.editToken!==selected.editToken || !stage.isConnected)return;
         preview.prepend(element('h3',`Privat gemt version ${selected.version}`));preview.hidden=false;
-      }catch(error){if(abandoned() || error?.message==='preview_cancelled')return;clearPreview();throw error;}
+      }catch(error){if(previewAccessRefusal(error))return;if(abandoned() || error?.message==='preview_cancelled')return;clearPreview();throw error;}
     });
   }
   const ready = perform(async () => { await loadList(); status.textContent = 'Vælg en artikel eller opret en kladde.'; });

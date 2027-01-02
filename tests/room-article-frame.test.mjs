@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createArticleFrameRenderer, readArticlePreviewLaunch, createArticleBrokerRequest} from '../cms/room-browser/room-article-frame.js';
+import {isArticleAccessRefusal} from '../cms/room-browser/room-articles.js';
 const binding={site:'the-room',installationId:'11111111-1111-4111-8111-111111111111'};
 const proof={id:'article',editToken:'22222222-2222-4222-8222-222222222222',version:7};
 const url='https://hernordic.com/_private/cms-article-preview/'+'a'.repeat(64);
@@ -58,5 +59,24 @@ test('one frame per stage; replacement, abort and detach cancel even while launc
   const authorizing=pendingAuthorization(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));const admittedFrame=stage.children[0];admittedFrame.contentWindow.postMessage=()=>{sent++;};
   dispatch(admittedFrame,'room-article-preview-ready');assert.ok(authorizationSignal);await assert.rejects(authorizing,/preview_unavailable/);assert.equal(authorizationSignal.aborted,true);
   releaseAuthorization();await new Promise(resolve=>setImmediate(resolve));assert.equal(sent,0);assert.equal(stage.children.length,0);
+  let rejectLateLaunch;const notices=[];
+  const lostAccess=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:()=>new Promise((resolve,reject)=>{rejectLateLaunch=reject;}),authorizeFrame});
+  const cancelledLaunch=new AbortController(),gone=lostAccess(stage,{},proof,cancelledLaunch.signal,error=>notices.push(error));await new Promise(resolve=>setImmediate(resolve));
+  cancelledLaunch.abort();await assert.rejects(gone,/preview_cancelled/);
+  const actualDeny=createArticleBrokerRequest({origin:'https://cms.hernordic.com',request:async url=>{const response=new Response('not json',{status:401});Object.defineProperty(response,'url',{value:url});return response;}});
+  await actualDeny('launch',{}).catch(rejectLateLaunch);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(notices.length,1);assert.equal(isArticleAccessRefusal(notices[0]),true);assert.equal(stage.children.length,0);
   const detached=delayed(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));stage.isConnected=false;for(const observer of [...observers])observer.callback();await assert.rejects(detached,/preview_cancelled/);release(launch);assert.equal(stage.children.length,0);
+});
+test('canonical access-refusal status closes read even with malformed response; a message or foreign response is not authority',async()=>{
+  const cms='https://cms.hernordic.com', expected=cms+'/api/cms/room/room-articles-mutate';
+  const response=(status,url=expected)=>{const out=new Response('not json',{status});Object.defineProperty(out,'url',{value:url});return out;};
+  for(const [status,label] of [[401,'sign_in_required'],[403,'forbidden']]){
+    const call=createArticleBrokerRequest({origin:cms,request:async()=>response(status)});
+    await assert.rejects(call('mutate',{}),error=>error.message===label && isArticleAccessRefusal(error));
+  }
+  const foreign=createArticleBrokerRequest({origin:cms,request:async()=>response(403,'https://foreign.invalid/')});
+  await assert.rejects(foreign('mutate',{}),error=>error.message==='invalid_response' && !isArticleAccessRefusal(error));
+  const plain=createArticleBrokerRequest({origin:cms,request:async()=>{throw Error('forbidden');}});
+  await assert.rejects(plain('mutate',{}),error=>error.message==='forbidden' && !isArticleAccessRefusal(error));
 });
