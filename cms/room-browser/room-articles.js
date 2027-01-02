@@ -58,7 +58,11 @@ const same = (left, right) => {
   const keys = Object.keys(left);
   return keys.length === Object.keys(right).length && keys.every(name => Object.hasOwn(right, name) && same(left[name], right[name]));
 };
-const lines = value => String(value).split('\n').map(line => line.trim()).filter(Boolean);
+const lines = value => String(value).split('\n');
+// Normalize only the explicitly submitted snapshot; local editing retains blank lines and edges.
+function submittedDraft(value, editedLists) { const result=copy(value); const clean=items=>Array.isArray(items)?items.map(line=>line.trim()).filter(Boolean):items;
+  for(const name of ['topics','relatedProductIds','relatedContentIds'])if(editedLists.has(value[name]))result[name]=clean(value[name]);
+  result.body.forEach((block,index)=>{if(block.type==='list'&&editedLists.has(value.body[index].items))block.items=clean(block.items);}); return result; }
 const errorCopy = Object.freeze({ stale_version: 'En nyere version findes. Genindlæs, før du gemmer igen.',
   forbidden: 'Din konto har ikke adgang til denne handling.', invalid_request: 'Kontrollér felterne.',
   invalid_transition: 'Handlingen kan ikke gennemføres fra denne status.', idempotency_conflict: 'Forsøget er ændret. Genindlæs artiklen.' });
@@ -93,6 +97,8 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   const editor = element('section', null, { 'aria-label': 'Artikelredigering' });
   const preview = element('section', null, { 'aria-label': 'Privat gemt forhåndsvisning' }); preview.hidden = true;
   let entries = [], current = null, draft = null, newId = null, busy = false, conflict = false, pending = null, generation = 0;
+  const editedLists=new WeakSet();
+  let readRevoked = false, listStale = false;
   let langFilter = '', stateFilter = '';
   let canEdit = scope.edit === true, canReview = canEdit && scope.review === true, canPublish = canEdit && scope.publish === true;
   let canArchive = canEdit && scope.archive === true;
@@ -100,7 +106,8 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
   const [languageLabel, language] = select('Sprog', [['', 'Alle sprog'], ['da', 'Dansk'], ['en', 'English']], value => { langFilter = value; paintList(); });
   const [stateLabel, state] = select('Status', [['', 'Alle statusser'], ...Object.entries(statuses)], value => { stateFilter = value; paintList(); });
   const create = button('Ny artikel', () => startNew(), { class: 'quiet' }); create.hidden = !canEdit;
-  filters.append(languageLabel, stateLabel, create);
+  const retryList=button('Opdater artikelliste',()=>perform(async()=>{await loadList();status.textContent='Artikellisten er opdateret.';}),{class:'quiet'});retryList.hidden=true;
+  filters.append(languageLabel,stateLabel,create,retryList);
   root.replaceChildren(title, help, status, alert, filters, listing, editor, preview); root.hidden = false;
   function fail(error) { alert.textContent = errorCopy[error?.message] ?? 'Forbindelsen blev afbrudt. Prøv samme handling igen.'; alert.hidden = false; }
   function clearError() { alert.textContent = ''; alert.hidden = true; }
@@ -110,7 +117,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
     if (!bindingMatches(answer?.binding, verifiedBinding)) throw new Error('forbidden');
     return answer;
   }
-  function editable() { return canEdit && !busy && !conflict && !pending && current?.status !== 'archived' && draft?.body?.every(b => Object.hasOwn(types, b.type)); }
+  function editable() { return !readRevoked && canEdit && !busy && !conflict && !pending && current?.status !== 'archived' && draft?.body?.every(b => Object.hasOwn(types, b.type)); }
   function paintList() {
     listing.replaceChildren();
     for (const item of entries.filter(value => (!langFilter || value.locale === langFilter) && (!stateFilter || value.status === stateFilter))) {
@@ -118,7 +125,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
       open.disabled = busy || Boolean(pending) || Boolean(dirty()); row.append(open); listing.append(row);
     }
     if (!listing.childElementCount) listing.append(element('p', 'Ingen artikler med dette filter.'));
-    create.hidden = !canEdit; create.disabled = busy || Boolean(pending) || Boolean(dirty());
+    retryList.hidden=!listStale || readRevoked; retryList.disabled=busy; create.hidden = !canEdit; create.disabled = busy || Boolean(pending) || Boolean(dirty());
   }
   function refreshActions() {
     paintList();
@@ -137,7 +144,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
     input.value = typeof value === 'string' ? value : ''; if (locked) input.dataset.locked = 'true';
     input.addEventListener('input', () => { assign(input.value); changed(); }); wrap.append(input); parent.append(wrap); return input;
   }
-  function listField(parent, label, value, assign) { return field(parent, label, Array.isArray(value) ? value.join('\n') : '', text => assign(lines(text)), { multiline: true }); }
+  function listField(parent, label, value, assign) { return field(parent, label, Array.isArray(value) ? value.join('\n') : '', text => {const raw=lines(text);editedLists.add(raw);assign(raw);}, { multiline: true }); }
   function cellsField(parent, label, value, assign, width = 2) {
     // One editable field for each existing cell, rather than a JSON textarea.
     const table = element('fieldset'); table.append(element('legend', label));
@@ -231,16 +238,16 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
     try { await fn(); } catch (error) { fail(error); }
     finally { busy = false; root.setAttribute('aria-busy', 'false'); refreshActions(); }
   }
+  function revokeRead(){ readRevoked=true; canEdit=canReview=canPublish=canArchive=false; entries=[];current=null;draft=null;newId=null;pending=null;clearPreview();paintEditor(); }
   async function loadList() {
-    const reply = await call('list'); if (!Array.isArray(reply.items) || !reply.items.every(validSummary) || new Set(reply.items.map(item => item.id)).size !== reply.items.length) throw new Error('invalid_request');
+    let reply; try {reply=await call('list');if(reply.scope?.read!==true)throw Error('forbidden');}catch(error){if(['forbidden','sign_in_required'].includes(error?.message))revokeRead();throw error;} if (!Array.isArray(reply.items) || !reply.items.every(validSummary) || new Set(reply.items.map(item => item.id)).size !== reply.items.length) throw new Error('invalid_request');
     // The collection-specific scope comes from the signed broker. A later read can narrow the opening capabilities;
     // broadening requires a new authenticated mount. The server independently checks them on every mutation.
-    if (reply.scope?.read !== true) throw new Error('forbidden');
     canEdit = canEdit && reply.scope.edit === true;
     canReview = canEdit && canReview && reply.scope.review === true;
     canPublish = canEdit && canPublish && reply.scope.publish === true;
     canArchive = canEdit && canArchive && reply.scope.archive === true;
-    entries = reply.items.map(copy); paintList();
+    entries = reply.items.map(copy); listStale=false; paintList();
   }
   function openEntry(id) { if (dirty() || pending) return; return perform(async () => { const reply = await call('read', { id });
     if (reply.entry?.id !== id) throw new Error('invalid_request'); useEntry(reply.entry); status.textContent = 'Artikel hentet.'; }); }
@@ -252,7 +259,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
     if (busy || pending || conflict || (['create', 'edit'].includes(action) ? !editable() || !dirty() : dirty() || !current) ||
       (action === 'review' && !canReview) || (action === 'publish' && !canPublish) || (action === 'archive' && !canArchive)) return;
     try { pending = articleMutation(action, newId ?? current.id, current?.editToken ?? null,
-      action === 'create' || action === 'edit' ? draft : null, randomKey()); } catch (error) { fail(error); return; }
+      action === 'create' || action === 'edit' ? submittedDraft(draft,editedLists) : null, randomKey()); } catch (error) { fail(error); return; }
     clearPreview(); return sendPending();
   }
   function sendPending() { if (!pending || conflict || busy) return; return perform(async () => {
@@ -269,8 +276,12 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
         (sent.action === 'review' && entry.status !== 'in_review') || (sent.action === 'publish' && (entry.status !== 'published' || entry.published?.version !== entry.version || !same(entry.published?.input, before.draft))) ||
         (sent.action === 'archive' && (entry.status !== 'archived' || entry.published != null))) throw new Error('invalid_response');
       useEntry(entry); status.textContent = 'Serveren har bekræftet ' + statuses[entry.status].toLowerCase() + ' · version ' + entry.version + '.';
-      await loadList();
     } catch (error) { if (['stale_version', 'idempotency_conflict', 'forbidden', 'invalid_request', 'invalid_transition'].includes(error?.message)) { conflict = true; } throw error; }
+    // The verified mutation receipt is final; a later list error cannot turn it into a conflict.
+    try { await loadList(); } catch(error) {
+      if(!readRevoked) {listStale=true; entries=entries.filter(item=>item.id!==current.id);entries.push({id:current.id,slug:current.slug,locale:current.locale,status:current.status,version:current.version,title:current.draft.title});}
+      status.textContent += readRevoked?' Adgangen kunne ikke bekræftes igen.':' Artikellisten kunne ikke opdateres.';
+    }
   }); }
   function showPreview() { if (dirty() || pending || conflict || !current) return; const selected = current; const ticket = ++generation; clearPreview();
     return perform(async () => { const reply = await call('preview', { id: selected.id, editToken: selected.editToken, version: selected.version });

@@ -717,7 +717,7 @@ function withScopedCms(next, browser, { authy = defaultAuthy, fetcher = (...args
         // The current signed browser session is the only credential forwarded to the private CMS.
         const directory = await sendOperation(fetcher, backendOrigin, 'sites', {}, token, request.signal);
         if (!Array.isArray(directory?.sites)) return error('platform_unavailable', 503);
-        const matching = directory.sites.filter(site => exact(site?.target, config.target) && roomSiteBound(site, env) && reviewedArticleDomain(site));
+        const matching = directory.sites.filter(site => exact(site?.target, config.target) && reviewedArticleDomain(site, roomShopOrigins(env).map(roomShopHost)));
         if (matching.length !== 1) return error('forbidden', 403);
         if (matching[0].catalogueVersion !== config.catalogueVersion) return error('stale_catalogue', 409);
         let scope = articleScope(role, matching[0].permissions);

@@ -98,3 +98,23 @@ test('flagged historical publication warning retains locked address and valid re
     expect(Object.keys(state.published.input).sort()).toEqual(['locale','slug']);
   }finally{await close();}
 });
+test('saved receipt survives malformed list refresh, retries only list; revoked read clears private editor',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();await page.getByLabel('Titel',{exact:true}).first().fill('Confirmed edit');
+    await page.evaluate(()=>window.fixture.fault.listFailure='invalid_request');await page.getByRole('button',{name:'Gem kladde'}).click();
+    await expect(page.getByText('Artikellisten kunne ikke opdateres.',{exact:false})).toBeVisible();await expect(page.getByLabel('Titel',{exact:true}).first()).toBeEnabled();
+    await page.getByRole('button',{name:'Opdater artikelliste'}).click();await expect(page.getByText('Artikellisten er opdateret.')).toBeVisible();
+    expect(await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').length)).toBe(1);
+    await page.getByLabel('Titel',{exact:true}).first().fill('Saved before revocation');await page.evaluate(()=>window.fixture.fault.listFailure='forbidden');await page.getByRole('button',{name:'Gem kladde'}).click();
+    await expect(page.getByText('Adgangen kunne ikke bekræftes igen.',{exact:false})).toBeVisible();await expect(page.getByLabel('Titel',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Ny artikel'})).not.toBeVisible();
+  }finally{await close();}
+});
+test('local list whitespace survives repaint; archive fixture refuses revival',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();const field=page.getByLabel('Punkter – ét pr. linje');const raw='  One  \n\nTwo \n';await field.fill(raw);
+    await page.getByRole('button',{name:'Flyt op blok 3'}).click();await expect(field).toHaveValue(raw);
+    await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();expect(await page.evaluate(()=>window.fixture.entries[0].draft.body.find(x=>x.type==='list').items)).toEqual(['One','Two']);
+    const denied=await page.evaluate(async()=>{const old=window.fixture.entries[2];try{await window.fixture.request('mutate',{mutation:{key:'fixture-unique',action:'edit',id:old.id,expectedToken:old.editToken,input:old.draft}});return false;}catch(error){return error.message==='stale_version';}});expect(denied).toBe(true);
+    expect(await page.evaluate(()=>window.fixture.entries[2].status)).toBe('archived');
+  }finally{await close();}
+});

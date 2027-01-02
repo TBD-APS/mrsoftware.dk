@@ -11,10 +11,11 @@ const entry = (id, locale, title, status) => ({ id, slug:id, locale, title, stat
 const entries = [entry('first-article','da','Dansk artikel','draft'),entry('english-article','en','English article','draft'),entry('archived-article','da','Arkiveret artikel','archived')];
 const receipts = new Map(), requests = [], previews = [];
 const clone = x => structuredClone(x);
-const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false };
+const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null };
 const envelope = data => ({binding: fault.wrongBinding ? {...verifiedBinding,installationId:'foreign'} : verifiedBinding,...data});
 async function request(operation, body) {
   requests.push(clone({operation,body}));
+  if (operation === 'list' && fault.listFailure) {const error=fault.listFailure;fault.listFailure=null;throw Error(error);}
   if (operation === 'list') return envelope({scope,items:entries.map(x=>({id:x.id,slug:x.slug,locale:x.locale,status:x.status,version:x.version,title:x.draft.title}))});
   const selected = entries.find(x=>x.id === body.id);
   if (operation === 'read') return envelope({entry:clone(selected)});
@@ -26,7 +27,7 @@ async function request(operation, body) {
   let value = entries.find(x=>x.id===m.id);
   if (m.action === 'create') { if(value || m.expectedToken!==null)throw Error('stale_version'); value={id:m.id,slug:m.input.slug,locale:m.input.locale,status:'draft',version:1,editToken:token(),draft:clone(m.input),published:null}; entries.push(value); }
   else {
-    if (!value || m.expectedToken!==value.editToken)throw Error('stale_version');
+    if (!value || value.status==='archived' || m.expectedToken!==value.editToken)throw Error('stale_version');
     value.editToken=token();
     if(m.action==='edit'){value.version++;value.status='draft';value.slug=m.input.slug;value.locale=m.input.locale;value.draft=clone(m.input);}
     if(m.action==='review') value.status='in_review';
@@ -42,5 +43,5 @@ if(mode==='flagged'){entries[0].published={...entries[0].published,input:{slug:e
 const scope={read:true,edit:mode!=='read',review:mode!=='read',publish:mode!=='read',archive:mode!=='read'};
 const binding=mode==='foreign'?{site:'the-room',installationId:'foreign'}:verifiedBinding;
 const ui=mountRoomArticles(document.querySelector('#articles'), {binding,verifiedBinding,scope,request,randomKey:token,renderPreview:async(root,draft,proof)=>{previews.push(clone({draft,proof}));const h=document.createElement('h4');h.textContent=draft.title;root.append(h);const p=document.createElement('p');p.textContent=draft.intro;root.append(p);}});
-window.fixture={entries,requests,previews,fault,ui};
+window.fixture={entries,requests,previews,fault,ui,request};
 </script></body></html>

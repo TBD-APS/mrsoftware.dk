@@ -73,7 +73,7 @@ export function reviewedArticleShop(shop, config) {
 }
 // This collection never accepts an arbitrary storefront override as its identity.
 const reviewedDomains = [theRoom.page.origin, ...(theRoom.formerOrigins ?? [])].map(origin => new URL(origin).host);
-export const reviewedArticleDomain = site => Array.isArray(site?.domains) && site.domains.some(domain => reviewedDomains.includes(domain));
+export const reviewedArticleDomain = (site, allowedHosts=reviewedDomains) => Array.isArray(site?.domains) && site.domains.some(domain => typeof domain === 'string' && /^[A-Za-z0-9.-]+$/.test(domain) && reviewedDomains.includes(domain.toLowerCase()) && allowedHosts.includes(domain.toLowerCase()));
 
 // Even the configured owner must have a current organization-wide grant. A branch grant, public identity,
 // stale/omitted or ambiguous grant never opens this new collection.

@@ -133,3 +133,11 @@ test('only mapped draft and admin review actions reach backend: never publicatio
   const stale=setup({override:op=>op==='room-articles-mutate'?Response.json({error:{code:'idempotency_conflict'}},{status:409}):null});
   assert.deepEqual(await code(await stale.send('room-articles-mutate',edit)),[409,'idempotency_conflict']);
 });
+
+test('reviewed DNS names admit ASCII case only, no path or whitespace aliases',async()=>{
+  const domain=new URL(theRoom.page.origin).host;
+  for(const name of [domain.toUpperCase(),domain,' '+domain,domain+'/',domain+'.', 'https://'+domain,'henordic.com']){
+    const f=setup({sites:[{target,domains:[name],catalogueVersion:theRoom.catalogueVersion,permissions:['read']}]});
+    const result=await f.send('room-articles-list');assert.equal(result.status,[domain,domain.toUpperCase()].includes(name)?200:403,name);
+  }
+});
