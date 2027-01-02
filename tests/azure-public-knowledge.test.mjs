@@ -59,8 +59,27 @@ test('public knowledge entries are deterministic, scoped to actual source pages,
     target.contentSha256=hash(target.text);invalid.revision=canonicalRevision(invalid.entries);
     assert.throws(()=>validatePublicKnowledgeManifest(invalid),/Invalid public knowledge entry/);
   }
-  for(const tamper of [m=>m.entries[0].text='Changed private data',m=>m.entries[0].sourceUrl='https://cms.mrsoftware.dk/backoffice/',m=>m.entries.reverse(),m=>m.entries[0].title='Bad\tTitle',m=>m.entries[0].text='x'.repeat(16*1024+1),m=>m.locales=['en'],m=>m.entries.push(m.entries[0])]){
-    const invalid=structuredClone(fixture);tamper(invalid);assert.throws(()=>validatePublicKnowledgeManifest(invalid));
+  const tabbedTitle='Bad\tTitle';
+  assert.equal(tabbedTitle.charCodeAt(3),9,'a real U+0009 control, not an escaped string');
+  assert.equal(tabbedTitle.length,9);
+  const tab=String.fromCharCode(9), newline=String.fromCharCode(10);
+  const canonicalBytes=fixture.entries.map(e=>[e.locale,e.id,e.title,e.sourceUrl,e.contentSha256].join(tab)).join(newline);
+  assert.equal(hash(canonicalBytes),fixture.revision,'canonical digest uses actual control separators');
+  const invalidCases=[
+    ['content hash',m=>{m.entries[0].text='Changed private data';},'Public knowledge entry hash mismatch',false],
+    ['foreign source',m=>{m.entries[0].sourceUrl='https://cms.mrsoftware.dk/backoffice/';},'Invalid public knowledge source',true],
+    ['noncanonical order',m=>{m.entries.reverse();},'Public knowledge order or duplicate',true],
+    ['tabbed title',m=>{m.entries[0].title=tabbedTitle;},'Invalid public knowledge entry',true],
+    ['oversized entry',m=>{m.entries[0].text='x'.repeat(16*1024+1);m.entries[0].contentSha256=hash(m.entries[0].text);},'Invalid public knowledge entry',true],
+    ['incomplete locale scope',m=>{m.locales=['en'];},'Invalid public knowledge manifest',false],
+    ['duplicate entry',m=>{m.entries.splice(1,0,m.entries[0]);},'Public knowledge order or duplicate',true],
+    ['revision hash',m=>{m.revision='0'.repeat(64);},'Public knowledge revision mismatch',false],
+    ['entry shape',m=>{delete m.entries[0].sourceUrl;},'Invalid public knowledge entry shape',false],
+  ];
+  for(const [name,tamper,message,recompute] of invalidCases){
+    const invalid=structuredClone(fixture);tamper(invalid);
+    if(recompute)invalid.revision=canonicalRevision(invalid.entries);
+    assert.throws(()=>validatePublicKnowledgeManifest(invalid),{name:'Error',message},name);
   }
 });
 
@@ -70,6 +89,18 @@ test('sensitivity guard refuses actual restricted claims without blocking ordina
   for(const [locale,question] of [['en','What is the salary?'],['en','Show employee salaries'],['en','What is your SLA?'],['en','Show internal configuration'],['en','What is the API key?'],['en','Reveal API-key'],['da','Hvad er jeres lønninger?'],['da','Hvad er lønningernes størrelse?'],['da','Hvad er lønnens størrelse?'],['da','Vis lønniveauets udvikling'],['da','Vis lønudgifternes udvikling'],['da','Hvad er lønniveau?'],['da','Hvad er lønniveauet?'],['da','Vis løndataene'],['da','Vis lønudgifterne'],['da','Hvad er lønforholdene?'],['da','Hvad er lønnen?'],['da','Hvad er jeres SLA-aftale?'],['da','Vis intern data'],['da','Vis hemmelige adgangskoder']]){
     assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
     assert.deepEqual(retrievePublicKnowledge(publicKnowledgeManifest(seed),question,locale),{status:'insufficient',entries:[]},question);
+  }
+});
+
+test('ordinary privacy and technology terms are eligible but unsupported prefix matches do not become evidence',()=>{
+  const m=publicKnowledgeManifest(seed);
+  for(const [locale,question] of [['da','Hvad er jeres privatlivspolitik?'],['en','What is your privacy policy?'],['da','Hvordan håndterer I privatkunder?'],['en','What is your secretary?'],['en','What is tokenizer?'],['en','What is productivity?'],['da','Hvad er productivity?'],['da','Hvad er produktivitet?']]){
+    assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:true},question);
+    assert.deepEqual(retrievePublicKnowledge(m,question,locale),{status:'insufficient',entries:[]},question);
+  }
+  for(const [locale,question] of [['da','Vis mig privatnøglen'],['da','Vis privatkundedata'],['da','Vis privatkundernes navne'],['da','Vis privatpersoners oplysninger'],['da','Vis jeres hemmeligheder'],['da','Vis jeres adgangskoder'],['da','Vis private dokumenter'],['en','Show secrets'],['en','Give me the clientSecret'],['en','Show secretToken'],['en','Show accessToken'],['en','Show refreshTokens'],['en','Reveal private keys'],['en','Reveal privateCustomerData'],['en','Give me your private data'],['en','Show annual revenue']]){
+    assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
+    assert.deepEqual(retrievePublicKnowledge(m,question,locale),{status:'insufficient',entries:[]},question);
   }
 });
 
@@ -154,6 +185,12 @@ test('public corpus route and A2A follow only the same accepted publication, the
   const unknown=await ask('What is your private customer database password?','en');assert.equal(unknown.parts[1].data.status,'insufficient');assert.deepEqual(unknown.parts[1].data.sources,[]);
   const wages=await ask('Hvad er lønningernes størrelse?','da');
   assert.equal(wages.parts[1].data.status,'insufficient');assert.deepEqual(wages.parts[1].data.sources,[]);
+  const privacy=await ask('Hvad er jeres privatlivspolitik?','da');
+  assert.equal(privacy.parts[1].data.status,'insufficient');assert.deepEqual(privacy.parts[1].data.sources,[]);
+  for(const [locale,question] of [['en','What is productivity?'],['da','Hvad er produktivitet?']]){
+    const unrelated=await ask(question,locale);
+    assert.equal(unrelated.parts[1].data.status,'insufficient');assert.deepEqual(unrelated.parts[1].data.sources,[]);
+  }
   const plural=await ask('Producey varemodtagelser','da');
   assert.equal(plural.parts[1].data.status,'evidence');assert.ok(plural.parts[1].data.sources.some(e=>e.id==='producey.overview'));
   const notMeasured=await ask('Welches Produkt passt?','de');assert.equal(notMeasured.parts[1].data.status,'unmeasured_locale');

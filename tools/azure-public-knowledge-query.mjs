@@ -8,26 +8,27 @@ const ordinal = (a,b) => a < b ? -1 : a > b ? 1 : 0;
 const normalize = s => s.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replaceAll('\u00f8','o').replaceAll('\u00e6','ae');
 const tokens = s => normalize(s).match(/[\p{L}\p{N}]+/gu)??[];
 const stop = new Set(('mr software hvad hvem hvordan hvor hvilke hvilken har have has er det den der jeg I i vi vores jeres jer dig du kan skal vil gerne med til fra for som og eller af pa en et man om hjaelp what who how where which is are the a an can could do does it that this for of with to in and or your you we me us please help tell about our difference different versus compared vs adskiller forskel sammenlign produkt produkter product products make laver').toLowerCase().split(' '));
+// Match explicit normalized intent forms, not arbitrary prefixes of public words.
 const aliases={
-  team:['team','hold','holdet','medarbejder','employee','people','person','personer','rasmus','mahad','william','arkitektur','architecture','stifter','grundlaegger','founder','founded','foundedby'],
-  founder:['stifter','stiftede','stiftet','grundlaegger','grundlaeggere','grundlagt','founder','founders','founded','founding'],
-  legal:['adresse','address','cvr','vat','registration','registreret','registrering','aarhus','companynumber','legal','juridisk','virksomhedsform'],
-  price:['pris','price','pricing','koster','cost','betaling','subscription','abonnement','pricepoint','prispunkt'],
-  demo:['demo','book','booking','demonstration','praesentation'],
-  contact:['kontakt','contact','email','mail','support','kundeservice','telefon','phone','whatsapp','reach','ring','snakke'],
-  start:['start','komme','gang','onboarding','implementering','implementation','kom','installer','install'],
-  audience:['audience','target','malgruppe','virksomheder','brancher','industry','industries','intended','tiltænkt'],
-  features:['feature','funktion','kan','capabilities','benefits','mulighed'],
+  team:['team','teams','hold','holdet','medarbejder','medarbejdere','medarbejderne','employee','employees','people','person','personer','personens','rasmus','mahad','william','arkitektur','architecture','stifter','grundlaegger','founder','founded','foundedby'],
+  founder:['stifter','stifterne','stiftede','stiftet','grundlaegger','grundlaeggere','grundlaeggerne','grundlagt','founder','founders','founded','founding'],
+  legal:['adresse','adressen','address','addresses','cvr','vat','registration','registreret','registrering','aarhus','companynumber','legal','juridisk','virksomhedsform'],
+  price:['pris','prisen','priser','priserne','price','prices','pricing','koster','cost','costs','betaling','subscription','subscriptions','abonnement','abonnementer','pricepoint','prispunkt'],
+  demo:['demo','demoer','book','booker','booking','demonstration','praesentation'],
+  contact:['kontakt','kontakten','kontakter','kontakte','contact','contacts','contacting','email','emails','mail','support','kundeservice','telefon','phone','whatsapp','reach','ring','ringe','snakke'],
+  start:['start','starter','started','starting','starte','komme','kommer','gang','onboarding','implementering','implementation','kom','installer','install'],
+  audience:['audience','target','malgruppe','malgruppen','virksomheder','brancher','industry','industries','intended','tiltænkt'],
+  features:['feature','features','funktion','funktioner','funktionerne','kan','capabilities','benefits','mulighed','muligheder'],
   comparison:['compare','comparison','difference','different','versus','vs','forskel','forskellen','adskiller','sammenlign'],
-  products:['produkt','products','product','vaerktoj','tools','tilbyder','offer','laver','make'],
-  company:['mr','software','firma','virksomhed','company','business','services','ydelser','automatiser','automation','integrer','integration','workflow','arbejdsgang','supplychain','logistik','logistics'],
-  tracking:['tracking','track','spor','trackingmap','kort','map','forsendelse','shipment','container','undervejs','position','ordrestatus'],
-  example:['case','cases','kunde','customer','reference','referencer','erfaring','experience','eksempel','example','bevis','proof','resultater','results'],
+  products:['produkt','produkter','produktet','produkterne','product','products','vaerktoj','vaerktojer','tools','tilbyder','offer','offers','laver','make'],
+  company:['mr','software','firma','firmaet','virksomhed','virksomheden','virksomheder','company','business','services','ydelser','automatiser','automatisering','automation','integrer','integration','integrations','integrationer','workflow','workflows','arbejdsgang','arbejdsgange','supplychain','logistik','logistics'],
+  tracking:['tracking','track','spor','spore','sporer','sporing','trackingmap','kort','map','forsendelse','forsendelser','shipment','shipments','container','containers','undervejs','position','ordrestatus'],
+  example:['case','cases','kunde','kunden','kunder','kundecase','kundecases','customer','customers','reference','references','referencer','erfaring','erfaringer','experience','eksempel','eksempler','example','examples','bevis','proof','resultater','results'],
 };
-const matches = (words, terms) => words.some(word=>terms.some(term=>word===normalize(term)||(term.length>=5&&word.startsWith(normalize(term)))));
+const matches = (words, terms) => words.some(word=>terms.some(term=>word===normalize(term)));
 const has=(words,key)=>matches(words,aliases[key]);
 // Topics not in this published corpus must never be inferred from product mentions.
-const forbidden = /\b(?:password|adgangskode|hemmelig|secret|api[\s_-]*key|token|private|privat|intern(?:e|t|al|ally|als)?(?=\b)|confidential|budget|revenue|omsaetning|profit|overskud|salar(?:y|ies)|lon(?:n|nen|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?)?s?(?=\b)|stockprice|stock\s*price|investor|investment|funding|fundraise|omsat|konkurrent|competitor|sla(?=\b)|aabningstid|opening\s*hours|support\s*hours|phone\s*number|telefonnummer|live\s*order|actual\s*order|ordrestatus\s*\d|order\s*\d|customer\s*data|kundedata)\w*/u;
+const forbidden = /\b(?:password|adgangskode|hemmelig|(?:client)?secret(?:s)?(?:key|value|store|manager|token|credential)?s?(?=\b)|api[\s_-]*key|(?:access|refresh|auth|authorization|bearer|session|api)?token(?:s|key(?:s)?|secret(?:s)?|value(?:s)?|credential(?:s)?)?(?=\b)|private(?=\b)|privat(?:e|s)?(?=\b)|private(?:key|data|database|customerdata|credential|document|account|information|profile)(?:s)?(?=\b)|privat(?:nogle|data|database|kundedata|oplysning|dokument|konto|kode)\w*|privat(?:kunde|person)(?:r|rs|rne|rnes|n|ns|er|ers|erne|ernes|en|ens)?[\s_-]+(?:data|navn|oplysning|adresse|email|telefon)\w*|intern(?:e|t|al|ally|als)?(?=\b)|confidential|budget|revenue|omsaetning|profit|overskud|salar(?:y|ies)|lon(?:n|nen|ning(?:en|er|erne)?|niveau(?:et|er|erne)?|udgift(?:en|er|erne)?|forhold(?:et|ene)?|data(?:ene)?|modtager(?:en|e|ne)?)?s?(?=\b)|stockprice|stock\s*price|investor|investment|funding|fundraise|omsat|konkurrent|competitor|sla(?=\b)|aabningstid|opening\s*hours|support\s*hours|phone\s*number|telefonnummer|live\s*order|actual\s*order|ordrestatus\s*\d|order\s*\d|customer\s*data|kundedata)\w*/u;
 const unsupported = /\b(?:weather|vejr|recipe|opskrift|president|praesident|bitcoin|crypto|cryptocurrency|politics|politik|diagnos|medicin|medicine|restaurant|hotel|flight|flybillet|bank|bankkonto|password|adgangskode)\w*/u;
 const exactProduct = (words) => knowledgeProductIds.filter(id=>words.includes(id));
 // Normalize exact e-ending nouns used in published DA product text or the reference intent.
@@ -83,7 +84,7 @@ export function retrievePublicKnowledge(manifest, question, locale) {
   if(has(words,'products')&&words.every(w=>stop.has(w)||has([w],'products')||has([w],'company')))return result(['company.products']);
   const ranked=all.filter(e=>!e.id.endsWith('.pricing')&&!['company.team','company.legal','company.contact','company.demo'].includes(e.id))
     .map(e=>({e,...lexical(words,e)})).filter(r=>r.hits>=1).sort((a,b)=>b.score-a.score||ordinal(a.e.id,b.e.id));
-  if(ranked[0]?.score>=2||ranked[0]?.hits>=1&&matches(words,['varemodtagelse','beholdning','inventory','lager','stock','leverancer','delivery','deliveries','purchase','indkobsordre','shipment','forsendelse','leverandor','supplier','afvigelser','discrepancies']))return result(ranked.slice(0,2).map(r=>r.e.id));
+  if(ranked[0]?.score>=2||ranked[0]?.hits>=1&&matches(words,['varemodtagelse','varemodtagelser','beholdning','beholdninger','inventory','lager','stock','leverance','leverancer','delivery','deliveries','purchase','indkobsordre','indkobsordrer','shipment','shipments','forsendelse','forsendelser','leverandor','leverandorer','supplier','suppliers','afvigelse','afvigelser','discrepancy','discrepancies']))return result(ranked.slice(0,2).map(r=>r.e.id));
   if(has(words,'company')&&words.every(w=>stop.has(w)||has([w],'company')))return result(['company.about','company.products']);
   return result([],'insufficient');
 }
