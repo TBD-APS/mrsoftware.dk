@@ -46,9 +46,11 @@ function lexical(query,section){
 // and supplementary tag characters. Cf additionally includes visible format controls.
 export const hasInvisiblePublicQueryCharacters = question =>
   typeof question==='string' && /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(question);
-// Match reviewed whole normalized Danish private compound families, not arbitrary
-// substrings (e.g. ordinary lagerstyring, privatkunder and produktivitet remain eligible).
-const privateDanishCompound = /^(?:(?:regnskabs|markedsforings|drifts|produktions)budget(?:tet|ter|terne)?s?|medarbejderlon(?:n|nen|ning(?:en|er|erne)?)?s?|kundeadgangskode(?:n|r|rne)?s?)$/u;
+// Deny complete normalized Danish tokens ending in a budget or an explicit
+// employee-wage/customer-credential compound, including compound prefixes.
+// Never use a generic *lon suffix: ordinary words such as ballon remain eligible.
+// This bounded public-only policy is not a general Danish privacy classifier.
+const privateDanishCompound = /^(?:[a-z]+budget(?:tet|ter|terne)?s?|[a-z]*(?:medarbejderlon(?:n|nen|ning(?:en|er|erne)?)?s?|kundeadgangskode(?:n|r|rne)?s?))$/u;
 export const hasRestrictedDanishCompound = question =>
   typeof question==='string' && tokens(question).some(word=>privateDanishCompound.test(word));
 // The caller may use this policy independently before any additional local
