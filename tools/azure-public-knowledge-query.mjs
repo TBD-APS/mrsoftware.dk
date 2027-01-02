@@ -47,7 +47,11 @@ function lexical(query,section){
 // reinterpreted simply because the primary selector abstained.
 export function publicKnowledgeQueryPolicy(question, locale) {
   if(!knowledgeLocales.includes(locale))return {allowed:false,reason:'unmeasured_locale'};
-  if(typeof question!=='string'||!tokens(question).length)return {allowed:false,reason:'empty'};
+  if(typeof question!=='string')return {allowed:false,reason:'empty'};
+  // Invisible format characters can split restricted words and bypass intent policy.
+  // Reject the whole query rather than silently reinterpret it.
+  if(/\p{Cf}/u.test(question))return {allowed:false,reason:'out_of_public_scope'};
+  if(!tokens(question).length)return {allowed:false,reason:'empty'};
   const normalized=normalize(question);
   if(forbidden.test(normalized)||/\b(?:how many customers|how many employees|hvor mange kunder|hvor mange medarbejdere|exact revenue|turnover|annual revenue|aktuelle lagerbeholdning|current stock)\b/u.test(normalized))return {allowed:false,reason:'out_of_public_scope'};
   if(unsupported.test(normalized))return {allowed:false,reason:'unsupported_topic'};

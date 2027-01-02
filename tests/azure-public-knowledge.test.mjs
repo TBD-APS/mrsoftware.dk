@@ -92,6 +92,19 @@ test('sensitivity guard refuses actual restricted claims without blocking ordina
   }
 });
 
+test('invisible Unicode format characters deny the entire public query before routing',()=>{
+  const m=publicKnowledgeManifest(seed);
+  for(const [locale,question] of [
+    ['en','Roady rev\u200Benue'],['en','Show bud\u00ADget for Tradey'],
+    ['en','Product API\u2060-key'],['da','Shippy l\u200Dønninger'],
+    ['en','\uFEFFRoady'],['da','\u202ERoady'],['en','\u200B'],['en','Roady\u{E0001}'],
+  ]){
+    assert.deepEqual(publicKnowledgeQueryPolicy(question,locale),{allowed:false,reason:'out_of_public_scope'},question);
+    assert.deepEqual(retrievePublicKnowledge(m,question,locale),{status:'insufficient',entries:[]},question);
+  }
+  assert.equal(publicKnowledgeQueryPolicy('Roady\nfeatures','en').allowed,true);
+});
+
 test('ordinary privacy and technology terms are eligible but unsupported prefix matches do not become evidence',()=>{
   const m=publicKnowledgeManifest(seed);
   for(const [locale,question] of [['da','Hvad er jeres privatlivspolitik?'],['en','What is your privacy policy?'],['da','Hvordan håndterer I privatkunder?'],['en','What is your secretary?'],['en','What is tokenizer?'],['en','What is productivity?'],['da','Hvad er productivity?'],['da','Hvad er produktivitet?']]){
@@ -185,6 +198,10 @@ test('public corpus route and A2A follow only the same accepted publication, the
   const unknown=await ask('What is your private customer database password?','en');assert.equal(unknown.parts[1].data.status,'insufficient');assert.deepEqual(unknown.parts[1].data.sources,[]);
   const wages=await ask('Hvad er lønningernes størrelse?','da');
   assert.equal(wages.parts[1].data.status,'insufficient');assert.deepEqual(wages.parts[1].data.sources,[]);
+  for(const [locale,question] of [['en','Roady rev\u200Benue'],['da','Shippy l\u200Dønninger']]){
+    const rejected=await ask(question,locale);
+    assert.equal(rejected.parts[1].data.status,'insufficient');assert.deepEqual(rejected.parts[1].data.sources,[]);
+  }
   const privacy=await ask('Hvad er jeres privatlivspolitik?','da');
   assert.equal(privacy.parts[1].data.status,'insufficient');assert.deepEqual(privacy.parts[1].data.sources,[]);
   for(const [locale,question] of [['en','What is productivity?'],['da','Hvad er produktivitet?']]){
