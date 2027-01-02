@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { isPublicLocale, localeHome } from './azure-locales.mjs';
 import { publicKnowledgePath } from './azure-public-knowledge.mjs';
-import { retrievePublicKnowledge, knowledgeLocales, hasInvisiblePublicQueryCharacters } from './azure-public-knowledge-query.mjs';
+import { retrievePublicKnowledge, knowledgeLocales, hasInvisiblePublicQueryCharacters, hasRestrictedDanishCompound, publicKnowledgeQueryPolicy } from './azure-public-knowledge-query.mjs';
 
 const site = 'https://mrsoftware.dk';
 const maxBody = 64 * 1024;
@@ -187,10 +187,12 @@ export function createA2aHandler({ read, readKnowledge }) {
       const text = rawText.slice(0, 4000);
       const locale = detectLocale(params.metadata?.language, text);
       let reply;
-      // Check the whole bounded request before clipping, reading a snapshot or
-      // passing to the legacy unmeasured-locale catalogue fallback.
-      if(hasInvisiblePublicQueryCharacters(rawText)){
-        const measured=knowledgeLocales.includes(locale);
+      // Check the whole bounded request before clipping or reading a snapshot.
+      // Keep the existing raw cross-locale refusal before the legacy unmeasured
+      // catalogue fallback; run the full public policy for measured languages.
+      const measured=knowledgeLocales.includes(locale);
+      if(hasInvisiblePublicQueryCharacters(rawText)||hasRestrictedDanishCompound(rawText)||
+          measured&&!publicKnowledgeQueryPolicy(rawText,locale).allowed){
         const knowledge={status:measured?'insufficient':'unmeasured_locale',sources:[]};
         reply={skill:'public-knowledge',text:measured?notice[locale].insufficient:notice.en.notMeasured,
           data:{language:locale,...knowledge,entries:[]},knowledge};
