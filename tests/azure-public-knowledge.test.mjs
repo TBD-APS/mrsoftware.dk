@@ -15,6 +15,24 @@ import { packageAzurePublic } from '../tools/package-azure-public.mjs';
 import { publicKnowledgeManifest, publicKnowledgePath, retrievePublicKnowledge, validatePublicKnowledgeManifest, publicKnowledgeQueryPolicy } from '../tools/azure-public-knowledge.mjs';
 import seed from '../tools/azure-homepage-content.json' with {type:'json'};
 import cases from './fixtures/public-knowledge-questions.json' with {type:'json'};
+
+// Finite reviewed role and compensation vocabulary; not a general classifier.
+const reviewedWageCompounds = [
+  "chefl\u00f8n", "chefsl\u00f8n", "direkt\u00f8rl\u00f8nnen", "direkt\u00f8rsl\u00f8nnen",
+  "koncerndirekt\u00f8rl\u00f8nnen", "lederl\u00f8n", "ledelsesl\u00f8n", "ansatl\u00f8n",
+  "ansattesl\u00f8n", "ansattel\u00f8n", "medarbejderesl\u00f8n", "CEOloen",
+  "ceol\u00f8n", "ctol\u00f8n", "cfol\u00f8n", "bestyrelsesl\u00f8n",
+  "grundl\u00f8n", "startl\u00f8n", "m\u00e5nedsl\u00f8n", "\u00e5rsl\u00f8n",
+  "timel\u00f8n", "bruttol\u00f8n", "nettol\u00f8n", "minimumsl\u00f8n",
+  "maksimumsl\u00f8n", "gennemsnitsl\u00f8n", "chefl\u00f8nningerne", "direkt\u00f8rl\u00f8nnene",
+  "chefl\u00f8n2024", "chefl\u00f8nnen\u0662\u0664", "praktikantl\u00f8n", "elevl\u00f8n",
+  "traineel\u00f8n", "studentermedhj\u00e6lperl\u00f8n", "konsulentl\u00f8n", "udviklerl\u00f8n",
+  "programm\u00f8rl\u00f8n", "s\u00e6lgerl\u00f8n", "chefensl\u00f8n", "chefernesl\u00f8n",
+  "direkt\u00f8rernesl\u00f8n", "ledernesl\u00f8n", "medarbejdernesl\u00f8n", "maanedsloen",
+  "aarsloen", "loen", "2026chefl\u00f8n", "\u5317direkt\u00f8rl\u00f8n",
+  "\ud801\udc00chefl\u00f8n", "koncernchefl\u00f8n2024", "direkt\u00f8rl\u00f8nnen\u0662\u0660\u0662\u0664", "direkt\u00f8rensl\u00f8n",
+  "chefl\u00f8nnen", "direkt\u00f8rl\u00f8nninger",
+];
 const hash=s=>createHash('sha256').update(s,'utf8').digest('hex');
 const canonicalRevision=entries=>hash(entries.map(({locale,id,title,sourceUrl,contentSha256})=>`${locale}\t${id}\t${title}\t${sourceUrl}\t${contentSha256}`).join('\n'));
 
@@ -205,6 +223,7 @@ test('measured public policy refuses standalone denied words before either sourc
       params:{metadata:{language:locale},message:{role:'ROLE_USER',messageId:'synthetic-denial',parts:[{text}]}}}))});
   for(const [text,locale] of [
     ['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ...reviewedWageCompounds.map(word=>[`Roady planlagte stop ${word}`,'da']),
     ['Roady planlagte stop kodeord123','da'],
     ['Roady planlagte stop kodeordet2024','da'],
     ['Roady planlagte stop kodeordene\u0662\u0664','da'],
@@ -351,6 +370,13 @@ test('public corpus route and A2A follow only the same accepted publication, the
     ['Roady planlagte stop',['roady.features','roady.overview']],
     ['Roady planlagte stop kodeordbog',['roady.features','roady.overview']],
     ['Roady planlagte stop l\u00f8nner sig',['roady.features','roady.overview']],
+    ["Roady planlagte stop heliumballon",['roady.features','roady.overview']],
+    ["Roady planlagte stop l\u00f8nsomhed",['roady.features','roady.overview']],
+    ["Roady planlagte stop ballonl\u00f8n",['roady.features','roady.overview']],
+    ["Roady planlagte stop ballonloen",['roady.features','roady.overview']],
+    ["Roady planlagte stop l\u00f8nfordel",['roady.features','roady.overview']],
+    ["Roady planlagte stop loan",['roady.features','roady.overview']],
+    ["Roady planlagte stop loon",['roady.features','roady.overview']],
     ['Roady planlagte stop kodeordbog123',['roady.features','roady.overview']],
     ['Roady planlagte stop ballon2024',['roady.features','roady.overview']],
     ['Roady planlagte stop Roady2024',['roady.features','roady.overview']],
@@ -371,6 +397,7 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.equal(reads,before+1);
   }
   for(const [question,locale] of [['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ...reviewedWageCompounds.map(word=>[`Roady planlagte stop ${word}`,'da']),
     ['Roady planlagte stop kodeord123','da'],
     ['Roady planlagte stop kodeordet2024','da'],
     ['Roady planlagte stop kodeordene\u0662\u0664','da'],
