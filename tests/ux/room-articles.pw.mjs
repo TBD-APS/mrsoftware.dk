@@ -127,3 +127,17 @@ test('definitive 400 mutation validation allows correction without losing raw dr
     await title.fill('Ambiguous');await page.evaluate(()=>window.fixture.fault.ambiguousFailure=true);await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByRole('alert')).toContainText('Kontrollér felterne');await expect(title).toBeDisabled();
   }finally{await close();}
 });
+test('definitive 400 release rejection is safely retryable, but real transition conflict remains locked',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();
+    for(const [name,state] of [['Godkend til udgivelse','in_review'],['Udgiv godkendt artikel','published'],['Arkivér artikel','archived']]){
+      const button=page.getByRole('button',{name});const before=await page.evaluate(()=>structuredClone(window.fixture.entries[0]));
+      await page.evaluate(()=>window.fixture.fault.validationFailure=true);await button.click();await expect(page.getByRole('alert')).toContainText('Kontrollér felterne');await expect(button).toBeEnabled();
+      expect(await page.evaluate(()=>window.fixture.entries[0])).toEqual(before);
+      await button.click();await expect.poll(()=>page.evaluate(()=>window.fixture.entries[0].status)).toBe(state);
+    }
+    const keys=await page.evaluate(()=>window.fixture.requests.filter(x=>x.operation==='mutate').map(x=>x.body.mutation.key));expect(new Set(keys).size).toBe(6);
+    await page.getByRole('button',{name:'English article · EN · Kladde'}).click();const review=page.getByRole('button',{name:'Godkend til udgivelse'});
+    await page.evaluate(()=>window.fixture.fault.transitionFailure=true);await review.click();await expect(page.getByRole('alert')).toContainText('Handlingen kan ikke gennemføres');await expect(review).toBeDisabled();
+  }finally{await close();}
+});

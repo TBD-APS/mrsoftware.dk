@@ -289,7 +289,7 @@ export function mountRoomArticles(root, { binding, verifiedBinding, scope, reque
         (sent.action === 'archive' && (entry.status !== 'archived' || entry.published != null))) throw new Error('invalid_response');
       useEntry(entry); status.textContent = 'Serveren har bekræftet ' + statuses[entry.status].toLowerCase() + ' · version ' + entry.version + '.';
     } catch (error) {
-      if(definitiveValidation.has(error) && pending===sent && ['create','edit'].includes(sent.action))pending=null;
+      if(definitiveValidation.has(error) && pending===sent)pending=null;
       else if(['forbidden','sign_in_required'].includes(error?.message))revokeRead();
       else if(['stale_version','idempotency_conflict','invalid_request','invalid_transition'].includes(error?.message))conflict=true;
       throw error;

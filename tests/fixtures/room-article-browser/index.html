@@ -11,7 +11,7 @@ const entry = (id, locale, title, status) => ({ id, slug:id, locale, title, stat
 const entries = [entry('first-article','da','Dansk artikel','draft'),entry('english-article','en','English article','draft'),entry('archived-article','da','Arkiveret artikel','archived')];
 const receipts = new Map(), requests = [], previews = [];
 const clone = x => structuredClone(x);
-const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null, validationFailure:false, ambiguousFailure:false };
+const fault = { loseNext:false, staleNext:false, wrongPreview:false, wrongBinding:false, listFailure:null, validationFailure:false, ambiguousFailure:false, transitionFailure:false };
 const envelope = data => ({binding: fault.wrongBinding ? {...verifiedBinding,installationId:'foreign'} : verifiedBinding,...data});
 async function request(operation, body) {
   requests.push(clone({operation,body}));
@@ -24,6 +24,7 @@ async function request(operation, body) {
   const m = body.mutation;
   if(fault.validationFailure){fault.validationFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_request'}},{status:400}),'mutate');}
   if(fault.ambiguousFailure){fault.ambiguousFailure=false;throw Error('invalid_request');}
+  if(fault.transitionFailure){fault.transitionFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_transition'}},{status:409}),'mutate');}
   if (receipts.has(m.key)) {const receipt=receipts.get(m.key); if(JSON.stringify(receipt.request)!==JSON.stringify(m))throw Error('idempotency_conflict');return envelope(clone(receipt.response));}
   if (fault.staleNext) { fault.staleNext=false; throw Error('stale_version'); }
   let value = entries.find(x=>x.id===m.id);
