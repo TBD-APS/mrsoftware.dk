@@ -101,6 +101,11 @@ const utc = value => typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?(?:Z|\+00:00)$/.test(value) && !Number.isNaN(Date.parse(value));
 
 // version is the first room-modules version that knows the kind. Fields not named here are refused, not ignored.
+// Every picker kind must keep a preview example. The shop renders that example with the real storefront component.
+export const roomSectionKinds = Object.freeze(['imageText', 'gallery', 'announcement', 'hero', 'trust',
+  'pictureGrid', 'comparison', 'included', 'story', 'faq', 'callout', 'benefits', 'steps', 'cta']);
+export const roomSectionHasPreview = kind => roomSectionKinds.includes(kind);
+
 const kinds = {
   story: { version: 1, copy: story },
   faq: { version: 1, copy: story },

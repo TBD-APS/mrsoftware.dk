@@ -1279,6 +1279,19 @@ test('site profile drives one editor for every page and stores only changed slot
       expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     await page.locator('[data-insert]').click();
+    const picker = page.locator('#shop-add');
+    await expect(picker.locator('.shop-add-card:not([hidden])')).toHaveCount(14);
+    await expect(picker.locator('[data-kind=story]')).toHaveClass(/quiet/);
+    await expect(picker.locator('[data-kind=story] iframe')).toHaveAttribute('src', roomShopOrigin() + '/?cms-preview#section/story/en/her-nordic/ivory');
+    await expect(picker.locator('[data-kind=story]')).toHaveAccessibleName('Tilføj tekstsektion');
+    await picker.locator('[data-close-add]').click();
+    await expect(picker).toBeHidden();
+    await expect(page.locator('[data-kind=story] iframe')).not.toHaveAttribute('src');
+    await page.locator('[data-insert]').click();
+    await expect(picker.locator('[data-kind=story] iframe')).toHaveAttribute('src', roomShopOrigin() + '/?cms-preview#section/story/en/her-nordic/ivory');
+    await picker.locator('[data-kind=story]').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(picker.locator('[data-kind=faq]')).toBeFocused();
     await page.locator('#shop-add [data-kind=story]').click();
     for(const lang of ['da','en']){
       await page.locator('[data-shop-language]').selectOption(lang);
