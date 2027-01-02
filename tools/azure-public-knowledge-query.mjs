@@ -46,6 +46,11 @@ function lexical(query,section){
 // and supplementary tag characters. Cf additionally includes visible format controls.
 export const hasInvisiblePublicQueryCharacters = question =>
   typeof question==='string' && /[\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(question);
+// Match reviewed whole normalized Danish private compound families, not arbitrary
+// substrings (e.g. ordinary lagerstyring, privatkunder and produktivitet remain eligible).
+const privateDanishCompound = /^(?:(?:regnskabs|markedsforings|drifts|produktions)budget(?:tet|ter|terne)?s?|medarbejderlon(?:n|nen|ning(?:en|er|erne)?)?s?|kundeadgangskode(?:n|r|rne)?s?)$/u;
+export const hasRestrictedDanishCompound = question =>
+  typeof question==='string' && tokens(question).some(word=>privateDanishCompound.test(word));
 // The caller may use this policy independently before any additional local
 // reranking, so sensitive/unsupported/empty/unmeasured queries cannot be
 // reinterpreted simply because the primary selector abstained.
@@ -57,7 +62,7 @@ export function publicKnowledgeQueryPolicy(question, locale) {
   if(hasInvisiblePublicQueryCharacters(question))return {allowed:false,reason:'out_of_public_scope'};
   if(!tokens(question).length)return {allowed:false,reason:'empty'};
   const normalized=normalize(question);
-  if(forbidden.test(normalized)||/\b(?:how many customers|how many employees|hvor mange kunder|hvor mange medarbejdere|exact revenue|turnover|annual revenue|aktuelle lagerbeholdning|current stock)\b/u.test(normalized))return {allowed:false,reason:'out_of_public_scope'};
+  if(hasRestrictedDanishCompound(question)||forbidden.test(normalized)||/\b(?:how many customers|how many employees|hvor mange kunder|hvor mange medarbejdere|exact revenue|turnover|annual revenue|aktuelle lagerbeholdning|current stock)\b/u.test(normalized))return {allowed:false,reason:'out_of_public_scope'};
   if(unsupported.test(normalized))return {allowed:false,reason:'unsupported_topic'};
   return {allowed:true};
 }
