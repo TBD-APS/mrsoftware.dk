@@ -24,6 +24,9 @@ const json = (body, status = 200) => Response.json(body, { status, headers });
 const error = (code, status) => json({ error: { code } }, status);
 const defaultAuthy = authyAdapter();
 export const defaultDocument = 'home-page';
+const corporateScope = Object.freeze({organizationId:'6d8403bf-21cb-41bd-aa31-e92a9a035235',applicationId:'website',installationId:'4b8cf329-ed78-4bbc-93ef-c678899f85a6'});
+const corporateAssignmentClaim = 'authy_corporate_cms_access';
+const corporateAssignmentValue = 'managed-explicit-admin-v1';
 const pagePattern = /^[a-z0-9]+(?:-[a-z0-9]+)*-page$|^home-page$/;
 
 export const platformCmsBindings = Object.freeze(['PLATFORM_CMS_ENABLED', 'PLATFORM_CMS_AUTHY_CLIENT_ID',
@@ -35,7 +38,11 @@ export function platformCmsSettings(env) {
   if (env.PLATFORM_CMS_ENABLED !== 'true' || !uuid(clientId) || !uuid(organizationId) || !uuid(installationId) ||
       !hex.test(catalogueVersion ?? '') || clientId === identitySettings(env)?.clientId || clientId === env.AUTHY_CLIENT_ID)
     return null;
-  return { clientId, target: { organizationId, applicationId: 'website', installationId }, catalogueVersion };
+  const target = { organizationId, applicationId: 'website', installationId };
+  const corporate = clientId === websiteCmsClient && exact(target, corporateScope);
+  // The actual corporate installation and client cannot be rebound independently.
+  if ((clientId === websiteCmsClient || exact(target, corporateScope)) && !corporate) return null;
+  return { clientId, target, catalogueVersion, ...(corporate ? {requiresCorporateAssignment:true} : {}) };
 }
 
 // The website translates Danish to English only. One call carries at most one text per homepage field.
@@ -50,8 +57,11 @@ function organizationRole(identity, organizationId) {
 const websiteBrowser = { name: 'Platform CMS', page: pilotPage, api: apiPrefix, auth: authPrefix,
   cookies, document: defaultDocument, documents: pagePattern, domain: 'mrsoftware.dk', settings: platformCmsSettings,
   translation: websiteTranslation,
-  // Every administrator of the organization edits and publishes mrsoftware.dk. The CMS service checks the same role on every call.
-  allowIdentity: (identity, config) => organizationRole(identity, config.target.organizationId) === 'admin' };
+  // Corporate membership alone is not app assignment (including bootstrap recovery administrators).
+  // Authy signs the scoped proof and the CMS checks current access and the same proof again.
+  allowIdentity: (identity, config) => organizationRole(identity, config.target.organizationId) === 'admin' &&
+    (!config.requiresCorporateAssignment || identity[corporateAssignmentClaim] === corporateAssignmentValue &&
+      identity.authy_roles.filter(grant=>grant?.org===config.target.organizationId&&!Object.hasOwn(grant,'filial')).length===1) };
 export const roomCmsOrigin = theRoom.cmsOrigin;
 export const roomCmsClient = theRoom.client;
 export const roomInstallationId = theRoom.installation;

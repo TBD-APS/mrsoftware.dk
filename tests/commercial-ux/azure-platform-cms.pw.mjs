@@ -237,10 +237,13 @@ test('an administrator edits the actual inert storefront in both languages and r
   const source=JSON.parse(await readFile(new URL('../../tools/azure-homepage-content.json',import.meta.url),'utf8'));
   const specs=buildAzureHomeCatalogue(source).documents['home-page'].fields;
   const platform=platformFixture(specs,{scope,catalogue:corporatePreviewCatalogue,canPublish:true});
-  const settingsForOwner={...settings,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId,
+  const corporateClient='26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
+  const settingsForOwner={...settings,PLATFORM_CMS_AUTHY_CLIENT_ID:corporateClient,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId,
     PLATFORM_CMS_CATALOGUE_VERSION:corporatePreviewCatalogue,PLATFORM_CMS_PRIVATE_BACKEND:privateBackend,MR_CMS_BROWSER_PUBLISH:'true'};
-  const administrator={...fakeAuthy,validate:async(...args)=>await fakeAuthy.validate(...args)&&
-    {sub:'66666666-6666-4666-8666-666666666602',authy_roles:[{org:scope.organizationId,role:'admin'}]}};
+  let assignment, active=true;
+  const administrator={...fakeAuthy,active:async()=>active,validate:async(token,config)=>token==='cms-fixture-token'&&config.clientId===corporateClient?
+    {sub:'66666666-6666-4666-8666-666666666602',authy_roles:[{org:scope.organizationId,role:'admin'}],
+      ...(assignment===undefined?{}:{authy_corporate_cms_access:assignment})}:null};
   const traffic=[];let editorServer,publicServer,sourceMode='bundled';
   try{
     await packageAzurePlatformCms('.commercial-dist',root);await packageAzurePublic(web,undefined,{profile:'minimum'});
@@ -253,7 +256,16 @@ test('an administrator edits the actual inert storefront in both languages and r
     }});
     for(const s of [editorServer,publicServer]){s.listen(0,'127.0.0.1');await once(s,'listening');}
     await routeOnlyToLocalOrigin(context,editorServer.address().port,publicServer.address().port,traffic);
-    await context.addCookies([cookie]);await page.goto(editor);
+    await context.addCookies([cookie]);
+    // A legitimately signed ordinary/admin/bootstrapped role is not enough without explicit assignment proof.
+    await page.goto(origin+'/health');
+    for (assignment of [undefined,'legacy-admin',['managed-explicit-admin-v1']]){
+      expect(await page.evaluate(async path=> (await fetch(path,{headers:{Accept:'application/json'},redirect:'manual'})).status,editor)).toBe(401);
+      expect(await page.evaluate(async()=> (await fetch('/api/cms/platform/open',{method:'POST',headers:{'X-Requested-With':'MRSoftware','Content-Type':'application/json'},body:'{}'})).status)).toBe(401);
+    }
+    expect(platform.calls).toHaveLength(0);
+    expect(traffic.some(row=>row.url.startsWith('https://mrsoftware.dk/'))).toBe(false);
+    assignment='managed-explicit-admin-v1';await page.goto(editor);
     const frame=page.locator('#cms-layout-frame'), actual=page.frameLocator('#cms-layout-frame');
     await expect(frame).toHaveAttribute('src',/^https:\/\/mrsoftware\.dk\/cms-preview\/da\/#/);
     await expect(actual.locator('html')).toHaveAttribute('lang','da');
@@ -306,7 +318,7 @@ test('an administrator edits the actual inert storefront in both languages and r
     expect(platform.calls.filter(call=>call.operation==='draft')).toHaveLength(1);
     expect(platform.calls.some(call=>call.operation==='publish-preview')).toBe(false);
     // Even a dirty unsaved preview must close promptly when the session is revoked.
-    await page.route('**/api/cms/platform/open',route=>route.fulfill({status:401,json:{error:{code:'sign_in_required'}}}));
+    active=false; // Actual current Authy access probe now denies the still-signed token.
     await expect(page.locator('#cms-error')).toHaveText('Din session til Platform CMS er udløbet.',{timeout:10000});
     await expect(frame).toBeHidden();await expect(frame).not.toHaveAttribute('src',/.+/);await expect(frame).not.toHaveAttribute('srcdoc',/.+/);
   }finally{

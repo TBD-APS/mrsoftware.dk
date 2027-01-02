@@ -258,6 +258,32 @@ test('every administrator of the whole organization opens the website editor', a
   assert.ok(api.calls.length > 0);
 });
 
+test('the exact corporate browser refuses an admin without current explicit assignment proof',async t=>{
+  const scope={organizationId:'6d8403bf-21cb-41bd-aa31-e92a9a035235',installationId:'4b8cf329-ed78-4bbc-93ef-c678899f85a6'};
+  const client='26b7b4ea-66c9-4bd4-9c8d-54c93a12f0be';
+  const env={...azureSettings,PLATFORM_CMS_AUTHY_CLIENT_ID:client,PLATFORM_CMS_ORGANIZATION_ID:scope.organizationId,PLATFORM_CMS_INSTALLATION_ID:scope.installationId};
+  let claim,active=true;
+  const authy={...fakeAuthy,active:async()=>active,validate:async()=>({sub:colleague,authy_roles:[{org:scope.organizationId,role:'admin'}],
+    ...(claim===undefined?{}:{authy_corporate_cms_access:claim})}),redeem:async()=>Response.json({token_type:'Bearer',access_token:'cms-fixture-token',refresh_token:'r'.repeat(43),expires_in:300})};
+  const {send,api}=await fixture(t,env,authy);
+  for(const proof of [undefined,'legacy-admin',['managed-explicit-admin-v1'],true]){
+    claim=proof;
+    assert.equal((await send(page,{headers:{Cookie:cookie}})).status,401);
+    const denied=await send('/api/cms/platform/open',{method:'POST',headers:{Cookie:cookie,Origin:origin,'X-Requested-With':'MRSoftware','Content-Type':'application/json'},body:{}});
+    assert.equal(denied.status,401);
+  }
+  assert.equal(api.calls.length,0);
+  const start=await send('/auth/platform-cms/sign-in');
+  const state=new URL(start.headers.location).searchParams.get('state');
+  const denied=await send('/auth/platform-cms/callback?'+new URLSearchParams({code:'cms-fixture-authorization-code',state}),{headers:{Cookie:start.headers['set-cookie'][0].split(';')[0]}});
+  assert.equal(denied.status,403);assert.match(denied.data,/No access to Platform CMS/);
+  claim='managed-explicit-admin-v1';
+  assert.equal((await send(page,{headers:{Cookie:cookie}})).status,200);
+  active=false;
+  assert.equal((await send(page,{headers:{Cookie:cookie}})).status,401);
+  assert.equal(api.calls.length,0);
+});
+
 for (const [who, identity] of Object.entries({
   'an employee': { authy_roles: [{ org: target.organizationId, role: 'employee' }] },
   'an administrator of one branch': { authy_roles: [{ org: target.organizationId, filial: otherInstallation, role: 'admin' }] },
