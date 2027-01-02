@@ -83,3 +83,18 @@ test('read scope cannot mutate and foreign installation opens nothing', async ({
   close=await fixture(page,'foreign');
   try { await expect(page.locator('#articles')).not.toBeVisible(); expect(await page.evaluate(()=>window.fixture.requests.length)).toBe(0); } finally { await close(); }
 });
+
+test('flagged historical publication warning retains locked address and valid replacement draft editing',async({page})=>{
+  const close=await fixture(page,'flagged');
+  try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();
+    await expect(page.getByText('Den tidligere udgivelse er bevaret, men skjult her indtil en særskilt gennemgang.',{exact:false})).toBeVisible();
+    await expect(page.getByLabel('Slug',{exact:true})).toBeDisabled();
+    await page.getByLabel('Titel',{exact:true}).first().fill('Gennemgået erstatning');
+    await page.getByRole('button',{name:'Gem kladde'}).click();
+    await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    const state=await page.evaluate(()=>window.fixture.entries[0]);
+    expect(state.draft.title).toBe('Gennemgået erstatning');expect(state.published.contentWithheld).toBe(true);
+    expect(Object.keys(state.published.input).sort()).toEqual(['locale','slug']);
+  }finally{await close();}
+});

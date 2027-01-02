@@ -106,6 +106,9 @@ test('current Platformy publication review flag preserves metadata while withhol
   assert.deepEqual(await code(await unknown.send('room-articles-read',{binding,id:row.id})),[503,'platform_unavailable']);
   const foreign=setup({override:op=>op==='room-articles-read'?Response.json({binding,entry:{...row,published:{...old,input:{slug:'wrong',locale:'da'}}}}):null});
   assert.deepEqual(await code(await foreign.send('room-articles-read',{binding,id:row.id})),[503,'platform_unavailable']);
+  const edited=setup({override:(op,input)=>op==='room-articles-mutate'?Response.json({binding,mutationKey:input.mutation.key,entry:{...row,draft:input.mutation.input,editToken:nextRevision,version:3,published:old}}):null});
+  const mutated=await edited.send('room-articles-mutate',edit);assert.equal(mutated.status,200);
+  const after=(await mutated.json()).entry;assert.deepEqual(after.draft,edit.mutation.input);assert.deepEqual(after.published,result.entry.published);
 });
 
 test('only mapped draft and admin review actions reach backend: never publication, archive, numeric action, target or credential',async()=>{

@@ -38,6 +38,7 @@ async function request(operation, body) {
   return envelope(response);
 }
 const mode=new URL(location.href).searchParams.get('mode');
+if(mode==='flagged'){entries[0].published={...entries[0].published,input:{slug:entries[0].slug,locale:entries[0].locale},needsReview:true,contentWithheld:true};}
 const scope={read:true,edit:mode!=='read',review:mode!=='read',publish:mode!=='read',archive:mode!=='read'};
 const binding=mode==='foreign'?{site:'the-room',installationId:'foreign'}:verifiedBinding;
 const ui=mountRoomArticles(document.querySelector('#articles'), {binding,verifiedBinding,scope,request,randomKey:token,renderPreview:async(root,draft,proof)=>{previews.push(clone({draft,proof}));const h=document.createElement('h4');h.textContent=draft.title;root.append(h);const p=document.createElement('p');p.textContent=draft.intro;root.append(p);}});
