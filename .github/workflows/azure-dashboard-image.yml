@@ -1,0 +1,90 @@
+name: Build the Azure development dashboard
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile.azure-dashboard*'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'security-headers.mjs'
+      - 'website-entry.mjs'
+      - 'assets/fonts/**'
+      - 'assets/images/brand/**'
+      - 'css/brand-tokens.css'
+      - 'css/development-overview.css'
+      - 'css/site.css'
+      - 'js/development-overview.js'
+      - 'js/linking.js'
+      - 'dashboard/**'
+      - 'commercial/server/authy-session.mjs'
+      - 'commercial/server/identity.mjs'
+      - 'commercial/shared/catalog.mjs'
+      - 'tools/azure-dashboard-*.mjs'
+      - 'tools/azure-identity.mjs'
+      - 'tools/check-azure-dashboard-image.sh'
+      - '.github/workflows/azure-dashboard-image.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile.azure-dashboard*'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'security-headers.mjs'
+      - 'website-entry.mjs'
+      - 'assets/fonts/**'
+      - 'assets/images/brand/**'
+      - 'css/brand-tokens.css'
+      - 'css/development-overview.css'
+      - 'css/site.css'
+      - 'js/development-overview.js'
+      - 'js/linking.js'
+      - 'dashboard/**'
+      - 'commercial/server/authy-session.mjs'
+      - 'commercial/server/identity.mjs'
+      - 'commercial/shared/catalog.mjs'
+      - 'tools/azure-dashboard-*.mjs'
+      - 'tools/azure-identity.mjs'
+      - 'tools/check-azure-dashboard-image.sh'
+      - '.github/workflows/azure-dashboard-image.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-dashboard-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and verify the amd64 image
+        run: |
+          set -Eeuo pipefail
+          revision="$(git rev-parse HEAD)"
+          docker build --platform linux/amd64 --build-arg "SOURCE_REVISION=$revision" \
+            -f Dockerfile.azure-dashboard -t mrsoftware-dashboard:ci .
+          bash tools/check-azure-dashboard-image.sh mrsoftware-dashboard:ci "$revision"
+      - name: Retain the checked main image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -Eeuo pipefail
+          out="$RUNNER_TEMP/mrsoftware-dashboard-image"
+          mkdir -p "$out"
+          docker image inspect mrsoftware-dashboard:ci | jq -e --arg sha "$GITHUB_SHA" '
+            .[0] | select(.Architecture == "amd64" and .Config.Labels["org.opencontainers.image.revision"] == $sha)
+            | {revision:$sha, imageId:.Id, platform:(.Os + "/" + .Architecture)}
+          ' > "$out/receipt.json"
+          docker save mrsoftware-dashboard:ci | gzip -n > "$out/mrsoftware-dashboard-image.tar.gz"
+          (cd "$out" && sha256sum mrsoftware-dashboard-image.tar.gz receipt.json > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: mrsoftware-dashboard-image-${{ github.sha }}
+          path: ${{ runner.temp }}/mrsoftware-dashboard-image/
+          if-no-files-found: error
+          retention-days: 3

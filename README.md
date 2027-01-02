@@ -315,25 +315,46 @@ resuming it.
 
 ## Development overview on dashboard.mrsoftware.dk
 
-The existing dashboard hostname serves this site's homepage behind an Authy
+The dashboard runs as its own small container in Azure, behind an Authy
 sign-in ([how it works](docs/operations/backoffice-authy-sign-in.md#the-development-dashboard)).
-On that hostname only, the homepage places a first-party development
-overview in an iframe above the company information. The view addresses are
-`?development=tasks`, `?development=mr-saasy`, `?development=tradey` and
-`?development=errors`. Browser Back and reload preserve the selected view.
+Its page (`dashboard/home.html`) places the first-party development overview in
+an iframe. The view addresses are `?development=tasks`, `?development=delivery`,
+`?development=mr-saasy`, `?development=tradey` and `?development=errors`.
+Browser Back and reload preserve the selected view. The company homepage is not
+part of this container.
 
 The frame and its scripts use `/_development/` on the dashboard hostname. The
-Worker checks every request on that hostname: the Authy token's signature,
+container checks every request on that hostname: the Authy token's signature,
 issuer, audience (the dashboard's own Authy client) and expiry, and asks Authy
-whether the sign-in is still active. No ChatGPT sign-in is required. Other hostnames, including
-Workers preview URLs, cannot serve these views. Private responses use no-store.
+whether the sign-in is still active. No ChatGPT sign-in is required. Any other
+hostname gets 404, except the open `/health`, which says only that the app runs
+and which revision it is. Private responses use no-store.
 
-Task data and graph snapshots must stay outside this public repository. Before
-uploading, set `DASHBOARD_SNAPSHOT_DIR` to the reviewed private snapshot directory
-containing `data.json` and `graphs.json`. Wrangler's build command prepares an
-ignored `.local/private-dashboard.json`; it is bundled into the Worker, never
-uploaded as a static asset. Upload fails if the source is absent or incomplete.
-`dashboard/` contains rendering code and is also excluded from static assets.
+Task data and graph snapshots must stay outside this public repository, its
+images and its CI artifacts. The container reads one private file,
+`snapshot.json`, with its own Azure identity and checks it before it shows
+anything. Nothing here produces the numbers: a person reviews a directory with
+`data.json` and `graphs.json`, and optionally `errors.json` and `delivery.json`,
+and packs it into that one file outside the repository:
+
+```bash
+node tools/dashboard-snapshot.mjs bundle /private/reviewed-snapshot /private/snapshot.json
+```
+
+Upload it to the private container `website-dashboard-snapshot` as described in
+Platformy's `infra/website-dashboard/README.md`. A new file shows within a
+minute and needs no release. Without a file, or with one that fails the checks,
+the views say so and show no numbers.
+
+`.github/workflows/azure-dashboard-image.yml` builds and checks
+`Dockerfile.azure-dashboard` and keeps the image from `main` for three days. It
+does not publish anything.
+
+The Worker that served this hostname from Cloudflare is gone, but its code path
+is still in the repository: with `DASHBOARD_SNAPSHOT_DIR` set to the reviewed
+directory, Wrangler's build command prepares an ignored
+`.local/private-dashboard.json` and bundles it into the Worker. `dashboard/`
+contains rendering code and is excluded from static assets.
 
 Run `npm ci` and `npm test` before pushing. The browser tests cover desktop and
 phone navigation, deep links, tap sizes, layout, the public homepage and the
@@ -347,11 +368,11 @@ The report is `.browser-tests/report/index.html` and is also retained in CI.
 ### Error overview snapshot
 
 The dashboard reads optional `errors.json` from the same reviewed private
-directory and digest-checked release archive. Keep it outside the repository.
-Without it both cards show **Ikke verificeret**. The Worker serves the validated
-counts and dimensions to the dashboard's existing Authy readers. Production
+directory. Keep it outside the repository.
+Without it both cards show **Ikke verificeret**. The dashboard serves the validated
+counts and dimensions to its existing Authy readers. Production
 preparation rejects `kind: "synthetic"`. The dashboard reads from the private
-archive and works independently of Linear, Azure and SaaSy availability.
+snapshot and works independently of Linear, Azure Monitor and SaaSy availability.
 
 The input has `version: 1`, `kind: "reviewed"` and optional independent `linear`
 and `azure` objects. Each object has `state: "verified"`, `"denied"`, `"missing"`

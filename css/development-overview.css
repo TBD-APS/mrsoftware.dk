@@ -2,6 +2,7 @@
 .development-overview { margin-bottom: 48px; min-width: 0; }
 .development-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
 .development-heading h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0; }
+.development-top { margin-bottom: 0; padding-top: 16px; }
 .development-open { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
 #development-views { display: flex; flex-wrap: wrap; gap: 6px; }
 #development-views a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; }
@@ -18,4 +19,5 @@
   .delivery-view #development-views a { padding: 6px 9px; font-size: 13px; }
   .development-dashboard main { padding: 20px 16px 60px; }
   .development-heading { margin-bottom: 12px; }
+  .development-top { margin-bottom: 0; padding: 12px 16px 0; }
 }

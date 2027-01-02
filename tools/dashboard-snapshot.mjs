@@ -6,6 +6,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { normalizeErrorSnapshot } from '../dashboard/error-snapshot.mjs';
 import { checkDelivery } from '../dashboard/delivery-model.js';
+import { checkSnapshot, MAX_JSON } from '../dashboard/private-files.mjs';
 
 export async function readDelivery(directory) {
   let text;
@@ -20,7 +21,6 @@ export async function readDelivery(directory) {
 
 const CHUNK_SIZE = 45000;
 const MAX_ARCHIVE = CHUNK_SIZE * 4;
-const MAX_JSON = 8 * 1024 * 1024;
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
 // Only these fixed configuration errors may be printed by the CLI.
@@ -81,17 +81,32 @@ export async function unpackSnapshot({ archive, digest, parent = tmpdir() } = {}
   } catch (error) { await rm(directory, { recursive: true, force: true }); throw error; }
 }
 
+async function snapshotText(source) {
+  const snapshot = { data: JSON.parse(await readFile(join(source, 'data.json'), 'utf8')), graphs: JSON.parse(await readFile(join(source, 'graphs.json'), 'utf8')) };
+  const errors = await readErrorSnapshot(source);
+  if (errors) snapshot.errors = errors;
+  const delivery = await readDelivery(source);
+  if (delivery) snapshot.delivery = delivery;
+  return JSON.stringify(snapshot);
+}
+
+function outsideRepository(output) {
+  const target = relative(resolve(dirname(fileURLToPath(import.meta.url)), '..'), resolve(output));
+  if (!target || (!target.startsWith('..' + '/') && !isAbsolute(target))) throw Error('Archive output must be outside the public repository');
+}
+
 async function main() {
   const [operation, source, output] = process.argv.slice(2);
-  if (operation === 'pack' && source && output) {
-    const target = relative(resolve(dirname(fileURLToPath(import.meta.url)), '..'), resolve(output));
-    if (!target || (!target.startsWith('..' + '/') && !isAbsolute(target))) throw Error('Archive output must be outside the public repository');
-    const snapshot = { data: JSON.parse(await readFile(join(source, 'data.json'), 'utf8')), graphs: JSON.parse(await readFile(join(source, 'graphs.json'), 'utf8')) };
-    const errors = await readErrorSnapshot(source);
-    if (errors) snapshot.errors = errors;
-    const delivery = await readDelivery(source);
-    if (delivery) snapshot.delivery = delivery;
-    const json = JSON.stringify(snapshot);
+  if (operation === 'bundle' && source && output) {
+    outsideRepository(output);
+    const json = await snapshotText(source);
+    checkSnapshot(JSON.parse(json));
+    if (Buffer.byteLength(json) > MAX_JSON) throw Error('The snapshot is larger than the dashboard reads');
+    await writeFile(output, json, { mode: 0o600, flag: 'wx' });
+    console.log(`Private snapshot written. SHA-256: ${sha256(json)}`);
+  } else if (operation === 'pack' && source && output) {
+    outsideRepository(output);
+    const json = await snapshotText(source);
     const archive = gzipSync(json).toString('base64');
     const digest = sha256(json);
     const check = await unpackSnapshot({ archive, digest });
@@ -105,7 +120,7 @@ async function main() {
     const directory = await unpackSnapshot({ ...snapshotInput(), parent: process.env.RUNNER_TEMP });
     await appendFile(process.env.GITHUB_ENV, `DASHBOARD_SNAPSHOT_DIR=${directory}\n`);
     console.log('Prepared the approved private snapshot in runner temporary storage');
-  } else { throw Error('Use pack SOURCE_DIRECTORY NEW_ARCHIVE_DIRECTORY, or unpack inside the release Action'); }
+  } else { throw Error('Use bundle SOURCE_DIRECTORY NEW_FILE, pack SOURCE_DIRECTORY NEW_ARCHIVE_DIRECTORY, or unpack inside the release Action'); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => { console.error(error instanceof SnapshotConfigurationError ? error.message : 'Private snapshot preparation failed; no snapshot content was logged'); process.exitCode = 1; });
