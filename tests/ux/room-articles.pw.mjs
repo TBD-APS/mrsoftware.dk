@@ -141,3 +141,40 @@ test('definitive 400 release rejection is safely retryable, but real transition 
     await page.evaluate(()=>window.fixture.fault.transitionFailure=true);await review.click();await expect(page.getByRole('alert')).toContainText('Handlingen kan ikke gennemføres');await expect(review).toBeDisabled();
   }finally{await close();}
 });
+test('local edit during pending preview cancels quietly, actual stale broker revision still errors',async({page})=>{
+  const close=await fixture(page);try{
+    await page.getByRole('button',{name:'Dansk artikel · DA · Kladde'}).click();const title=page.getByLabel('Titel',{exact:true}).first();
+    await page.evaluate(()=>window.fixture.fault.holdPreview=true);await page.getByRole('button',{name:'Vis gemt kladde'}).click();await page.waitForFunction(()=>typeof window.fixture.releasePreview==='function');
+    // Synthetic input simulates a queued edit arriving while controls are temporarily disabled.
+    await title.evaluate(node=>{node.value='Lokalt ændret';node.dispatchEvent(new Event('input',{bubbles:true}));});await page.evaluate(()=>window.fixture.releasePreview());
+    await expect(title).toBeEnabled();await expect(title).toHaveValue('Lokalt ændret');await expect(page.getByRole('alert')).not.toBeVisible();await expect(page.getByRole('region',{name:'Privat gemt forhåndsvisning'})).not.toBeVisible();
+    await page.getByRole('button',{name:'Gem kladde'}).click();await expect(page.getByText('Gemt version 3 · Udgivet version 1')).toBeVisible();
+    await page.evaluate(()=>window.fixture.fault.wrongPreview=true);await page.getByRole('button',{name:'Vis gemt kladde'}).click();await expect(page.getByRole('alert')).toContainText('nyere version');
+  }finally{await close();}
+});
+test('preview fixture hold is one-shot and separately rearmed requests release together',async({page})=>{
+  const close=await fixture(page);try{
+    const result=await page.evaluate(async()=>{
+      const entry=window.fixture.entries[0],input={id:entry.id,editToken:entry.editToken,version:entry.version};const request=()=>window.fixture.request('preview',input);
+      window.fixture.fault.holdPreview=true;let firstDone=false;const first=request().then(value=>{firstDone=true;return value;});
+      const unheld=await request();if(firstDone||unheld.id!==entry.id)return false;
+      window.fixture.fault.holdPreview=true;let secondDone=false;const second=request().then(value=>{secondDone=true;return value;});
+      // A fulfilled fixture request queues its then callback before this microtask.
+      // Both independently armed requests must still be pending before release.
+      await new Promise(resolve=>queueMicrotask(resolve));const bothHeld=!firstDone&&!secondDone&&!window.fixture.fault.holdPreview;
+      window.fixture.releasePreview();const released=await Promise.all([first,second]);
+      return bothHeld&&released.every(value=>value.id===entry.id)&&!window.fixture.releasePreview;
+    });expect(result).toBe(true);
+  }finally{await close();}
+});
+test('held preview captures exact saved request revision before concurrent edit',async({page})=>{
+  const close=await fixture(page);try{
+    const result=await page.evaluate(async()=>{
+      const entry=window.fixture.entries[0],old=structuredClone(entry),input={id:old.id,editToken:old.editToken,version:old.version};
+      window.fixture.fault.holdPreview=true;const held=window.fixture.request('preview',input);
+      await window.fixture.request('mutate',{mutation:{key:'fixture-new-edit',action:'edit',id:old.id,expectedToken:old.editToken,input:{...old.draft,title:'Concurrent change'}}});
+      window.fixture.releasePreview();const previous=await held;const current=window.fixture.entries[0];return {previous,old,current};
+    });expect(result.previous.version).toBe(result.old.version);expect(result.previous.editToken).toBe(result.old.editToken);expect(result.previous.draft).toEqual(result.old.draft);
+    expect(result.current.version).toBe(result.old.version+1);expect(result.current.editToken).not.toBe(result.old.editToken);expect(result.current.draft.title).toBe('Concurrent change');
+  }finally{await close();}
+});
