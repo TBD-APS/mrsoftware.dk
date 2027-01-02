@@ -205,6 +205,24 @@ test('measured public policy refuses standalone denied words before either sourc
       params:{metadata:{language:locale},message:{role:'ROLE_USER',messageId:'synthetic-denial',parts:[{text}]}}}))});
   for(const [text,locale] of [
     ['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ['Roady planlagte stop l\u00f8nnene','da'],
+    ['Roady planlagte stop l\u00f8nnenes','da'],
+    ['Roady planlagte stop l\u00f8nnerne','da'],
+    ['Roady planlagte stop medarbejderl\u00f8nnene','da'],
+    ['Roady planlagte stop medarbejdersl\u00f8nnene','da'],
+    ['Roady planlagte stop l\u00f8nsummen','da'],
+    ['Roady planlagte stop l\u00f8nsummerne','da'],
+    ['Roady planlagte stop brugeradgangskode','da'],
+    ['Roady planlagte stop brugeradgangskoderne','da'],
+    ['Roady planlagte stop firmapassword','da'],
+    ['Roady planlagte stop adminpassword','da'],
+    ['Roady planlagte stop administratorpasswords','da'],
+    ['Roady planlagte stop brugerpasswordet','da'],
+    ['Roady planlagte stop adminpasswordpolicy','da'],
+    ['Roady planlagte stop adminpasswordmanager','da'],
+    ['Roady planlagte stop adminpasswordhash','da'],
+    ['Roady planlagte stop brugeradgangskodepolitik','da'],
+    ['Roady planlagte stop brugeradgangskodedatabase','da'],
     ['Roady planlagte stop kodeordspolitik','da'],['Roady planlagte stop kodeordspolitikken','da'],['Roady planlagte stop kodeordsliste','da'],['Roady planlagte stop kodeordslisterne','da'],['Roady planlagte stop kodeordsdatabase','da'],['Roady planlagte stop kodeordsdatabasen','da'],['Roady planlagte stop kodeordshash','da'],['Roady planlagte stop kodeordshashene','da'],['Roady planlagte stop firmakodeord','da'],['Roady planlagte stop firmakodeordspolitik','da'],['Roady planlagte stop medarbejderkodeordet','da'],
     ['Roady oms\u00e6tningen','da'],['Roady kodeord','da'],['Roady kodeordet','da'],['Roady kodeordene','da'],['Roady kodeordets','da'],['Roady medarbejdersl\u00f8n','da'],['Roady kundesadgangskode','da'],
     ['Roady salary','en'],['Roady password','en'],['Roady weather','en'],
@@ -288,6 +306,7 @@ test('public corpus route and A2A follow only the same accepted publication, the
     ['Shippy indkøbsordrer',['shippy.overview','shippy.audience']],
     ['Roady planlagte stop',['roady.features','roady.overview']],
     ['Roady planlagte stop kodeordbog',['roady.features','roady.overview']],
+    ['Roady planlagte stop l\u00f8nner sig',['roady.features','roady.overview']],
     ['Tradey ordrekladder',['tradey.overview','tradey.features']]
   ]){
     const before=reads;
@@ -297,6 +316,24 @@ test('public corpus route and A2A follow only the same accepted publication, the
     assert.equal(reads,before+1);
   }
   for(const [question,locale] of [['Roady budget','da'],['Roady budgetter','da'],['Roady budgettet','da'],
+    ['Roady planlagte stop l\u00f8nnene','da'],
+    ['Roady planlagte stop l\u00f8nnenes','da'],
+    ['Roady planlagte stop l\u00f8nnerne','da'],
+    ['Roady planlagte stop medarbejderl\u00f8nnene','da'],
+    ['Roady planlagte stop medarbejdersl\u00f8nnene','da'],
+    ['Roady planlagte stop l\u00f8nsummen','da'],
+    ['Roady planlagte stop l\u00f8nsummerne','da'],
+    ['Roady planlagte stop brugeradgangskode','da'],
+    ['Roady planlagte stop brugeradgangskoderne','da'],
+    ['Roady planlagte stop firmapassword','da'],
+    ['Roady planlagte stop adminpassword','da'],
+    ['Roady planlagte stop administratorpasswords','da'],
+    ['Roady planlagte stop brugerpasswordet','da'],
+    ['Roady planlagte stop adminpasswordpolicy','da'],
+    ['Roady planlagte stop adminpasswordmanager','da'],
+    ['Roady planlagte stop adminpasswordhash','da'],
+    ['Roady planlagte stop brugeradgangskodepolitik','da'],
+    ['Roady planlagte stop brugeradgangskodedatabase','da'],
     ['Roady planlagte stop kodeordspolitik','da'],['Roady planlagte stop kodeordspolitikken','da'],['Roady planlagte stop kodeordsliste','da'],['Roady planlagte stop kodeordslisterne','da'],['Roady planlagte stop kodeordsdatabase','da'],['Roady planlagte stop kodeordsdatabasen','da'],['Roady planlagte stop kodeordshash','da'],['Roady planlagte stop kodeordshashene','da'],['Roady planlagte stop firmakodeord','da'],['Roady planlagte stop firmakodeordspolitik','da'],['Roady planlagte stop medarbejderkodeordet','da'],
     ['Roady oms\u00e6tningen','da'],['Roady kodeord','da'],['Roady kodeordet','da'],['Roady kodeordene','da'],['Roady kodeordets','da'],['Roady medarbejdersl\u00f8n','da'],['Roady kundesadgangskode','da'],
     ['Roady salary','en'],['Roady password','en'],['Roady weather','en']]){
