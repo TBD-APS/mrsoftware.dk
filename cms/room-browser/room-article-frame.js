@@ -37,11 +37,13 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
   if(!Number.isInteger(timeoutMs) || timeoutMs<=0 || timeoutMs>60_000)throw Error('invalid_request');
   const target=Object.freeze({site:verifiedBinding.site,installationId:verifiedBinding.installationId});
   return async(stage,draft,proof,signal)=>{
-    activeFrames.get(stage)?.dispose();
-    if(!stage?.isConnected || signal?.aborted)throw cancelled();
+    // A disconnected stage is invalidated; a pre-rejected replacement on a still-valid stage is not.
+    if(!stage?.isConnected){activeFrames.get(stage)?.dispose();throw cancelled();}
+    if(signal?.aborted)throw cancelled();
     if(!validProof(proof))throw Error('stale_version');
-    const win=stage.ownerDocument.defaultView, controller=new AbortController();
-    let frame=null,observer=null,deadline=null,disposed=false;
+    activeFrames.get(stage)?.dispose();
+    const document=stage.ownerDocument, win=document.defaultView, controller=new AbortController();
+    let frame=null,observer=null,deadline=null,disposed=false,ancestors=[];
     const expires=performance.now()+timeoutMs;
     const dispose=(reason=cancelled())=>{
       if(disposed)return;disposed=true;win.clearTimeout(deadline);controller.abort(reason);frame?.remove();observer?.disconnect();signal?.removeEventListener('abort',externalAbort);
@@ -51,8 +53,14 @@ export function createArticleFrameRenderer({binding, verifiedBinding, scope, ope
     const timeout=()=>dispose(Error('preview_unavailable'));
     activeFrames.set(stage,{dispose});signal?.addEventListener('abort',externalAbort,{once:true});
     deadline=win.setTimeout(timeout,timeoutMs);
-    observer=new win.MutationObserver(()=>{if(!stage.isConnected || frame && frame.parentNode!==stage)dispose();});
-    observer.observe(stage.ownerDocument,{childList:true,subtree:true});
+    // Watch only direct children on the stage/ancestor chain, including after ack. Rebind on connected reparenting.
+    const refreshObservation=()=>{
+      if(!stage.isConnected || stage.ownerDocument!==document || frame && frame.parentNode!==stage){dispose();return;}
+      const chain=[];for(let node=stage;node;node=node.parentNode??node.host??null)chain.push(node);
+      if(chain.length===ancestors.length && chain.every((node,index)=>node===ancestors[index]))return;
+      observer.disconnect();ancestors=chain;for(const node of chain)observer.observe(node,{childList:true});
+    };
+    observer=new win.MutationObserver(refreshObservation);refreshObservation();
     const selected=Object.freeze({id:proof.id,editToken:proof.editToken,version:proof.version});
     try{
       if(signal?.aborted || !stage.isConnected){dispose();throw cancelled();}

@@ -30,12 +30,16 @@ test('private article transport admits only canonical same-origin response and p
 });
 test('one frame per stage; replacement, abort and detach cancel even while launch broker is pending',async()=>{
   const win=new EventTarget();win.setTimeout=setTimeout;win.clearTimeout=clearTimeout;let observers=[];
-  win.MutationObserver=class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}disconnect(){observers=observers.filter(x=>x!==this);}};
+  win.MutationObserver=class{constructor(callback){this.callback=callback;this.targets=new Map();}observe(node,options){if(!observers.includes(this))observers.push(this);this.targets.set(node,options);}disconnect(){this.targets.clear();observers=observers.filter(x=>x!==this);}};
   const stage={isConnected:true,children:[],append(frame){frame.parentNode=this;this.children.push(frame);}};
   stage.ownerDocument={defaultView:win,createElement(){const frame={style:{},setAttribute(){},contentWindow:{postMessage(){}},remove(){if(this.parentNode){this.parentNode.children=this.parentNode.children.filter(item=>item!==this);this.parentNode=null;}}};return frame;}};
+  const parent={parentNode:stage.ownerDocument}, otherParent={parentNode:stage.ownerDocument};stage.parentNode=parent;
   const dispatch=(frame,type)=>win.dispatchEvent(Object.assign(new Event('message'),{origin:'https://hernordic.com',source:frame.contentWindow,data:{type,...proof}}));
   const render=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:async()=>launch});
   const first=render(stage,{},proof);await new Promise(resolve=>setImmediate(resolve));const old=stage.children[0];dispatch(old,'room-article-preview-ready');dispatch(old,'room-article-preview-rendered');await first;
+  const rejected=new AbortController();rejected.abort();await assert.rejects(render(stage,{},proof,rejected.signal),/preview_cancelled/);await assert.rejects(render(stage,{},{...proof,version:0}),/stale_version/);assert.deepEqual(stage.children,[old]);
+  assert.deepEqual([...observers[0].targets.keys()],[stage,parent,stage.ownerDocument]);assert.ok([...observers[0].targets.values()].every(options=>options.childList===true && !options.subtree));
+  stage.parentNode=otherParent;observers[0].callback();assert.deepEqual([...observers[0].targets.keys()],[stage,otherParent,stage.ownerDocument]);assert.deepEqual(stage.children,[old]);
   const controller=new AbortController(),second=render(stage,{},proof,controller.signal);assert.equal(stage.children.length,0);await new Promise(resolve=>setImmediate(resolve));assert.equal(stage.children.length,1);
   const current=stage.children[0];assert.notEqual(current,old);dispatch(current,'room-article-preview-ready');dispatch(current,'room-article-preview-rendered');await second;controller.abort();assert.equal(stage.children.length,0);
   let release;const delayed=createArticleFrameRenderer({binding,verifiedBinding:binding,scope:{read:true},openFrame:()=>new Promise(resolve=>{release=resolve;})});

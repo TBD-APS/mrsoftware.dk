@@ -163,3 +163,14 @@ test('preview fixture hold is one-shot and separately rearmed requests release t
     });expect(result).toBe(true);
   }finally{await close();}
 });
+test('held preview captures exact saved request revision before concurrent edit',async({page})=>{
+  const close=await fixture(page);try{
+    const result=await page.evaluate(async()=>{
+      const entry=window.fixture.entries[0],old=structuredClone(entry),input={id:old.id,editToken:old.editToken,version:old.version};
+      window.fixture.fault.holdPreview=true;const held=window.fixture.request('preview',input);
+      await window.fixture.request('mutate',{mutation:{key:'fixture-new-edit',action:'edit',id:old.id,expectedToken:old.editToken,input:{...old.draft,title:'Concurrent change'}}});
+      window.fixture.releasePreview();const previous=await held;const current=window.fixture.entries[0];return {previous,old,current};
+    });expect(result.previous.version).toBe(result.old.version);expect(result.previous.editToken).toBe(result.old.editToken);expect(result.previous.draft).toEqual(result.old.draft);
+    expect(result.current.version).toBe(result.old.version+1);expect(result.current.editToken).not.toBe(result.old.editToken);expect(result.current.draft.title).toBe('Concurrent change');
+  }finally{await close();}
+});

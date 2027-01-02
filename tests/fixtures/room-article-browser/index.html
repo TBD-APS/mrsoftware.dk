@@ -19,8 +19,11 @@ async function request(operation, body) {
   if (operation === 'list') return envelope({scope,items:entries.map(x=>({id:x.id,slug:x.slug,locale:x.locale,status:x.status,version:x.version,title:x.draft.title}))});
   const selected = entries.find(x=>x.id === body.id);
   if (operation === 'read') return envelope({entry:clone(selected)});
-  if(operation==='preview' && fault.holdPreview){fault.holdPreview=false;await new Promise(resolve=>{heldPreviews.push(resolve);window.fixture.releasePreview=()=>{delete window.fixture.releasePreview;for(const done of heldPreviews.splice(0))done();};});}
-  if (operation === 'preview') return envelope({id:selected.id,version:fault.wrongPreview?selected.version+1:selected.version,editToken:selected.editToken,draft:clone(selected.draft)});
+  if(operation==='preview'){
+    const snapshot=envelope({id:selected.id,version:fault.wrongPreview?selected.version+1:selected.version,editToken:selected.editToken,draft:clone(selected.draft)});
+    if(fault.holdPreview){fault.holdPreview=false;await new Promise(resolve=>{heldPreviews.push(resolve);window.fixture.releasePreview=()=>{delete window.fixture.releasePreview;for(const done of heldPreviews.splice(0))done();};});}
+    return snapshot;
+  }
   if (operation !== 'mutate') throw Error('unknown_operation');
   const m = body.mutation;
   if(fault.validationFailure){fault.validationFailure=false;return readArticleBrokerResponse(Response.json({error:{code:'invalid_request'}},{status:400}),'mutate');}
