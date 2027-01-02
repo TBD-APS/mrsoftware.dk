@@ -74,6 +74,11 @@ for (const [locale, path] of [
       await expect(page.locator('#holdet')).toContainText('Rasmus');
       await expect(page.locator('#holdet')).toContainText('Mahad');
       await expect(page.locator('#holdet')).toContainText('William');
+      const portraitless = page.locator('#holdet li').filter({ hasNot: page.locator('img') });
+      await expect(portraitless).toHaveCount(1);
+      await expect(portraitless).toContainText('William');
+      await expect(portraitless).toHaveCSS('border-top-style', 'solid');
+      expect(await portraitless.evaluate(card => getComputedStyle(card).borderTopWidth)).toBe('1px');
       for (const [fragment, section] of [['solutions', 'products'], ['produkter', 'products'], ['kontakt', 'contact']]) {
         await page.goto(origin + path + '#' + fragment);
         await expect(page.locator('#' + section + ' h2')).toBeInViewport();
